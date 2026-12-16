@@ -943,9 +943,10 @@ namespace Tide
             if (!deleting && waypoint.Kind == ActionKind.Build && W.Specs.TryGetValue(waypoint.Text, out Spec spec))
             {
                 point = W.Snap(spec, point);
-                if (!W.CanPlace(spec, point))
+                PlacementIssue issue = W.PlacementIssueAt(spec, point);
+                if (issue != PlacementIssue.None)
                 {
-                    Toast("Construction site blocked");
+                    Toast(PlacementMessage(issue));
                     return;
                 }
             }

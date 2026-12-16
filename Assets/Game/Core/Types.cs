@@ -16,6 +16,12 @@ namespace Tide
     public enum Inheritance { FullShare, UntilDeath, Destroy }
     public enum MapKind { Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta, Archipelago, Team, Survival, Asymmetric, Procedural, Custom }
     public enum DepositKind { Mass, Hydro }
+    internal enum PlacementIssue
+    {
+        None, MissingPlan, MapEdge, Slope, Water, NeedsDeepWater, TooDeep, Shoreline,
+        NeedsMass, NeedsHydro, CoversMass, CoversHydro, Occupied,
+        NoBuilder, IncompatibleBuilder, OutOfReach, OverlappingPlan
+    }
     [Serializable] public class Deposit { public Vector2 Pos; public DepositKind Kind; }
     [Serializable] public class Seat { public int Team, Faction, Spawn; public string Name; public bool AI; }
     [Serializable] public class Setup

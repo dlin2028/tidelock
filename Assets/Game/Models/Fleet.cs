@@ -320,8 +320,25 @@ namespace Tide
                 Design design = GetDesign(d, u.Id);
                 DrawUnit(game, cam, u, design, p, scale, alpha, visualTime);
             }
+            game.QueueConstructionModels(this, cam);
             foreach (Batch batch in batches) batch.Flush(cam);
             FlushTrails(cam);
+        }
+
+        internal void QueueConstructionModel(Camera camera, Spec spec, Vector2 point, Color tint)
+        {
+            float scale = spec.Radius;
+            Vector3 position = V(point.x, Mathf.Max(0, world.Map.Height(point)) + .08f, point.y);
+            if (!InsideView(position, scale * 3)) return;
+
+            Design design = GetDesign(spec, 0);
+            Matrix4x4 frame = Matrix4x4.TRS(position, Quaternion.identity, Vector3.one * scale);
+            bool small = scale * camera.pixelHeight < 27 * camera.orthographicSize;
+            // Completion 2 selects the dithered, shadowless preview in the armor shader.
+            var state = new Vector4(.78f, 0, 2, 0);
+            design.Body.Add(camera, frame, tint, state, small);
+            foreach (Part part in design.Parts)
+                part.Batch.Add(camera, frame * Matrix4x4.Translate(part.Pivot), tint, state, small);
         }
 
         private bool InsideView(Vector3 position, float radius)

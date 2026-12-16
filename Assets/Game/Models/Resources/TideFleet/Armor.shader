@@ -128,6 +128,7 @@ Shader "Tide/Fleet Armor"
                 accent = saturate(accent + tactical * plate * .405);
                 half3 enamel = lerp(team * half3(.643,.524,.555) + half3(.093,.059,.045), team, tactical);
                 o.coat = half4(lerp(v.color.rgb, enamel, accent), v.color.a);
+                if (o.state.z > 1.5) o.coat.rgb = lerp(team, v.color.rgb, .25);
                 o.finish = v.texcoord1;
                 o.finish.x = v.texcoord1.x + tactical * plate * .38;
                 o.uv = v.texcoord;
@@ -228,6 +229,12 @@ Shader "Tide/Fleet Armor"
                 half assembly = Coverage(i.pos.xy, i.world, i.state);
                 half3 n = normalize(i.n);
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
+                if (i.state.z > 1.5)
+                {
+                    half light = .48 + .61 * saturate(dot(n, half3(.53,.81,.25)));
+                    half rim = 1 - saturate(dot(n,view));
+                    return half4(i.coat.rgb * light + rim * rim * .32, 1);
+                }
                 float4 shadowCoord = TransformWorldToShadowCoord(i.world, false);
                 Light mainLight = GetMainLight(shadowCoord, i.world, half4(1,1,1,1), true, false);
                 half3 sun = normalize(lerp(mainLight.direction, float3(.53,.81,.32), _Studio));
@@ -374,6 +381,7 @@ Shader "Tide/Fleet Armor"
             }
             float4 ShadowFragment(ShadowSample i) : SV_Target
             {
+                clip(1.5 - i.state.z);
                 Coverage(i.pos.xy, i.world, i.state);
                 return 0;
             }

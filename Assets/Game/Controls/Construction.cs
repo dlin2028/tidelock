@@ -24,13 +24,14 @@ namespace Tide
         {
             public readonly Spec Spec;
             public readonly Vector2 Position;
-            public readonly bool Valid;
+            public readonly PlacementIssue Issue;
+            public bool Valid => Issue == PlacementIssue.None;
 
-            public ConstructionSite(Spec spec, Vector2 position, bool valid)
+            public ConstructionSite(Spec spec, Vector2 position, PlacementIssue issue = PlacementIssue.None)
             {
                 Spec = spec;
                 Position = position;
-                Valid = valid;
+                Issue = issue;
             }
         }
 
@@ -302,29 +303,34 @@ namespace Tide
             if (constructionSites.Count >= ConstructionLimit) return;
             Vector2 point = W.Snap(spec, ideal);
             if (!constructionTileSet.Add(point)) return;
-            bool known = false;
+            constructionSites.Add(new ConstructionSite(spec, point, ConstructionIssue(spec, ideal, point)));
+        }
+
+        PlacementIssue ConstructionIssue(Spec spec, Vector2 ideal, Vector2 point)
+        {
+            if (!(ideal.x >= 0 && ideal.x <= W.Size && ideal.y >= 0 && ideal.y <= W.Size)) return PlacementIssue.MapEdge;
+            if (constructionBuilders.Count == 0) return PlacementIssue.NoBuilder;
+            PlacementIssue issue = PlacementIssue.IncompatibleBuilder;
             foreach (Unit builder in constructionBuilders)
-                if (CanConstructAt(builder, spec, point))
-                {
-                    known = true;
-                    break;
-                }
-
-            bool fits = known && ideal.x >= 0 && ideal.x <= W.Size && ideal.y >= 0 && ideal.y <= W.Size
-                && W.CanPlace(spec, point);
-            if (fits)
-                foreach (ConstructionSite existing in constructionSites)
-                {
-                    if (!existing.Valid) continue;
-                    Vector2 delta = existing.Position - point;
-                    float width = existing.Spec.Radius + spec.Radius - .08f;
-                    if (Mathf.Abs(delta.x) >= width || Mathf.Abs(delta.y) >= width) continue;
-                    if (!spec.Building && !existing.Spec.Building && delta.sqrMagnitude >= width * width) continue;
-                    fits = false;
-                    break;
-                }
-
-            constructionSites.Add(new ConstructionSite(spec, point, fits));
+            {
+                PlacementIssue candidate = BuilderIssue(builder, spec, point);
+                if (candidate == PlacementIssue.IncompatibleBuilder) continue;
+                issue = candidate;
+                if (issue == PlacementIssue.None) break;
+            }
+            if (issue != PlacementIssue.None) return issue;
+            issue = W.PlacementIssueAt(spec, point);
+            if (issue != PlacementIssue.None) return issue;
+            foreach (ConstructionSite existing in constructionSites)
+            {
+                if (!existing.Valid) continue;
+                Vector2 delta = existing.Position - point;
+                float width = existing.Spec.Radius + spec.Radius - .08f;
+                if (Mathf.Abs(delta.x) >= width || Mathf.Abs(delta.y) >= width) continue;
+                if (!spec.Building && !existing.Spec.Building && delta.sqrMagnitude >= width * width) continue;
+                return PlacementIssue.OverlappingPlan;
+            }
+            return PlacementIssue.None;
         }
 
         void PlaceConstruction(FieldGesture gesture)
@@ -348,7 +354,7 @@ namespace Tide
             constructionPreviewTick = -1;
             if (placed == 0)
             {
-                Toast(constructionBuilders.Count == 0 ? "Select a builder" : "No buildable site under this placement");
+                Toast(PlacementMessage(ConstructionFocus(end).Issue));
                 return;
             }
 
@@ -356,10 +362,12 @@ namespace Tide
             if (!append) CancelTool();
         }
 
-        bool CanConstructAt(Unit builder, Spec spec, Vector2 point)
+        PlacementIssue BuilderIssue(Unit builder, Spec spec, Vector2 point)
         {
+            if (!W.CanMake(builder, spec)) return PlacementIssue.IncompatibleBuilder;
             float reach = builder.Def.Reach + spec.Radius + .1f;
-            return (!builder.Def.Building || (builder.Pos - point).sqrMagnitude <= reach * reach) && W.CanMake(builder, spec);
+            return !builder.Def.Building || (builder.Pos - point).sqrMagnitude <= reach * reach
+                ? PlacementIssue.None : PlacementIssue.OutOfReach;
         }
 
         bool IssueBuildSite(ConstructionSite site, bool append)
@@ -371,7 +379,7 @@ namespace Tide
 
             foreach (Unit builder in constructionBuilders)
             {
-                if (!CanConstructAt(builder, site.Spec, site.Position)) continue;
+                if (BuilderIssue(builder, site.Spec, site.Position) != PlacementIssue.None) continue;
                 float distance = Vector2.Distance(builder.Pos, site.Position);
                 if (!constructionAssignments)
                 {
@@ -435,7 +443,7 @@ namespace Tide
                 if (spec == null || !W.CanMake(builder, spec) || !W.CanPlace(spec, closest.Pos)) continue;
                 constructionAssigned.Clear();
                 constructionWorkloads.Clear();
-                return IssueBuildSite(new ConstructionSite(spec, closest.Pos, true), append);
+                return IssueBuildSite(new ConstructionSite(spec, closest.Pos), append);
             }
 
             return false;
@@ -530,6 +538,66 @@ namespace Tide
             }
         }
 
+        static string ConstructionPrompt(Spec spec)
+        {
+            if (spec == null) return "Place template · Shift queues";
+            if (spec.Role == Role.Extractor) return "Click a gold diamond";
+            if (spec.Role == Role.Hydro) return "Click a blue hydro deposit";
+            if (Field.NeedsDeepWater(spec)) return "Choose deep water";
+            if (Field.ShoreStructure(spec)) return "Flat ground or seabed";
+            return spec.Building ? "Level land · Shift queues" : "Click to place · Shift queues";
+        }
+
+        static string PlacementMessage(PlacementIssue issue) => issue switch
+        {
+            PlacementIssue.MapEdge => "Footprint crosses the map edge",
+            PlacementIssue.Slope => "Slope too steep · Find flatter ground",
+            PlacementIssue.Water => "Water in footprint · Move onto land",
+            PlacementIssue.NeedsDeepWater => "Needs deep water across the whole site",
+            PlacementIssue.TooDeep => "Water too deep · Move closer to shore",
+            PlacementIssue.Shoreline => "Straddles shore · Move inland or offshore",
+            PlacementIssue.NeedsMass => "Needs a gold mass deposit",
+            PlacementIssue.NeedsHydro => "Needs a blue hydro deposit",
+            PlacementIssue.CoversMass => "Keep the mass deposit clear",
+            PlacementIssue.CoversHydro => "Keep the hydro deposit clear",
+            PlacementIssue.Occupied => "Site occupied · Find open space",
+            PlacementIssue.NoBuilder => "Select a builder",
+            PlacementIssue.IncompatibleBuilder => "Selected builders cannot build this",
+            PlacementIssue.OutOfReach => "Outside build station range",
+            PlacementIssue.OverlappingPlan => "Overlaps another planned site",
+            _ => "Choose a construction plan"
+        };
+
+        // In a mixed layout explain the blocked site closest to the pointer.
+        ConstructionSite ConstructionFocus(Vector2 pointer)
+        {
+            ConstructionSite focus = default;
+            float best = float.PositiveInfinity;
+            foreach (ConstructionSite site in constructionSites)
+            {
+                if (!focus.Valid && site.Valid) continue;
+                float distance = (site.Position - pointer).sqrMagnitude;
+                if (focus.Valid == site.Valid && distance >= best) continue;
+                focus = site;
+                best = distance;
+            }
+            return focus;
+        }
+
+        float FootprintRadius(Camera camera, Spec spec) =>
+            spec.Radius * camera.pixelHeight / (2 * camera.orthographicSize * UiScale);
+
+        bool ShowConstructionModel(Camera camera, Spec spec) =>
+            camera.orthographicSize <= 100 && FootprintRadius(camera, spec) >= 7;
+
+        internal void QueueConstructionModels(Fleet renderer, Camera camera)
+        {
+            if (Tool != ActionKind.Build || Menu || OrdersBlocked || !fieldPointerInWorld || fieldPointerCamera != camera) return;
+            foreach (ConstructionSite site in constructionSites)
+                if (ShowConstructionModel(camera, site.Spec))
+                    renderer.QueueConstructionModel(camera, site.Spec, site.Position, site.Valid ? Ink.Cyan : Ink.Red);
+        }
+
         void DrawConstructionPreview(Camera camera, Rect clip, Vector2 pointer)
         {
             int valid = 0;
@@ -538,15 +606,39 @@ namespace Tide
             {
                 if (site.Valid) valid++;
                 bool adjacent = drawAdjacency && site.Valid && DrawPreviewAdjacency(camera, clip, site);
-                DrawFootprint(camera, clip, site, site.Valid ? adjacent ? Ink.Gold : Ink.Cyan : Ink.Red, true);
+                DrawFootprint(camera, clip, site, site.Valid ? adjacent ? Ink.Gold : Ink.Cyan : Ink.Red, true, preview: true);
             }
 
-            string name = HasTemplate(constructionSlot)
-                ? "Template " + (constructionSlot + 1) + " · " + (constructionLayouts[constructionSlot].QuarterTurns * 90) + "°"
-                : Blueprint != null ? RoleTitle(Blueprint) : "Construction";
-            string count = constructionSites.Count > 1 ? " · " + valid + "/" + constructionSites.Count + " sites" : "";
-            string detail = valid == 0 ? " · Blocked" : constructionAssignments ? " · Spread" : "";
-            DrawFieldBadge(pointer, clip, name + count + detail, valid > 0 ? Ink.Cyan : Ink.Red);
+            ConstructionSite focus = ConstructionFocus(Cursor);
+            if (focus.Spec == null) return;
+            string title = HudTier(focus.Spec.Tier) + " " + RoleTitle(focus.Spec);
+            if (HasTemplate(constructionSlot))
+                title += " · Template " + (constructionSlot + 1) + " · " + constructionLayouts[constructionSlot].QuarterTurns * 90 + "°";
+            else if (constructionSites.Count == 1 && !string.IsNullOrEmpty(focus.Spec.Name))
+                title += " · " + HudFit(focus.Spec.Name, 160, 14);
+            if (constructionSites.Count > 1) title += " · " + valid + "/" + constructionSites.Count + " buildable";
+            string status = !focus.Valid ? PlacementMessage(focus.Issue) :
+                constructionPreviewDragging ? "Release to build" : "Click to build";
+            if (constructionAssignments) status += " · Spread";
+            Color accent = focus.Valid ? Ink.Cyan : Ink.Red;
+
+            const float height = 51, inset = 56;
+            float width = Mathf.Min(clip.width - 10, inset + 12 + Mathf.Max(Ink.ButtonTextWidth(title, 14), Ink.ButtonTextWidth(status, 13)));
+            float left = pointer.x - 20, right = pointer.x + 20;
+            if (constructionSites.Count == 1)
+            {
+                float center = FieldProject(camera, focus.Position, clip).x;
+                float gap = FootprintRadius(camera, focus.Spec) * 1.42f + 12;
+                left = Mathf.Min(left, center - gap);
+                right = Mathf.Max(right, center + gap);
+            }
+            float x = right + width <= clip.width - 5 ? right : left - width;
+            Rect box = new Rect(Mathf.Max(5, x), Mathf.Clamp(pointer.y + 14, 5, clip.height - height - 5), width, height);
+            Ink.Box(box, Ink.Fade(Ink.Navy, .96f));
+            Ink.Box(new Rect(box.x, box.y, 3, box.height), accent);
+            Portrait(new Rect(box.x + 8, box.y + 5, 41, 41), focus.Spec);
+            Ink.Label(new Rect(box.x + inset, box.y + 4, width - inset, 22), title, 14, Ink.White, TextAnchor.MiddleLeft, true);
+            Ink.Label(new Rect(box.x + inset, box.y + 25, width - inset, 21), status, 13, accent, TextAnchor.MiddleLeft, true);
         }
 
         bool DrawPreviewAdjacency(Camera camera, Rect clip, ConstructionSite site)
@@ -604,19 +696,20 @@ namespace Tide
                     if (order.Kind != ActionKind.Build || order.Target != 0
                         || !W.Specs.TryGetValue(order.Text, out Spec spec) || !constructionTileSet.Add(order.Pos))
                         continue;
-                    yield return new ConstructionSite(spec, order.Pos, true);
+                    yield return new ConstructionSite(spec, order.Pos);
                 }
             }
         }
 
-        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool detailed)
+        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool detailed, bool preview = false)
         {
             float radius = site.Spec.Radius;
             Vector2 p = site.Position;
             Vector2 center = FieldProject(camera, p, clip);
             if (center.x < -80 || center.y < -80 || center.x > clip.width + 80 || center.y > clip.height + 80) return;
-            float scale = camera.pixelRect.height / UiScale / (camera.orthographicSize * 2);
-            if (camera.orthographicSize > 100 || radius * scale < 2.8f)
+            bool symbolOnly = preview ? !ShowConstructionModel(camera, site.Spec)
+                : camera.orthographicSize > 100 || FootprintRadius(camera, site.Spec) < 2.8f;
+            if (symbolOnly)
             {
                 if (!detailed)
                 {
@@ -628,6 +721,7 @@ namespace Tide
                 Ink.Box(symbol, Ink.Fade(Ink.Navy, .85f));
                 Ink.Border(symbol, color);
                 Ink.Glyph(new Rect(center.x - 8, center.y - 8, 16, 16), site.Spec.Role, color);
+                if (!site.Valid) DrawBlockedMark(center + new Vector2(10, 10));
                 return;
             }
 
@@ -635,12 +729,25 @@ namespace Tide
             Vector2 b = FieldProject(camera, p + new Vector2(-radius, radius), clip);
             Vector2 c = FieldProject(camera, p + new Vector2(radius, radius), clip);
             Vector2 d = FieldProject(camera, p + new Vector2(radius, -radius), clip);
+            if (preview)
+            {
+                Color border = Ink.Fade(Ink.Navy, .8f);
+                Ink.LineTo(a, b, border, 4);
+                Ink.LineTo(b, c, border, 4);
+                Ink.LineTo(c, d, border, 4);
+                Ink.LineTo(d, a, border, 4);
+            }
             float line = detailed ? 2f : 1f;
             Ink.LineTo(a, b, color, line);
             Ink.LineTo(b, c, color, line);
             Ink.LineTo(c, d, color, line);
             Ink.LineTo(d, a, color, line);
             if (!detailed) return;
+            if (preview)
+            {
+                if (!site.Valid) DrawBlockedMark((a + d) * .5f);
+                return;
+            }
 
             float ghostHeight = Mathf.Max(1, radius * .45f);
             float roof = Mathf.Max(0, W.Map.Height(p)) + ghostHeight;
@@ -662,6 +769,13 @@ namespace Tide
             var icon = new Rect(center.x - 9, center.y - 9, 18, 18);
             Ink.Box(icon, Ink.Fade(Ink.Navy, .8f));
             Ink.Glyph(icon, site.Spec.Role, color);
+        }
+
+        static void DrawBlockedMark(Vector2 center)
+        {
+            Ink.Box(new Rect(center.x - 7, center.y - 7, 14, 14), Ink.Navy);
+            Ink.LineTo(center - new Vector2(4, 4), center + new Vector2(4, 4), Ink.Red, 2);
+            Ink.LineTo(center - new Vector2(4, -4), center + new Vector2(4, -4), Ink.Red, 2);
         }
 
         Vector2 FieldProject(Camera camera, Vector2 p, Rect clip)

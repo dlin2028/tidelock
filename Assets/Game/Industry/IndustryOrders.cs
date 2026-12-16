@@ -49,7 +49,7 @@ namespace Tide
 
         bool IndustryUpgradeRoom(Unit u, Spec d)
         {
-            return !d.Building || d.Radius <= u.Def.Radius + .01f || IndustryCanPlace(d, u.Pos, u);
+            return !d.Building || d.Radius <= u.Def.Radius + .01f || PlacementIssueAt(d, u.Pos, u) == PlacementIssue.None;
         }
 
         bool IndustryUpgradeSpec(Unit u, string id, out Spec d)
@@ -134,14 +134,12 @@ namespace Tide
             return null;
         }
 
-        public bool CanPlace(Spec d, Vector2 p) => IndustryCanPlace(d, p, null);
+        public bool CanPlace(Spec d, Vector2 p) => PlacementIssueAt(d, p) == PlacementIssue.None;
 
-        bool IndustryCanPlace(Spec d, Vector2 p, Unit ignore)
+        internal PlacementIssue PlacementIssueAt(Spec d, Vector2 p, Unit ignore = null)
         {
-            if (d == null || float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsInfinity(p.x) || float.IsInfinity(p.y))
-                return false;
-            if (d.Building ? !Map.Site(p, d) : !Map.Pass(p, d.Layer, d.Radius))
-                return false;
+            PlacementIssue terrain = Map.SiteIssue(p, d);
+            if (terrain != PlacementIssue.None) return terrain;
             var kind = IndustryDeposit(d);
             bool found = !kind.HasValue;
             foreach (var deposit in Map.Deposits)
@@ -150,15 +148,15 @@ namespace Tide
                     found = true;
                 else if (d.Building && Mathf.Abs(deposit.Pos.x - p.x) <= d.Radius
                     && Mathf.Abs(deposit.Pos.y - p.y) <= d.Radius)
-                    return false;
+                    return deposit.Kind == DepositKind.Mass ? PlacementIssue.CoversMass : PlacementIssue.CoversHydro;
             }
             if (!found)
-                return false;
+                return kind == DepositKind.Mass ? PlacementIssue.NeedsMass : PlacementIssue.NeedsHydro;
             foreach (var other in Units)
                 if (other != ignore && !other.Dead && other.Carrier == 0 && other.Role != Role.Tree && other.Role != Role.Wreck
                     && IndustryOverlap(d, p, other))
-                    return false;
-            return true;
+                    return PlacementIssue.Occupied;
+            return PlacementIssue.None;
         }
 
         static bool IndustryOverlap(Spec d, Vector2 p, Unit other)

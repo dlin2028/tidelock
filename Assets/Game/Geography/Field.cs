@@ -106,38 +106,56 @@ namespace Tide
 
         public bool Pass(Vector2 p, Layer layer, float radius = 1) => FootprintPass(p, layer, radius, 0);
 
-        bool FootprintPass(Vector2 p, Layer layer, float radius, float clearance)
+        bool FootprintPass(Vector2 p, Layer layer, float radius, float clearance) =>
+            FootprintIssue(p, layer, radius, clearance) == PlacementIssue.None;
+
+        PlacementIssue FootprintIssue(Vector2 p, Layer layer, float radius, float clearance)
         {
-            if (!Fits(p, radius)) return false;
-            if (layer == Layer.Air) return true;
+            if (!Fits(p, radius)) return PlacementIssue.MapEdge;
+            if (layer == Layer.Air) return PlacementIssue.None;
             if (layer == Layer.Naval || layer == Layer.Sub)
             {
                 SampleFootprint(p, radius, out _, out float waterBed);
                 float bedLimit = (layer == Layer.Naval ? -.92f : -2.5f) - radius * .10f;
-                return waterBed <= bedLimit - clearance;
+                return waterBed <= bedLimit - clearance ? PlacementIssue.None : PlacementIssue.NeedsDeepWater;
             }
 
             float probe = Mathf.Max(radius, .75f);
             SampleFootprint(p, probe, out float low, out float high);
-            if (layer == Layer.Land && low < -.70f + clearance) return false;
-            if (layer == Layer.Amphibious && low < -42 + clearance) return false;
+            if (layer == Layer.Land && low < -.70f + clearance) return PlacementIssue.Water;
+            if (layer == Layer.Amphibious && low < -42 + clearance) return PlacementIssue.TooDeep;
             if (layer == Layer.Hover) low = Mathf.Max(0, low);
             float grade = layer == Layer.Hover ? 1.14f : layer == Layer.Amphibious ? 1.05f : .89f;
-            return Mathf.Max(low, high) - low <= 2 * probe * grade + .26f - clearance;
+            return Mathf.Max(low, high) - low <= 2 * probe * grade + .26f - clearance
+                ? PlacementIssue.None : PlacementIssue.Slope;
         }
 
-        public bool Site(Vector2 p, Spec d)
-        {
-            if (d == null || !Fits(p, d.Radius)) return false;
-            if (!d.Building) return Pass(p, d.Layer, d.Radius);
-            if (d.Layer == Layer.Naval || d.Layer == Layer.Sub || d.Factory == Branch.Naval)
-                return Pass(p, d.Layer == Layer.Sub ? Layer.Sub : Layer.Naval, d.Radius);
+        public bool Site(Vector2 p, Spec d) => SiteIssue(p, d) == PlacementIssue.None;
 
+        internal static bool NeedsDeepWater(Spec d) =>
+            d.Layer == Layer.Naval || d.Layer == Layer.Sub || d.Building && d.Factory == Branch.Naval;
+
+        internal static bool ShoreStructure(Spec d) =>
+            d.Role == Role.Sonar || d.Role == Role.Torpedo || d.Layer == Layer.Amphibious;
+
+        internal PlacementIssue SiteIssue(Vector2 p, Spec d)
+        {
+            if (d == null) return PlacementIssue.MissingPlan;
+            if (!d.Building) return FootprintIssue(p, d.Layer, d.Radius, 0);
+            if (NeedsDeepWater(d))
+                return FootprintIssue(p, d.Layer == Layer.Sub ? Layer.Sub : Layer.Naval, d.Radius, 0);
+
+            if (!Fits(p, d.Radius)) return PlacementIssue.MapEdge;
             SampleFootprint(p, d.Radius, out float lowest, out float highestPoint);
-            bool shoreStructure = d.Role == Role.Sonar || d.Role == Role.Torpedo || d.Layer == Layer.Amphibious;
+            bool shoreStructure = ShoreStructure(d);
             if (shoreStructure && highestPoint < -.9f)
-                return lowest > -22 && highestPoint - lowest <= 1.9f + d.Radius * .14f;
-            return lowest >= (shoreStructure ? -1.25f : .10f) && highestPoint - lowest <= .88f + d.Radius * .11f;
+            {
+                if (lowest <= -22) return PlacementIssue.TooDeep;
+                return highestPoint - lowest <= 1.9f + d.Radius * .14f ? PlacementIssue.None : PlacementIssue.Slope;
+            }
+            if (lowest < (shoreStructure ? -1.25f : .10f))
+                return shoreStructure ? PlacementIssue.Shoreline : PlacementIssue.Water;
+            return highestPoint - lowest <= .88f + d.Radius * .11f ? PlacementIssue.None : PlacementIssue.Slope;
         }
 
         public bool Sight(Vector2 a, Vector2 b, float lift = 2) => SightKernel(a, b, lift);

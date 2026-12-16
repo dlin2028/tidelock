@@ -67,7 +67,7 @@ namespace Tide
             Ink.Box(new Rect(r.x, r.y, 2, r.height), hudTeal);
             ActionKind kind = Tool.Value;
             string name = Blueprint != null ? RoleTitle(Blueprint) : kind == ActionKind.Build ? "Template placement" : HudName(kind.ToString());
-            string prompt = Blueprint?.Role == Role.Extractor ? "Click a gold diamond" : kind == ActionKind.Build ? "Click ground. Shift queues" :
+            string prompt = kind == ActionKind.Build || Blueprint?.Role == Role.Extractor ? ConstructionPrompt(Blueprint) :
                 kind == ActionKind.Spawn ? "Place on terrain" :
                 kind == ActionKind.AreaReclaim ? "Drag across the salvage area" :
                 kind == ActionKind.Attack || kind == ActionKind.Capture || kind == ActionKind.Repair || kind == ActionKind.Assist ||
