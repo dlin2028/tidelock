@@ -22,6 +22,9 @@ namespace Tide
                 foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
             if (replayVersion >= 13)
                 foreach (Spec spec in specs.Values) WidenBlasts(spec, replayVersion);
+            foreach (Spec spec in specs.Values)
+                foreach (Gun gun in spec.Guns)
+                    ConfigureGunMotion(gun, spec.Role, replayVersion);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
@@ -129,16 +132,39 @@ namespace Tide
 
         internal const float MobileScale = .72f;
 
-        private static float FlightRate(ShotKind kind) => kind switch
+        internal static void ConfigureGunMotion(Gun gun, Role role, int replayVersion)
         {
-            ShotKind.Bolt or ShotKind.Shell => 1.65f,
-            ShotKind.Rocket or ShotKind.Torpedo or ShotKind.AntiMissile or ShotKind.AntiTorpedo => 1.5f,
-            ShotKind.Tactical => 1.35f,
-            ShotKind.Nuke or ShotKind.AntiNuke => 1.2f,
-            _ => 1f
-        };
+            bool legacy = replayVersion < 17;
+            bool air = gun.Hits == Targets.Air;
+            float rate = gun.Kind switch
+            {
+                ShotKind.Bolt or ShotKind.Shell when legacy => 1.65f,
+                ShotKind.Bolt => air ? 1.4f : 1.25f,
+                ShotKind.Shell => 1.2f,
+                ShotKind.Rocket when !legacy => air ? 1.35f : 1.2f,
+                ShotKind.Rocket or ShotKind.Torpedo or ShotKind.AntiMissile or ShotKind.AntiTorpedo => 1.5f,
+                ShotKind.Tactical => 1.35f,
+                ShotKind.Nuke or ShotKind.AntiNuke => 1.2f,
+                _ => 1f
+            };
+            gun.Speed *= rate;
 
-        internal static float ProjectileSpeed(ShotKind kind, float speed) => speed * FlightRate(kind);
+            // Interceptors have only a brief window to turn onto an incoming shot.
+            if (gun.Kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke)
+                gun.Traverse *= rate;
+            else if (!legacy && gun.Kind is not (ShotKind.Torpedo or ShotKind.Bomb or ShotKind.Tactical or ShotKind.Nuke))
+            {
+                float degreesPerSecond = air ? 150f : role switch
+                {
+                    Role.Supergun or Role.Battleship or Role.Behemoth => 60f,
+                    Role.Artillery or Role.Battlecruiser or Role.Walker or Role.Ark => 75f,
+                    Role.Heavy or Role.Destroyer => 90f,
+                    Role.Gunship or Role.FlyingCarrier => 135f,
+                    _ => 110f
+                };
+                gun.Traverse = MathF.Min(gun.Traverse, degreesPerSecond);
+            }
+        }
 
         private sealed partial class Roster
         {
@@ -234,12 +260,9 @@ namespace Tide
                 int salvo = 1, float arc = 360, float traverse = 180, float elevation = 90,
                 bool stationary = false, bool friendlyFire = false)
             {
-                if (kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke)
-                    traverse *= FlightRate(kind);
                 return new Gun
                 {
-                    Kind = kind, Hits = hits, Range = range, Damage = damage, Reload = reload,
-                    Speed = ProjectileSpeed(kind, speed),
+                    Kind = kind, Hits = hits, Range = range, Damage = damage, Reload = reload, Speed = speed,
                     Min = min, Splash = splash, Turn = turn, Spread = spread, Salvo = salvo, Arc = arc,
                     Traverse = traverse, Elevation = elevation, Stationary = stationary, FriendlyFire = friendlyFire
                 };

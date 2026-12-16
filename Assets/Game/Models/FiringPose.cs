@@ -76,10 +76,10 @@ namespace Tide
 
         static float Stroke(float age, float force)
         {
-            if (age < 0 || age >= .54f) return 0;
-            float snap = .035f + force * .021f;
+            if (age < 0 || age >= .6f) return 0;
+            float snap = .05f + force * .03f;
             return Mathf.SmoothStep(0, 1, age / snap) *
-                (1 - Mathf.SmoothStep(0, 1, (age - snap - .045f) / (.29f + .145f * force)));
+                (1 - Mathf.SmoothStep(0, 1, (age - snap - .045f) / (.32f + .15f * force)));
         }
 
         static float Travel(Mount mount, float age, float force, int barrel)

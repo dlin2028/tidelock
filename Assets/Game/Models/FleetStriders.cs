@@ -22,7 +22,7 @@ namespace Tide
             if (u.Def.Guns.Length == 0 || u.Mounts == null || u.Mounts.Length == 0 || u.Mounts[0] == null)
                 return null;
             Mount arm = u.Mounts[0];
-            return arm.Target != 0 || arm.Cooldown > 0 || u.First?.Kind == ActionKind.Ground ||
+            return arm.Tracking || u.First?.Kind == ActionKind.Ground ||
                 u.First?.Kind == ActionKind.Coordinate || ArmRelease(arm) > 0 ? arm : null;
         }
 

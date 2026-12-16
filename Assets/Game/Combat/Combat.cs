@@ -19,28 +19,28 @@ namespace Tide
         private readonly List<Unit> combatBubbles = new List<Unit>();
         private float combatLargestRadius;
 
-        private static readonly Gun combatCommanderTorpedo = new Gun
+        private readonly Gun combatCommanderTorpedo = new Gun
         {
             Kind = ShotKind.Torpedo, Hits = Targets.Sea | Targets.Sub, Range = 30f,
-            Damage = 95f, Speed = Catalog.ProjectileSpeed(ShotKind.Torpedo, 24f), Reload = 1.8f, Turn = 100f
+            Damage = 95f, Speed = 24f, Reload = 1.8f, Turn = 100f
         };
 
-        private static readonly Gun combatCommanderMissile = new Gun
+        private readonly Gun combatCommanderMissile = new Gun
         {
             Kind = ShotKind.Tactical, Hits = Targets.Surface, Range = 140f, Min = 10f,
-            Damage = 410f, Speed = Catalog.ProjectileSpeed(ShotKind.Tactical, 38f), Reload = 2f, Splash = 6f
+            Damage = 410f, Speed = 38f, Reload = 2f, Splash = 6f
         };
 
-        private static readonly Gun combatCommanderDisruptor = new Gun
+        private readonly Gun combatCommanderDisruptor = new Gun
         {
             Kind = ShotKind.Disruptor, Hits = Targets.Surface, Range = 28f,
             Damage = 95f, Reload = 1.8f
         };
 
-        private static readonly Gun combatOvercharge = new Gun
+        private readonly Gun combatOvercharge = new Gun
         {
             Kind = ShotKind.Bolt, Hits = Targets.Surface, Range = 32f, Damage = 650f,
-            Speed = Catalog.ProjectileSpeed(ShotKind.Bolt, 130f), Splash = 2.4f
+            Speed = 130f, Splash = 2.4f
         };
 
         void RecoverUnits()

@@ -89,6 +89,16 @@ namespace Tide
         internal Vector3 FiredDirection;
         public Vector3? BeamEnd;
         public float Yaw, Pitch, Cooldown, PrevYaw, PrevPitch;
+        internal bool Returning;
+        internal bool Tracking => Returning || Target != 0 || Cooldown > 0;
+
+        internal static float RestPitch(Role role, int slot) => role switch
+        {
+            Role.AA or Role.Artillery => 13f,
+            Role.Gunship or Role.FlyingCarrier when slot == 0 => -18f,
+            Role.Commander or Role.Walker when slot == 0 => -13f,
+            _ => 0f
+        };
     }
     public class Unit
     {

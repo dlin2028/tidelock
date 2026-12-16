@@ -18,6 +18,7 @@ namespace Tide
         readonly bool wrecksTakeSplashOnly;
         readonly bool seekFiringPositions;
         readonly bool landIdleAircraft;
+        readonly bool recenterIdleMounts;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -47,11 +48,16 @@ namespace Tide
             wrecksTakeSplashOnly = replayVersion >= 11;
             seekFiringPositions = replayVersion >= 14;
             landIdleAircraft = replayVersion >= 16;
+            recenterIdleMounts = replayVersion >= 17;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);
             randomState = ((uint)config.Seed ^ 0x9e3779b9u) | 1;
             Catalog.Fill(Specs, Factions, replayVersion);
+            Catalog.ConfigureGunMotion(combatCommanderTorpedo, Role.Commander, replayVersion);
+            Catalog.ConfigureGunMotion(combatCommanderMissile, Role.Commander, replayVersion);
+            Catalog.ConfigureGunMotion(combatCommanderDisruptor, Role.Commander, replayVersion);
+            Catalog.ConfigureGunMotion(combatOvercharge, Role.Commander, replayVersion);
             Mods.Apply(this);
             if (replayVersion >= 12) ConfigureArtillery();
             Map = new Field(config, groundAircraftConstruction: replayVersion >= 6);
@@ -197,7 +203,7 @@ namespace Tide
             u.Shield = d.Shield;
             u.Fuel = d.Fuel;
             u.Mounts = new Mount[d.Guns.Length];
-            for (int i = 0; i < u.Mounts.Length; i++) u.Mounts[i] = new Mount { Yaw = u.Facing, PrevYaw = u.Facing };
+            for (int i = 0; i < u.Mounts.Length; i++) u.Mounts[i] = NewMount(u, i);
         }
 
         public void Remove(Unit u)

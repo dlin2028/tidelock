@@ -19,7 +19,7 @@ namespace Tide
             else if (unit.Mounts != null && part.Index < unit.Mounts.Length && unit.Mounts[part.Index] is Mount mount)
             {
                 float weight = BeamWeight(mount);
-                bool tracking = weight > 0 || mount.Target != 0 || mount.Cooldown > 0 || unit.First?.Kind == ActionKind.Ground ||
+                bool tracking = weight > 0 || mount.Tracking || unit.First?.Kind == ActionKind.Ground ||
                     unit.First?.Kind == ActionKind.Coordinate;
                 if (tracking)
                 {
@@ -38,8 +38,7 @@ namespace Tide
                         pitch = Mathf.LerpAngle(pitch, elevation, weight);
                     }
                 }
-                else if (ventral) pitch = -18;
-                else if (spec.Role == Role.AA || spec.Role == Role.Artillery) pitch = 13;
+                else pitch = Mount.RestPitch(spec.Role, part.Index);
 
                 if (part.Motion == Motion.Gun && mount.Fired >= 0)
                 {

@@ -16,6 +16,12 @@ namespace Tide
             }
         }
 
+        private Mount NewMount(Unit u, int slot)
+        {
+            float pitch = recenterIdleMounts ? Mount.RestPitch(u.Role, slot) : 0f;
+            return new Mount { Yaw = u.Facing, PrevYaw = u.Facing, Pitch = pitch, PrevPitch = pitch };
+        }
+
         private void CombatMounts(Unit u)
         {
             int count = u.Def.Guns.Length + (u.Role == Role.Commander ? 3 : 0);
@@ -23,7 +29,7 @@ namespace Tide
             Mount[] mounts = new Mount[count];
             for (int i = 0; i < count; i++)
                 mounts[i] = u.Mounts != null && i < u.Mounts.Length && u.Mounts[i] != null
-                    ? u.Mounts[i] : new Mount { Yaw = u.Facing, PrevYaw = u.Facing };
+                    ? u.Mounts[i] : NewMount(u, i);
             u.Mounts = mounts;
         }
 
@@ -84,6 +90,7 @@ namespace Tide
                 Gun gun = CombatGunAt(u, slot);
                 Mount mount = u.Mounts[slot];
                 mount.Cooldown = Mathf.Max(0f, mount.Cooldown - Dt);
+                mount.Returning = false;
                 if (flight != null && (flight.Mode == FlightMode.Parked || flight.Mode == FlightMode.Launch ||
                     flight.Mode == FlightMode.Approach))
                 {
@@ -126,6 +133,14 @@ namespace Tide
                 {
                     mount.Target = 0;
                     mount.Burst = 0;
+                    if (recenterIdleMounts && mount.Cooldown == 0f && gun.Kind is not (ShotKind.Bomb or ShotKind.Torpedo))
+                    {
+                        // Hold the last aim through reload, then stow at the same rate used to acquire targets.
+                        float rest = Mount.RestPitch(u.Role, slot);
+                        mount.Returning = mount.Pitch != rest || Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, u.PrevFacing)) > .001f;
+                        if (mount.Returning) CombatTraverse(mount, gun, u.Facing, rest);
+                        else mount.Yaw = u.Facing;
+                    }
                     continue;
                 }
 
@@ -201,13 +216,18 @@ namespace Tide
             return Mathf.Atan2(direction.y, Mathf.Max(.001f, flat)) * Mathf.Rad2Deg;
         }
 
+        private static void CombatTraverse(Mount mount, Gun gun, float yaw, float pitch)
+        {
+            float step = gun.Traverse > 0f ? gun.Traverse * Dt : 360f;
+            mount.Yaw = Mathf.Repeat(Mathf.MoveTowardsAngle(mount.Yaw, yaw, step), 360f);
+            mount.Pitch = Mathf.MoveTowards(mount.Pitch, pitch, step);
+        }
+
         private bool CombatAim(Unit u, Mount mount, Gun gun, Vector3 direction)
         {
             float pitch = CombatPitch(direction, out float flat);
             float yaw = flat > .001f ? Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg : mount.Yaw;
-            float step = gun.Traverse > 0f ? gun.Traverse * Dt : 360f;
-            mount.Yaw = Mathf.Repeat(Mathf.MoveTowardsAngle(mount.Yaw, yaw, step), 360f);
-            mount.Pitch = Mathf.MoveTowards(mount.Pitch, pitch, step);
+            CombatTraverse(mount, gun, yaw, pitch);
             return Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, yaw)) <= 4f &&
                 Mathf.Abs(mount.Pitch - pitch) <= 4f && Mathf.Abs(pitch) <= gun.Elevation + .01f &&
                 CombatInArc(u, gun, yaw);
