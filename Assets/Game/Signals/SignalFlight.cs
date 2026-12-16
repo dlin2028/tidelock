@@ -232,18 +232,25 @@ namespace Tide
                 fleet.DrawFlightBody(camera, look.Form, point, direction, radius, length, age * look.Spin, look.Tint);
             if (look.Trail == TrailStyle.Plasma)
             {
-                float phase = age * 14 + (shot.Source & 31);
+                float phase = age * 11 * look.Impact.Spin + (shot.Source & 31);
                 float size = Mathf.Max(pixel * 1.7f, radius * (1.18f + .09f * Mathf.Sin(phase * 2)));
-                Vector3 tail = At(Mathf.Max(0, age - .051f * scale));
+                Vector3 tail = At(Mathf.Max(0, age - .02f * scale * look.Reach));
                 if (friendly || world.Lit(viewer, Xz(tail)))
-                    fx.Streak(tail, point, size * .09f, size * .91f, Opacity(look.Tint, 0), Opacity(look.Tint, .88f));
+                {
+                    if (close && look.Form == ProjectileForm.Crescent)
+                        fx.Torrent(tail, point, size * look.Width, Opacity(look.Tint, .78f), phase);
+                    else
+                        fx.Streak(tail, point, size * .09f, size * look.Width, Opacity(look.Tint, 0), Opacity(look.Tint, .88f));
+                }
                 if (detail > .2f && radius > pixel * 2)
                 {
                     frame.Lens(point, size * 2.46f, Opacity(look.Tint, .86f));
                     frame.Lights.Add(point, look.Tint, size * 6, .93f);
                 }
                 fx.Glow(point, size * 3.2f, Opacity(look.Tint, .71f));
-                fx.Orb(point, size, look.Tint, phase);
+                if (look.Impact.Style == ImpactStyle.Singularity) fx.BlackHole(point, size * 1.38f, look.Tint, phase);
+                else if (look.Impact.Style == ImpactStyle.Charge) fx.Sphere(point, size, look.Tint, phase);
+                else fx.Orb(point, size, look.Tint, phase);
                 return;
             }
             if (!close)

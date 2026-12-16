@@ -9,10 +9,11 @@ namespace Tide
         public readonly Color Tint;
         public readonly float Width;
         public readonly bool Heavy;
+        public readonly ImpactLook Impact;
         internal readonly Shape Profile;
         internal readonly float Rate, Spread;
 
-        RayLook(Shape profile, float width, float rate, float spread, Color tint, bool heavy)
+        RayLook(Shape profile, float width, float rate, float spread, Color tint, bool heavy, ImpactLook impact)
         {
             Profile = profile;
             Width = width;
@@ -20,6 +21,7 @@ namespace Tide
             Spread = spread;
             Tint = tint;
             Heavy = heavy;
+            Impact = impact;
         }
 
         public static RayLook For(Spec emitter, Gun gun, int slot)
@@ -27,10 +29,11 @@ namespace Tide
             Role role = emitter?.Role ?? Role.Turret;
             int tier = emitter?.Tier ?? 1;
             int faction = emitter?.Faction ?? 0;
+            var impact = ImpactLook.For(emitter, gun, slot);
             float scale = tier >= 4 ? 1.85f : tier == 3 ? 1.5f : 1;
             RayLook Style(Shape profile, float width, float rate, Color tint, float spread = 0) =>
                 new RayLook(profile, width * scale * (slot > 0 ? .91f : 1), rate + Mathf.Clamp(slot, 0, 4) * .17f,
-                    spread, tier >= 3 ? Color.Lerp(tint, Fleet.PowerColor(faction), .42f) : tint, tier >= 3);
+                    spread, impact.Accent(tier >= 3 ? Color.Lerp(tint, Fleet.PowerColor(faction), .42f) : tint), tier >= 3, impact);
 
             if (gun?.Kind == ShotKind.Tractor)
                 return Style(Shape.Tractor, .093f, 2.1f, new Color(.59f, .86f, .71f), 5.3f);

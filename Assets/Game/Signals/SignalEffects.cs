@@ -57,6 +57,7 @@ namespace Tide
                 float duration = linger;
                 if (duration <= 0)
                     duration = flash.Kind == "beam" ? FiringPose.Sustain(flash.Gun) : rupture ? 2 : FlashDuration(flash.Kind);
+                if (contact && flash.Gun?.Kind == ShotKind.Tractor) duration = Mathf.Max(duration, .72f);
                 if (age >= duration) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
                 bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
@@ -91,12 +92,9 @@ namespace Tide
                     }
                     else if (contact)
                     {
-                        DrawImpact(frame, origin, flash, age, age / duration, detail, force, linger > 0);
-                        if (flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24)
-                        {
-                            DrawHeavyBlast(frame, camera, origin, flash, age, force, linger);
-                            if (flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age);
-                        }
+                        bool heavy = flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
+                        DrawImpact(frame, camera, origin, flash, age, duration, detail, force, heavy);
+                        if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age);
                     }
                     else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 }

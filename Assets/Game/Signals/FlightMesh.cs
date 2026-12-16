@@ -7,7 +7,7 @@ namespace Tide
 {
     internal sealed class FlightMesh : IDisposable
     {
-        enum Sprite { Glow, Streak, Puff, Flame, Wake, Orb, Torrent }
+        enum Sprite { Glow, Streak, Puff, Flame, Wake, Orb, Torrent, Sphere, BlackHole }
 
         readonly Mesh mesh;
         readonly List<Vector3> positions;
@@ -56,6 +56,19 @@ namespace Tide
         {
             Quad(center - up * radius, center + up * radius, right * radius, right * radius,
                 color, color, Sprite.Orb, phase, 0);
+        }
+
+        public void Sphere(Vector3 center, float radius, Color color, float phase)
+        {
+            if (radius <= 0 || color.a <= 0) return;
+            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
+                color, color, Sprite.Sphere, phase, 0);
+        }
+
+        public void BlackHole(Vector3 center, float radius, Color color, float phase)
+        {
+            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
+                color, color, Sprite.BlackHole, phase, 0);
         }
 
         public void Torrent(Vector3 from, Vector3 to, float radius, Color color, float phase)

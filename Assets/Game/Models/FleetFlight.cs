@@ -6,7 +6,8 @@ namespace Tide
     internal enum ProjectileForm
     {
         Needle, Flechette, Lance, Sabot, Slug, Mortar, Howitzer, Broadside, Siege, Wasp, Arrow, Harpoon,
-        Fork, Glider, Booster, Interceptor, Strategic, Counter, Pod, Bomb, Bunker, Torpedo, Decoy, Cage, Manta, Count
+        Fork, Glider, Booster, Interceptor, Strategic, Counter, Pod, Bomb, Bunker, Torpedo, Decoy, Cage, Manta,
+        Crescent, Gyre, Count
     }
 
     public sealed partial class Fleet
@@ -105,6 +106,25 @@ namespace Tide
 
             switch (form)
             {
+                case ProjectileForm.Gyre:
+                    Body(.28f, (-.83f, .61f, nickel), (-.76f, .6f, Lamp), (-.43f, .16f, blueSteel));
+                    Vector3 Rim(int n) => Quaternion.AngleAxis(n * 30, Vector3.forward) * Vector3.right * 1.16f
+                        + Vector3.back * (n % 2 == 0 ? .11f : .27f);
+                    for (int i = 0; i < 12; i++)
+                    {
+                        model.Tube(Rim(i), Rim(i + 1), .093f, .112f, i % 2 == 0 ? Lamp : nickel, 6);
+                        if (i % 3 == 0) model.Tube(Vector3.back * .82f, Rim(i), .17f, .055f, blueSteel, 6);
+                    }
+                    break;
+                case ProjectileForm.Crescent:
+                    Body(.37f, (-.84f, .45f, copper), (-.57f, .21f, trim));
+                    for (int sign = -1; sign <= 1; sign += 2)
+                    {
+                        Vector3 fin = V(1.28f * sign, 0, -.24f);
+                        model.Tube(Vector3.back * .79f, fin, .15f, .24f, nickel, 6);
+                        model.Tube(fin, V(.93f * sign, 0, .14f), .24f, .026f, trim, 6, Lamp);
+                    }
+                    break;
                 case ProjectileForm.Cage:
                     // The orb fills the opening between three spinning blades.
                     Body(.25f, (-.74f, .37f, blueSteel), (-.60f, .41f, trim), (-.49f, .24f, Joint));

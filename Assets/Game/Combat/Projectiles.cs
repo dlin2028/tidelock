@@ -191,7 +191,7 @@ namespace Tide
                 }
                 Fx("beam", origin, Mathf.Max(.2f, gun.Splash * .2f), u.Owner, contact, u.Id, slot, gun: gun, emitter: u.Def);
                 CombatModEffect(gun, contact, u.Owner);
-                if (damage > 0f && (victim != null || gun.Splash > 0f)) CombatImpact(gun, end, damage, u.Id, u.Owner, victim);
+                if (damage > 0f && (victim != null || gun.Splash > 0f)) CombatImpact(gun, end, damage, u.Id, u.Owner, victim, slot: slot);
                 if (gun.Kind == ShotKind.Tractor && victim != null && !victim.Dead) CombatPull(u, victim);
                 return;
             }
@@ -434,7 +434,8 @@ namespace Tide
                 fraction * interceptorPortion <= terrain)
             {
                 interceptor.Dead = threat.Dead = true;
-                Fx("blast", Vector3.Lerp(interceptor.Prev, interceptorEnd, fraction), radius, interceptor.Owner, gun: interceptor.Gun, emitter: interceptor.Emitter);
+                Fx("blast", Vector3.Lerp(interceptor.Prev, interceptorEnd, fraction), radius, interceptor.Owner,
+                    slot: interceptor.Slot, gun: interceptor.Gun, emitter: interceptor.Emitter);
             }
             else if (terrain < 1f) interceptor.Dead = true;
         }
@@ -637,23 +638,25 @@ namespace Tide
             return center + facing * (local * radius);
         }
 
-        private void CombatImpact(Gun gun, Vector3 point, float damage, int source, int owner, Unit victim, Shot flight = null)
+        private void CombatImpact(Gun gun, Vector3 point, float damage, int source, int owner, Unit victim, Shot flight = null, int slot = 0)
         {
             Vector3 contact = ImpactEffectPoint(victim, point);
+            Spec emitter = flight?.Emitter ?? Get(source)?.Def;
+            slot = flight?.Slot ?? slot;
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             if (gun.Splash > 0f)
             {
-                Spec emitter = flight?.Emitter ?? Get(source)?.Def;
                 // Keep the visual chain on actual splash victims, even when the shot kills them.
                 Unit[] arcs = gun.Kind == ShotKind.Disruptor && emitter?.Tier >= 3
                     ? new Unit[emitter.Tier == 4 ? 5 : 3] : null;
                 Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun,
-                    emitter: emitter, arcTargets: arcs);
+                    slot: slot, emitter: emitter, arcTargets: arcs);
                 CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier, arcs);
             }
             else
             {
-                Fx("hit", contact, Mathf.Clamp(Mathf.Sqrt(damage) * .085f, .35f, 2f), owner, flight: flight, gun: gun, emitter: flight == null ? Get(source)?.Def : null);
+                Fx("hit", contact, Mathf.Clamp(Mathf.Sqrt(damage) * .085f, .35f, 2f), owner,
+                    slot: slot, flight: flight, gun: gun, emitter: emitter);
             }
             if (victim != null)
             {

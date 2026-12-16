@@ -15,14 +15,16 @@ namespace Tide
     {
         public readonly ProjectileForm Form;
         public readonly TrailStyle Trail;
+        public readonly ImpactLook Impact;
         public readonly float Scale, Length, Radius, Spin, Reach, Width;
         public readonly Color Tint;
 
         ProjectileLook(ProjectileForm form, TrailStyle trail, float scale, float length, float radius,
-            float spin, float reach, float width, Color tint)
+            float spin, float reach, float width, Color tint, ImpactLook impact)
         {
             Form = form;
             Trail = trail;
+            Impact = impact;
             Scale = scale;
             Length = length;
             Radius = radius;
@@ -33,7 +35,7 @@ namespace Tide
         }
 
         public ProjectileLook WithTint(Color tint) =>
-            new ProjectileLook(Form, Trail, Scale, Length, Radius, Spin, Reach, Width, tint);
+            new ProjectileLook(Form, Trail, Scale, Length, Radius, Spin, Reach, Width, tint, Impact);
 
         internal static bool Heavy(Spec emitter, Gun gun) =>
             emitter?.Tier >= 3 && gun != null && gun.Hits != Targets.None && gun.Kind != ShotKind.Nuke;
@@ -71,18 +73,27 @@ namespace Tide
                 scale *= tier == 4 ? 1.55f : 1.28f;
                 tint = Color.Lerp(tint, Fleet.PowerColor(faction), tier == 4 ? .63f : .46f);
             }
+            var impact = ImpactLook.For(emitter, gun, slot);
+            tint = impact.Accent(tint);
+            stretch *= .84f + .16f * impact.Rise;
+            girth *= .78f + .04f * impact.Lobes;
             ProjectileLook Round(ProjectileForm form, TrailStyle trail, float length, float radius,
                 float spin, float reach, float width) =>
                 new ProjectileLook(form, trail, scale, length * stretch * scale, radius * girth * scale,
-                    spin * girth, reach * stretch, width * girth, tint);
+                    spin * girth * impact.Spin, reach * stretch, width * girth, tint, impact);
 
             if (heavy && (kind == ShotKind.Bolt || kind == ShotKind.Shell && faction is 2 or 3))
             {
                 float radius = kind == ShotKind.Bolt ? .33f : .43f;
-                return Round(Cage, Plasma, radius * 2.3f, radius, 520, 2.6f, .82f);
+                return impact.Style switch
+                {
+                    ImpactStyle.Singularity => Round(Gyre, Plasma, radius * 3, radius * 1.18f, 204, 3, 1),
+                    ImpactStyle.Lightning or ImpactStyle.RedFizzle => Round(Crescent, Plasma, radius * 2.6f, radius, 385, 1.9f, .71f),
+                    ImpactStyle.Eruption => Round(Crescent, Plasma, radius * 2, radius * 1.15f, 193, 1.6f, 1.2f),
+                    ImpactStyle.Charge => Round(Gyre, Plasma, radius * 2.1f, radius, 283, 2.4f, .97f),
+                    _ => Round(Cage, Plasma, radius * 2.3f, radius, 320, 2.6f, .82f)
+                };
             }
-            if (heavy && kind == ShotKind.Rocket && gun.Hits != Targets.Air)
-                return Round(Manta, SplitJet, tier == 4 ? 1.82f : 1.52f, .154f, 167, 1.58f, 1.37f);
 
             switch (kind)
             {
@@ -130,15 +141,15 @@ namespace Tide
                         Role.Fighter when tier >= 3 => Round(Glider, VaporJet, 1.32f, .071f, 0, 1.13f, .64f),
                         Role.Fighter when tier == 2 => Round(Arrow, Jet, 1.12f, .08f, 38, .85f, .74f),
                         Role.Fighter => Round(Wasp, VaporJet, .91f, .07f, 132, .72f, .56f),
-                        Role.Gunship when tier >= 4 => Round(Booster, SplitJet, 1.56f, .133f, 23, 1.05f, 1.24f),
+                        Role.Gunship when tier >= 4 => Round(Manta, HeavyJet, 1.56f, .133f, 23, 1.05f, 1.24f),
                         Role.Gunship => Round(Fork, SplitJet, 1.01f, .09f, 0, .61f, .86f),
-                        Role.Walker => Round(Fork, SplitJet, 1.73f, .157f, 32, 1.37f, 1.5f),
+                        Role.Walker => Round(Manta, SplitJet, 1.82f, .157f, 92, 1.37f, 1.5f),
                         Role.AA when fixedSite => Round(tier == 1 ? Arrow : tier == 2 ? Interceptor : Booster,
                             tier == 3 ? HeavyJet : Jet, 1 + .16f * tier, .098f, 110, .91f, .96f),
                         Role.AA => Round(tier == 1 ? Wasp : tier == 2 ? Arrow : Fork,
                             tier == 3 ? SplitJet : PulseJet, .87f + .12f * tier, .083f, 224, .77f, .75f),
                         Role.Heavy when slot > 0 => Round(Wasp, PulseJet, .77f, .072f, 250, .64f, .6f),
-                        Role.Heavy when tier >= 3 => Round(Booster, HeavyJet, 1.39f, .128f, 70, .94f, 1.29f),
+                        Role.Heavy when tier >= 3 => Round(Manta, PulseJet, 1.39f, .128f, 70, .94f, 1.29f),
                         Role.Heavy => Round(Harpoon, Jet, 1.31f, .097f, 96, .81f, 1),
                         Role.Turret => Round(tier == 1 ? Wasp : Harpoon, Jet, .92f, .089f, 133, .7f, .82f),
                         Role.Tank => Round(tier == 1 ? Wasp : Fork, tier == 1 ? Jet : SplitJet, .84f, .086f, 123, .55f, .72f),
@@ -153,7 +164,8 @@ namespace Tide
                         Role.Cruiser => Round(Interceptor, PulseJet, 1.25f, .096f, 190, 1, 1),
                         Role.Carrier when tier == 4 => Round(Glider, SplitJet, 1.47f, .104f, 0, 1.12f, 1.11f),
                         Role.Carrier => Round(Arrow, VaporJet, 1.04f, .086f, 90, 1, .74f),
-                        Role.Ark or Role.FlyingCarrier => Round(Glider, VaporJet, 1.35f, .087f, 0, 1.21f, .8f),
+                        Role.Ark => Round(Glider, VaporJet, 1.35f, .087f, 0, 1.21f, .8f),
+                        Role.FlyingCarrier => Round(Fork, SplitJet, 1.17f, .103f, 86, .96f, .94f),
                         Role.Behemoth => Round(Booster, PulseJet, 1.31f, .11f, 96, 1.04f, 1.07f),
                         _ => Round(Arrow, Jet, 1.07f, .089f, 89, .8f, .89f)
                     };
@@ -187,7 +199,8 @@ namespace Tide
                         Role.Submarine => Round(Torpedo, Bubbles, 1.07f, .118f, 0, .93f, .16f),
                         Role.MissileSub => Round(Torpedo, Bubbles, 1.32f, .145f, 0, 1.13f, .195f),
                         Role.TorpedoBomber => Round(Torpedo, Foam, 1.23f, .143f, 52, 1.05f, .19f),
-                        Role.Carrier or Role.Ark => Round(Torpedo, Vee, 1.6f, .159f, 0, 1.32f, .23f),
+                        Role.Carrier => Round(Torpedo, Vee, 1.6f, .159f, 0, 1.32f, .23f),
+                        Role.Ark => Round(Torpedo, Foam, 1.42f, .189f, 0, 1.17f, .26f),
                         Role.Walker => Round(Torpedo, Foam, 1.52f, .167f, 0, 1.21f, .255f),
                         Role.Battlecruiser => Round(Torpedo, Vee, 1.21f, .14f, 0, .99f, .2f),
                         Role.Torpedo => Round(Torpedo, tier > 1 ? Foam : Wash, 1.1f, .122f, 0, .78f, .175f),

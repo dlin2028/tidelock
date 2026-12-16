@@ -30,7 +30,8 @@ namespace Tide
                 pos.y = Mathf.Max(0, pos.y) + .13f + size * height;
             }
 
-            Color tint = Cinder;
+            var warhead = strategic ? Projectile(flash.Emitter, flash.Gun, flash.Slot) : default;
+            Color tint = strategic ? Color.Lerp(Cinder, warhead.Tint, .42f) : Cinder;
             float burst = strategic ? 1.98f : .92f + force * .94f;
             float duration = linger > 0 ? linger : burst;
             if (age >= duration) return;
@@ -93,8 +94,8 @@ namespace Tide
             }
             if (strategic)
             {
-                DrawFireColumn(fx, pos, radius, t, seed);
-                if (pulse > 0) frame.Lights.Add(pos + Vector3.up * size, Fire, size * 4, pulse);
+                DrawMushroom(fx, pos, radius, t, seed, warhead);
+                if (pulse > 0) frame.Lights.Add(pos + Vector3.up * size, tint, size * 4, pulse);
                 return;
             }
             if (pulse <= 0 || submerged) return;
@@ -161,20 +162,37 @@ namespace Tide
             }
         }
 
-        static void DrawFireColumn(FlightMesh fx, Vector3 pos, float radius, float t, int seed)
+        static void DrawMushroom(FlightMesh fx, Vector3 pos, float radius, float t, int seed, ProjectileLook warhead)
         {
             float spread = Mathf.Sqrt(t);
-            var crown = pos + Vector3.up * (radius * (.19f + spread * .91f));
-            for (int i = 0; i < 22; i++)
+            var look = warhead.Impact;
+            var crown = pos + Vector3.up * (radius * (.19f + spread * look.Rise));
+            var heat = Color.Lerp(Gold, warhead.Tint, .46f);
+            int count = look.Lobes;
+            for (int i = 0; i < 8; i++)
             {
                 float k = i / 8f;
-                var branch = Radial(i * 2.4f + seed);
-                Vector3 p = i < 8 ? Vector3.Lerp(pos, crown, k) + branch * (radius * .054f)
-                    : crown + branch * (radius * spread * (.29f + .17f * Hash01(seed, i)));
-                float radiusAtPoint = radius * (.13f + spread * (i < 8 ? .127f : .24f));
-                var tint = Color.Lerp(Gold, Char, t * (1 + .5f * Hash01(seed + 2, i)));
-                fx.Puff(p, radiusAtPoint, Opacity(tint, 1 - t * t), seed + i, t);
+                Vector3 p = Vector3.Lerp(pos, crown, k) + Radial(seed + i * 2.4f) * (radius * .052f);
+                float width = radius * (.14f + spread * (.19f - .11f * Mathf.Sin(k * Mathf.PI)));
+                fx.Puff(p, width, Opacity(Color.Lerp(heat, Char, t * 1.63f), 1 - t * t), seed + i, t);
             }
+            // The submarine warhead rolls out low and wide. The experimental silo
+            // raises a taller stem with a second shelf below the cap.
+            float reach = warhead.Form == ProjectileForm.Booster ? .55f : .38f;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 side = Radial(i * (2 * Mathf.PI / count) + look.Spin * t * .63f);
+                Vector3 p = crown + side * (radius * spread * (reach + .1f * Hash01(seed, i)));
+                float roll = Mathf.Sin(5 * t + i * .67f);
+                p.y += radius * spread * .079f * roll;
+                float width = radius * (.16f + spread * (.25f + .053f * roll));
+                Color tint = Color.Lerp(heat, Char, t * (1 + .5f * Hash01(seed + 2, i)));
+                fx.Puff(p, width, Opacity(tint, 1 - t * t), seed + i + 8, t);
+                if (warhead.Form == ProjectileForm.Strategic && warhead.Trail == TrailStyle.SplitJet && i % 2 == 0)
+                    fx.Puff(Vector3.Lerp(pos, p, .63f), width * .62f, Opacity(Soot, 1 - t), seed + 27 + i, t);
+            }
+            fx.Puff(crown, radius * (.31f + .28f * spread), Opacity(Color.Lerp(heat, Soot, t * 1.4f), 1 - t), seed + 51, t);
+            fx.Glow(crown, radius * .74f, Opacity(heat, 1 - 2.6f * t));
         }
 
         const float SmokeLife = 1.15f;

@@ -102,6 +102,32 @@ Shader "Tidelock/Flight"
                     half3 scattering = tint * lighting + half3(.10, .097, .09) * (1.0 - mass);
                     return half4(scattering * opacity, opacity);
                 }
+                if (mode >= 8.0)
+                {
+                    // An opaque shadow hides the far half of the tilted accretion disk.
+                    float r = sqrt(rr);
+                    float2 disc = float2(dot(p, float2(.94, .34)), dot(p, float2(-.34, .94)));
+                    float ring = length(disc * float2(1, 3.7));
+                    float noise = FlightNoise(float2(ring * 15.0 - i.style.y, disc.x * 4.0));
+                    float shadow = 1.0 - smoothstep(.348, .38, r);
+                    float band = exp2(-31.0 * (ring - .62) * (ring - .62)) * (.43 + noise);
+                    band *= (1.0 - shadow * smoothstep(-.14, -.07, disc.y)) * (1.0 - smoothstep(.81, .99, r));
+                    float rim = exp2(-490.0 * (r - .38) * (r - .38));
+                    half3 light = (tint + .16) * (band + rim) + rim * rim * .7;
+                    return half4(light * strength, shadow * strength);
+                }
+                if (mode >= 7.0)
+                {
+                    // Use the depth of a sphere to bend the moving bands under its bright limb.
+                    float r = sqrt(rr);
+                    float depth = sqrt(saturate(1.0 - rr / .74));
+                    float limb = exp2(-283.0 * (r - .84) * (r - .84));
+                    float phase = depth * 16.0 - i.style.y + p.y * 2.0;
+                    float band = .5 + .5 * sin(phase + FlightNoise(p * 5.0 + i.style.y * .13) * 2.4);
+                    float face = 1.0 - smoothstep(.82, .88, r);
+                    half3 light = tint * ((.13 + .31 * band) * face + limb) + .36 * limb * limb;
+                    return half4(light * strength, face * strength * .27);
+                }
                 if (mode >= 6.0)
                 {
                     // Counter-rotating strands around an irregular, white-hot channel.
