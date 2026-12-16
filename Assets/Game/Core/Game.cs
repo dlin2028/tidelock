@@ -89,6 +89,7 @@ namespace Tide
         void Awake()
         {
             DirectKeys = PlayerPrefs.GetInt("directKeys", 1) != 0;
+            showKeyLabels = PlayerPrefs.GetInt("showKeyLabels", 1) != 0;
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 90;
@@ -113,6 +114,7 @@ namespace Tide
         void ReleaseWorld()
         {
             W?.Dispose();
+            ReleaseTacticalMap();
             CloseViews();
             signals?.Dispose();
             fleet?.Dispose();
@@ -216,6 +218,7 @@ namespace Tide
         {
             rebind = null;
             if (tab == 1) RefreshHistory();
+            if (tab == 3 && panel != 3) guidePage = 0;
             if (tab == 6) GuideFocus(Lead?.Def);
             panel = tab;
             chatOpen = false;

@@ -11,7 +11,7 @@ namespace Tide
             return d.Role switch
             {
                 Role.Commander => "Build your first factory, take nearby mass deposits and defend your expansion. The commander can fight, build and reclaim.",
-                Role.Engineer when d.Tier == 2 => "Build T2 extractors and factory HQs from the Build grid. Open All buildings for every T1 and T2 structure, including support factories.",
+                Role.Engineer when d.Tier == 2 => "Build T2 extractors and factory HQs from Hotbuild. Open Build for every T1 and T2 structure, including support factories.",
                 Role.Engineer => "Build bases and claim deposits. Assist a factory for faster production, or reclaim wrecks to recover resources.",
                 Role.Scout when d.Layer == Layer.Air && d.Tier == 1 =>
                     "Cross cliffs and water early to find enemy factories. Fly past radar contacts to identify them for your team.",
@@ -78,7 +78,7 @@ namespace Tide
             {
                 Spec factory = GuideFactory(d, d.MadeAt, d.Tier);
                 string name = factory == null ? $"a tier {d.Tier} {d.MadeAt.ToString().ToLowerInvariant()} factory" : $"a tier {d.Tier} {RoleTitle(factory).ToLowerInvariant()}";
-                return $"Select {name}. Click this unit under All units. " +
+                return $"Select {name}. Click this unit under Units. " +
                     (d.Tier > 1 ? "A matching support factory can also make it while an allied HQ of that tier is standing." :
                     "Set the factory's rally point to send finished units where you need them.");
             }
@@ -89,7 +89,7 @@ namespace Tide
             if (d.Role == Role.Extractor)
                 return previous == null ? "Select a commander or engineer. Choose this in Build and place it on a mass deposit."
                     : $"Select {RoleTitle(previous).ToLowerInvariant()} and choose Upgrades. It refits in place and needs no factory research.";
-            if (d.Role == Role.Hydro) return "Select a commander or engineer. Choose this under All buildings and place it on a hydro deposit.";
+            if (d.Role == Role.Hydro) return "Select a commander or engineer. Choose this under Build and place it on a hydro deposit.";
             if (d.HQ && d.Tier == 2)
             {
                 string site = d.Factory == Branch.Naval ? "in clear water" : "on clear ground";
@@ -100,20 +100,20 @@ namespace Tide
             {
                 string hq = GuideFactory(d, d.Factory, d.Tier)?.Name ?? $"a matching tier {d.Tier} headquarters";
                 if (d.Tier == 2)
-                    return $"Choose this in All buildings with a T2 or T3 engineer. Support refits and T2 production require {hq} or a matching T3 HQ.";
+                    return $"Choose this in Build with a T2 or T3 engineer. Support refits and T2 production require {hq} or a matching T3 HQ.";
                 return $"Your team needs {hq} or a higher HQ in the same branch. Build with a T{d.Tier} engineer or use a factory's support upgrade.";
             }
             if (d.Tier == 4)
-                return "Select a tier 3 engineer or a commander with the Engineering enhancement. Choose this experimental project under All buildings.";
+                return "Select a tier 3 engineer or a commander with the Engineering enhancement. Choose this experimental project under Build.";
             string builder = d.Tier == 1 ? "a commander or engineer"
                 : $"a tier {d.Tier} or higher engineer, or a commander with Engineering";
             if (d.Layer == Layer.Sub)
-                return $"Select {builder} and place this seabed structure in deep water from All buildings.";
+                return $"Select {builder} and place this seabed structure in deep water from Build.";
             if (d.Factory == Branch.Naval || d.Layer == Layer.Naval)
-                return $"Select {builder} and place it in clear water from All buildings.";
+                return $"Select {builder} and place it in clear water from Build.";
             if (previous != null)
-                return $"Select {builder} and open All buildings, or select {previous.Name} and choose Upgrade.";
-            return $"Select {builder}. Choose this structure under All buildings and place it on clear ground.";
+                return $"Select {builder} and open Build, or select {previous.Name} and choose Upgrade.";
+            return $"Select {builder}. Choose this structure under Build and place it on clear ground.";
         }
 
         Spec GuideFactory(Spec d, Branch branch, int tier)

@@ -251,6 +251,9 @@ namespace Tide
         string BindingConflict(string action, KeyCode key, string ignore, out string conflict)
         {
             conflict = null;
+            if (BuildTierKey(key) && !action.StartsWith("Control group ", StringComparison.Ordinal) &&
+                !action.StartsWith("Template ", StringComparison.Ordinal) && !action.StartsWith("Camera bookmark ", StringComparison.Ordinal))
+                return "Reserved for tech tiers in the build catalog";
             if (key == KeyCode.Escape || key == KeyCode.Slash || key == KeyCode.F1 || key == KeyCode.Return || key == KeyCode.Space ||
                 DirectKeys && key == KeyCode.P || key == KeyCode.Minus || key == KeyCode.Equals || key == KeyCode.KeypadPlus || key == KeyCode.KeypadMinus ||
                 key >= KeyCode.UpArrow && key <= KeyCode.RightArrow || key >= KeyCode.Numlock && key <= KeyCode.Menu ||
@@ -291,12 +294,12 @@ namespace Tide
             float x = r.x, y = r.y + 59;
             void Row(string keys, string label)
             {
-                Box(new Rect(x, y + 34, 514, 1), Line);
+                Box(new Rect(x, y + 31, 514, 1), Line);
                 int size = 15;
                 while (size > 10 && Ink.ButtonTextWidth(keys, size) > 187) size--;
-                Label(new Rect(x, y, 188, 34), keys, size, Cyan, TextAnchor.MiddleLeft, true);
-                Label(new Rect(x + 204, y, 310, 34), label, 15, White);
-                y += 36;
+                Label(new Rect(x, y, 188, 32), keys, size, Cyan, TextAnchor.MiddleLeft, true);
+                Label(new Rect(x + 204, y, 310, 32), label, 15, White);
+                y += 33;
             }
             void Heading(string title)
             {
@@ -305,6 +308,13 @@ namespace Tide
             }
             string TabKey(HudTab tab) => DeckTabKey(tab);
             string Grid(int start) => SlotKey(start) + "   " + SlotKey(start + 1) + "   " + SlotKey(start + 2) + "   " + SlotKey(start + 3) + "   " + SlotKey(start + 4);
+            void CatalogRows()
+            {
+                Row("Repeat a Hotbuild key", "Cycle related plans before placing");
+                Row(TabKey(HudTab.Equipment) + "   /   1–4", "Toggle catalog, filter by tier while open");
+                Row(BindingLabel("Previous catalog page", KeyCode.PageUp) + "   /   " + BindingLabel("Next catalog page", KeyCode.PageDown),
+                    "Previous or next page, or scroll the grid");
+            }
             if (DirectKeys)
             {
                 string Order(ActionKind kind)
@@ -329,7 +339,7 @@ namespace Tide
                 Row("Shift + key", "Queue five at each compatible factory");
                 Row("Ctrl + key   /   Ctrl + Shift + key", "Remove one or five matching units");
                 Row(Trio(ActionKind.Rally, ActionKind.Repeat, ActionKind.Pause), "Set rally, repeat queue, pause work");
-                Row(TabKey(HudTab.Equipment) + "   /   Shift+" + TabKey(HudTab.Equipment), "Catalog or next page, previous page");
+                CatalogRows();
                 Row(TabKey(HudTab.Basics) + "   /   " + TabKey(HudTab.Orders) + "   /   " + TabKey(HudTab.Queue), "Main grid, orders, queue");
                 x = r.x + 546;
                 y = r.y + 59;
@@ -341,8 +351,11 @@ namespace Tide
                 Row(Order(ActionKind.Stance) + "   /   " + Order(ActionKind.Priority), "Troop stance, priority picker");
                 Row("Alt + order   (Mac Option)", "Use field orders over a build grid");
                 Row(Trio(ActionKind.Assist, ActionKind.Repair, ActionKind.AreaReclaim), "Assist, repair, area reclaim");
+                Row(Trio(ActionKind.Load, ActionKind.Unload, ActionKind.Ferry), "Load, unload, ferry");
                 Row("Right-click   /   Shift + click", "Context order, append to route");
+                Row(TabKey(HudTab.Systems) + "   /   " + TabKey(HudTab.Templates), "Upgrades and abilities, templates");
                 Heading("CAMERA AND MATCH");
+                Row("Click or drag on minimap", "Move view. Right-click to move units.");
                 Row("Space + " + BindingLabel("Pan north", KeyCode.W) + BindingLabel("Pan west", KeyCode.A) +
                     BindingLabel("Pan south", KeyCode.S) + BindingLabel("Pan east", KeyCode.D), "Pan, or use arrows or middle drag");
                 Row("Space + " + BindingLabel("Orbit left", KeyCode.Q) + " " + BindingLabel("Orbit right", KeyCode.E) + "   /   Wheel", "Rotate, zoom to cursor");
@@ -358,8 +371,8 @@ namespace Tide
             Row(ActionKey(ActionKind.Repeat) + "  /  " + ActionKey(ActionKind.Pause) + "  /  " + ActionKey(ActionKind.Rally), "Repeat queue, pause work, set rally");
             Row("Ctrl + right-click", "Build directly on a deposit");
             Heading("PANELS");
-            Row(TabKey(HudTab.Basics) + "  /  " + TabKey(HudTab.Equipment), "Main actions, full catalog");
-            Row(TabKey(HudTab.Equipment) + " again  /  Shift + " + TabKey(HudTab.Equipment), "Next or previous catalog page");
+            CatalogRows();
+            Row(TabKey(HudTab.Basics), "Main actions");
             Row(TabKey(HudTab.Orders) + "  /  " + TabKey(HudTab.Systems), "Orders, upgrades and abilities");
             Row(TabKey(HudTab.Queue) + "  /  " + TabKey(HudTab.Templates), "Queue, templates");
             Row("Alt+" + BindingLabel("Map layers", KeyCode.M) + "  /  Alt+" + BindingLabel("Selection filters", KeyCode.N), "Map layers, selection filters");
@@ -377,6 +390,7 @@ namespace Tide
             Row(ActionKey(ActionKind.Stance) + "  /  " + ActionKey(ActionKind.Priority), "Cycle stance, choose targeting priority");
             Row(ActionKey(ActionKind.Dive) + "  /  " + ActionKey(ActionKind.Cloak), "Dive or surface, toggle cloak");
             Heading("CAMERA AND MATCH");
+            Row("Click or drag on minimap", "Move view. Right-click to move units.");
             Row("Wheel  /  Middle drag", "Zoom to cursor, drag the map");
             Row(BindingLabel("Pan north", KeyCode.W) + BindingLabel("Pan west", KeyCode.A) + BindingLabel("Pan south", KeyCode.S) +
                 BindingLabel("Pan east", KeyCode.D) + "  /  " + BindingLabel("Orbit left", KeyCode.Q) + " " + BindingLabel("Orbit right", KeyCode.E) +
@@ -453,11 +467,18 @@ namespace Tide
         {
             if (Button(new Rect(r.x, r.y, 180, 38), "Shortcuts", guidePage == 0)) { guidePage = 0; rebind = null; }
             if (Button(new Rect(r.x + 190, r.y, 180, 38), "Key bindings", guidePage == 1)) guidePage = 1;
+            if (Button(new Rect(r.x + 380, r.y, 174, 38), showKeyLabels ? "Key labels on" : "Key labels off",
+                showKeyLabels, "Show or hide shortcut badges on the command deck"))
+            {
+                showKeyLabels = !showKeyLabels;
+                PlayerPrefs.SetInt("showKeyLabels", showKeyLabels ? 1 : 0);
+                PlayerPrefs.Save();
+            }
             Label(new Rect(r.x + 740, r.y, 74, 38), "Layout", 15, Muted);
             if (Button(new Rect(r.x + 814, r.y, 118, 38), "Direct", DirectKeys, "Single-key command grid")) ChooseLayout(true);
             if (Button(new Rect(r.x + 942, r.y, 118, 38), "Classic", !DirectKeys, "WASD camera and Alt grid")) ChooseLayout(false);
             if (guidePage == 0) { DrawShortcutGuide(r); return; }
-            Label(new Rect(r.x + 386, r.y, 348, 38), "Select an action, then press a key.", 14, Muted);
+            Label(new Rect(r.x + 568, r.y, 167, 38), "Click a key to edit", 14, Muted);
             var ev = Event.current;
             if (rebind != null && ev.type == EventType.KeyDown && ev.keyCode != KeyCode.None)
             {

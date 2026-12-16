@@ -66,7 +66,18 @@ namespace Tide
             HudPanel(r);
             Ink.Box(new Rect(r.x, r.y, 2, r.height), hudTeal);
             ActionKind kind = Tool.Value;
-            string name = Blueprint != null ? RoleTitle(Blueprint) : kind == ActionKind.Build ? "Template placement" : HudName(kind.ToString());
+            string name = Blueprint != null ? HudTier(Blueprint.Tier) + " " + RoleTitle(Blueprint) :
+                kind == ActionKind.Build ? "Template  •  " + BindingLabel("Rotate template", KeyCode.R) + " rotates" : HudName(kind.ToString());
+            if (kind == ActionKind.Build && Blueprint != null && hudTab == HudTab.Basics && showKeyLabels)
+            {
+                int slot = hudSpecs.IndexOf(Blueprint);
+                if (slot >= 0 && slot < DeckSize && buildCycles[slot].Contains(Blueprint))
+                {
+                    var cycle = buildCycles[slot];
+                    string step = cycle.Count > 1 ? " " + (cycle.IndexOf(Blueprint) + 1) + "/" + cycle.Count : "";
+                    name = SlotLabel(slot) + step + "   " + name;
+                }
+            }
             string prompt = kind == ActionKind.Build || Blueprint?.Role == Role.Extractor ? ConstructionPrompt(Blueprint) :
                 kind == ActionKind.Spawn ? "Place on terrain" :
                 kind == ActionKind.AreaReclaim ? "Drag across the salvage area" :
@@ -199,7 +210,7 @@ namespace Tide
                 Rect cell = new Rect(x, r.y + 4, width, 26);
                 x += width + 3;
                 bool clicked = HudPress(cell, false, enabled, tip);
-                float badge = key.Length == 1 ? 21 : 26;
+                float badge = !showKeyLabels ? 0 : key.Length == 1 ? 21 : 26;
                 KeyBadge(new Rect(cell.x + 5, cell.y + 4, badge, 18), key);
                 float room = width - badge - 13 - (count == null ? 0 : count.Length * 7 + 5);
                 Ink.Label(new Rect(cell.x + badge + 10, cell.y, room, 26), HudFit(label, room, 13), 13,
@@ -265,22 +276,27 @@ namespace Tide
                 }
                 else if (fieldGroups[i] == null) hudGroupCounts[i] = default;
                 var group = hudGroupCounts[i];
+                var binding = Binding(fieldGroupNames[i], i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i);
+                bool tierKey = hudTab == HudTab.Equipment && BuildTierKey(binding);
                 string hint = group.Value == 0 ? "Ctrl/Cmd-click to assign the selection to this group." :
                     "Click to recall. Shift-click to add. Double-click to center.\nCtrl/Cmd-click to replace this group.";
+                if (tierKey) hint += "\nWhile browsing plans, click to recall. The number key selects a tier.";
                 if (HudPress(cell, active, true, hint))
                 {
                     if (Event.current.control || Event.current.command) SetFieldGroup(i);
                     else RecallFieldGroup(i, Event.current.shift);
                 }
                 if (!paint) continue;
-                string key = BindingLabel(fieldGroupNames[i], i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i);
+                string key = tierKey || !showKeyLabels ? ((i + 1) % 10).ToString() : ShortKey(binding);
                 if (group.Value == 0)
                 {
                     Ink.Label(new Rect(cell.x + 2, cell.y, cell.width * .5f, 26), key, 13, hudMute, TextAnchor.MiddleCenter, true);
                     Ink.Label(new Rect(cell.center.x, cell.y, cell.width * .5f, 26), "+", 14, hudRule, TextAnchor.MiddleCenter);
                     continue;
                 }
-                KeyBadge(new Rect(cell.x + 4, cell.y + 4, 19, 18), key, active);
+                if (tierKey || !showKeyLabels)
+                    Ink.Label(new Rect(cell.x + 4, cell.y + 4, 19, 18), key, 12, hudMute, TextAnchor.MiddleCenter);
+                else KeyBadge(new Rect(cell.x + 4, cell.y + 4, 19, 18), key, active);
                 Ink.Label(new Rect(cell.x + 24, cell.y, cell.width - 26, 26), group.Label, group.Value >= 1000 ? 10 : 13,
                     active ? hudTeal : hudText, TextAnchor.MiddleCenter, true);
             }

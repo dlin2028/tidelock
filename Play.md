@@ -4,7 +4,7 @@ Open **Tidelock.app** on an Apple silicon Mac. You can play the single-player ga
 
 ## Your first four orders
 
-These shortcuts use the default **Direct** layout. Press **F1** to check your layout.
+These shortcuts use the default **Direct** layout. Press **F1** for controls and the **Key labels** switch.
 
 1. With the commander selected, press **Q** or click **Mass extractor** in the build grid. Click the gold diamond marked **Mass deposit**. Watch your commander walk over and build it. Your mass income goes up when construction finishes.
 2. Press **X** or click the marked **Land factory**. The grid now shows the units it can train. If you've scrolled away, use **Find factory**.
@@ -12,6 +12,12 @@ These shortcuts use the default **Direct** layout. Press **F1** to check your la
 4. Click **Select tanks** and right-click open ground. Hold **Shift** and right-click another point to add a second stop.
 
 Click **Start battle** when you're ready. Keep your commander alive and defeat the other commander. To practice again, open **Menu → Start a new guided match**.
+
+## Reading the battlefield
+
+The minimap at bottom left shows terrain, deposits and known units. Click or drag to move the camera. The thick edge of the view outline points forward. Right-click the minimap to send selected units or set a factory rally. Hold **Shift** to add a waypoint.
+
+The center panel follows your selection. **Hotbuild** shows building shortcuts, **Train** queues units and **Orders** shows field commands. The right panel shows health and progress. When you select several unit types, click a type on the right to isolate it or Shift-click to remove it.
 
 ## Faster orders
 
@@ -31,23 +37,24 @@ On Mac, **Alt** means **Option** and **Ctrl** means **Control**. Press **F1** to
 | Set rally, repeat queue or pause work | With a factory selected, use **V**, **N** or **M**. |
 | Attack-move, stop or attack a target | With troops selected, use **A**, **S** or **D**. With a build or train grid open, hold **Option** for these orders. |
 | Change combat behavior | With troops selected, **V** cycles stance and **N** opens priorities. Press the key next to a priority to apply it. |
-| Browse the catalog | **B** opens it or advances a page. **Shift+B** goes back a page. **Tab** restores the main grid. |
+| Cycle building plans | In **Hotbuild**, press a tile key again before placing. A gold mark shows the current choice. Hover for the next one. |
+| Browse the catalog | **B** toggles **Build** or **Units**. Use **1–4** for T1, T2, T3 or experimental plans. Repeat the number to show all tiers. Scroll or press **Page Up** or **Page Down** to change pages. |
 | Open orders, abilities, queue or templates | **O**, **comma**, **period** or **apostrophe** |
 | Show layers or selection filters | **Option+M** or **Option+N** |
 
 To reinforce a fight, select land factories and press **Ctrl+1**. Select your front line and press **Ctrl+2**. Now press **1**, **Shift+Q**, then **2** to queue five tanks per factory and reselect the front line. Press **A** and click a destination to attack-move.
 
-Double-tap a group number to center it. The ten group slots show live counts. Ctrl-click a slot to assign it or Shift-click to add it to your selection.
+With the catalog open, click groups 1–4 to recall them. Close the catalog to use their number keys. Double-tap a group number to center it. The ten group slots show live counts. Ctrl-click a slot to assign it or Shift-click to add it to your selection.
 
 ## Building with T2 engineers
 
-Select a **T2 or T3 engineer**. In the **Build** grid, press **Q** for a T2 mass extractor, **A** for an air HQ, **S** for a naval HQ or **F** for a land HQ. In Classic, hold **Option** with each key. Place extractors on free gold diamonds and naval HQs in clear water.
+Select a **T2 or T3 engineer**. In **Hotbuild**, press **Q** for a T2 mass extractor, **A** for an air HQ, **S** for a naval HQ or **F** for a land HQ. In Classic, hold **Option** with each key. Place extractors on free gold diamonds and naval HQs in clear water.
 
-Press **B** for **All buildings** and choose **I** for T1 or **II** for T2. In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
+Press **B** for **Build** and choose **1** for T1 or **2** for T2. In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
 New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost.
 
-You can build all three T2 support factories from **All buildings** before you have an HQ. They train T1 units immediately. To train T2 units there or convert a T1 factory into a support factory, your team needs a completed T2 or T3 HQ of the same faction and branch.
+You can build all three T2 support factories from **Build** before you have an HQ. They train T1 units immediately. To train T2 units there or convert a T1 factory into a support factory, your team needs a completed T2 or T3 HQ of the same faction and branch.
 
 ## What does this unit do?
 
@@ -76,7 +83,7 @@ Construction spends mass and energy over time. The top bar shows stored amounts 
 
 ## Scout planes
 
-Select an air factory and press **R** to train a scout plane. The key trains T1 until T3 becomes available at that factory. Then **R** trains T3 and **T1 Scout plane** below the grid queues the cheaper plane. You can also open **All units** and choose **I** or **III**.
+Select an air factory and press **R** to train a scout plane. The key trains T1 until T3 becomes available at that factory. Then **R** trains T3 and **T1 Scout plane** below the grid queues the cheaper plane. You can also press **B** for **Units** and choose **1** or **3**.
 
 Clear your selection and use **Find units** to select all your T1 or T3 scout planes separately from ground scouts.
 

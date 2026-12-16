@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Tide
@@ -47,51 +48,62 @@ namespace Tide
             bool factory = owned && lead.Def.Factory != Branch.None;
             bool builder = owned && lead.Def.Builder;
             bool sandbox = !Observing && !Replay && W.Config.Mode == Rule.Sandbox;
-            bool orders = owned && lead.Ready && !lead.Def.Building && !builder && !factory;
-            int count = owned ? lead.Queue.Count + lead.Orders.Count : 0;
+            bool producer = factory || builder;
+            bool altOrders = DirectKeys && ChartAlt && !ChartControl && !Input.GetKey(KeyCode.Space) && owned && GridVisible(lead);
+            bool compact = r.width < 828;
             float x = r.x;
             void Tab(HudTab tab, string text, float width, string hint)
             {
+                if (!compact) width += 20;
                 Rect cell = new Rect(x, r.y - 2, width, 32);
-                bool active = hudTab == tab || (orders && tab == HudTab.Basics && hudTab == HudTab.Orders);
-                bool hover = cell.Contains(Pointer);
-                if (active || hover)
-                {
-                    Ink.Box(cell, Ink.Fade(hudTeal, active ? .095f : .045f));
-                    Ink.Box(new Rect(x, cell.yMax - 2, width, 2), active ? hudTeal : hudRule);
-                }
+                bool active = altOrders ? tab == HudTab.Orders : hudTab == tab ||
+                    tab == HudTab.Orders && !producer && hudTab == HudTab.Basics;
                 string key = DeckTabKey(tab);
-                float badge = key.Length > 2 ? 35 : 20;
-                KeyBadge(new Rect(x + 6, r.y + 5, badge, 18), key, active);
-                Ink.Label(new Rect(x + badge + 11, cell.y, width - badge - 11, 31), text, badge > 20 ? 12 : 14, active || hover ? hudTeal : hudMute, TextAnchor.MiddleLeft, true);
-                Ink.Tip(cell, hint);
-                if (GUI.Button(cell, GUIContent.none, GUIStyle.none))
-                {
-                    Click();
-                    OpenDeckTab(tab);
-                }
+                float badge = !showKeyLabels ? 0 : key.Length > 2 ? 29 : 20;
+                if (HudPress(cell, active, true, hint + (key == "" ? "" : "  •  " + key)))
+                    SelectDeckTab(tab, lead);
+                if (active) Ink.Box(new Rect(x, cell.yMax - 2, width, 2), hudTeal);
+                KeyBadge(new Rect(x + 5, r.y + 5, badge, 18), key, active);
+                var label = new Rect(cell.x + badge + 5, cell.y, width - badge - 8, 31);
+                int size = compact || key.Length > 2 ? 12 : 14;
+                Ink.Label(label, HudFit(text, label.width, size), size, active ? hudTeal : hudText, TextAnchor.MiddleCenter, true);
                 x += width + 3;
             }
 
-            if (factory || builder || orders || lead == null || owned && !lead.Ready)
-                Tab(HudTab.Basics, factory ? "Train units" : builder ? "Build" : lead == null ? "Find units" : "Actions",
-                    builder ? 80 : 109, "Common actions for the selection");
-            if (factory || builder || sandbox)
-                Tab(HudTab.Equipment, factory ? "All units" : builder ? "All buildings" : "Spawn", builder ? 123 : 98, "Browse all available choices by tier");
+            if (producer || lead == null)
+                Tab(HudTab.Basics, factory ? "Train" : builder ? "Hotbuild" : "Find units", 93,
+                    builder ? "Press a tile key again before placing to cycle related buildings." : "Common choices for this selection");
+            if (producer || sandbox)
+                Tab(HudTab.Equipment, factory ? "Units" : builder ? "Build" : "Spawn", 73,
+                    "Toggle the full catalog. Press 1–4 to filter by tier, then use a tile key.");
             if (owned)
             {
-                if (!orders) Tab(HudTab.Orders, "Orders", 89, "Move, attack, repair, reclaim and more");
-                Tab(HudTab.Systems, lead.Role == Role.Commander || !string.IsNullOrEmpty(lead.Def.Upgrade) ? "Upgrades" : "Abilities", 108, "Upgrades, abilities and behavior");
+                Tab(HudTab.Orders, "Orders", 83, "Move, attack, repair and more." +
+                    (DirectKeys && producer ? " Hold Alt over a build grid for temporary orders." : ""));
+                Tab(HudTab.Systems, lead.Role == Role.Commander || !string.IsNullOrEmpty(lead.Def.Upgrade) ? "Upgrades" : "Abilities",
+                    95, "Upgrades, abilities and behavior");
             }
-            if (lead != null) Tab(HudTab.Queue, "Queue" + (count > 0 ? " " + count : ""), 106, "Change production or planned orders");
-            if (owned && (builder || lead.Def.Building)) Tab(HudTab.Templates, "Templates", 113, "Save and reuse a base layout");
-            if (Ink.Button(new Rect(r.xMax - 192, r.y, 72, 28), "F1  Keys", false,
-                "Controls and key bindings. Alt is Option on Mac.", 13)) ServicePanel(3);
-            if (Ink.Button(new Rect(r.xMax - 116, r.y, 116, 28), "Layers  Alt+" + BindingLabel("Map layers", KeyCode.M),
-                hudDrawer == HudDrawer.Layers, "Map layers, ranges, salvage and health", 13)) HudToggleDrawer(HudDrawer.Layers);
+            if (lead != null)
+            {
+                int count = lead.Queue.Count + lead.Orders.Count;
+                Tab(HudTab.Queue, count > 0 ? "Queue " + count : "Queue", 94, "Edit planned orders and production");
+            }
+            if (owned && (builder || lead.Def.Building)) Tab(HudTab.Templates, "Templates", 103, "Save and reuse a base layout");
+            string layersKey = "Alt+" + BindingLabel("Map layers", KeyCode.M);
+            var layers = new Rect(r.xMax - 105, r.y - 2, 105, 32);
+            if (HudPill(layers, showKeyLabels ? "Layers  " + layersKey : "Layers", hudDrawer == HudDrawer.Layers, true,
+                "Map layers, ranges, salvage and health  •  " + layersKey)) HudToggleDrawer(HudDrawer.Layers);
+            if (sandbox && !producer && hudTab == HudTab.Equipment)
+                HudSpawnFaction(new Rect(x, r.y - 2, Mathf.Min(210, layers.x - x - 4), 32));
+            if (producer && GridVisible(lead) && layers.x - x >= 144 && showKeyLabels)
+            {
+                string help = DirectKeys ? altOrders ? "Release Alt to build" : "Hold Alt for orders" : "Alt + key to build";
+                Ink.Label(new Rect(x, r.y, layers.x - x - 6, 28), help, 13, hudMute, TextAnchor.MiddleCenter);
+            }
 
             var body = new Rect(r.x, r.y + 36, r.width, r.height - 36);
-            if (hudTab == HudTab.Equipment && (factory || builder || sandbox)) HudEquipment(body, lead, owned);
+            if (altOrders) HudOrderGrid(body, lead, temporary: true);
+            else if (hudTab == HudTab.Equipment && (producer || sandbox)) HudEquipment(body, lead, owned);
             else if (hudTab == HudTab.Orders && owned) HudOrderGrid(body, lead);
             else if (hudTab == HudTab.Systems && owned) HudSystems(body, lead);
             else if (hudTab == HudTab.Templates && owned) HudTemplates(body, lead);
@@ -150,6 +162,26 @@ namespace Tide
 
         const int DeckSize = 10;
         readonly bool[] deckLocked = new bool[DeckSize];
+        readonly List<Spec>[] buildCycles = Array.ConvertAll(buildFavorites, _ => new List<Spec>());
+
+        // Keep the familiar first press. Further presses cycle only buildable variants,
+        // never queued factory work or the individual entries in the full catalog.
+        static bool SameBuildFamily(DeckPlan plan, Spec d)
+        {
+            if (plan.Role == d.Role) return plan.Factory == d.Factory;
+            return plan.Role switch
+            {
+                Role.Extractor => d.Role is Role.MassStorage or Role.Fabricator,
+                Role.Wall => d.Role == Role.Shield,
+                Role.Generator => d.Role == Role.EnergyStorage,
+                Role.Radar => d.Role is Role.Sonar or Role.Omni or Role.Jammer or Role.Stealth,
+                Role.Turret => d.Role is Role.Torpedo or Role.Artillery,
+                Role.AA => d.Role is Role.Interceptor or Role.AntiNuke,
+                Role.Factory when plan.Factory == Branch.Air => d.Role == Role.Staging,
+                Role.Factory when plan.Factory == Branch.Land => d.Role == Role.Station,
+                _ => false
+            };
+        }
 
         int CollectDeckSpecs(Unit lead, bool catalog)
         {
@@ -171,14 +203,17 @@ namespace Tide
                 Branch.Land => landFavorites,
                 _ => buildFavorites
             };
+            bool hotbuild = branch == Branch.None;
+            if (hotbuild) foreach (var cycle in buildCycles) cycle.Clear();
             for (int i = 0; i < DeckSize; i++) hudSpecs.Add(null);
             foreach (Spec d in W.Specs.Values)
             {
                 if (d.Faction != lead.Def.Faction || d.Debris || d.MadeAt != branch) continue;
-                if (d.Role == Role.Factory && d.Support) continue;
                 for (int i = 0; i < plans.Length; i++)
                 {
                     var plan = plans[i];
+                    if (hotbuild && SameBuildFamily(plan, d) && W.CanMake(lead, d)) buildCycles[i].Add(d);
+                    if (d.Role == Role.Factory && d.Support) continue;
                     if (d.Role != plan.Role || d.Factory != plan.Factory || plan.Tier != 0 && d.Tier != plan.Tier) continue;
                     if (d.Tier < plan.MinTier) continue;
                     var current = hudSpecs[i];
@@ -192,7 +227,23 @@ namespace Tide
                     deckLocked[i] = locked;
                 }
             }
+            if (hotbuild)
+                for (int i = 0; i < DeckSize; i++)
+                {
+                    List<Spec> cycle = buildCycles[i];
+                    if (cycle.Count == 0) continue;
+                    cycle.Sort(HudCompareSpecs);
+                    if (cycle.Remove(hudSpecs[i])) cycle.Insert(0, hudSpecs[i]);
+                    hudSpecs[i] = Tool == ActionKind.Build && cycle.Contains(Blueprint) ? Blueprint : cycle[0];
+                    deckLocked[i] = false;
+                }
             return 1;
+        }
+
+        Spec NextBuild(int slot, Spec current)
+        {
+            var cycle = buildCycles[slot];
+            return cycle.Count < 2 ? current : cycle[(cycle.IndexOf(current) + 1) % cycle.Count];
         }
 
         void ActivateSlot(Unit lead, int slot, bool batch)
@@ -215,7 +266,9 @@ namespace Tide
                 Toast("Plan unavailable with this selection");
                 return;
             }
-            ChoosePlan(hudSpecs[index], training, sandbox, batch);
+            Spec plan = hudSpecs[index];
+            if (!catalog && !training && Tool == ActionKind.Build && Blueprint == plan) plan = NextBuild(slot, plan);
+            ChoosePlan(plan, training, sandbox, batch);
         }
 
         void ChoosePlan(Spec d, bool train, bool sandbox, bool batch)
@@ -227,7 +280,7 @@ namespace Tide
             else Arm(sandbox ? ActionKind.Spawn : ActionKind.Build, d);
         }
 
-        void PlanButton(Rect cell, Spec d, bool train, bool sandbox, bool chosen, bool locked, string tip)
+        void PlanButton(Rect cell, Spec d, bool train, bool sandbox, bool chosen, bool locked, string tip, Spec next = null)
         {
             var ev = Event.current;
             if (train && ev.type == EventType.MouseDown && ev.button == 1 && cell.Contains(Pointer))
@@ -236,7 +289,8 @@ namespace Tide
                 ev.Use();
             }
             if (!HudPress(cell, chosen, !locked, tip)) return;
-            if (chosen) CancelTool();
+            if (chosen && next != null) ChoosePlan(next, false, false, false);
+            else if (chosen) CancelTool();
             else ChoosePlan(d, train, sandbox, ev.shift);
         }
 
@@ -252,12 +306,14 @@ namespace Tide
                 HudBar(new Rect(cell.x, cell.yMax - 3, cell.width, 3), lead.Project, hudTeal);
         }
 
-        static void PlanCost(float x, float y, Spec d)
+        static void PlanCost(float x, float y, Spec d, float space = 98)
         {
+            float step = Mathf.Min(48, space * .5f);
+            int size = step >= 44 ? 12 : 11;
             HudMark(new Rect(x, y + 4, 10, 10), HudIcon.Mass, hudGold);
-            Ink.Label(new Rect(x + 13, y, 35, 18), HudNumber(d.Mass), 12, hudGold);
-            HudMark(new Rect(x + 47, y + 4, 10, 10), HudIcon.Energy, hudTeal);
-            Ink.Label(new Rect(x + 59, y, 39, 18), HudNumber(d.Energy), 12, hudTeal);
+            Ink.Label(new Rect(x + 12, y, step - 12, 18), HudNumber(d.Mass), size, hudGold);
+            HudMark(new Rect(x + step, y + 4, 10, 10), HudIcon.Energy, hudTeal);
+            Ink.Label(new Rect(x + step + 12, y, step - 12, 18), HudNumber(d.Energy), size, hudTeal);
         }
 
         void BuildGrid(Rect r, Unit lead, bool train, bool sandbox, int offset)
@@ -275,6 +331,8 @@ namespace Tide
                 bool hover = cell.Contains(Pointer);
                 string title = RoleTitle(d);
                 string key = SlotLabel(i);
+                bool cycling = !train && hudTab == HudTab.Basics && buildCycles[i].Count > 1;
+                Spec next = cycling ? NextBuild(i, d) : null;
                 string tip = null;
                 if (hover)
                 {
@@ -283,8 +341,8 @@ namespace Tide
                     {
                         float seconds = d.Work / Mathf.Max(1, lead.Def.Power);
                         tip += "\n" + HudNumber(d.Mass) + " mass   •   " + HudNumber(d.Energy) + " energy   •   about " + HudNumber(seconds) + "s";
-                        if (hudTab == HudTab.Basics && d.Tier == 2 && (d.HQ || d.Role == Role.Extractor))
-                            tip += "\nFor T1, open All buildings (" + DeckTabKey(HudTab.Equipment) + ") and choose I.";
+                        if (cycling)
+                            tip += "\nPress " + key + " or click again for " + HudTier(next.Tier) + " " + RoleTitle(next) + ".";
                     }
                     tip += locked ? "\nRequires " + HudTier(d.Tier) + " production and permission under match rules." :
                         !train ? "\nClick the map to place. Shift queues. Esc cancels." :
@@ -292,18 +350,23 @@ namespace Tide
                         "\nShift adds five. Right-click removes the last match per factory.";
                 }
 
-                PlanButton(cell, d, train, sandbox, chosen, locked, tip);
+                PlanButton(cell, d, train, sandbox, chosen, locked, tip, next);
 
-                float art = width < 190 ? 35 : 43;
-                Portrait(new Rect(cell.x + 1, cell.y, art, height), d);
-                float badgeWidth = key.Length == 1 ? 22 : key.Length <= 5 ? 40 : 56;
-                float x = cell.x + art + 1, nameWidth = cell.xMax - x - badgeWidth - 7;
+                bool compact = width < 165;
+                float art = compact ? 26 : width < 190 ? 35 : 43;
+                Portrait(new Rect(cell.x + 1, compact ? cell.yMax - 27 : cell.y, art, compact ? 26 : height), d);
+                float badgeWidth = !showKeyLabels ? 0 : key.Length == 1 ? 22 : key.Length <= 5 ? 40 : 56;
+                float x = cell.x + art + 1, nameX = compact ? cell.x + 5 : x;
+                float nameWidth = cell.xMax - nameX - badgeWidth - 7;
                 int size = nameWidth < 102 ? 12 : 14;
-                Ink.Label(new Rect(x, cell.y + 3, nameWidth, 20), HudFit(title, nameWidth, size), size, hudText, TextAnchor.MiddleLeft, true);
+                Ink.Label(new Rect(nameX, cell.y + 3, nameWidth, 20), HudFit(title, nameWidth, size), size, hudText, TextAnchor.MiddleLeft, true);
                 KeyBadge(new Rect(cell.xMax - badgeWidth - 4, cell.y + 4, badgeWidth, 18), key, chosen || !DirectKeys && ChartAlt && !locked);
                 float y = cell.yMax - 23;
                 Ink.Label(new Rect(x, y, 22, 18), HudTier(d.Tier), 12, hudMute, TextAnchor.MiddleLeft, true);
-                PlanCost(x + 23, y, d);
+                PlanCost(x + 21, y, d, cell.xMax - x - 23);
+                if (cycling)
+                    for (int j = 0; j < buildCycles[i].Count; j++)
+                        Ink.Box(new Rect(x + 7 * j, cell.yMax - 5, 5, 3), buildCycles[i][j] == d ? hudGold : hudRule);
                 if (locked) Ink.Box(cell, Ink.Fade(hudDeep, .52f));
                 if (train) PlanQueue(cell, art, lead, d);
                 if (recommended) Ink.Border(cell, hudGold, 2);
@@ -339,9 +402,9 @@ namespace Tide
                 if (lead.Def.Factory == Branch.Air && lead.Def.Tier >= 3 &&
                     string.IsNullOrEmpty(lead.Def.Upgrade) && string.IsNullOrEmpty(lead.Def.SupportUpgrade))
                     BasicScoutButton(new Rect(foot.x + 406, foot.y, 235, 30), lead);
-                else HudUpgradeButtons(new Rect(foot.x, foot.y, foot.width - 210, 30), lead, foot.x + 406, foot.y);
+                else HudUpgradeButtons(foot, lead, foot.x + 406, foot.y);
                 string hint = DirectKeys ? "Shift +5    /    Ctrl −1" : "Shift ×5    /    Right-click −1";
-                Ink.Label(new Rect(foot.xMax - 205, foot.y, 205, 30), hint, 14, hudMute, TextAnchor.MiddleRight, true);
+                if (foot.width >= 850) Ink.Label(new Rect(foot.xMax - 205, foot.y, 205, 30), hint, 14, hudMute, TextAnchor.MiddleRight, true);
                 return;
             }
 

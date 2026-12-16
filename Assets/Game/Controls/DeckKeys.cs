@@ -25,6 +25,8 @@ namespace Tide
                 KeyCode key = game.Binding(action, fallback);
                 return key != KeyCode.None && down(key);
             }
+
+            public bool Bare(KeyCode key) => !Alt && !Control && !Shift && down(key);
         }
 
         static readonly System.Func<KeyCode, bool> fieldKeyDown = Input.GetKeyDown;
@@ -32,6 +34,18 @@ namespace Tide
         void HandleFieldKeys(FieldKeys keys)
         {
             if (OrdersBlocked || Menu || chatOpen || panel >= 0 || rebind != null || DirectKeys && keys.Camera) return;
+            // Only unmodified 1–4 are borrowed from control groups while browsing plans.
+            if (FieldHasAuthority && hudTab == HudTab.Equipment)
+            {
+                for (int tier = 1; tier < hudTiers.Length; tier++)
+                {
+                    if (!keys.Bare(KeyCode.Alpha0 + tier)) continue;
+                    SyncDeckSelection();
+                    if (hudTab != HudTab.Equipment) break;
+                    SelectBuildTier(tier);
+                    return;
+                }
+            }
             UpdateSelectionHotkeys(keys);
             if (!FieldHasAuthority) return;
             if (DirectKeys) UpdateQuickSelection(keys);
@@ -73,7 +87,7 @@ namespace Tide
             ("Toggle cloak", KeyCode.L, KeyCode.L, ActionKind.Cloak)
         };
 
-        bool DirectKeys;
+        bool DirectKeys, showKeyLabels = true;
         string KeyPreference(string name) => (DirectKeys ? "direct." : "key.") + name;
 
         void SetKeyLayout(bool direct)
@@ -90,7 +104,7 @@ namespace Tide
 
         bool ReturnToMainDeck()
         {
-            if (!DirectKeys || !FieldHasAuthority || hudTab == HudTab.Basics) return false;
+            if (!FieldHasAuthority || hudTab == HudTab.Basics) return false;
             var lead = Lead;
             if (lead != null && lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None && hudTab == HudTab.Systems)
                 return false;
@@ -178,6 +192,8 @@ namespace Tide
 
         string SlotLabel(int index) => (DirectKeys ? "" : "Alt+") + SlotKey(index);
 
+        static bool BuildTierKey(KeyCode key) => key >= KeyCode.Alpha1 && key <= KeyCode.Alpha4;
+
         bool GridVisible(Unit lead)
         {
             bool producer = lead != null && lead.Owner == Local && (lead.Def.Factory != Branch.None || lead.Def.Builder);
@@ -222,9 +238,9 @@ namespace Tide
             return "";
         }
 
-        static void KeyBadge(Rect rect, string key, bool active = false)
+        void KeyBadge(Rect rect, string key, bool active = false)
         {
-            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(key)) return;
+            if (!showKeyLabels || Event.current.type != EventType.Repaint || string.IsNullOrEmpty(key)) return;
             Color ink = active ? hudGold : hudTeal;
             Ink.Box(rect, active ? new Color(.22f, .16f, .075f) : new Color(.055f, .139f, .165f));
             Ink.Border(rect, Ink.Fade(ink, active ? .76f : .33f));
@@ -236,9 +252,31 @@ namespace Tide
 
         void OpenDeckTab(HudTab tab)
         {
+            if (hudTab != tab && Tool.HasValue) CancelTool();
+            if (tab == HudTab.Equipment && hudTab != tab) hudTier = hudCategory = 0;
             hudDrawer = HudDrawer.None;
             hudTab = tab;
             hudPage = 0;
+        }
+
+        void SelectBuildTier(int tier)
+        {
+            CancelTool();
+            hudDrawer = HudDrawer.None;
+            hudTier = hudTier == tier ? 0 : tier;
+            hudPage = 0;
+        }
+
+        void SelectDeckTab(HudTab tab, Unit lead)
+        {
+            if (!DeckAvailable(tab, lead))
+            {
+                if (tab == HudTab.Equipment) Toast("Select a builder or factory to open Build");
+                return;
+            }
+            bool defaultOrders = tab == HudTab.Orders && lead.Ready && !lead.Def.Building &&
+                !lead.Def.Builder && lead.Def.Factory == Branch.None;
+            OpenDeckTab(defaultOrders || tab == HudTab.Equipment && hudTab == tab ? HudTab.Basics : tab);
         }
 
         bool DeckAvailable(HudTab tab, Unit lead)
@@ -276,8 +314,7 @@ namespace Tide
                     if (!keys.Pressed(binding.Name, binding.Key)) continue;
                     Unit selected = SyncDeckSelection();
                     var tab = (HudTab)i;
-                    if (tab == HudTab.Equipment) BrowseCatalog(selected, keys.Shift ? -1 : 1);
-                    else if (DeckAvailable(tab, selected)) OpenDeckTab(tab);
+                    SelectDeckTab(tab, selected);
                 }
                 if (keys.Pressed("Previous catalog page", KeyCode.PageUp)) BrowseCatalog(SyncDeckSelection(), -1);
                 if (keys.Pressed("Next catalog page", KeyCode.PageDown)) BrowseCatalog(SyncDeckSelection(), 1);

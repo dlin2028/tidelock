@@ -81,8 +81,8 @@ namespace Tide
                 body = placing ? "Click the marked gold diamond to start construction. Mass pays for your units and buildings." :
                     lead?.Def.Builder == true && hudTab == HudTab.Basics ?
                     "Click Mass extractor or press " + SlotLabel(0) + ". Then click a gold diamond to build there." :
-                    lead?.Def.Builder == true ? "Press " + DeckTabKey(HudTab.Basics) + " to return to Build. Choose Mass extractor, then click a gold diamond." :
-                    "Select your commander and open Build. A mass extractor supplies material for new units.";
+                    lead?.Def.Builder == true ? "Press " + DeckTabKey(HudTab.Basics) + " to return to Hotbuild. Choose Mass extractor, then click a gold diamond." :
+                    "Select your commander and open Hotbuild. A mass extractor supplies material for new units.";
                 action = "Find commander";
                 var spot = LessonDeposit(commander);
                 if (spot != null) LessonMarker(spot.Pos, W.Map.Height(spot.Pos), "Mass deposit", 1, hudGold, true);
@@ -94,7 +94,7 @@ namespace Tide
                     (DirectKeys ? "Press " + QuickKey(QuickPick.Factory) + " to cycle factories or click the marked land factory." :
                         "Click the marked land factory to see which units it can produce.") :
                     hudTab == HudTab.Basics ? "Click Tank or press " + SlotLabel(0) + " to queue a tank. Hold Shift to queue five." :
-                    "Open Train units with " + DeckTabKey(HudTab.Basics) + " and click Tank to start production.";
+                    "Open Train with " + DeckTabKey(HudTab.Basics) + " and click Tank to start production.";
                 action = "Find factory";
             }
             else if (lessonStep == 3)

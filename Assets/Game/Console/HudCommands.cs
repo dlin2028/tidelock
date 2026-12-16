@@ -37,31 +37,36 @@ namespace Tide
         {
             bool sandbox = W.Config.Mode == Rule.Sandbox && (!owned || !lead.Def.Builder && lead.Def.Factory == Branch.None);
             bool training = owned && lead.Def.Factory != Branch.None;
+            float start = r.x;
             for (int i = 0; i < hudTiers.Length; i++)
             {
-                float w = i == 0 ? 35 : 27;
-                if (HudPill(new Rect(r.x + (i == 0 ? 0 : 40 + (i - 1) * 29), r.y, w, 25),
-                    hudTiers[i], hudTier == i, true, "Filter by technology tier"))
+                float w = i == 0 ? 36 : i == 4 ? 53 : 45;
+                Rect cell = new Rect(start, r.y, w, 25);
+                string tip = i == 0 ? "Show all tiers" : (i == 4 ? "Experimental" : "Tech " + i) +
+                    "  •  " + i + "\nPress again to show all tiers. Group clicks and modifier keys still work.";
+                if (HudPress(cell, hudTier == i, true, tip)) SelectBuildTier(i);
+                if (i > 0 && showKeyLabels)
                 {
-                    hudTier = i;
-                    hudPage = 0;
+                    KeyBadge(new Rect(start + 4, r.y + 4, 16, 17), i.ToString(), hudTier == i);
+                    cell.xMin += 19;
                 }
+                Ink.Label(cell, hudTiers[i], 12, hudTier == i ? hudTeal : hudText, TextAnchor.MiddleCenter, true);
+                start += w + 3;
             }
+            start += 8;
             if (!training)
             {
-                float start = r.x + 172;
                 for (int i = 0; i < hudCats.Length; i++)
                 {
-                    float w = i == 0 ? 37 : 76;
+                    float w = i == 0 ? 34 : r.width >= 785 ? 78 : i <= 2 ? 68 : i == 3 ? 59 : 45;
                     if (HudPill(new Rect(start, r.y, w, 25), hudCats[i], hudCategory == i, true, "Filter construction catalog"))
                     {
+                        CancelTool();
                         hudCategory = i;
                         hudPage = 0;
                     }
-                    start += w + 4;
+                    start += w + 3;
                 }
-                if (sandbox)
-                    HudSpawnFaction(new Rect(start, r.y, Mathf.Min(220, r.xMax - start - 95), 25));
             }
             int pages = CollectDeckSpecs(lead, true);
             HudPager(new Rect(r.xMax - 87, r.y, 87, 24), ref hudPage, pages);
@@ -71,9 +76,14 @@ namespace Tide
                 Ink.Label(new Rect(r.x + 13, r.y + 38, r.width - 26, 43), "No plans match these filters. Try All.", 15, hudMute);
             if (training)
             {
-                UtilityButton(new Rect(r.x + 178, r.y, 127, 25), lead, ActionKind.Repeat);
-                UtilityButton(new Rect(r.x + 310, r.y, 131, 25), lead, ActionKind.Pause);
-                HudUpgradeButtons(new Rect(r.x, r.y, r.width - 95, 25), lead, r.x + 446, r.y);
+                float width = r.width < 830 ? 111 : 132;
+                UtilityButton(new Rect(start, r.y, width, 25), lead, ActionKind.Repeat);
+                UtilityButton(new Rect(start + width + 4, r.y, width, 25), lead, ActionKind.Pause);
+                start += 2 * (width + 4);
+                if (r.xMax - start >= 330)
+                    HudUpgradeButtons(new Rect(r.x, r.y, r.width - 95, 25), lead, start, r.y);
+                else if (HudPill(new Rect(start, r.y, 101, 25), "Upgrades", false, true, "Open factory upgrades and abilities"))
+                    OpenDeckTab(HudTab.Systems);
             }
         }
 
@@ -85,7 +95,7 @@ namespace Tide
 
             string faction = W.Factions[hudSpawnFaction];
             bool canChange = next != hudSpawnFaction;
-            string label = "Faction  " + HudFit(faction, r.width - 76, 13) + (canChange ? "  ›" : "");
+            string label = HudFit(faction, r.width - 23, 13) + (canChange ? "  ›" : "");
             string tip = canChange ? $"Spawn {faction} units under your control. Click to switch to {W.Factions[next]}."
                 : $"{faction} is the only faction allowed in this match.";
             if (!HudPill(r, label, false, canChange, tip)) return;
@@ -204,10 +214,10 @@ namespace Tide
         bool CommandButton(Rect r, ActionKind kind, HudIcon icon, string label, bool active, bool ready, string tip)
         {
             string key = ActionKey(kind);
-            float badge = string.IsNullOrEmpty(key) ? 0 : key.Length == 1 ? 20 : 44;
-            bool click = HudPress(r, active, ready, tip);
+            float badge = !showKeyLabels || !ready || string.IsNullOrEmpty(key) ? 0 : key.Length == 1 ? 20 : 44;
+            bool click = HudPress(r, active, ready, ready && key != "" && r.Contains(Pointer) ? tip + "  •  " + key : tip);
             Color color = !ready ? Ink.Fade(hudMute, .5f) : active ? hudTeal : hudText;
-            bool compact = r.width < 117;
+            bool compact = r.width < 117 || r.width - badge < 109;
             if (!compact)
                 HudMark(new Rect(r.x + 8, r.center.y - 7, 14, 14), icon, kind == ActionKind.Stop ? hudGold : hudTeal);
             float inset = compact ? 6 : 27;
@@ -272,15 +282,17 @@ namespace Tide
             UtilityButton(new Rect(r.x, r.y, 181, r.height), u, ActionKind.Stance);
             UtilityButton(new Rect(r.x + 186, r.y, 252, r.height), u, ActionKind.Priority);
             float x = r.x + 443;
+            bool cloak = u.Def.Cloak || u.Has(Enhancement.Cloak);
+            float width = Mathf.Min(141, (r.xMax - x + 5) / (u.Def.CanDive && cloak ? 2 : 1) - 5);
             if (u.Def.CanDive)
             {
-                UtilityButton(new Rect(x, r.y, 141, r.height), u, ActionKind.Dive);
-                x += 146;
+                UtilityButton(new Rect(x, r.y, width, r.height), u, ActionKind.Dive);
+                x += width + 5;
             }
-            if (u.Def.Cloak || u.Has(Enhancement.Cloak))
+            if (cloak)
             {
-                UtilityButton(new Rect(x, r.y, 141, r.height), u, ActionKind.Cloak);
-                x += 146;
+                UtilityButton(new Rect(x, r.y, width, r.height), u, ActionKind.Cloak);
+                x += width + 5;
             }
             if (r.xMax - x >= 280)
                 Ink.Label(new Rect(x, r.y, r.xMax - x, r.height), "Shift queues orders    /    Right-click acts", 14, hudMute, TextAnchor.MiddleRight);
@@ -304,7 +316,7 @@ namespace Tide
                 foreach (Unit u in selected)
                 {
                     if (u.Owner != player || !u.Ready) continue;
-                    Builder |= u.Def.Builder || u.Def.Factory != Branch.None;
+                    Builder |= u.Def.Builder;
                     Transport |= u.Def.Capacity > 0;
                     Mobile |= !u.Def.Building;
                     Armed |= u.Def.Guns.Length > 0;
@@ -314,7 +326,8 @@ namespace Tide
 
             public bool Allows(ActionKind kind) => kind switch
             {
-                ActionKind.Repair or ActionKind.Capture or ActionKind.Reclaim or ActionKind.AreaReclaim or ActionKind.Assist => Builder,
+                ActionKind.Repair or ActionKind.Capture or ActionKind.Reclaim or ActionKind.AreaReclaim => Builder,
+                ActionKind.Assist => Builder || Factory != null,
                 ActionKind.Unload or ActionKind.Ferry => Transport,
                 ActionKind.Load => Mobile || Transport,
                 ActionKind.Attack or ActionKind.Ground or ActionKind.Coordinate => Armed,
@@ -323,17 +336,18 @@ namespace Tide
             };
         }
 
-        void HudOrderGrid(Rect r, Unit lead)
+        void HudOrderGrid(Rect r, Unit lead, bool temporary = false)
         {
             var options = new OrderOptions(hudSelected, Local);
             bool builder = options.Builder, transport = options.Transport, mobile = options.Mobile, armed = options.Armed;
             Unit factory = options.Factory;
-            bool thirdRow = DirectKeys ? builder || transport : builder || transport && armed;
-            bool loadAtEnd = DirectKeys && mobile && !thirdRow;
-            int cols = DirectKeys ? 5 : builder || armed ? 6 : 5;
+            bool work = builder || factory != null;
+            bool thirdRow = !temporary && (work || transport && (DirectKeys || armed));
+            bool loadAtEnd = DirectKeys && mobile && !thirdRow && !temporary;
+            int cols = DirectKeys ? 5 : work || armed ? 6 : 5;
             float w = (r.width + 4) / cols - 4;
             float height = thirdRow ? 31 : 48;
-            int supportCount = (builder ? 5 : 0) + (mobile || transport ? 1 : 0) + (transport ? 2 : 0);
+            int supportCount = (builder ? 5 : work ? 1 : 0) + (mobile || transport ? 1 : 0) + (transport ? 2 : 0);
             float supportWidth = (r.width + 4) / Mathf.Max(5, supportCount) - 4;
             Rect foot = new Rect(r.x, r.yMax - 30, r.width, 30);
             if (loadAtEnd) foot.width -= 114;
@@ -347,6 +361,7 @@ namespace Tide
                     int slot = Array.IndexOf(directOrderGrid, action.Kind);
                     if (slot >= 0)
                         OrderButton(new Rect(r.x + slot % cols * (w + 4), r.y + slot / cols * (height + 4), w, height), action, ready);
+                    else if (temporary) continue;
                     else if (ready && loadAtEnd)
                         OrderButton(new Rect(foot.xMax + 4, foot.y, 110, 30), action);
                     else if (ready)
@@ -358,7 +373,20 @@ namespace Tide
                     index++;
                 }
             }
-            if (factory != null)
+            if (temporary)
+            {
+                if (builder)
+                    foreach (var plan in hotBuildTools)
+                    {
+                        string label = plan.Role == Role.Generator ? "T1 generator" : "T1 extractor";
+                        if (showKeyLabels) label += "   Alt+" + BindingLabel(plan.Name, plan.Key);
+                        if (HudPill(new Rect(foot.x, foot.y, 166, 30), label, false, true, "Choose the basic building"))
+                            ArmHotBuild(plan.Role, plan.Branch);
+                        foot.xMin += 170;
+                    }
+                Ink.Label(foot, "Release Alt to return to the build grid", 14, hudMute, TextAnchor.MiddleRight);
+            }
+            else if (factory != null)
             {
                 UtilityButton(new Rect(foot.x, foot.y, 128, 30), factory, ActionKind.Rally);
                 if (HudPill(new Rect(foot.x + 133, foot.y, 126, 30), "Patrol rally", false, true, "Send reinforcements on patrol")) ArmRally(ActionKind.Patrol);

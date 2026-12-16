@@ -1,7 +1,7 @@
 TIDELOCK    /    DIRECT KEYS
 
 F1 opens controls. Direct is the default. Choose Classic for the old layout.
-Each layout saves its own bindings. The grid shows your current keys.
+Each layout saves its own bindings. F1 → Key labels shows or hides the keys on tiles.
 On Mac, Alt means Option and Ctrl means Control.
 F1 → Key bindings groups actions by task. To swap compatible keys,
 press the replacement key again when prompted. Esc cancels.
@@ -39,10 +39,23 @@ Land factory    Heavy tank    Shield        Radar         T2 tank       Jammer
 Air factory     Gunship       Radar         Torpedo plane T2+ fighter   T2 transport
 Naval factory   Battleship    Battlecruiser Carrier       Missile sub   Sonar
 
-With a build or train grid visible, hold Alt for the troop orders above.
+With a build or train grid visible, hold Alt to see and use troop orders.
 Press O for Orders to use those commands directly. Tab restores the main grid.
 The air factory's Scout plane key trains T1 until T3 is unlocked. Once it
 trains T3, click T1 Scout plane below the grid to queue the cheaper plane.
+
+HOTBUILD AND CATALOG
+A builder starts on Hotbuild. Press a tile key again before placing to cycle
+through the available choices. Gold marks show your place in each group.
+Q cycles mass production and storage. E cycles generators and energy storage.
+A, S and F cycle air, naval and land construction. Hover for the next choice.
+Factory keys always queue the unit shown. Repeating the key adds another.
+
+B toggles Build for builders, Units for factories or Spawn in sandbox.
+While the catalog is open, 1–4 show T1, T2, T3 and experimental plans.
+Press the same number again to show all tiers. Scroll to change pages.
+Click a group to recall it, or close the catalog to use its number.
+Ctrl+number, Shift+number, bookmarks and templates still work.
 
 FACTORIES
 Key or click              Queue one at each compatible factory
@@ -71,8 +84,8 @@ Select a builder and use Alt+Shift+1 to 6 to place a template. R rotates it 90 d
 Semicolon distributes work among builders or assigns them to nearby projects.
 
 PANELS
-Tab         Main grid                      B          Full catalog or next page
-O           Orders                         Shift+B    Previous page
+Tab         Main grid                      B          Toggle catalog
+O           Orders                         1–4        Tier while browsing
 Comma       Upgrades and abilities         Page Up    Previous page
 Period      Queue                          Page Down  Next page
 Apostrophe  Templates                      /          Unit guide at pointer
@@ -81,6 +94,8 @@ Esc cancels the current tool, closes a drawer or returns to the main grid.
 Press Esc on the main grid to open the menu.
 
 CAMERA AND MATCH
+Click or drag the minimap to move the camera. The thick edge faces forward.
+Right-click the minimap to move units or set a factory rally. Shift adds a stop.
 Wheel               Zoom around the pointer     Home            Frame the battlefield
 Arrows, Space+WASD  Pan                         Middle drag     Grab the map
 Space+Q or Space+E  Rotate                      [ or ]          Tilt

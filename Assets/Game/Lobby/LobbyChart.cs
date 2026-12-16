@@ -62,24 +62,32 @@ namespace Tide
                 };
             }
 
-            float spacing = Field.Size / (Pixels - 1);
-            var palette = TerrainPalette.For(Field.Kind);
-            int water = 0;
-            var heights = new float[Pixels * Pixels];
-            var pixels = new Color32[heights.Length];
-            for (int y = 0; y < Pixels; y++)
-            for (int x = 0; x < Pixels; x++)
-                heights[y * Pixels + x] = Field.Height(new Vector2(x * spacing, y * spacing));
+            var pixels = SampleRelief(Field, Pixels, out int water);
+            WaterPercent = Mathf.RoundToInt(100f * water / pixels.Length);
+            relief.SetPixels32(pixels);
+            relief.Apply(false);
+        }
 
-            for (int y = 0; y < Pixels; y++)
-            for (int x = 0; x < Pixels; x++)
+        internal static Color32[] SampleRelief(Field field, int resolution, out int water)
+        {
+            float spacing = field.Size / (resolution - 1);
+            var palette = TerrainPalette.For(field.Kind);
+            water = 0;
+            var heights = new float[resolution * resolution];
+            var pixels = new Color32[heights.Length];
+            for (int y = 0; y < resolution; y++)
+            for (int x = 0; x < resolution; x++)
+                heights[y * resolution + x] = field.Height(new Vector2(x * spacing, y * spacing));
+
+            for (int y = 0; y < resolution; y++)
+            for (int x = 0; x < resolution; x++)
             {
-                int i = y * Pixels + x;
+                int i = y * resolution + x;
                 float h = heights[i];
-                float west = heights[y * Pixels + Mathf.Max(0, x - 1)];
-                float east = heights[y * Pixels + Mathf.Min(Pixels - 1, x + 1)];
-                float south = heights[Mathf.Max(0, y - 1) * Pixels + x];
-                float north = heights[Mathf.Min(Pixels - 1, y + 1) * Pixels + x];
+                float west = heights[y * resolution + Mathf.Max(0, x - 1)];
+                float east = heights[y * resolution + Mathf.Min(resolution - 1, x + 1)];
+                float south = heights[Mathf.Max(0, y - 1) * resolution + x];
+                float north = heights[Mathf.Min(resolution - 1, y + 1) * resolution + x];
                 float shade = (west - east + south - north) / Mathf.Max(1, spacing * 1.3f);
                 float grain = (((x * 39147 ^ y * 56957 ^ (x * y * 67)) & 63) / 63f - .5f) * .035f;
 
@@ -104,9 +112,7 @@ namespace Tide
                 pixels[i] = new Color(c.r, c.g, c.b, 1);
             }
 
-            WaterPercent = Mathf.RoundToInt(100f * water / pixels.Length);
-            relief.SetPixels32(pixels);
-            relief.Apply(false);
+            return pixels;
         }
 
         public int Draw(Rect chartArea, Setup setup, bool assignSpawn, int selectedSeat)

@@ -80,7 +80,7 @@ namespace Tide
         static readonly Color hudMute = new Color(.58f, .70f, .74f);
         static readonly Color hudDanger = new Color(1f, .48f, .43f);
         static readonly float[] hudSpeeds = { .25f, .5f, 1, 2, 4, 8, 16 };
-        static readonly string[] hudTiers = { "All", "I", "II", "III", "X" };
+        static readonly string[] hudTiers = { "All", "T1", "T2", "T3", "Exp" };
         static readonly string[] hudCats = { "All", "Economy", "Factories", "Defense", "Intel", "Other" };
         static readonly string[] hudStances = { "Fire at will", "Return fire", "Hold fire" };
         static readonly string[] hudPriorities = { "Nearest", "Weakest", "Highest value", "Aircraft", "Structures", "Commanders" };
@@ -109,8 +109,8 @@ namespace Tide
                 {
                     case HudDrawer.Layers: return new Rect(Width - 280, HudBottom - 192, 264, 182);
                     case HudDrawer.Team: return new Rect(Width - 494, 70, 480, 386);
-                    case HudDrawer.Selection: return new Rect(12, HudBottom - 351, 496, 342);
-                    case HudDrawer.Priorities: return new Rect(550, HudBottom - 227, 242, 218);
+                    case HudDrawer.Selection: return new Rect(Width - 508, HudBottom - 351, 496, 342);
+                    case HudDrawer.Priorities: return new Rect(390, HudBottom - 227, 242, 218);
                     case HudDrawer.Demolish: return new Rect(Width * .5f - 186, HudBottom - 130, 372, 121);
                     default: return Rect.zero;
                 }
@@ -169,9 +169,10 @@ namespace Tide
             if (!Observing && !Replay) HudGroupBar(new Rect(0, HudBottom, Width, GroupHeight));
             HudRamp(new Rect(0, Height - DeckHeight, Width, DeckHeight), hudSlate, hudDeep);
             Ink.Box(new Rect(0, HudBottom, Width, 1), Ink.Fade(hudTeal, .44f));
-            Rect dossier = new Rect(19, Height - DeckHeight + 10, 342, 175);
-            Ink.Box(new Rect(dossier.xMax + 13, dossier.y + 4, 1, 166), hudRule);
-            Rect work = new Rect(392, dossier.y, Width - 410, dossier.height);
+            HudTacticalMap(new Rect(10, Height - DeckHeight + 8, MapPixels, MapPixels));
+            Rect dossier = new Rect(Width - 356, Height - DeckHeight + 10, 342, 175);
+            Ink.Box(new Rect(dossier.x - 12, dossier.y, 1, 175), hudRule);
+            Rect work = new Rect(204, dossier.y, dossier.x - 228, dossier.height);
             HudDossier(dossier, lead);
             HudWorkbench(work, lead, owned);
             if (InLesson && hudDrawer == HudDrawer.None) Lesson(lead);
@@ -228,7 +229,7 @@ namespace Tide
             Ink.Tip(new Rect(18, 5, 164, 50), title);
             Ink.Label(new Rect(60, 31, 129, 22), W.Config.Map + "   " + Clock(Elapsed), 13, hudMute);
             Player p = HudEconomyPlayer();
-            float edge = Width - 605, span = (edge - 194) / 2;
+            float edge = Width - 708, span = (edge - 194) / 2;
             HudResource(new Rect(184, 4, span, 51), false, p);
             HudResource(new Rect(184 + span, 4, span, 51), true, p);
             var rate = new Rect(edge, 8, 100, 44);
@@ -248,9 +249,11 @@ namespace Tide
             HudMark(new Rect(play.x + 9, 23, 13, 13), Paused ? HudIcon.Run : HudIcon.Pause, hudTeal, 2);
             Ink.Label(new Rect(play.x + 24, 12, 47, 36), Speed.ToString("0.##") + "×", 15, hudText, TextAnchor.MiddleCenter, true);
             if (HudIconButton(new Rect(edge + 355, 12, 33, 36), HudIcon.Plus, false, "Faster simulation")) HudStepSpeed(1);
-            if (Ink.Button(new Rect(edge + 404, 12, 103, 36), "Unit guide", true, "Browse units and find out what they do. Press / over a unit.", 16))
+            if (Ink.Button(new Rect(edge + 400, 12, 103, 36), "Unit guide", false, "Browse units and find out what they do. Press / over a unit.", 15))
                 OpenGuide(Lead?.Def);
-            if (Ink.Button(new Rect(edge + 515, 12, 74, 36), "Menu", false, "Match options and controls • Esc", 16)) SystemPanel();
+            if (Ink.Button(new Rect(edge + 511, 12, 106, 36), "F1  Controls", true,
+                "See shortcuts, toggle key labels or change bindings. Alt is Option on Mac.", 15)) ServicePanel(3);
+            if (Ink.Button(new Rect(edge + 625, 12, 69, 36), "Menu", false, "Match options and controls • Esc", 15)) SystemPanel();
         }
 
         Player HudEconomyPlayer()
