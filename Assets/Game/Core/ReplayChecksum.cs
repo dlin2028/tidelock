@@ -150,6 +150,10 @@ namespace Tide
                 Add(u.Level); Add(u.Kills); Add(u.Ammo); Add(u.Stance); Add(u.Priority); Add(u.Target);
                 Add(u.LastHit); Add(u.NextPath); Add(u.Birth);
                 Add(u.Pos); Add(u.Prev); Add(u.Velocity); Add(u.Goal); Add(u.Y); Add(u.Facing);
+                if (u.Launch is FactoryLaunch launch)
+                {
+                    Add(launch.Start); Add(launch.Gate); Add(launch.Deck); Add(launch.Ticks);
+                }
                 Add(u.HP); Add(u.MaxHP); Add(u.Shield); Add(u.Fuel); Add(u.Experience);
                 Add(u.Progress); Add(u.Capture); Add(u.Project); Add(u.Power); Add(u.Cooldown);
                 Add(u.MassBonus); Add(u.EnergyBonus); Add(u.DiscountMass); Add(u.DiscountEnergy);

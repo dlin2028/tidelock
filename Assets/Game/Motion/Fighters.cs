@@ -165,7 +165,9 @@ namespace Tide
             return 0;
         }
 
-        private static float AircraftDeckHeight(Unit u, Unit dock)
+        private static float AircraftDeckHeight(Unit u, Unit dock) => AircraftDeckHeight(u.Def, dock);
+
+        private static float AircraftDeckHeight(Spec aircraft, Unit dock)
         {
             float deck = dock.Role switch
             {
@@ -173,16 +175,18 @@ namespace Tide
                 Role.FlyingCarrier => .261f,
                 _ => dock.Def.Tier == 1 ? .213f : .248f
             };
-            return dock.Y + dock.Def.Radius * deck + u.Def.Radius * .32f;
+            return dock.Y + dock.Def.Radius * deck + aircraft.Radius * .32f;
         }
+
+        private static float AircraftDeckSide(Unit dock) =>
+            dock.Role != Role.Carrier ? 0 : dock.Def.Tier == 4 ? -.32f : -.08f;
 
         private Vector2 AircraftDeckPoint(Unit dock, int berth)
         {
             if (dock.Role == Role.Staging) return dock.Pos;
             float along = berth == 2 ? -.94f : berth == 3 ? .94f : 0;
-            float side = dock.Role != Role.Carrier ? 0 : dock.Def.Tier == 4 ? -.32f : -.08f;
             return Map.Clamp(dock.Pos + dock.Def.Radius *
-                (MotionDirection(dock.Facing) * along + MotionDirection(dock.Facing + 90) * side));
+                (MotionDirection(dock.Facing) * along + MotionDirection(dock.Facing + 90) * AircraftDeckSide(dock)));
         }
     }
 }

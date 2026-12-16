@@ -71,7 +71,7 @@ namespace Tide
 
         private void CombatArmament(Unit u, int index)
         {
-            if (!u.Ready || u.Owner < 0 || u.Def.Debris) return;
+            if (!u.Ready || u.Launch != null || u.Owner < 0 || u.Def.Debris) return;
             if (u.Def.Guns.Length == 0 && u.Role != Role.Commander) return;
 
             if (TrackDuringReload(u, index)) return;

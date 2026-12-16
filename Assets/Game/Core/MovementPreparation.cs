@@ -172,6 +172,7 @@ namespace Tide
 
         static void CopyMovement(Unit u, Unit to)
         {
+            to.Launch = u.Launch;
             to.Prev = u.Prev;
             to.PrevFacing = u.PrevFacing;
             to.PrevHeight = u.PrevHeight;
@@ -202,6 +203,7 @@ namespace Tide
             {
                 Unit u = source.Units[i], to = Units[i];
                 to.Id = u.Id;
+                to.Birth = u.Birth;
                 byId.Add(u.Id, to);
                 to.Def = u.Def;
                 to.Owner = u.Owner;

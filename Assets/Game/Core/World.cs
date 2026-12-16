@@ -22,6 +22,7 @@ namespace Tide
         readonly bool bankedFlight;
         readonly bool scaledProjectiles;
         readonly bool freeProjectiles;
+        internal bool FactoryLaunches { get; }
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -55,6 +56,7 @@ namespace Tide
             bankedFlight = replayVersion >= 18;
             scaledProjectiles = replayVersion >= 19;
             freeProjectiles = replayVersion >= 20;
+            FactoryLaunches = replayVersion >= 21;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);
@@ -220,6 +222,7 @@ namespace Tide
                 Pos = pos, Prev = pos, Goal = pos, Progress = progress, Active = true,
                 MaxHP = 1, HP = Mathf.Clamp(progress, .01f, 1), Cloaked = d.Cloak, Diving = d.Layer == Layer.Sub
             };
+            if (d.Role == Role.Factory) u.PrevFacing = u.Facing = FactoryFacing(d, pos);
             Refit(u, d);
             float h = Map.Height(pos);
             u.Y = progress < 1 && Map.BuildsAircraftOnGround(d) ? Map.AircraftBuildHeight(pos, d) :

@@ -108,7 +108,7 @@ namespace Tide
             float largestBody = 0;
             foreach (Unit u in Units)
             {
-                if (u.Dead || u.Carrier != 0 || u.Layer == Layer.Air || (u.Def.Debris && u.Role != Role.Rock))
+                if (!MotionSolid(u) || u.Layer == Layer.Air)
                     continue;
                 MotionBody body = MotionSweptBody(u);
                 int2 cell = MotionCrowdCell(body.Position);

@@ -82,7 +82,7 @@ namespace Tide
 
         void IndustryPlan(Unit u)
         {
-            if (!u.Ready || u.Owner < 0 || u.Paused || u.Off || Players[u.Owner].Out
+            if (!u.Ready || u.Launch != null || u.Owner < 0 || u.Paused || u.Off || Players[u.Owner].Out
                 || (u.Role == Role.Station && !u.Active))
                 return;
             IndustryJob job;
@@ -483,9 +483,8 @@ namespace Tide
             switch (job.Kind)
             {
                 case IndustryTask.Train:
-                    if (Players[u.Owner].Count < Config.Cap && IndustryExit(u, job.Product, out var position))
+                    if (Players[u.Owner].Count < Config.Cap && IndustryProduce(u, job.Product) is Unit product)
                     {
-                        var product = Add(job.Product, u.Owner, position);
                         IndustryRally(u, product);
                         IndustryShiftProduction(u, u.Repeat);
                         IndustryBuilt(u, product);
@@ -701,7 +700,7 @@ namespace Tide
             foreach (var order in factory.Rally)
             {
                 var next = order.Copy();
-                next.Origin = product.Pos;
+                next.Origin = product.Goal;
                 next.Started = Tick;
                 product.Orders.Add(next);
             }

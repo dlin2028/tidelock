@@ -327,10 +327,30 @@ namespace Tide
                 if (world.Seen(game.Viewer, u) != Visibility.Visible) continue;
                 Design design = GetDesign(d, u.Id);
                 DrawUnit(game, cam, u, design, p, scale, alpha, visualTime);
+                if (world.FactoryLaunches && u.Ready && d.Factory != Branch.None && u.Project > 0 &&
+                    u.Upgrade.Length == 0 && u.Enhancing == Enhancement.None && u.Queue.Count > 0 &&
+                    world.Specs.TryGetValue(u.Queue[0], out var product) && product.MadeAt == d.Factory)
+                    DrawFactoryProject(cam, u, product, game.Team(u.Owner), alpha);
             }
             game.QueueConstructionModels(this, cam);
             foreach (Batch batch in batches) batch.Flush(cam);
             FlushTrails(cam);
+        }
+
+        private void DrawFactoryProject(Camera camera, Unit factory, Spec product, Color tint, float alpha)
+        {
+            var bay = new World.FactoryBay(factory, product, PoseAlpha);
+            Design design = GetDesign(product, 0);
+            Vector3 position = V(bay.Position.x, bay.Height, bay.Position.y);
+            Quaternion rotation = Quaternion.Euler(0, bay.Facing, 0);
+            Vector3 size = Vector3.one * bay.Scale;
+            Bounds bounds = design.SelectionBounds;
+            float cut = bay.Height + bay.Scale * Mathf.Lerp(bounds.min.y, bounds.max.y, factory.Project);
+            var state = new Vector4(alpha, cut, factory.Project, factory.Powered ? 1 : .57f);
+            tint.a = factory.Power > 0 ? 1 : 0;
+            bool small = bay.Scale * camera.pixelHeight < 27 * camera.orthographicSize;
+            DrawConstruction(camera, design, Matrix4x4.TRS(position, rotation, size), tint, state, small);
+            if (!small && product.Layer == Layer.Air) DrawGear(camera, position, rotation, size, tint, state, 1);
         }
 
         internal void QueueConstructionModel(Camera camera, Spec spec, Vector2 point, Color tint)
@@ -342,10 +362,16 @@ namespace Tide
             if (!InsideView(position, scale * 3)) return;
 
             Design design = GetDesign(spec, 0);
-            Matrix4x4 frame = Matrix4x4.TRS(position, Quaternion.identity, Vector3.one * scale);
+            var rotation = Quaternion.Euler(0, world.FactoryFacing(spec, point), 0);
+            Matrix4x4 frame = Matrix4x4.TRS(position, rotation, Vector3.one * scale);
             bool small = scale * camera.pixelHeight < 27 * camera.orthographicSize;
             // Completion 2 selects the dithered, shadowless preview in the armor shader.
             var state = new Vector4(.78f, 0, 2, 0);
+            DrawConstruction(camera, design, frame, tint, state, small);
+        }
+
+        private static void DrawConstruction(Camera camera, Design design, Matrix4x4 frame, Color tint, Vector4 state, bool small)
+        {
             design.Body.Add(camera, frame, tint, state, small);
             foreach (Part part in design.Parts)
                 part.Batch.Add(camera, frame * Matrix4x4.Translate(part.Pivot), tint, state, small);
@@ -548,6 +574,8 @@ namespace Tide
                 case Motion.Door:
                     float aperture = u == null ? .5f - .5f * Mathf.Cos(time * 1.65f)
                         : u.Project > .001f ? Mathf.Clamp01(u.Project * 7) : .13f;
+                    if (u != null && u.DoorOpenUntil > world.Tick)
+                        aperture = Mathf.Max(aperture, Mathf.Clamp01((u.DoorOpenUntil - world.Tick + 1 - PoseAlpha) / 4));
                     pivot.x += part.Index * aperture * .32f;
                     break;
             }
@@ -561,6 +589,8 @@ namespace Tide
         private void DrawUnit(Game game, Camera cam, Unit u, Design design, Vector2 p, float scale, float alpha, float time)
         {
             bool neutral = u.Def.Debris;
+            float launch = u.Launch == null ? 1 : Mathf.Clamp01((world.Tick - 1 - u.Birth + PoseAlpha) / u.Launch.Ticks);
+            if (u.Launch != null) scale = Mathf.SmoothStep(u.Launch.Scale, scale, launch);
             float facing = neutral ? (u.Id * 137.5078f) % 360 : Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha);
             bool strider = u.Role == Role.Commander || u.Role == Role.Walker;
             if (strider) facing = StriderFacing(u, facing);
@@ -572,10 +602,10 @@ namespace Tide
             Gait gait = StriderGait(u.Def.Faction);
             float yaw = facing;
             float pitch = 0, roll = 0, y = neutral || u.Def.Building ? u.Y : Mathf.Lerp(u.PrevHeight, u.Y, PoseAlpha);
-            if (!neutral && !u.Def.Building && (u.Layer == Layer.Land || u.Layer == Layer.Amphibious))
+            if (u.Launch == null && !neutral && !u.Def.Building && (u.Layer == Layer.Land || u.Layer == Layer.Amphibious))
                 y = world.Map.Height(p);
             if (u.Role == Role.Destroyer && u.Layer != Layer.Sub) y = Mathf.Max(0, y);
-            if (u.Layer == Layer.Sub && !u.Def.Building && y < 0)
+            if (u.Launch == null && u.Layer == Layer.Sub && !u.Def.Building && y < 0)
             {
                 float keel = world.Map.Height(p) + .2f;
                 float belowWater = Mathf.Max(keel, -design.Height * scale - .31f);
@@ -613,9 +643,11 @@ namespace Tide
                 roll += sway;
             }
 
+            if (u.Launch != null && u.Layer == Layer.Air)
+                gear = 1 - Mathf.InverseLerp(.5f, .95f, launch);
             var position = V(p.x, y, p.y);
             Quaternion orientation = Quaternion.Euler(pitch, yaw, roll);
-            if (!neutral && !u.Def.Building && (u.Layer == Layer.Land || u.Layer == Layer.Amphibious)
+            if (u.Launch == null && !neutral && !u.Def.Building && (u.Layer == Layer.Land || u.Layer == Layer.Amphibious)
                 && y > .02f)
             {
                 var slope = SurfaceTilt(p, Mathf.Max(.42f, scale * .65f));

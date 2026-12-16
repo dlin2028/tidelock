@@ -59,6 +59,7 @@ namespace Tide
                     continue;
                 }
 
+                if (u.Launch != null && AdvanceLaunch(u)) continue;
                 if (!motionStates.TryGetValue(u.Id, out MotionState state))
                 {
                     state = new MotionState { Layer = u.Layer, Origin = u.Pos, Orbit = u.Pos };
@@ -125,7 +126,7 @@ namespace Tide
             MotionReturnToStation();
             ResolveContacts();
             foreach (Unit u in Units)
-                if (u.Ready && u.Def.Speed > 0 && !u.Def.Debris)
+                if (u.Ready && u.Launch == null && u.Def.Speed > 0 && !u.Def.Debris)
                 {
                     motionStates.TryGetValue(u.Id, out MotionState state);
                     if (state != null)
@@ -640,9 +641,10 @@ namespace Tide
             u.Velocity = displacement / Dt;
         }
 
-        private static float MotionRadius(Unit u)
+        private static float MotionRadius(Unit u) => MotionRadius(u.Def);
+
+        private static float MotionRadius(Spec d)
         {
-            Spec d = u.Def;
             if (d.Building || d.Debris || d.Speed <= 0) return d.Radius;
             float scale = d.Role switch
             {
@@ -662,9 +664,9 @@ namespace Tide
         }
 
         private static bool MotionSolid(Unit u) =>
-            !u.Dead && u.Carrier == 0 && (!u.Def.Debris || u.Role == Role.Rock);
+            !u.Dead && u.Launch == null && u.Carrier == 0 && (!u.Def.Debris || u.Role == Role.Rock);
 
-        private bool MotionCanShift(Unit u) => u.Ready && CommandMobile(u) &&
+        private bool MotionCanShift(Unit u) => u.Ready && u.Launch == null && CommandMobile(u) &&
             !(u.Layer == Layer.Air && motionStates.TryGetValue(u.Id, out var state) && (state.Docked || state.Flight?.Mode == FlightMode.Parked));
 
         private void ResolveContacts()
@@ -742,8 +744,7 @@ namespace Tide
             motionObstacles.Clear();
             foreach (Unit other in Nearby(u.Pos, distance))
             {
-                if (other != u && other.Carrier == 0 && other.Layer != Layer.Air
-                    && (!other.Def.Debris || other.Role == Role.Rock)
+                if (other != u && MotionSolid(other) && other.Layer != Layer.Air
                     && Mathf.Abs(other.Y - u.Y) <= Mathf.Max(1.6f, Mathf.Min(other.Def.Radius, u.Def.Radius)))
                     motionObstacles.Add(other);
             }

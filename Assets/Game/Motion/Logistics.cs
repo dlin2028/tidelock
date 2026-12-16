@@ -363,6 +363,7 @@ namespace Tide
 
         private static void MotionBoard(Unit transport, Unit passenger)
         {
+            passenger.Launch = null;
             if (passenger.First?.Kind == ActionKind.Load && passenger.First.Target == transport.Id)
                 passenger.Orders.RemoveAt(0);
             transport.Cargo.Add(passenger.Id);

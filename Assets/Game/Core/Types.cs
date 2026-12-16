@@ -122,6 +122,8 @@ namespace Tide
         public float Y, Facing, HP, MaxHP, Shield, Fuel, Experience, Progress=1, Capture, Project, Power, MassBonus, EnergyBonus, DiscountMass, DiscountEnergy, Cooldown;
         public bool Dead, Paused, Off, Repeat, Diving, AutoCharge, Cloaked, Active=true;
         internal bool PowerStarved;
+        internal FactoryLaunch Launch;
+        internal int DoorOpenUntil;
         public string Upgrade="";
         public Enhancement Enhancing;
         public readonly List<Enhancement> Enhancements=new List<Enhancement>();
