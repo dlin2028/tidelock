@@ -60,6 +60,8 @@ namespace Tide
                     }
                     start += w + 4;
                 }
+                if (sandbox)
+                    HudSpawnFaction(new Rect(start, r.y, Mathf.Min(220, r.xMax - start - 95), 25));
             }
             int pages = CollectDeckSpecs(lead, true);
             HudPager(new Rect(r.xMax - 87, r.y, 87, 24), ref hudPage, pages);
@@ -73,6 +75,23 @@ namespace Tide
                 UtilityButton(new Rect(r.x + 310, r.y, 131, 25), lead, ActionKind.Pause);
                 HudUpgradeButtons(new Rect(r.x, r.y, r.width - 95, 25), lead, r.x + 446, r.y);
             }
+        }
+
+        void HudSpawnFaction(Rect r)
+        {
+            int next = hudSpawnFaction;
+            do next = (next + 1) % W.Factions.Count;
+            while (next != hudSpawnFaction && Array.IndexOf(W.Config.BannedFactions, W.Factions[next]) >= 0);
+
+            string faction = W.Factions[hudSpawnFaction];
+            bool canChange = next != hudSpawnFaction;
+            string label = "Faction  " + HudFit(faction, r.width - 76, 13) + (canChange ? "  ›" : "");
+            string tip = canChange ? $"Spawn {faction} units under your control. Click to switch to {W.Factions[next]}."
+                : $"{faction} is the only faction allowed in this match.";
+            if (!HudPill(r, label, false, canChange, tip)) return;
+            if (Tool == ActionKind.Spawn) CancelTool();
+            hudSpawnFaction = next;
+            hudPage = 0;
         }
 
         void CollectCatalog(Unit lead)
@@ -95,7 +114,7 @@ namespace Tide
                 if (d.Debris || (hudTier != 0 && d.Tier != hudTier)) continue;
                 if (sandbox)
                 {
-                    if ((hudCategory == 0 || HudCategory(d) == hudCategory) && d.Faction == W.Players[Local].Seat.Faction && W.Allowed(d)) hudSpecs.Add(d);
+                    if (d.Faction == hudSpawnFaction && (hudCategory == 0 || HudCategory(d) == hudCategory) && W.Allowed(d)) hudSpecs.Add(d);
                     continue;
                 }
                 if (training ? d.MadeAt == Branch.None : d.MadeAt != Branch.None ||

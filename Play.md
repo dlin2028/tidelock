@@ -89,6 +89,7 @@ Issue a new order to take off. With **Fire at will**, parked fighters can also l
 - Press **P** to pause in a local match. Choose **Layers** for ranges, visibility and salvage. **Backslash** toggles split view.
 - With a second extended display, press **Shift+Backslash** to move the operations view there. Use **Ctrl+Backslash** to switch keyboard control between the two views.
 - In **Menu → Set up a match**, pick a map, rules and teams. Try **Sandbox** for practice. **Match history** lets you revisit recordings.
+- In **Sandbox**, click empty ground to clear your selection, then open **Spawn**. Click **Faction** to cycle through allowed factions, choose a unit and click the map to place it. You control every unit you spawn.
 - While watching a match, choose **Broadcast** for team standings, then pick a player's perspective to see what they could see. **Full HUD** brings the regular interface back.
 - Press **F1** for the full controls. See [Controls](Controls.txt), [Mod packs](Modding.md) and [Hosting a local game](Services/README.md) for more.
 

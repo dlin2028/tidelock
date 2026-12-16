@@ -88,6 +88,7 @@ namespace Tide
 
         World hudLastWorld;
         int hudLastLead = -1, hudTier, hudCategory, hudPage, hudOrderPage, hudProductionPage, hudDrawerPage, hudCompositionPage;
+        int hudSpawnFaction;
         int hudAudience = -1;
         bool hudRallyQueue;
         HudTab hudTab;
@@ -140,6 +141,7 @@ namespace Tide
                 hudLastLead = -1;
                 hudDrawer = HudDrawer.None;
                 hudAudience = -1;
+                hudSpawnFaction = Observing ? -1 : W.Players[Local].Seat.Faction;
                 hudTier = hudCategory = hudPage = hudOrderPage = hudProductionPage = hudCompositionPage = 0;
             }
 
