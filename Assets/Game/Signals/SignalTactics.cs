@@ -257,9 +257,9 @@ namespace Tide
                 float age = Age(game, contact.Tick);
                 Color tint = Opacity(Gold, Mathf.Lerp(.56f, .37f, age / 70));
                 SignalGlyph.Unit(frame.Canvas, p, contact.Def, 8.5f, tint, Opacity(NearBlack, .55f));
-                frame.Canvas.Line(p + new Vector2(-8, 11), p + new Vector2(-4, 11), tint);
-                frame.Canvas.Line(p + new Vector2(-1, 11), p + new Vector2(1, 11), tint);
-                frame.Canvas.Line(p + new Vector2(4, 11), p + new Vector2(8, 11), tint);
+                frame.Canvas.Line(p + new Vector2(-8, 15), p + new Vector2(-4, 15), tint);
+                frame.Canvas.Line(p + new Vector2(-1, 15), p + new Vector2(1, 15), tint);
+                frame.Canvas.Line(p + new Vector2(4, 15), p + new Vector2(8, 15), tint);
             }
         }
 
@@ -296,7 +296,7 @@ namespace Tide
                     Vector2 track = frame.Canvas.Project(Surface(unit.Pos, .75f));
                     if (!frame.Canvas.Contains(track, 18)) continue;
                     SignalGlyph.Unit(frame.Canvas, track, unit.Def, 8.8f, Opacity(Gold, .88f), Opacity(NearBlack, .82f));
-                    frame.Canvas.Line(track + new Vector2(-5, -12), track + new Vector2(5, -12), Opacity(Gold, .69f), 1.15f);
+                    frame.Canvas.Line(track + new Vector2(-5, 15), track + new Vector2(5, 15), Opacity(Gold, .69f), 1.15f);
                     continue;
                 }
 
@@ -364,10 +364,6 @@ namespace Tide
             bool powerWarning = game.ShowPowerWarning(unit);
             if (detail <= .35f && !commander && !selected && !construction && !powerWarning) return;
 
-            float top = 0, bottom = 0;
-            if (selected)
-                DrawSelection(frame, unit, game.Alpha, position, p, full ? radius + 6.5f : 8, transition, team, out top, out bottom);
-
             float remaining = Mathf.Clamp01(unit.HP / Mathf.Max(1, unit.MaxHP));
             bool friendly = Friendly(game.Viewer, unit.Owner);
             bool work = unit.Progress < 1 || (friendly && unit.Project > .001f);
@@ -375,52 +371,43 @@ namespace Tide
             bool canShowStatus = (selected && selectedIds.Count == 1) || commander || detail > .35f;
             bool showHealth = canShowStatus && game.Health && (selected || remaining < .995f || shield);
             bool showWork = construction || (canShowStatus && work);
-            if (showWork || showHealth || powerWarning)
-            {
-                float height = commander ? 2.2f : unit.Def.Building ? 1.52f : unit.Layer == Layer.Air ? .6f : 1.08f;
-                Vector2 above = canvas.Project(position + Vector3.up * (height * unit.Def.Radius));
-                Vector2 status = Vector2.Lerp(above + new Vector2(0, -6), p + new Vector2(0, -radius - 7), transition);
-                if (selected) status.y = Mathf.Min(status.y, top - 4);
-                float size = commander ? 34f : (selected || construction) ? 28f : 22f;
-                if (showHealth)
-                {
-                    Color health = remaining > .60f ? Green : remaining > .30f ? Gold : Coral;
-                    DrawBar(canvas, status, size, remaining, health, 2.7f);
-                    if (shield)
-                    {
-                        float maximum = unit.Def.Shield + (unit.Has(Enhancement.Shield) ? 650 : 0);
-                        DrawBar(canvas, status + new Vector2(0, -4), size, unit.Shield / Mathf.Max(maximum, 1), Blue, 1.4f);
-                    }
-                    status.y -= shield ? 9 : 5.1f;
-                }
+            bool showEconomy = game.Economy && game.Labels && detail >= .44f &&
+                unit.Ready && unit.Def.Building && friendly && unit.Powered;
+            if (!selected && !showWork && !showHealth && !powerWarning && !showEconomy) return;
 
-                if (showWork)
+            // Canvas Y increases downward. Keep every row below the footprint, icon and tier marks.
+            float bottom = DrawFootprint(frame, unit, game.Alpha, position, p,
+                full ? radius + 6.5f : 8, transition, team, selected);
+            Vector2 status = new Vector2(p.x, bottom + 2);
+            float size = commander ? 34f : (selected || construction) ? 28f : 22f;
+            if (showHealth)
+            {
+                Color health = remaining > .60f ? Green : remaining > .30f ? Gold : Coral;
+                DrawBar(canvas, ref status, size, remaining, health, 2.7f);
+                if (shield)
                 {
-                    DrawBar(canvas, status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, construction ? 3 : 2);
-                    status.y -= 3;
+                    float maximum = unit.Def.Shield + (unit.Has(Enhancement.Shield) ? 650 : 0);
+                    DrawBar(canvas, ref status, size, unit.Shield / Mathf.Max(maximum, 1), Blue, 1.4f);
                 }
-                if (game.Health && selected && friendly && unit.Level > 0)
-                {
-                    DrawVeterancy(canvas, status, unit.Level);
-                    status.y -= 6;
-                }
-                if (powerWarning) DrawPowerWarning(canvas, status, detail);
             }
+            if (showWork)
+                DrawBar(canvas, ref status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, construction ? 3 : 2);
+            if (selected && friendly && game.Health && unit.Def.Fuel > 0 && unit.Fuel < unit.Def.Fuel * .995f)
+                DrawBar(canvas, ref status, 20, unit.Fuel / unit.Def.Fuel, Teal, 1.6f);
+            if (selected && friendly && game.Health && unit.Level > 0 && (showHealth || showWork || powerWarning))
+                DrawVeterancy(canvas, ref status, unit.Level);
+            if (powerWarning) DrawPowerWarning(canvas, ref status, detail);
 
-            if (!selected) return;
-            if (friendly && game.Health && unit.Def.Fuel > 0 && unit.Fuel < unit.Def.Fuel * .995f)
+            if (selected && game.Labels && (commander || unit == game.Lead && (detail > .2f || selectedIds.Count == 1)))
             {
-                DrawBar(canvas, new Vector2(p.x, bottom + 4), 20, unit.Fuel / unit.Def.Fuel, Teal, 1.6f);
-                bottom += 6;
-            }
-            if (game.Labels && (commander || unit == game.Lead && (detail > .2f || selectedIds.Count == 1)))
-            {
-                float labelGap = Mathf.Max(bottom - p.y + 2, Mathf.Lerp(commander ? 12 : 9, radius + 10, transition));
                 string label = selectedIds.Count == 1 && friendly && unit.Def.AmmoMax > 0
                     ? game.RoleTitle(unit.Def) + "  " + unit.Ammo + "/" + unit.Def.AmmoMax
                     : game.RoleTitle(unit.Def);
-                frame.Labels.Add(new ScreenLabel(p + new Vector2(0, labelGap), label, Opacity(Ivory, .92f), commander ? 12 : 11));
+                int fontSize = commander ? 12 : 11;
+                frame.Labels.Add(new ScreenLabel(status, label, Opacity(Ivory, .92f), fontSize));
+                status.y += fontSize + 6;
             }
+            if (showEconomy) DrawEconomyLabel(frame, unit, status);
         }
 
         static void DrawIcon(SignalCanvas canvas, Vector2 p, Spec def, float radius, Color team, float transition, bool full)
@@ -434,37 +421,43 @@ namespace Tide
             }
         }
 
-        static void DrawPowerWarning(SignalCanvas canvas, Vector2 bottom, float detail)
+        static void DrawPowerWarning(SignalCanvas canvas, ref Vector2 status, float detail)
         {
             float scale = Mathf.Lerp(.75f, 1.1f, detail);
+            Vector2 bottom = status + new Vector2(0, 18 * scale + 1);
             Vector2 Point(float x, float y) => bottom + new Vector2(x, -y) * scale;
             canvas.SolidTriangle(Point(0, 18), Point(-10, 0), Point(10, 0), NearBlack);
             canvas.SolidTriangle(Point(0, 15.5f), Point(-8, 1.25f), Point(8, 1.25f), Gold);
             canvas.SolidTriangle(Point(1, 12), Point(-3, 6), Point(1, 6), NearBlack);
             canvas.SolidTriangle(Point(-1, 2), Point(3, 8), Point(-1, 8), NearBlack);
+            status.y = bottom.y + 1;
         }
 
-        static void DrawVeterancy(SignalCanvas canvas, Vector2 status, int level)
+        static void DrawVeterancy(SignalCanvas canvas, ref Vector2 status, int level)
         {
             int count = Mathf.Min(5, level);
             for (int i = 0; i < count; i++)
             {
-                Vector2 medal = status + new Vector2((i - (count - 1) * .5f) * 5, -4);
+                Vector2 medal = status + new Vector2((i - (count - 1) * .5f) * 5, 3);
                 canvas.Polygon(medal, 1.8f, 1.8f, 4, 0, Gold, Color.clear);
             }
+            status.y += 6;
         }
 
         // The corner mesh is authored in XY. Lay it on the hull's local right/forward plane.
         static readonly Quaternion CornerPlane = Quaternion.Euler(90, 0, 0);
 
-        void DrawSelection(CameraFrame frame, Unit unit, float alpha, Vector3 position, Vector2 point, float iconExtent,
-            float transition, Color team, out float top, out float bottom)
+        float DrawFootprint(CameraFrame frame, Unit unit, float alpha, Vector3 position, Vector2 point, float iconExtent,
+            float transition, Color team, bool selected)
         {
             SignalCanvas canvas = frame.Canvas;
+            // Reserve the icon's space before it fades in so the bars don't jump at the zoom threshold.
+            float bottom = point.y + iconExtent;
+            if (!selected && transition >= 1) return bottom;
             // Strategic icons outlive their models. Keep turning with the unit through the fade.
             Quaternion rotation = Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0);
             Vector3 center = position;
-            if (fleet?.SelectionPose(unit.Id) is UnityEngine.Pose model)
+            if (selected && fleet?.SelectionPose(unit.Id) is UnityEngine.Pose model)
             {
                 center = Vector3.Lerp(model.position, position, transition);
                 rotation = Quaternion.Slerp(model.rotation, rotation, transition);
@@ -478,19 +471,18 @@ namespace Tide
                 _ => unit.Layer == Layer.Naval || unit.Layer == Layer.Sub ? 1.75f : 1.15f
             };
             float pixel = canvas.UnitsPerPixel(center);
-            top = point.y - iconExtent * transition;
-            bottom = point.y + iconExtent * transition;
-            if (pixel <= 0) return;
-            float extent = Mathf.Lerp(Mathf.Max(13 * pixel, unit.Def.Radius * scale + 5 * pixel), iconExtent * pixel, transition);
+            if (pixel <= 0) return bottom;
+            float extent = unit.Def.Radius * scale;
+            if (selected) extent = Mathf.Lerp(Mathf.Max(13 * pixel, extent + 5 * pixel), iconExtent * pixel, transition);
 
             Matrix4x4 plane = Matrix4x4.TRS(center, rotation * CornerPlane, Vector3.one * extent);
             for (int x = -1; x <= 1; x += 2)
             for (int y = -1; y <= 1; y += 2)
             {
                 float edge = canvas.Project(plane.MultiplyPoint3x4(new Vector3(x, y, 0))).y;
-                top = Mathf.Min(top, edge);
                 bottom = Mathf.Max(bottom, edge);
             }
+            if (!selected) return Mathf.Lerp(bottom, point.y + iconExtent, transition);
             if (frame.GlyphInk != null)
             {
                 if (!frame.Corners.TryGetValue(team, out var corners))
@@ -504,6 +496,7 @@ namespace Tide
                 canvas.Stamp(corners, plane);
             }
             else DrawCorners(canvas, 1, pixel * frame.CornerWeight / extent, team, plane);
+            return bottom;
         }
 
         static void DrawCorners(SignalCanvas canvas, float extent, float pixel, Color team, Matrix4x4? plane = null)
@@ -537,12 +530,13 @@ namespace Tide
             }
         }
 
-        static void DrawBar(SignalCanvas canvas, Vector2 center, float width, float progress, Color color, float height)
+        static void DrawBar(SignalCanvas canvas, ref Vector2 status, float width, float progress, Color color, float height)
         {
-            Vector2 p = center - new Vector2(width * .5f, .5f * height);
+            Vector2 p = status + new Vector2(-width * .5f, 1);
             canvas.Fill(p - Vector2.one, width + 2, height + 2, Opacity(NearBlack, .92f));
             canvas.Fill(p, width, height, Opacity(color, .20f));
             canvas.Fill(p, width * Mathf.Clamp01(progress), height, Opacity(color, .92f));
+            status.y += height + 2;
         }
 
         void DrawSalvage(bool labels, float detail, CameraFrame frame, Unit unit, Vector2 p)
@@ -553,19 +547,21 @@ namespace Tide
             float alpha = wreck ? .96f : .67f;
             Color color = Opacity(Gold, alpha);
             frame.Canvas.Polygon(p, 4, 3.2f, 4, 0, Opacity(NearBlack, .82f), color, 1.05f);
+            Vector2 status = p + new Vector2(0, 5);
             if (wreck && detail >= .5f)
             {
-                Vector2 tip = p - new Vector2(0, 6);
-                frame.Canvas.Line(p - new Vector2(4, 9), tip, color, 1.5f);
-                frame.Canvas.Line(p + new Vector2(4, -9), tip, color, 1.5f);
+                Vector2 tip = p + new Vector2(0, 6);
+                frame.Canvas.Line(p + new Vector2(-4, 9), tip, color, 1.5f);
+                frame.Canvas.Line(p + new Vector2(4, 9), tip, color, 1.5f);
+                status.y += 7;
                 if (unit.HP < unit.MaxHP)
-                    DrawBar(frame.Canvas, p - new Vector2(0, 14), 20, unit.HP / unit.MaxHP, Gold, 2);
+                    DrawBar(frame.Canvas, ref status, 20, unit.HP / unit.MaxHP, Gold, 2);
             }
             if (!labels || (detail < .47f && value < 35) || !frame.SpaceFor(p)) return;
             int mass = Mathf.CeilToInt(unit.Salvage);
             int energy = Mathf.CeilToInt(unit.SalvageEnergy);
             string label = mass > 0 && energy > 0 ? $"{mass} M · {energy} E" : mass > 0 ? $"{mass} M" : $"{energy} E";
-            frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 3), label, color, 10));
+            frame.Labels.Add(new ScreenLabel(status, label, color, 10));
         }
 
         void DrawAdjacency(Game game, float detail, CameraFrame frame)
@@ -599,24 +595,26 @@ namespace Tide
                     frame.Canvas.SolidTriangle(marker + arrow * 3.5f,
                         marker - arrow * 3.5f + perpendicular * 2.6f, marker - arrow * 3.5f - perpendicular * 2.6f, color);
                 }
+            }
+        }
 
-                if (!game.Labels || detail < .44f || !unit.Powered) continue;
-                if (unit.DiscountMass > .01f || unit.DiscountEnergy > .01f)
-                {
-                    string massCredit = unit.DiscountMass > .01f ? "-" + (100 * unit.DiscountMass).ToString("0") + "% M" : "";
-                    string energyCredit = unit.DiscountEnergy > .01f ? "-" + (100 * unit.DiscountEnergy).ToString("0") + "% E" : "";
-                    string credit = (massCredit + "  " + energyCredit).Trim();
-                    frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 7), credit, Ivory, 10));
-                }
-                else
-                {
-                    float mass = (unit.Def.MassIn + unit.MassBonus) * world.Config.Income;
-                    float energy = (unit.Def.EnergyIn + unit.EnergyBonus) * world.Config.Income;
-                    string value = mass > .05f ? "+" + mass.ToString("0.#") + " M" :
-                        energy > .05f ? "+" + energy.ToString("0.#") + " E" : "";
-                    if (value.Length > 0)
-                        frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 7), value, mass > .05f ? Gold : Teal, 11));
-                }
+        void DrawEconomyLabel(CameraFrame frame, Unit unit, Vector2 status)
+        {
+            if (unit.DiscountMass > .01f || unit.DiscountEnergy > .01f)
+            {
+                string massCredit = unit.DiscountMass > .01f ? "-" + (100 * unit.DiscountMass).ToString("0") + "% M" : "";
+                string energyCredit = unit.DiscountEnergy > .01f ? "-" + (100 * unit.DiscountEnergy).ToString("0") + "% E" : "";
+                string credit = (massCredit + "  " + energyCredit).Trim();
+                frame.Labels.Add(new ScreenLabel(status, credit, Ivory, 10));
+            }
+            else
+            {
+                float mass = (unit.Def.MassIn + unit.MassBonus) * world.Config.Income;
+                float energy = (unit.Def.EnergyIn + unit.EnergyBonus) * world.Config.Income;
+                string value = mass > .05f ? "+" + mass.ToString("0.#") + " M" :
+                    energy > .05f ? "+" + energy.ToString("0.#") + " E" : "";
+                if (value.Length > 0)
+                    frame.Labels.Add(new ScreenLabel(status, value, mass > .05f ? Gold : Teal, 11));
             }
         }
 
