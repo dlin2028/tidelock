@@ -19,6 +19,8 @@ namespace Tide
             public bool Coastal;
             public ModAI Tuning;
             public bool Tuned;
+            public readonly EconomyPlan Economy=new EconomyPlan();
+            public readonly BattlePlan Battle=new BattlePlan();
 
             public int Count(Role role,Branch branch=Branch.None)
                 => Planned.TryGetValue((role,branch),out var count) ? count : 0;
@@ -77,6 +79,7 @@ namespace Tide
                 }
                 StrategySurvey(player,brain);
                 Vector2 home=strategyStarts[player.Id], enemy=StrategyEnemyHome(player.Id);
+                if (adaptiveStrategy) StrategyAssess(player,brain,home,enemy);
                 bool naval=brain.Count(Role.Factory,Branch.Naval)>0 || brain.Sea>0 ||
                     Config.Map==MapKind.Islands || Config.Map==MapKind.Archipelago || Config.Map==MapKind.Strait ||
                     Config.Map==MapKind.Delta || Config.Map==MapKind.Estuary || Config.Map==MapKind.Custom ||
@@ -88,12 +91,14 @@ namespace Tide
                 }
                 if (!StrategyRaiderSeat(player.Id))
                 {
-                    StrategyEconomy(player,brain,home,enemy);
+                    if (adaptiveStrategy) StrategyPlanIndustry(player,brain,home,enemy);
+                    else StrategyEconomy(player,brain,home,enemy);
                     StrategyFactories(player,brain);
                     StrategyFerry(player,brain,home,enemy);
                     StrategyMissiles(player,brain);
                 }
-                StrategyManeuver(player,brain,home,enemy);
+                if (adaptiveStrategy) StrategyTactics(player,brain,home,enemy);
+                else StrategyManeuver(player,brain,home,enemy);
             }
         }
 
@@ -110,6 +115,7 @@ namespace Tide
             brain.EnemyAir=brain.EnemySea=brain.EnemyBuildings=0;
             brain.AdvancedEngineers=brain.EliteEngineers=0;
             brain.Threat=null;
+            if (adaptiveStrategy) brain.Economy.Reset(player);
             Vector2 home=strategyStarts[player.Id];
             float danger=(60+StrategyLevel*8)*(60+StrategyLevel*8);
             foreach (var unit in Units)
@@ -117,12 +123,17 @@ namespace Tide
                 if (unit.Dead || unit.Owner<0 || unit.Carrier!=0) continue;
                 if (unit.Owner==player.Id)
                 {
+                    if (adaptiveStrategy) StrategyObserveProject(brain.Economy,unit);
                     brain.CountSpec(unit.Def);
                     foreach (var order in unit.Orders)
                     {
                         if (order.Kind!=ActionKind.Build || !Specs.TryGetValue(order.Text,out var build)) continue;
                         brain.Sites.Add(order.Pos);
-                        if (order.Target==0) brain.CountSpec(build);
+                        if (order.Target==0)
+                        {
+                            brain.CountSpec(build);
+                            if (adaptiveStrategy) brain.Economy.Pending(build,Config.Income);
+                        }
                     }
                     if (!unit.Ready) continue;
                     if (unit.Def.Builder) brain.Workers.Add(unit);
@@ -130,7 +141,7 @@ namespace Tide
                     {
                         brain.Factories.Add(unit);
                         foreach (var id in unit.Queue)
-                            if (Specs.TryGetValue(id,out var making) && making.Role==Role.Engineer) brain.CountSpec(making);
+                            if (Specs.TryGetValue(id,out var making) && (adaptiveStrategy || making.Role==Role.Engineer)) brain.CountSpec(making);
                     }
                     if (unit.Def.AmmoMax>0) brain.Launchers.Add(unit);
                     if (unit.Def.Building || unit.Def.Builder ||
@@ -148,7 +159,7 @@ namespace Tide
                     if (unit.Layer==Layer.Air) brain.EnemyAir++;
                     if (StrategySea(unit.Layer)) brain.EnemySea++;
                     if (unit.Def.Building) brain.EnemyBuildings++;
-                    if (unit.Def.Guns.Length==0 || !unit.Ready) continue;
+                    if (adaptiveStrategy || unit.Def.Guns.Length==0 || !unit.Ready) continue;
                     float dist=(unit.Pos-home).sqrMagnitude;
                     if (dist>=danger) continue;
                     danger=dist;
@@ -407,7 +418,9 @@ namespace Tide
                 if ((deposit.Pos-enemy).sqrMagnitude<56*56) continue;
                 float score=(deposit.Pos-Vector2.Lerp(home,enemy,.69f)).sqrMagnitude;
                 if (score>=best) continue;
-                if (StrategyClaimed(brain,deposit.Pos,4) || !CanPlace(extractor,deposit.Pos)) continue;
+                if (StrategyClaimed(brain,deposit.Pos,4) || (adaptiveStrategy
+                    ? StrategyUnsafe(brain,deposit.Pos) || !StrategySiteFree(player.Id,extractor,deposit.Pos)
+                    : !CanPlace(extractor,deposit.Pos))) continue;
                 landing=deposit;
                 best=score;
             }
@@ -428,7 +441,11 @@ namespace Tide
                 int stock=launcher.Role==Role.AntiNuke ? Mathf.Min(2,launcher.Def.AmmoMax) : 1;
                 if (launcher.Ammo<stock && launcher.Queue.Count==0 && player.Energy>700 &&
                     (player.Mass>90 || player.MassRate>17 && player.Efficiency>.4f))
-                    StrategySend(launcher,ActionKind.Ammo);
+                {
+                    IndustryAmmoPrice(launcher,out float work,out float mass,out float energy);
+                    if (!adaptiveStrategy || brain.Economy.Fund(mass,energy,work,Mathf.Max(12,launcher.Def.Power)))
+                        StrategySend(launcher,ActionKind.Ammo);
+                }
                 if (launcher.Ammo<=0 || Tick<brain.NextStrike) continue;
                 Gun gun=null;
                 foreach (var item in launcher.Def.Guns)

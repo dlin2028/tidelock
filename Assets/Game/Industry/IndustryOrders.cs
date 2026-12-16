@@ -139,6 +139,17 @@ namespace Tide
 
         internal PlacementIssue PlacementIssueAt(Spec d, Vector2 p, Unit ignore = null)
         {
+            var site = IndustrySiteIssue(d, p);
+            if (site != PlacementIssue.None) return site;
+            foreach (var other in Units)
+                if (other != ignore && !other.Dead && other.Carrier == 0 && other.Role != Role.Tree && other.Role != Role.Wreck
+                    && IndustryOverlap(d, p, other))
+                    return PlacementIssue.Occupied;
+            return PlacementIssue.None;
+        }
+
+        PlacementIssue IndustrySiteIssue(Spec d, Vector2 p)
+        {
             PlacementIssue terrain = Map.SiteIssue(p, d);
             if (terrain != PlacementIssue.None) return terrain;
             var kind = IndustryDeposit(d);
@@ -153,10 +164,6 @@ namespace Tide
             }
             if (!found)
                 return kind == DepositKind.Mass ? PlacementIssue.NeedsMass : PlacementIssue.NeedsHydro;
-            foreach (var other in Units)
-                if (other != ignore && !other.Dead && other.Carrier == 0 && other.Role != Role.Tree && other.Role != Role.Wreck
-                    && IndustryOverlap(d, p, other))
-                    return PlacementIssue.Occupied;
             return PlacementIssue.None;
         }
 
