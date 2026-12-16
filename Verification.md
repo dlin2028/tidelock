@@ -14,11 +14,11 @@ Every numbered item has at least one passing check in the report. The unit of th
 
 Two pairs deliberately share designs. Floating Meridian and Sunline share a glider rocket. Below the Wake and Flickerwake share a bubble wake. At stock size with speed held constant, both pairs still match. At stock speeds the wakes differ, bringing the stock count to 235. In the [video checks](.audit/ordnance/film/comparison.log), all 1,080 paired frames matched on simulation checksum, tick, shot sequence and type, muzzle position, hull and shields.
 
-**T2 construction.** Select a T2 or T3 engineer. In **Build**, press **Q** for a T2 mass extractor or **A**, **S** or **F** for an air, naval or land HQ. Hold **Option** with those keys in Classic. **B** opens **All buildings**. The [T2 catalog](Play.md#building-with-t2-engineers) starts with 18 structures. Each of the three support factories unlocks when your team completes a T2 or T3 HQ of the matching faction and branch.
+**T2 construction.** Select a T2 or T3 engineer. In **Build**, press **Q** for a T2 mass extractor or **A**, **S** or **F** for an air, naval or land HQ. Hold **Option** with those keys in Classic. **B** opens **All buildings**. The [T2 catalog](Play.md#building-with-t2-engineers) now includes all 21 structures from the start. Support factories need a matching allied T2 or T3 HQ to train T2 units.
 
-The [interface check](Checks/Interface.cs#L246) placed all 21 orders with each of three engineer branches across four factions. The [construction check](Checks/Commanders.cs#L325) completed 16 projects at full cost. All 12 HQs trained T2 engineers, all four extractors earned their rated income and all 16 buildings retained their upgrades.
+In the version 5 build, the [interface check](Checks/Interface.cs#L246) placed all 21 orders with each of three engineer branches across four factions. That build unlocked support factories after HQ construction. The [construction check](Checks/Commanders.cs#L325) completed 16 projects at full cost. All 12 HQs trained T2 engineers, all four extractors earned their rated income and all 16 buildings retained their upgrades.
 
-New recordings use version 5. The [player check](.audit/ordnance/release/engineer-final/1600x900/player.log) verified the four Build shortcuts. Playback of two archived version 4 recordings, a movement and production test and a duel, reproduced both final checksums.
+Recordings from version 8 onward allow engineers to build T2 support factories before an HQ. The [version 5 player check](.audit/ordnance/release/engineer-final/1600x900/player.log) verified the four Build shortcuts. Playback of two archived version 4 recordings, a movement and production test and a duel, reproduced both final checksums.
 
 ## Combat tiers and firing effects
 

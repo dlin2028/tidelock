@@ -11,7 +11,7 @@ namespace Tide
             return d.Role switch
             {
                 Role.Commander => "Build your first factory, take nearby mass deposits and defend your expansion. The commander can fight, build and reclaim.",
-                Role.Engineer when d.Tier == 2 => "Build T1 and T2 structures. The Build grid offers T2 extractors and factory HQs directly. Find both tiers under All buildings.",
+                Role.Engineer when d.Tier == 2 => "Build T2 extractors and factory HQs from the Build grid. Open All buildings for every T1 and T2 structure, including support factories.",
                 Role.Engineer => "Build bases and claim deposits. Assist a factory for faster production, or reclaim wrecks to recover resources.",
                 Role.Scout => "Find enemy expansions and undefended routes. Send one ahead of your army so the main force can choose its fight.",
                 Role.Tank when d.Tier == 2 && d.Layer != Layer.Land => "Raid around the front line. Cross water to hit exposed engineers and resource sites.",
@@ -91,6 +91,8 @@ namespace Tide
             if (d.Support)
             {
                 string hq = GuideFactory(d, d.Factory, d.Tier)?.Name ?? $"a matching tier {d.Tier} headquarters";
+                if (d.Tier == 2)
+                    return $"Choose this in All buildings with a T2 or T3 engineer. Support refits and T2 production require {hq} or a matching T3 HQ.";
                 return $"Your team needs {hq} or a higher HQ in the same branch. Build with a T{d.Tier} engineer or use a factory's support upgrade.";
             }
             if (d.Tier == 4)

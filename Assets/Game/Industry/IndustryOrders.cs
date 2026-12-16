@@ -20,7 +20,8 @@ namespace Tide
             int tier = u.Role == Role.Commander && u.Has(Enhancement.Engineering) ? 3 : u.Def.Tier;
             if (d.Tier > tier && !(d.Tier == 4 && tier >= 3))
                 return false;
-            if (directTier2Construction && u.Role == Role.Engineer && d.Tier == 2 && (d.HQ || d.Role == Role.Extractor))
+            if (u.Role == Role.Engineer && d.Tier == 2
+                && (allTier2Structures || (directTier2HQsAndExtractors && (d.HQ || d.Role == Role.Extractor))))
                 return true;
             if (d.Role == Role.Extractor && d.Tier > 1)
                 return false;

@@ -47,7 +47,7 @@ namespace Tide
         public string Purpose(Spec d) => d.Role switch
         {
             Role.Commander => "Builds and repairs your base. Keep your commander alive to stay in the fight.",
-            Role.Engineer when d.Tier == 2 => "Builds T1 and T2 structures, including T2 mass extractors and all three T2 factory HQs.",
+            Role.Engineer when d.Tier == 2 => "Builds every T1 and T2 structure, including mass extractors, factory HQs and support factories.",
             Role.Engineer when d.MadeAt == Branch.Air => "A ground builder from the air factory. Use a transport to cross water.",
             Role.Engineer => "Builds, repairs and recycles wrecks. Assist a factory to speed up production.",
             Role.Scout => "Send ahead of your army to find enemies. Pull back when spotted.",
@@ -68,7 +68,8 @@ namespace Tide
             Role.Generator => "Supplies energy. Build beside a factory to reduce production costs.",
             Role.Hydro => "Supplies energy from a blue hydro deposit.",
             Role.Fabricator => "Converts spare energy into mass. Switch off if energy runs low.",
-            Role.Factory when d.HQ => $"Trains {d.Factory.ToString().ToLowerInvariant()} units. Unlocks support factories of the same branch and faction for your team.",
+            Role.Factory when d.HQ => $"Trains {d.Factory.ToString().ToLowerInvariant()} units. Unlocks advanced production at allied support factories of the same branch and faction.",
+            Role.Factory when d.Support && d.Tier == 2 => $"T2 and T3 engineers can build this directly. Support refits and T2 units require a matching allied T2 or T3 {d.Factory.ToString().ToLowerInvariant()} HQ.",
             Role.Factory when d.Support => $"Requires a matching allied {HudTier(d.Tier)} or higher {d.Factory.ToString().ToLowerInvariant()} HQ to build and train advanced units.",
             Role.Factory when d.Factory == Branch.Land => "Trains ground units. Right-click the map to send new units there.",
             Role.Factory when d.Factory == Branch.Air => "Builds aircraft. Right-click the map to set a rally point.",

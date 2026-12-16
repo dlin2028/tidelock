@@ -45,7 +45,9 @@ Select a **T2 or T3 engineer**. In the **Build** grid, press **Q** for a T2 mass
 
 Press **B** for **All buildings** and choose **I** for T1 or **II** for T2. In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
-New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost. Each T2 support factory requires a completed T2 or T3 HQ on your team matching its faction and branch.
+New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost.
+
+You can build all three T2 support factories from **All buildings** before you have an HQ. They train T1 units immediately. To train T2 units there or convert a T1 factory into a support factory, your team needs a completed T2 or T3 HQ of the same faction and branch.
 
 ## What does this unit do?
 

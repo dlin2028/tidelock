@@ -265,7 +265,7 @@ namespace Tide
             int orders = 0, shortcuts = 0;
             for (int faction = 0; faction < W.Factions.Count; faction++)
             {
-                var plans = W.Specs.Values.Where(d => d.Faction == faction && d.Building && d.Tier <= 2).ToArray();
+                var plans = W.Specs.Values.Where(d => d.Faction == faction && d.Building && d.Tier <= 2).ToHashSet();
                 var workers = branches.Select(branch => W.Add(W.Find(faction, Role.Engineer, 2, branch), Local, home)).ToArray();
                 foreach (bool supports in new[] { false, true })
                 {
@@ -290,9 +290,8 @@ namespace Tide
 
                         BrowseCatalog(worker, 1);
                         int pages = CollectDeckSpecs(worker, true);
-                        var expectedPlans = plans.Where(d => supports || !d.Support).ToHashSet();
-                        if (!expectedPlans.SetEquals(hudSpecs) || hudSpecs.Count != expectedPlans.Count)
-                            failures.Add(worker.Def.Id + " catalog " + string.Join(",", expectedPlans.Except(hudSpecs).Select(d => d.Id)));
+                        if (!plans.SetEquals(hudSpecs) || hudSpecs.Count != plans.Count)
+                            failures.Add(worker.Def.Id + " catalog " + string.Join(",", plans.Except(hudSpecs).Select(d => d.Id)));
                         for (int page = 0; page < pages; page++)
                         {
                             if (page > 0) BrowseCatalog(worker, 1);

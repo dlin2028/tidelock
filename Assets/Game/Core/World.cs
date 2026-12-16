@@ -10,8 +10,9 @@ namespace Tide
         public int Tick, Winner = -1;
         public bool Coaching { get; private set; }
         internal bool UseCenterAim { get; }
-        readonly bool directTier2Construction;
+        readonly bool directTier2HQsAndExtractors;
         readonly bool bomberRuns;
+        readonly bool allTier2Structures;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -33,8 +34,9 @@ namespace Tide
         public World(Setup config, int replayVersion = Tape.CurrentVersion)
         {
             UseCenterAim = replayVersion < 3;
-            directTier2Construction = replayVersion >= 5;
+            directTier2HQsAndExtractors = replayVersion >= 5;
             bomberRuns = replayVersion >= 7;
+            allTier2Structures = replayVersion >= 8;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);
