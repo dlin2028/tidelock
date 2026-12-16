@@ -80,16 +80,15 @@ namespace Tide
                 }
                 if (flash.Kind == "crash" && flash.Ruin != null) continue;
                 bool contact = flash.Kind == "hit" || flash.Kind == "blast" && flash.Gun != null;
+                var impact = contact ? Contact(flash) : default;
                 float force = 0;
-                if (contact) force = Spectacle.Force(flash.Gun, flash.Emitter);
-                else if (flash.Ruin != null) force = flash.Ruin.Weight;
+                if (flash.Ruin != null) force = flash.Ruin.Weight;
                 else if (flash.Kind == "nuke") force = 1;
-                else if (flash.Kind == "blast" && flash.Radius >= 5)
+                else if (!contact && flash.Kind == "blast" && flash.Radius >= 5)
                     force = Mathf.Clamp(flash.Radius / 26, .36f, 1);
                 bool rupture = !contact && force > 0 && (detail > .08f || flash.Kind == "nuke");
-                float duration = linger;
+                float duration = contact ? impact.Duration : linger;
                 if (duration <= 0) duration = rupture ? 2 : FlashDuration(flash.Kind);
-                if (contact && flash.Gun?.Kind == ShotKind.Tractor) duration = Mathf.Max(duration, .72f);
                 if (age >= duration) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
                 bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
@@ -106,9 +105,10 @@ namespace Tide
                 }
                 else if (contact)
                 {
-                    bool heavy = flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
-                    DrawImpact(frame, camera, origin, flash, age, duration, detail, force, heavy);
-                    if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age);
+                    bool heavy = (impact.Size > Impact.HeavySize || flash.ArcTargets != null)
+                        && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
+                    DrawImpact(frame, camera, origin, flash, impact, age, detail, heavy);
+                    if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age, impact.Tint);
                 }
                 else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 if (priority) lingeringBlasts++;
@@ -216,7 +216,6 @@ namespace Tide
         {
             switch (kind)
             {
-                case "hit": return .31f;
                 case "shield": return .62f;
                 case "crash": return 1.6f;
                 case "build": return 1.25f;

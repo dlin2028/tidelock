@@ -4,28 +4,73 @@ namespace Tide
 {
     public sealed partial class Signals
     {
-        void DrawImpact(CameraFrame frame, Camera camera, Vector3 pos, Flash hit, float age, float duration,
-            float detail, float force, bool heavy)
+        readonly struct Impact
         {
-            Color tint;
-            ImpactLook look;
-            if (hit.Gun?.Kind is ShotKind.Beam or ShotKind.Disruptor or ShotKind.Tractor)
-                look = Ray(hit.Emitter, hit.Gun, hit.Slot, out tint).Impact;
-            else
-            {
-                var round = Projectile(hit.Emitter, hit.Gun, hit.Slot);
-                look = round.Impact;
-                tint = round.Tint;
-            }
+            public const float HeavySize = 1.4f;
+            public readonly ImpactLook Look;
+            public readonly Color Tint;
+            public readonly float Size, Duration, Pressure;
 
-            bool blast = hit.Kind == "blast";
-            float radius = Mathf.Min(24, hit.Radius);
-            float size = blast ? Mathf.Clamp(.68f * radius, .8f, 7.8f) : Mathf.Clamp(radius, .48f, 1.3f);
-            size *= 1 + .25f * force;
+            public Impact(in Flash hit, ImpactLook look, Color tint, float width)
+            {
+                Look = look;
+                var kind = hit.Gun?.Kind ?? ShotKind.Bolt;
+                bool air = hit.Gun?.Hits == Targets.Air;
+                // Tier bonuses widen gameplay splash even for small secondary mounts.
+                // Bound the visible burst by the round's radius or ray's width and its per-shot damage.
+                float power = Mathf.Sqrt(Mathf.Max(0, hit.Gun?.Damage ?? 0));
+                float limit = kind switch
+                {
+                    ShotKind.AntiMissile or ShotKind.AntiTorpedo => .36f,
+                    ShotKind.AntiNuke => 1.15f,
+                    _ when air => Mathf.Min(.85f, .12f + 4 * width),
+                    ShotKind.Beam or ShotKind.Tractor => .12f + 4 * width,
+                    ShotKind.Disruptor => .045f * power + 2 * width,
+                    ShotKind.Bolt => .035f * power + 1.8f * width,
+                    ShotKind.Rocket or ShotKind.Torpedo => .04f * power + 4 * width,
+                    _ => .077f * power + 3.25f * width
+                };
+                float radius = hit.Radius * (hit.Kind == "blast" ? .42f : .64f);
+                Size = Mathf.Clamp(Mathf.Min(radius, limit), .19f, 5.8f);
+                Tint = Opacity(tint, Mathf.Lerp(.55f, .88f, Size / 4));
+
+                bool explosive = !air && kind is (ShotKind.Shell or ShotKind.Rocket or ShotKind.Bomb
+                    or ShotKind.Torpedo or ShotKind.Tactical);
+                Pressure = explosive ? Mathf.InverseLerp(HeavySize, 4.8f, Size) : 0;
+                Duration = kind switch
+                {
+                    ShotKind.Tractor => .42f,
+                    ShotKind.Disruptor => .28f + .13f * Size,
+                    _ when explosive => .22f + .2f * Size + .8f * Pressure,
+                    _ => .14f + .15f * Size
+                };
+            }
+        }
+
+        Impact Contact(in Flash hit)
+        {
+            if (hit.Gun?.Kind is ShotKind.Beam or ShotKind.Disruptor or ShotKind.Tractor)
+            {
+                var ray = Ray(hit.Emitter, hit.Gun, hit.Slot, out var tint);
+                return new Impact(hit, ray.Impact, tint, ray.Width);
+            }
+            var round = Projectile(hit.Emitter, hit.Gun, hit.Slot);
+            return new Impact(hit, round.Impact, round.Tint, round.Radius);
+        }
+
+        void DrawImpact(CameraFrame frame, Camera camera, Vector3 pos, in Flash hit, in Impact impact,
+            float age, float detail, bool heavy)
+        {
+            var look = impact.Look;
+            var tint = impact.Tint;
+            float size = impact.Size;
+            float duration = impact.Duration;
             // Preserve each silhouette when the camera pulls back or a salvo fills the mesh.
             bool close = detail > .24f && (heavy || frame.Flight.Count < 2048)
                 && size * camera.pixelHeight > camera.orthographicSize * 9;
-            int count = close ? look.Lobes : look.Style == ImpactStyle.FoamRing ? 3 : 2;
+            int minimum = look.Style == ImpactStyle.FoamRing ? 3 : 2;
+            int count = close ? Mathf.Max(minimum, Mathf.RoundToInt(look.Lobes * Mathf.Lerp(.48f, .85f, size / 4)))
+                : minimum;
             int seed = (hit.Tick * 31 + hit.Slot * 71 + Mathf.RoundToInt(pos.x * 12 + pos.z * 7)) & 65535;
             float ground = world.Map.Height(Xz(pos));
             bool surface = pos.y - Mathf.Max(ground, 0) < size + .75f;
@@ -49,16 +94,17 @@ namespace Tide
             }
             age -= buildup;
             duration -= buildup;
-            if (heavy) DrawPressure(frame, camera, pos, radius, age, force, hit.Emitter.Tier == 4, surface, water, tint);
+            if (heavy && impact.Pressure > 0)
+                DrawPressure(frame, camera, pos, size * 1.85f, age, impact.Pressure, surface, water, tint);
 
-            float life = age / duration;
-            float t = age / Mathf.Min(duration, 1.18f);
-            if (duration > 1.18f)
-                DrawFallout(fx, center, size, life, look, tint, seed, count, water);
+            const float burst = .85f;
+            float t = age / Mathf.Min(duration, burst);
+            if (duration > burst)
+                DrawFallout(fx, center, size, age / duration, look, tint, seed, (count + 1) / 2, water);
             if (t >= 1) return;
-            float heat = 1 - Mathf.SmoothStep(0, 1, age / (heavy ? .32f : blast ? .17f : .071f));
+            float heat = 1 - Mathf.SmoothStep(0, 1, age / (.05f + .03f * size));
             if (heat > 0)
-                frame.Lights.Add(center, tint, size * 3.1f, heat * (heavy ? 1.6f : blast ? .86f : .34f));
+                frame.Lights.Add(center, tint, size * 2.4f, heat * Mathf.Lerp(.2f, 1, size / 4));
 
             switch (look.Style)
             {
@@ -94,22 +140,18 @@ namespace Tide
         }
 
         void DrawPressure(CameraFrame frame, Camera camera, Vector3 pos, float radius, float age,
-            float force, bool giant, bool surface, bool water, Color tint)
+            float pressure, bool surface, bool water, Color tint)
         {
-            if (age < .32f)
-            {
-                float strength = force * Mathf.InverseLerp(2, 9, radius);
-                if (strength > .05f) Impacts.Add((pos, age, strength));
-            }
-            float wave = age / (giant ? .59f : .43f);
+            if (age < .32f && pressure > .15f) Impacts.Add((pos, age, .55f * pressure));
+            float wave = age / Mathf.Lerp(.22f, .43f, pressure);
             if (wave >= 1) return;
             Color rim = water ? Spindrift : Color.Lerp(tint, Ivory, .43f);
             float front = radius * (1 - .91f * (1 - wave) * (1 - wave));
             if (surface)
                 GroundWave(frame.Effects, camera, Xz(pos), front,
-                    .09f + radius * .036f, Opacity(rim, .81f * (1 - wave)), giant ? 36 : 24);
-            if (camera.orthographicSize <= 76 && radius * camera.pixelHeight >= 30 * camera.orthographicSize)
-                frame.Lens(pos, front / .74f, Opacity(rim, 1 - wave * wave));
+                    .045f + radius * .027f, Opacity(rim, .56f * pressure * (1 - wave)), pressure > .6f ? 36 : 24);
+            if (pressure > .25f && camera.orthographicSize <= 76 && radius * camera.pixelHeight >= 30 * camera.orthographicSize)
+                frame.Lens(pos, front / .74f, Opacity(rim, .62f * pressure * (1 - wave * wave)));
         }
 
         static void DrawShrapnel(FlightMesh fx, Vector3 pos, float size, float t, ImpactLook look,
@@ -118,18 +160,20 @@ namespace Tide
             bool ricochet = look.Style == ImpactStyle.Ricochet;
             float heading = ricochet && Xz(incoming).sqrMagnitude > .0001f ? Mathf.Atan2(incoming.z, incoming.x) : seed;
             float spread = ricochet ? 1.36f : Mathf.PI * 2;
-            fx.Glow(pos, size * (ricochet ? 1.7f : .87f), Opacity(tint, 1 - 4 * t));
-            for (int i = 0; i < count * 2; i++)
+            fx.Glow(pos, size * (ricochet ? 1.2f : .87f), Opacity(tint, 1 - 4 * t));
+            int sparks = count + 1;
+            Color white = Opacity(Ivory, tint.a);
+            for (int i = 0; i < sparks; i++)
             {
-                float angle = heading + spread * ((i + Hash01(seed, i)) / (count * 2) - .5f);
-                float speed = (ricochet ? 2.6f : 1.36f) * (.61f + Hash01(seed + 7, i));
-                float lift = look.Rise * (1 + 3 * Hash01(seed + 12, i));
+                float angle = heading + spread * ((i + Hash01(seed, i)) / sparks - .5f);
+                float speed = (ricochet ? 1.8f : 1.1f) * (.61f + Hash01(seed + 7, i));
+                float lift = look.Rise * (.75f + 2 * Hash01(seed + 12, i));
                 Vector3 velocity = Radial(angle) * speed + Vector3.up * (lift * (1 - t));
                 Vector3 point = pos + velocity * (size * t);
                 Vector3 tail = point - (velocity - Vector3.up * (lift * t)) * (size * Mathf.Min(t, ricochet ? .23f : .12f));
                 float width = size * (ricochet ? .073f : .049f);
                 fx.Streak(tail, point, 0, width, Opacity(tint, 0), Opacity(tint, 1 - t * t));
-                fx.Glow(point, width * 2.5f, Opacity(i % 3 == 0 ? Ivory : tint, 1 - t));
+                fx.Glow(point, width * 2.5f, Opacity(i % 3 == 0 ? white : tint, 1 - t));
             }
         }
 
@@ -141,7 +185,7 @@ namespace Tide
             float spread = Mathf.Sqrt(t);
             Color ash = water ? Spindrift : dust ? new Color(.61f, .47f, .35f) : Char;
             float heat = 1 - Mathf.SmoothStep(0, 1, t * (flak ? 5 : 2.3f));
-            fx.Glow(pos, size * (dust ? .82f : 2), Opacity(tint, heat));
+            fx.Glow(pos, size * (dust ? .82f : 1.35f), Opacity(tint, heat));
             for (int i = 0; i < count; i++)
             {
                 Vector3 side = Radial(seed + i * (2 * Mathf.PI / count));
@@ -150,7 +194,7 @@ namespace Tide
                 if (dust)
                 {
                     Vector3 skirt = pos + (side * (reach * 1.32f) + Vector3.up * (.44f * lift * t)) * size;
-                    fx.Puff(skirt, size * (.24f + .87f * spread), Opacity(ash, .88f * (1 - t)), seed + i, t);
+                    fx.Puff(skirt, size * (.24f + .67f * spread), Opacity(ash, .63f * (1 - t)), seed + i, t);
                     Vector3 rock = pos + size * t * (side * 1.65f + Vector3.up * (lift * 3 * (1 - t)));
                     fx.Puff(rock, size * .115f, Opacity(water ? Spindrift : Char, 1 - t), seed + i + 11, t);
                 }
@@ -158,15 +202,15 @@ namespace Tide
                 {
                     Vector3 axis = side + Vector3.up * ((i % 2 == 0 ? 1 : -1) * lift * .59f);
                     Vector3 tip = pos + axis * (size * reach);
-                    fx.Puff(tip, size * (.38f + .51f * spread), Opacity(Color.Lerp(ash, tint, heat), 1 - t), seed + i, t);
+                    fx.Puff(tip, size * (.31f + .45f * spread), Opacity(Color.Lerp(ash, tint, heat), .7f * (1 - t)), seed + i, t);
                     fx.Streak(tip, tip + axis * (.86f * size * spread), .09f * size, 0, Opacity(tint, 1 - 2 * t), Opacity(tint, 0));
                 }
                 else
                 {
-                    Vector3 plume = pos + size * (side * reach * .59f + Vector3.up * (lift * (spread + .43f * t)));
-                    fx.Puff(plume, size * (.25f + .84f * spread), Opacity(Color.Lerp(ash, tint, heat), .83f * (1 - t)), seed + i, t);
-                    fx.Flame(pos, plume + Vector3.up * (size * lift), size * .67f, Opacity(tint, heat), seed + 21 + i, t);
-                    fx.Glow(plume, size * .82f, Opacity(tint, heat));
+                    Vector3 plume = pos + size * (side * reach * .59f + Vector3.up * (lift * (.7f * spread + .26f * t)));
+                    fx.Puff(plume, size * (.25f + .67f * spread), Opacity(Color.Lerp(ash, tint, heat), .68f * (1 - t)), seed + i, t);
+                    fx.Flame(pos, plume + Vector3.up * (.72f * size * lift), size * .52f, Opacity(tint, .58f * heat), seed + 21 + i, t);
+                    fx.Glow(plume, size * .66f, Opacity(tint, .45f * heat));
                 }
             }
         }
@@ -175,13 +219,14 @@ namespace Tide
             Color tint, int seed, int count, bool surface, bool water)
         {
             var fx = frame.Flight;
-            fx.Glow(pos, size * 1.56f, Opacity(tint, 1 - 4 * t));
+            fx.Glow(pos, size * 1.2f, Opacity(tint, 1 - 4 * t));
+            count = Mathf.Min(count, 2 + (int)size);
             for (int i = 0; i < count; i++)
             {
-                float start = .46f * i / count;
+                float start = .35f * i / count;
                 float u = (t - start) / (1 - start);
                 var dir = Radial(seed + i * 2.4f);
-                Vector3 point = pos + dir * (size * (.35f + 2.4f * start));
+                Vector3 point = pos + dir * (size * (.28f + 2 * start));
                 if (surface) point = Surface(Xz(point), .18f);
                 else point.y += size * (Hash01(seed + 21, i) - .5f) * look.Rise;
                 if (u < 0)
@@ -190,13 +235,13 @@ namespace Tide
                     fx.Streak(Vector3.Lerp(pos, spark, .48f), spark, 0, .065f * size, Opacity(tint, 0), tint);
                     continue;
                 }
-                float width = size * (.28f + .23f * Hash01(seed + 31, i));
+                float width = size * (.21f + .18f * Hash01(seed + 31, i));
                 float flare = 1 - Mathf.SmoothStep(0, 1, u * 3.5f);
                 Vector3 up = Vector3.up * (width * look.Rise);
-                fx.Puff(point + up * u, width * (.87f + u), Opacity(water ? Spindrift : Soot, 1 - u), seed + i, u);
-                fx.Flame(point, point + up * 2 + dir * width, width, Opacity(tint, flare), seed + i, u);
-                fx.Glow(point, width * 2.2f, Opacity(tint, flare));
-                frame.Lights.Add(point, tint, width * 3, flare * .78f);
+                fx.Puff(point + up * u, width * (.87f + u), Opacity(water ? Spindrift : Soot, .67f * (1 - u)), seed + i, u);
+                fx.Flame(point, point + up * 2 + dir * width, width, Opacity(tint, .62f * flare), seed + i, u);
+                fx.Glow(point, width * 1.7f, Opacity(tint, .63f * flare));
+                if (size > Impact.HeavySize) frame.Lights.Add(point, tint, width * 2.2f, flare * .35f);
             }
         }
 
@@ -205,7 +250,7 @@ namespace Tide
         {
             bool ring = look.Style == ImpactStyle.FoamRing;
             float spread = Mathf.Sqrt(t);
-            float reach = (ring ? 1.84f : .77f) * spread;
+            float reach = (ring ? 1.55f : .72f) * spread;
             float crest = look.Rise * 4 * t * (1 - t);
             var foam = Color.Lerp(Spindrift, tint, .46f);
             fx.Glow(pos, size * 1.37f, Opacity(tint, 1 - t * 3));
@@ -213,7 +258,7 @@ namespace Tide
             {
                 float angle = seed + i * (2 * Mathf.PI / count);
                 Vector3 wave = pos + Radial(angle) * (size * reach);
-                float lift = crest * (.47f + Hash01(seed, i)) * (ring ? .48f : 1.7f);
+                float lift = crest * (.47f + Hash01(seed, i)) * (ring ? .4f : 1.25f);
                 Vector3 spray = wave + Vector3.up * (lift * size);
                 fx.Puff(spray, size * (.34f + .38f * spread), Opacity(foam, .87f * (1 - t)), seed + i, t);
                 if (ring)

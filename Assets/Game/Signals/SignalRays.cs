@@ -106,11 +106,10 @@ namespace Tide
             }
         }
 
-        void DrawChain(Game game, CameraFrame frame, Camera camera, Flash hit, Vector3 start, float age)
+        void DrawChain(Game game, CameraFrame frame, Camera camera, Flash hit, Vector3 start, float age, Color color)
         {
-            if (age >= .65f || camera.orthographicSize > 64) return;
-            Color color = ShotTint(hit.Emitter, hit.Gun, hit.Slot);
-            float width = Mathf.Max(.095f, 2.4f * camera.orthographicSize / Mathf.Max(1, camera.pixelHeight));
+            if (age >= .42f || camera.orthographicSize > 64) return;
+            float width = Mathf.Max(.07f, 2 * camera.orthographicSize / Mathf.Max(1, camera.pixelHeight));
             foreach (Unit victim in hit.ArcTargets)
             {
                 if (victim == null || age < 0) break;
@@ -118,11 +117,11 @@ namespace Tide
                 if (victim.Dead ? world.Config.Fog && !Friendly(game.Viewer, victim.Owner)
                     : world.Seen(game.Viewer, victim) != Visibility.Visible) continue;
                 Vector3 end = Pose(victim, game.Alpha) + Vector3.up * (.58f * victim.Def.Radius);
-                float power = 1 - Mathf.SmoothStep(0, 1, age / .39f);
+                float power = color.a * (1 - Mathf.SmoothStep(0, 1, age / .26f));
                 Lightning(frame.Flight, camera, start, end, width, color, power, victim.Id + Mathf.FloorToInt(age * 19));
-                frame.Flight.Glow(end, width * 8, Opacity(color, power));
+                frame.Flight.Glow(end, width * 6, Opacity(color, power));
                 start = end;
-                age -= .054f;
+                age -= .04f;
             }
         }
 
@@ -160,7 +159,7 @@ namespace Tide
                     fx.Streak(start, end, width * .39f, width * .48f, Opacity(Ivory, power * .86f), Opacity(Ivory, power * .61f));
                 }
                 if (sourceVisible) fx.Glow(start, width * 6, Opacity(energy, power * (.83f + beat * .14f)));
-                if (targetVisible) fx.Glow(end, width * 8, Opacity(energy, power * .8f));
+                if (targetVisible) fx.Glow(end, width * 5, Opacity(energy, power * .48f));
             }
             if (sourceVisible)
             {
@@ -177,7 +176,7 @@ namespace Tide
                         DrawMuzzleWave(fx, start, (end - start).normalized, scale, pulse, energy, ignition);
                 }
             }
-            if (targetVisible) frame.Lights.Add(end, energy, 1.7f + size * .86f, power * .54f);
+            if (targetVisible) frame.Lights.Add(end, energy, .8f + Mathf.Min(size, look.Width * 6), power * .34f);
             if (discharge || detail <= 0 || power < .03f) return;
 
             Vector3 span = end - start;

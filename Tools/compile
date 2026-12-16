@@ -1,9 +1,26 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-s=/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/Resources/Scripting
-refs=()
-for file in "$s"/Managed/UnityEngine/UnityEngine*.dll "$s"/NetStandard/ref/2.1.0/netstandard.dll; do refs+=("-r:$file"); done
+unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Unity}"
+s="${unity%/MacOS/Unity}/Resources/Scripting"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-"$s"/MonoBleedingEdge/bin/mono "$s"/MonoBleedingEdge/lib/mono/4.5/csc.exe -noconfig -nostdlib -nologo -target:library -langversion:latest -out:"$tmp/game.dll" "${refs[@]}" $(find Assets/Game -name '*.cs' | grep -Ev "${OMIT:-^$}")
+assemblies=Library/ScriptAssemblies
+if [ ! -f "$assemblies/Unity.RenderPipelines.Universal.Runtime.dll" ]; then
+    # Resolve packages in isolation on a fresh checkout or during an editor reimport.
+    mkdir "$tmp/Assets"
+    cp -R Packages ProjectSettings "$tmp/"
+    "$unity" -batchmode -nographics -quit -projectPath "$tmp" -logFile "$tmp/compile.log" || {
+        tail -60 "$tmp/compile.log" >&2
+        exit 1
+    }
+    assemblies="$tmp/Library/ScriptAssemblies"
+fi
+refs=()
+for file in "$s"/Managed/UnityEngine/UnityEngine*.dll "$s"/NetStandard/ref/2.1.0/netstandard.dll \
+    "$assemblies"/Unity.{Burst,Collections,RenderPipelines.Core.Runtime,RenderPipelines.Universal.Runtime}.dll; do
+    refs+=("-r:$file")
+done
+"$s"/DotNetSdk/dotnet exec "$s"/DotNetSdk/sdk/*/Roslyn/bincore/csc.dll \
+    -noconfig -nostdlib -nologo -target:library -langversion:9.0 -out:"$tmp/game.dll" "${refs[@]}" \
+    $(find Assets/Game -name '*.cs' | grep -Ev "${OMIT:-^$}")

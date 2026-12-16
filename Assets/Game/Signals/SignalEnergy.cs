@@ -13,7 +13,7 @@ namespace Tide
             {
                 float pull = 1 - t * t;
                 float core = size * (.18f + pull * (.85f + .32f * Mathf.Sin(Mathf.PI * t)));
-                if (heavy) frame.Lens(pos, core * 1.47f, Opacity(tint, .89f));
+                if (heavy) frame.Lens(pos, core * 1.25f, Opacity(tint, .48f * pull));
                 for (int i = 0; i < count; i++)
                 {
                     // Each arm spirals faster as the orbit decays. Draw it behind the shadow.
@@ -24,7 +24,7 @@ namespace Tide
                         float u = j * .25f;
                         Vector3 side = Radial(angle - look.Spin * u);
                         Vector3 end = pos + (side + Vector3.up * (look.Rise * .37f * (i % 2 == 0 ? 1 : -1)))
-                            * (size * u * pull * 1.93f);
+                            * (size * u * pull * 1.46f);
                         fx.Streak(start, end, size * .072f, size * .051f, Opacity(tint, 1.25f - u), Opacity(tint, 1 - u));
                         start = end;
                     }
@@ -36,16 +36,16 @@ namespace Tide
 
             float charge = .2f + t * t * .8f;
             float radius = size * charge;
-            fx.Glow(pos, radius * 2.46f, Opacity(tint, .67f * charge));
+            fx.Glow(pos, radius * 1.85f, Opacity(tint, .42f * charge));
             fx.Orb(pos, radius, tint, phase * 11);
-            frame.Lights.Add(pos, tint, size * 2.4f, charge * .95f);
+            frame.Lights.Add(pos, tint, size * 2, charge * .48f * tint.a);
             for (int i = 0; i < count; i++)
             {
                 float beat = Mathf.Repeat(t * 2 + i / (float)count, 1);
                 Vector3 axis = Radial(i * (2 * Mathf.PI / count) + phase) + Vector3.up * (.61f * look.Rise);
                 Vector3 tip = pos + axis * (radius * .73f + size * (1 - beat));
                 fx.Streak(tip + axis * (size * .51f), tip, 0, .092f * size,
-                    Opacity(tint, 0), Opacity(Ivory, Mathf.Sin(beat * Mathf.PI)));
+                    Opacity(tint, 0), Opacity(Ivory, tint.a * Mathf.Sin(beat * Mathf.PI)));
             }
         }
 
@@ -53,7 +53,7 @@ namespace Tide
         {
             float front = 1 - (1 - t) * (1 - t);
             float phase = look.Spin * t;
-            float radius = size * (.18f + 1.47f * front);
+            float radius = size * (.18f + 1.18f * front);
             if (look.Style == ImpactStyle.Sphere)
             {
                 fx.Sphere(pos, radius, Opacity(tint, 1 - t * t), phase * 9);
@@ -68,9 +68,9 @@ namespace Tide
             }
 
             bool collapse = look.Style == ImpactStyle.Singularity;
-            fx.Glow(pos, size * (collapse ? 3.6f : 2.2f), Opacity(tint, 1 - t * 2));
-            if (collapse) fx.Sphere(pos, radius * 1.26f, Opacity(tint, 1 - t * 1.6f), -phase * 14);
-            else fx.Orb(pos, size * (1 - t), Opacity(Ivory, 1 - t), phase * 13);
+            fx.Glow(pos, size * (collapse ? 2.2f : 1.6f), Opacity(tint, .64f * (1 - t * 2)));
+            if (collapse) fx.Sphere(pos, radius * 1.16f, Opacity(tint, 1 - t * 1.6f), -phase * 14);
+            else fx.Orb(pos, size * (1 - t), Opacity(Ivory, tint.a * (1 - t)), phase * 13);
             for (int i = 0; i < count; i++)
             {
                 float angle = i * (2 * Mathf.PI / count) + phase * (collapse ? -2.8f : .34f);
@@ -81,12 +81,12 @@ namespace Tide
                     Vector3 tip = pos + (axis + Vector3.up * lift) * (radius * 1.27f);
                     Vector3 tail = pos + Radial(angle + .82f * look.Spin) * radius;
                     fx.Streak(tail, tip, 0, .124f * size, Opacity(tint, 0), Opacity(tint, 1 - t));
-                    fx.Glow(tip, .36f * size, Opacity(Ivory, 1 - t));
+                    fx.Glow(tip, .29f * size, Opacity(Ivory, tint.a * (1 - t)));
                 }
                 else
                 {
                     Vector3 spike = (axis + Vector3.up * ((i % 2 == 0 ? .29f : 1.12f) * look.Rise)) * radius;
-                    fx.Flame(pos + spike * front * .54f, pos + spike * 1.38f, size * .49f, Opacity(tint, 1 - t), i, t);
+                    fx.Flame(pos + spike * front * .54f, pos + spike * 1.12f, size * .39f, Opacity(tint, .62f * (1 - t)), i, t);
                 }
             }
         }
@@ -98,18 +98,21 @@ namespace Tide
             int stamp = seed + Mathf.FloorToInt(t * 18);
             if (look.Style == ImpactStyle.Lightning)
             {
-                // A descending bolt strikes the contact. Additional chains only follow actual victims.
+                // Keep small discharges on the contact. Only larger hits get a descending bolt.
                 float strike = fade * (.54f + .46f * Mathf.Cos(t * 18));
-                Vector3 sky = pos + Vector3.up * (size * 2.6f * look.Rise);
-                if (close) Lightning(fx, camera, sky, pos, .049f * size, tint, strike, stamp);
-                else fx.Streak(sky, pos, 0, .14f * size, Opacity(tint, 0), Opacity(tint, strike));
-                fx.Glow(pos, size * 1.76f, Opacity(tint, strike));
+                if (size > 1)
+                {
+                    Vector3 sky = pos + Vector3.up * (size * 1.4f * look.Rise);
+                    if (close) Lightning(fx, camera, sky, pos, .04f * size, tint, strike * tint.a, stamp);
+                    else fx.Streak(sky, pos, 0, .1f * size, Opacity(tint, 0), Opacity(tint, strike));
+                }
+                fx.Glow(pos, size * 1.3f, Opacity(tint, strike));
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 side = Radial(seed + i * (2 * Mathf.PI / count));
                     Vector3 knee = pos + (side + Vector3.up * Hash01(stamp, i)) * (size * .51f);
                     Vector3 tip = pos + side * (size * (.79f + .56f * t));
-                    fx.Streak(pos, knee, .073f * size, .044f * size, Opacity(Ivory, fade), Opacity(tint, fade));
+                    fx.Streak(pos, knee, .073f * size, .044f * size, Opacity(Ivory, fade * tint.a), Opacity(tint, fade));
                     fx.Streak(knee, tip, .044f * size, 0, Opacity(tint, fade), Opacity(tint, 0));
                 }
                 return;
@@ -139,7 +142,7 @@ namespace Tide
         static void DrawFizz(FlightMesh fx, Vector3 pos, float size, float t, ImpactLook look, Color tint, int seed, int count)
         {
             fx.Glow(pos, size * .93f, Opacity(tint, 1 - t));
-            for (int i = 0; i < count * 2; i++)
+            for (int i = 0; i < count + 1; i++)
             {
                 float cycle = t * 2 + Hash01(seed, i);
                 float u = Mathf.Repeat(cycle, 1);
@@ -155,7 +158,7 @@ namespace Tide
         static void DrawFallout(FlightMesh fx, Vector3 pos, float size, float t, ImpactLook look,
             Color tint, int seed, int count, bool water)
         {
-            float fade = Mathf.Sin(Mathf.PI * t);
+            float fade = .65f * Mathf.Sin(Mathf.PI * t);
             bool ash = look.Style is ImpactStyle.Dust or ImpactStyle.Eruption or ImpactStyle.Cluster or ImpactStyle.Flak;
             for (int i = 0; i < count; i++)
             {
