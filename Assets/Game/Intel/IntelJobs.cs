@@ -29,7 +29,7 @@ namespace Tide
         public int Samples;
         public float Spacing, Size, Highest;
 
-        float Height<T>(Vector2 p, T terrain) where T : struct, ISightSamples
+        internal float Height<T>(Vector2 p, T terrain) where T : struct, ISightSamples
         {
             float x = ClampAxis(p.x) / Spacing, z = ClampAxis(p.y) / Spacing;
             int ix = Math.Min((int)x, Samples - 2), iz = Math.Min((int)z, Samples - 2);
@@ -103,9 +103,17 @@ namespace Tide
             public int X, Z, Head;
         }
 
+        internal NativeSightSamples SightTerrain
+        {
+            get
+            {
+                if (!intelSightTerrain.Heights.IsCreated) intelSightTerrain = Map.IntelSightSnapshot();
+                return intelSightTerrain;
+            }
+        }
+
         void IntelPaintTiles()
         {
-            if (!intelSightTerrain.Heights.IsCreated) intelSightTerrain = Map.IntelSightSnapshot();
             intelTileHeads ??= new int[intelChunkStride * intelChunkStride];
             intelTileKeys ??= new int[intelTileHeads.Length];
             int first = 0;
@@ -159,7 +167,7 @@ namespace Tide
             using var masks = new NativeArray<uint>(tiles * IntelTileWords, Allocator.TempJob);
             new IntelSightJob
             {
-                Geometry = Map.IntelSightGeometry, Terrain = intelSightTerrain, Cells = intelCells,
+                Geometry = Map.IntelSightGeometry, Terrain = SightTerrain, Cells = intelCells,
                 Tiles = work, Links = links, Masks = masks
             }.Schedule(tiles, 1).Complete();
             for (int i = 0; i < tiles; i++)

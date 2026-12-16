@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -119,10 +122,7 @@ namespace Tide
         {
             int through = Mathf.Min(world.Tick - 1, Mathf.FloorToInt((clock - Signals.ContactTime) / World.Dt));
             if (through <= scarTick) return;
-            bool changed = false;
-            int width = scars.width;
-            float scale = width / world.Size;
-            var pixels = scars.GetRawTextureData<byte>();
+            using var marks = new NativeList<Scar>(Allocator.TempJob);
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
                 Flash hit = world.Flashes[i];
@@ -134,14 +134,56 @@ namespace Tide
                 bool splash = hit.Kind is "blast" or "nuke";
                 if (!splash && world.Map.Height(point) <= WaterLevel) continue;
 
-                float radius = Mathf.Max(1.25f, scale * Mathf.Min(64, .33f + .85f * hit.Radius));
-                float splashRadius = hit.Radius * scale;
-                float strength = splash ? 1 : .72f;
-                Vector2 center = point * scale - Vector2.one * .5f;
+                marks.Add(new Scar { Origin = origin, Radius = hit.Radius, Tick = hit.Tick, Splash = splash });
+            }
+            scarTick = through;
+            if (marks.Length == 0) return;
+
+            // A volley can touch hundreds of thousands of texels. Keep writes in order
+            // so overlapping marks share a single texture update without atomics.
+            using var changed = new NativeArray<byte>(1, Allocator.TempJob);
+            new ScarJob
+            {
+                Marks = marks.AsArray(), Pixels = scars.GetRawTextureData<byte>(), Changed = changed,
+                Width = scars.width, Scale = scars.width / world.Size,
+                Geometry = world.Map.IntelSightGeometry, Terrain = world.SightTerrain
+            }.Run();
+            if (changed[0] != 0) scars.Apply(false, false);
+        }
+
+        struct Scar
+        {
+            public Vector3 Origin;
+            public float Radius;
+            public int Tick;
+            public bool Splash;
+        }
+
+        [BurstCompile(FloatMode = FloatMode.Strict)]
+        struct ScarJob : IJob
+        {
+            [ReadOnly] public NativeArray<Scar> Marks;
+            public NativeArray<byte> Pixels, Changed;
+            public int Width;
+            public float Scale;
+            public SightGeometry Geometry;
+            public NativeSightSamples Terrain;
+
+            public void Execute()
+            {
+                for (int i = 0; i < Marks.Length; i++) Stamp(Marks[i]);
+            }
+
+            void Stamp(Scar mark)
+            {
+                float radius = Mathf.Max(1.25f, Scale * Mathf.Min(64, .33f + .85f * mark.Radius));
+                float splashRadius = mark.Radius * Scale;
+                float strength = mark.Splash ? 1 : .72f;
+                Vector2 center = new Vector2(mark.Origin.x, mark.Origin.z) * Scale - Vector2.one * .5f;
                 int x0 = Mathf.Max(0, Mathf.CeilToInt(center.x - radius));
                 int z0 = Mathf.Max(0, Mathf.CeilToInt(center.y - radius));
-                int x1 = Mathf.Min(width - 1, Mathf.FloorToInt(center.x + radius));
-                int z1 = Mathf.Min(width - 1, Mathf.FloorToInt(center.y + radius));
+                int x1 = Mathf.Min(Width - 1, Mathf.FloorToInt(center.x + radius));
+                int z1 = Mathf.Min(Width - 1, Mathf.FloorToInt(center.y + radius));
                 for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
                 {
@@ -149,25 +191,23 @@ namespace Tide
                     float d2 = dx * dx + dz * dz;
                     float reach2 = radius * radius;
                     if (d2 >= reach2) continue;
-                    if (splash)
+                    if (mark.Splash)
                     {
                         // Clip the scar to the blast sphere at each texel, including slopes and shorelines.
-                        float ground = world.Map.Height(new Vector2((x + .5f) / scale, (z + .5f) / scale));
+                        float ground = Geometry.Height(new Vector2((x + .5f) / Scale, (z + .5f) / Scale), Terrain);
                         if (ground <= WaterLevel) continue;
-                        float dy = (origin.y - ground) * scale;
+                        float dy = (mark.Origin.y - ground) * Scale;
                         reach2 = Mathf.Min(reach2, splashRadius * splashRadius - dy * dy);
                         if (d2 >= reach2) continue;
                     }
-                    float depth = 1 - Mathf.Sqrt(d2 / reach2) * (1 + .32f * Hash(x, z, hit.Tick));
-                    int index = z * width + x;
+                    float depth = 1 - Mathf.Sqrt(d2 / reach2) * (1 + .32f * Hash(x, z, mark.Tick));
+                    int index = z * Width + x;
                     int value = Mathf.RoundToInt(depth * strength * 255);
-                    if (value <= pixels[index]) continue;
-                    pixels[index] = (byte)value;
-                    changed = true;
+                    if (value <= Pixels[index]) continue;
+                    Pixels[index] = (byte)value;
+                    Changed[0] = 1;
                 }
             }
-            scarTick = through;
-            if (changed) scars.Apply(false, false);
         }
 
         void UpdateFog(int viewer)

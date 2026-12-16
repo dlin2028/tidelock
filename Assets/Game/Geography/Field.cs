@@ -97,12 +97,16 @@ namespace Tide
 
         public float Height(Vector2 p)
         {
-            float x = ClampAxis(p.x) / spacing, z = ClampAxis(p.y) / spacing;
+            // Keep the common interior sample free of edge handling. The negated
+            // comparison also routes NaN coordinates through ClampAxis.
+            if (!(p.x >= 0 && p.x <= Size && p.y >= 0 && p.y <= Size)) p = Clamp(p);
+            float x = p.x / spacing, z = p.y / spacing;
             int ix = Mathf.Min((int)x, samples - 2), iz = Mathf.Min((int)z, samples - 2);
             int i = iz * samples + ix;
             float u = x - ix, v = z - iz;
-            float lower = heights[i] + (heights[i + 1] - heights[i]) * u;
-            float upper = heights[i + samples] + (heights[i + samples + 1] - heights[i + samples]) * u;
+            float lo = heights[i], hi = heights[i + samples];
+            float lower = lo + (heights[i + 1] - lo) * u;
+            float upper = hi + (heights[i + samples + 1] - hi) * u;
             return lower + (upper - lower) * v;
         }
 

@@ -152,19 +152,57 @@ namespace Tide
 
         public IEnumerable<Unit> Near(Vector2 p, float radius)
         {
-            float r2 = radius * radius;
-            int x0 = Bin(p.x - radius), x1 = Bin(p.x + radius);
-            int y0 = Bin(p.y - radius), y1 = Bin(p.y + radius);
-            for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++)
+            foreach (var u in Nearby(p, radius)) yield return u;
+        }
+
+        // The combat and movement loops make thousands of queries per tick. Use a
+        // value iterator there, keeping Near's public enumerable API for callers.
+        NearbyUnits Nearby(Vector2 p, float radius) => new NearbyUnits(this, p, radius);
+
+        struct NearbyUnits
+        {
+            readonly World world;
+            readonly Vector2 center;
+            readonly float radiusSquared;
+            readonly int x0, x1, y1;
+            int x, y, index, count;
+            List<Unit> cell;
+            public Unit Current { get; private set; }
+
+            public NearbyUnits(World world, Vector2 p, float radius) : this()
             {
-                var cell = cells[y * across + x];
-                if (cell == null) continue;
-                for (int i = 0, n = cell.Count; i < n; i++)
+                this.world = world;
+                center = p;
+                radiusSquared = radius * radius;
+                x = x0 = world.Bin(p.x - radius);
+                x1 = world.Bin(p.x + radius);
+                y = world.Bin(p.y - radius);
+                y1 = world.Bin(p.y + radius);
+            }
+
+            public NearbyUnits GetEnumerator() => this;
+
+            public bool MoveNext()
+            {
+                while (true)
                 {
-                    Unit u = cell[i];
-                    if (!u.Dead && u.Carrier == 0 && (u.Pos - p).sqrMagnitude <= r2 &&
-                        !(u.Ruin?.ImpactTick > Tick)) yield return u;
+                    while (index < count)
+                    {
+                        Unit u = cell[index++];
+                        float dx = u.Pos.x - center.x, dy = u.Pos.y - center.y;
+                        if (dx * dx + dy * dy <= radiusSquared && !u.Dead && u.Carrier == 0 &&
+                            !(u.Ruin?.ImpactTick > world.Tick))
+                        {
+                            Current = u;
+                            return true;
+                        }
+                    }
+                    if (x > x1) { x = x0; y++; }
+                    if (y > y1 || x0 > x1) return false;
+                    cell = world.cells[y * world.across + x++];
+                    // Damage may insert wrecks. Snapshot each bin's count when entered.
+                    index = 0;
+                    count = cell?.Count ?? 0;
                 }
             }
         }

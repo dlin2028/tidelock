@@ -247,7 +247,7 @@ namespace Tide
             float distanceSquared = diff.sqrMagnitude;
             float range = CombatRange(u, gun);
             return distanceSquared <= range * range && distanceSquared >= gun.Min * gun.Min &&
-                (ignoreArc || distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
+                (ignoreArc || gun.Arc >= 360f || distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
         }
 
         private static bool CombatHasContact(Gun gun, Visibility visible) =>
@@ -302,7 +302,7 @@ namespace Tide
             float bestScore = float.PositiveInfinity;
             int bestAssigned = int.MaxValue;
             float bestRangeSquared = float.PositiveInfinity;
-            foreach (Unit candidate in Near(u.Pos, CombatRange(u, gun) + 2f))
+            foreach (Unit candidate in Nearby(u.Pos, CombatRange(u, gun) + 2f))
             {
                 if (candidate == u || !CombatAllowsAuto(u, candidate)) continue;
                 float score = CombatPriority(u, candidate);

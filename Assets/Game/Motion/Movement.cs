@@ -346,7 +346,7 @@ namespace Tide
         {
             Unit best = null;
             float bestDistance = float.PositiveInfinity;
-            foreach (Unit u in Near(area, radius))
+            foreach (Unit u in Nearby(area, radius))
             {
                 if (!u.Def.Debris || u.Salvage + u.SalvageEnergy <= 0)
                     continue;
@@ -669,6 +669,7 @@ namespace Tide
                 if (!MotionCanShift(u)) continue;
                 float radius = MotionRadius(u);
                 float range = radius + largest;
+                float rangeSquared = range * range;
                 int x0 = Bin(u.Pos.x - range), x1 = Bin(u.Pos.x + range);
                 int y0 = Bin(u.Pos.y - range), y1 = Bin(u.Pos.y + range);
                 for (int y = y0; y <= y1; y++)
@@ -676,12 +677,14 @@ namespace Tide
                 {
                     var cell = cells[y * across + x];
                     if (cell == null) continue;
-                    foreach (Unit other in cell)
+                    for (int i = 0; i < cell.Count; i++)
                     {
-                        if (u == other) continue;
-                        Vector2 delta = u.Pos - other.Pos;
-                        float distanceSquared = delta.sqrMagnitude;
-                        if (distanceSquared >= range * range || !MotionSolid(other) ||
+                        Unit other = cell[i];
+                        // A shift can move u between candidates. Always read its current position.
+                        float dx = u.Pos.x - other.Pos.x;
+                        float dy = u.Pos.y - other.Pos.y;
+                        float distanceSquared = dx * dx + dy * dy;
+                        if (distanceSquared >= rangeSquared || u == other || !MotionSolid(other) ||
                             (u.Layer == Layer.Air) != (other.Layer == Layer.Air)) continue;
                         float otherRadius = MotionRadius(other);
                         float required = radius + otherRadius;
@@ -694,6 +697,7 @@ namespace Tide
                              motionStates.TryGetValue(other.Id, out var guest) && guest.Dock == u.Id)) continue;
                         bool shared = MotionCanShift(other);
                         if (shared && other.Id < u.Id) continue;
+                        var delta = new Vector2(dx, dy);
                         required = MotionClearance(MotionReadBody(u), MotionReadBody(other), MotionXY(delta));
                         if (distanceSquared >= required * required) continue;
                         float gap = Mathf.Sqrt(distanceSquared);
@@ -722,7 +726,7 @@ namespace Tide
         private void MotionFindObstacles(Unit u, float distance)
         {
             motionObstacles.Clear();
-            foreach (Unit other in Near(u.Pos, distance))
+            foreach (Unit other in Nearby(u.Pos, distance))
             {
                 if (other != u && other.Carrier == 0 && other.Layer != Layer.Air
                     && (!other.Def.Debris || other.Role == Role.Rock)
@@ -739,10 +743,16 @@ namespace Tide
             float lengthSquared = segment.sqrMagnitude;
             if (lengthSquared < .0001f)
                 return true;
+            var body = MotionReadBody(u);
+            // The hull radius encloses every bearing. Only obstacles within one
+            // step of that bound need a directional clearance calculation.
+            float reach = body.Radius + Mathf.Sqrt(lengthSquared) + .01f;
             foreach (Unit other in motionObstacles)
             {
                 Vector2 relative = other.Pos - origin;
-                float radii = MotionClearance(MotionReadBody(u), MotionReadBody(other), MotionXY(relative));
+                float range = reach + MotionRadius(other);
+                if (relative.sqrMagnitude > range * range) continue;
+                float radii = MotionClearance(body, MotionReadBody(other), MotionXY(relative));
                 float projection = Mathf.Clamp01(Vector2.Dot(relative, segment) / lengthSquared);
                 float clearance = (relative - projection * segment).sqrMagnitude;
                 if (clearance < radii * radii && clearance + .001f < relative.sqrMagnitude)

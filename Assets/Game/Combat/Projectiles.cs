@@ -237,7 +237,7 @@ namespace Tide
             Vector2 point = target.Pos + delta * (step / distance);
             if (!Map.Pass(point, target.Layer, target.Def.Radius) ||
                 !Map.Pass(Vector2.Lerp(target.Pos, point, .5f), target.Layer, target.Def.Radius)) return;
-            foreach (Unit other in Near(point, target.Def.Radius + combatLargestRadius + 1f))
+            foreach (Unit other in Nearby(point, target.Def.Radius + combatLargestRadius + 1f))
             {
                 if (other == target || other.Layer == Layer.Air || other.Dead || other.Carrier != 0) continue;
                 float separation = target.Def.Radius + other.Def.Radius;
@@ -491,7 +491,7 @@ namespace Tide
             {
                 Vector2 center = new Vector2((start.x + end.x) * .5f, (start.z + end.z) * .5f);
                 float search = new Vector2(end.x - start.x, end.z - start.z).magnitude * .5f;
-                foreach (Unit candidate in Near(center, search + combatLargestRadius + 2.6f))
+                foreach (Unit candidate in Nearby(center, search + combatLargestRadius + 2.6f))
                 {
                     if (wrecksTakeSplashOnly && candidate.Role == Role.Wreck) continue;
                     if (candidate.Id == source || candidate.Dead || candidate.Carrier != 0 ||
@@ -737,7 +737,7 @@ namespace Tide
             int arcCount = 0;
             // A moving victim can leave a wreck in a cell this blast hasn't visited yet.
             int firstNewId = nextId;
-            foreach (Unit victim in Near(center, radius + combatLargestRadius + 2.5f))
+            foreach (Unit victim in Nearby(center, radius + combatLargestRadius + 2.5f))
             {
                 if (victim.Role == Role.Wreck && (!wrecksTakeSplashOnly || victim.Id >= firstNewId)) continue;
                 if (victim == excluded || victim.Dead || victim.Carrier != 0 ||

@@ -80,6 +80,11 @@ namespace Tide
                 }
                 if (flash.Kind == "crash" && flash.Ruin != null) continue;
                 bool contact = flash.Kind == "hit" || flash.Kind == "blast" && flash.Gun != null;
+                // Contact effects with a fixed origin can be culled before resolving the
+                // projectile profile. Attached flashes still need their moving outlet.
+                bool fixedContact = contact && flash.Source == 0 && flash.Ruin == null;
+                float margin = Mathf.Max(4, flash.Radius * 1.6f);
+                if (fixedContact && !frame.Canvas.InView(flash.Pos, margin)) continue;
                 var impact = contact ? Contact(flash) : default;
                 float force = 0;
                 if (flash.Ruin != null) force = flash.Ruin.Weight;
@@ -95,7 +100,7 @@ namespace Tide
                 if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, out var port))
                     flash.Pos = port.Point;
                 Vector3 origin = flash.Ruin?.Impact ?? flash.Pos;
-                if (!startVisible || !frame.Canvas.InView(origin, Mathf.Max(4, flash.Radius * 1.6f))) continue;
+                if (!startVisible || (!fixedContact && !frame.Canvas.InView(origin, margin))) continue;
                 if (rupture || contact)
                     origin.y = Mathf.Max(origin.y, Mathf.Max(0, world.Map.Height(Xz(origin))) + .14f);
                 if (rupture)
