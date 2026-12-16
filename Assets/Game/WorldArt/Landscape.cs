@@ -127,15 +127,16 @@ namespace Tide
             {
                 Flash hit = world.Flashes[i];
                 if (hit.Tick <= scarTick) break;
-                if (hit.Tick > through || hit.Kind is not ("hit" or "blast" or "nuke") ||
+                if (hit.Tick > through || !hit.TerrainImpact.HasValue ||
                     hit.Gun == null || (hit.Gun.Hits & Targets.Ground) == 0 || hit.Gun.Kind == ShotKind.Tractor) continue;
-                var point = new Vector2(hit.Pos.x, hit.Pos.z);
-                float ground = world.Map.Height(point);
-                if (ground <= WaterLevel || hit.Pos.y - ground > .8f + .65f * hit.Radius) continue;
+                Vector3 origin = hit.TerrainImpact.Value;
+                var point = new Vector2(origin.x, origin.z);
+                bool splash = hit.Kind is "blast" or "nuke";
+                if (!splash && world.Map.Height(point) <= WaterLevel) continue;
 
                 float radius = Mathf.Max(1.25f, scale * Mathf.Min(64, .33f + .85f * hit.Radius));
-                float inverseRadius = 1 / radius;
-                float strength = hit.Kind == "hit" ? .72f : 1;
+                float splashRadius = hit.Radius * scale;
+                float strength = splash ? 1 : .72f;
                 Vector2 center = point * scale - Vector2.one * .5f;
                 int x0 = Mathf.Max(0, Mathf.CeilToInt(center.x - radius));
                 int z0 = Mathf.Max(0, Mathf.CeilToInt(center.y - radius));
@@ -146,8 +147,18 @@ namespace Tide
                 {
                     float dx = x - center.x, dz = z - center.y;
                     float d2 = dx * dx + dz * dz;
-                    if (d2 >= radius * radius) continue;
-                    float depth = 1 - Mathf.Sqrt(d2) * inverseRadius * (1 + .32f * Hash(x, z, hit.Tick));
+                    float reach2 = radius * radius;
+                    if (d2 >= reach2) continue;
+                    if (splash)
+                    {
+                        // Clip the scar to the blast sphere at each texel, including slopes and shorelines.
+                        float ground = world.Map.Height(new Vector2((x + .5f) / scale, (z + .5f) / scale));
+                        if (ground <= WaterLevel) continue;
+                        float dy = (origin.y - ground) * scale;
+                        reach2 = Mathf.Min(reach2, splashRadius * splashRadius - dy * dy);
+                        if (d2 >= reach2) continue;
+                    }
+                    float depth = 1 - Mathf.Sqrt(d2 / reach2) * (1 + .32f * Hash(x, z, hit.Tick));
                     int index = z * width + x;
                     int value = Mathf.RoundToInt(depth * strength * 255);
                     if (value <= pixels[index]) continue;

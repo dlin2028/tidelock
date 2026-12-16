@@ -199,7 +199,8 @@ namespace Tide
                     FiringPose.Fire(mount, gun, Tick, contact - origin);
                     mount.BeamEnd = contact;
                 }
-                Fx("beam", origin, Mathf.Max(.2f, gun.Splash * .2f), u.Owner, contact, u.Id, slot, gun: gun, emitter: u.Def);
+                Fx("beam", origin, Mathf.Max(.2f, gun.Splash * .2f), u.Owner, contact, u.Id, slot, gun: gun, emitter: u.Def,
+                    terrainImpact: damage > 0f && gun.Splash <= 0f ? DirectTerrainImpact(end, victim, target == null) : null);
                 CombatModEffect(gun, contact, u.Owner);
                 if (damage > 0f && (victim != null || gun.Splash > 0f)) CombatImpact(gun, end, damage, u.Id, u.Owner, victim, slot: slot);
                 if (gun.Kind == ShotKind.Tractor && victim != null && !victim.Dead) CombatPull(u, victim);
@@ -685,6 +686,15 @@ namespace Tide
             return center + facing * (local * radius);
         }
 
+        private Vector3? DirectTerrainImpact(Vector3 point, Unit victim, bool groundAim)
+        {
+            if (victim != null) return null;
+            float height = Map.Height(new Vector2(point.x, point.z));
+            // Ground orders end just above the surface. Allow for flight integration rounding only there.
+            if (groundAim) height += GroundAimOffset + .001f;
+            return point.y <= height ? point : null;
+        }
+
         private void CombatImpact(Gun gun, Vector3 point, float damage, int source, int owner, Unit victim, Shot flight = null, int slot = 0)
         {
             Vector3 contact = ImpactEffectPoint(victim, point);
@@ -697,13 +707,14 @@ namespace Tide
                 Unit[] arcs = gun.Kind == ShotKind.Disruptor && emitter?.Tier >= 3
                     ? new Unit[emitter.Tier == 4 ? 5 : 3] : null;
                 Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun,
-                    slot: slot, emitter: emitter, arcTargets: arcs);
+                    slot: slot, emitter: emitter, arcTargets: arcs, terrainImpact: point);
                 CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier, arcs);
             }
             else
             {
                 Fx("hit", contact, Mathf.Clamp(Mathf.Sqrt(damage) * .085f, .35f, 2f), owner,
-                    slot: slot, flight: flight, gun: gun, emitter: emitter);
+                    slot: slot, flight: flight, gun: gun, emitter: emitter,
+                    terrainImpact: DirectTerrainImpact(point, victim, flight?.Target == 0));
             }
             if (victim != null)
             {

@@ -266,6 +266,8 @@ namespace Tide
             return CombatTerrainFraction(CombatMuzzle(u, gun), CombatTargetPoint(gun, target), gun, 3f) >= 1f;
         }
 
+        private const float GroundAimOffset = .08f;
+
         private bool CombatGroundPoint(Unit u, Gun gun, Vector2 pos, out Vector3 point)
         {
             point = default;
@@ -274,7 +276,7 @@ namespace Tide
             Targets category = height < 0f ? Targets.Sea : Targets.Ground;
             if ((gun.Hits & category) == 0 && !(height < -.65f && (gun.Hits & Targets.Sub) != 0)) return false;
             if (gun.Kind == ShotKind.Torpedo && height >= -.35f) return false;
-            float y = gun.Kind == ShotKind.Torpedo ? Mathf.Max(height + .25f, -.8f) : Mathf.Max(0f, height) + .08f;
+            float y = gun.Kind == ShotKind.Torpedo ? Mathf.Max(height + .25f, -.8f) : Mathf.Max(0f, height) + GroundAimOffset;
             point = new Vector3(pos.x, y, pos.y);
             return true;
         }

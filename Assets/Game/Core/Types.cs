@@ -158,6 +158,8 @@ namespace Tide
         public Ruin Ruin; public Spec Emitter; public Shot Flight; public Gun Gun;
         public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot; public string Kind;
         internal Unit[] ArcTargets;
+        // Ground contact or splash origin before the visual effect is fitted to a unit.
+        internal Vector3? TerrainImpact;
     }
     public struct Notice { public string Text; public Vector2 Pos; public int Tick, Owner; public bool Ping, Annotation; }
     public struct Contact { public Vector2 Pos; public Spec Def; public int Tick, Owner, Id; }
