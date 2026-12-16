@@ -13,6 +13,7 @@ namespace Tide
             public Camera Camera;
             public FieldGestureKind Kind;
             public Vector2 StartPixel, StartWorld;
+            public Unit PressedUnit;
             public Unit WaypointOwner;
             public Order Waypoint;
             public bool Rally;
@@ -553,7 +554,9 @@ namespace Tide
             }
 
             fieldGesture = ChartShift && FieldHasAuthority ? PickWaypoint(false) : null;
-            if (fieldGesture == null) fieldGesture = NewFieldGesture(FieldGestureKind.Select);
+            if (fieldGesture != null) return;
+            fieldGesture = NewFieldGesture(FieldGestureKind.Select);
+            fieldGesture.PressedUnit = PickFieldUnit(true);
         }
 
         FieldGesture NewFieldGesture(FieldGestureKind kind) => new FieldGesture
@@ -570,7 +573,7 @@ namespace Tide
             {
                 case FieldGestureKind.Select:
                     if (FieldDragged(gesture)) BoxSelect(gesture);
-                    else TapSelect();
+                    else TapSelect(gesture.PressedUnit);
                     break;
                 case FieldGestureKind.Waypoint:
                     if (FieldDragged(gesture)) EditFieldOrder(gesture, false);
@@ -587,7 +590,7 @@ namespace Tide
 
         bool FieldDragged(FieldGesture gesture)
         {
-            float threshold = 5 * FieldPixelScale(gesture.Camera);
+            float threshold = (gesture.PressedUnit != null ? 9 : 5) * FieldPixelScale(gesture.Camera);
             return (fieldPointerPixel - gesture.StartPixel).sqrMagnitude >= threshold * threshold;
         }
 
@@ -620,6 +623,10 @@ namespace Tide
         {
             Unit nearest = null;
             Camera camera = fieldPointerCamera;
+            bool pickModels = selecting && fleet != null && Detail(camera) > .35f;
+            Ray ray = pickModels ? camera.ScreenPointToRay(fieldPointerPixel) : default;
+            Unit modelHit = null;
+            float modelDistance = float.PositiveInfinity;
             float pixelScale = FieldPixelScale(camera);
             bool perspective = !camera.orthographic;
             float worldScale = camera.pixelRect.height * .5f * camera.projectionMatrix.m11;
@@ -638,7 +645,13 @@ namespace Tide
                     ? FieldUnitPixel(unit, camera)
                     : FieldPixel(camera, FieldWaypointWorld(unit.Pos) + Vector3.up * .2f);
                 Vector2 point = projected;
-                if (projected.z < camera.nearClipPlane || !camera.pixelRect.Contains(point)) continue;
+                if (projected.z < camera.nearClipPlane || (selecting && projected.z > camera.farClipPlane)) continue;
+                if (pickModels && fleet.HitModel(unit, Alpha, ray, out float distance) && distance < modelDistance)
+                {
+                    modelDistance = distance;
+                    modelHit = unit;
+                }
+                if (modelHit != null || !camera.pixelRect.Contains(point)) continue;
                 float radius = (unit.Role == Role.Commander && seen == Visibility.Visible ? 14 : 11) * pixelScale;
                 Vector2 offset = point - fieldPointerPixel;
                 if (seen == Visibility.Visible && camera.orthographicSize < 120)
@@ -656,7 +669,7 @@ namespace Tide
                 bestScore = score;
             }
 
-            return nearest;
+            return modelHit ?? nearest;
         }
 
         bool PickFalseContact(out Vector2 position)
@@ -679,9 +692,10 @@ namespace Tide
             return found;
         }
 
-        void TapSelect()
+        void TapSelect(Unit unit)
         {
-            Unit unit = PickFieldUnit(true);
+            // Follow the unit pressed even if it moved away before the button came up.
+            if (unit == null || !FieldSelectable(unit) || W.Get(unit.Id) != unit) unit = PickFieldUnit(true);
             if (unit == null)
             {
                 if (!ChartShift) Selected.Clear();

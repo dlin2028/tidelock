@@ -79,6 +79,7 @@ namespace Tide
             public Forge Hull = new Forge();
             public readonly List<Part> Parts = new List<Part>(4);
             public Batch Body;
+            public Bounds SelectionBounds;
             public readonly List<(int Slot, Vector3[] Tips, Vector3 Direction)> Fixed = new List<(int, Vector3[], Vector3)>();
             public float Height;
             public float Width = .90f, Length = .93f;
@@ -352,8 +353,38 @@ namespace Tide
             design.Body = Register(design.Hull, d.Role + " hull");
             design.Hull = null;
             design.Height = Mathf.Max(design.Height, design.Body.Bounds.max.y);
+            design.SelectionBounds = design.Body.Bounds;
+            foreach (Part part in design.Parts)
+            {
+                Bounds bounds = part.Batch.Bounds;
+                bounds.center += part.Pivot;
+                design.SelectionBounds.Encapsulate(bounds);
+            }
             designs.Add(key, design);
             return design;
+        }
+
+        internal bool HitModel(Unit unit, float alpha, Ray ray, out float distance)
+        {
+            distance = 0;
+            if (!designs.TryGetValue((unit.Def, 0), out Design design)) return false;
+            Vector2 p = Vector2.Lerp(unit.Prev, unit.Pos, alpha);
+            float y = Mathf.Lerp(unit.PrevHeight, unit.Y, alpha);
+            Quaternion rotation = Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0);
+            if (poses.TryGetValue(unit.Id, out var pose) && pose.Tick == world.Tick && pose.Design == design)
+            {
+                y = pose.Y;
+                rotation = pose.Rotation;
+            }
+
+            // Rotate the ray into the model's frame so long hulls stay narrow when turned.
+            Quaternion inverse = Quaternion.Inverse(rotation);
+            Ray local = new Ray(inverse * (ray.origin - V(p.x, y, p.y)), inverse * ray.direction);
+            Bounds bounds = design.SelectionBounds;
+            float scale = ScaleOf(unit);
+            bounds.center *= scale;
+            bounds.size *= scale;
+            return bounds.IntersectRay(local, out distance);
         }
 
         private Batch Register(Forge geometry, string name)
