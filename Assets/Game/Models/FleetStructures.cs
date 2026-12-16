@@ -1278,6 +1278,14 @@ namespace Tide
                     CoolingStack(b, s * .364f, -.777f, 1.035f, .118f, f);
                     b.Hull(shell, s * .868f, 0, .161f, .421f, .109f, .471f, f.Plate, f.Edge);
                     VentFan(design, V(s * .864f, .54f, -.047f), .141f, f);
+                    if (tier >= 3)
+                    {
+                        Vector3 crest = V(s * 1.03f, precision ? 1.51f : 1.26f, -.59f);
+                        StriderArch(b, V(s * .86f, .43f, .35f), V(s * .86f, .41f, -.39f),
+                            crest, crest + V(0, -.21f, -.48f), .142f, f);
+                        StriderVane(b, V(s * .86f, .41f, -.39f), crest,
+                            crest + V(s * .14f, .39f, -.69f), .098f, f.Plate, f.Core);
+                    }
                 }
                 GroundBattery(design, V(0, height + .136f, -.056f), 0, .691f, precision ? 1.97f : 1.654f, .136f, f, !precision, faction, false, tier);
             }

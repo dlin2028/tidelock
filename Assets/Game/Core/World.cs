@@ -222,8 +222,13 @@ namespace Tide
         }
 
         public void Fx(string kind, Vector3 pos, float radius, int owner = -1, Vector3 end = default, int source = 0, int slot = 0, Shot flight = null, Gun gun = null,
-            Spec emitter = null, Ruin ruin = null) =>
-            Flashes.Add(new Flash { Ruin = ruin, Emitter = flight?.Emitter ?? emitter, Flight = flight, Gun = gun, Tick = Tick, Kind = kind, Pos = pos, End = end, Radius = radius, Owner = owner, Source = source, Slot = slot });
+            Spec emitter = null, Ruin ruin = null, Unit[] arcTargets = null) =>
+            Flashes.Add(new Flash
+            {
+                Ruin = ruin, Emitter = flight?.Emitter ?? emitter, Flight = flight, Gun = gun, Tick = Tick,
+                Kind = kind, Pos = pos, End = end, Radius = radius, Owner = owner, Source = source, Slot = slot,
+                ArcTargets = arcTargets
+            });
 
         public void Notify(int player, string text, Vector2 pos, bool ping = false, bool annotation = false)
         {

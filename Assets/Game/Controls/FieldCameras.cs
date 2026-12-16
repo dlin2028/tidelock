@@ -18,6 +18,7 @@ namespace Tide
             public float Yaw = 180, DesiredYaw = 180;
             public float Pitch = 60, DesiredPitch = 60;
             public Vector2 FireOffset;
+            public float ShockZoom;
             public int FireFrame = -1;
             public bool ZoomPinned;
             public Vector2 ZoomPixel, ZoomAnchor;
@@ -90,6 +91,7 @@ namespace Tide
             var chart = camera == chartPrimary?.Camera ? chartPrimary : chartSecondary;
             if (chart == null || chart.Camera != camera) return;
             chart.FireOffset = Vector2.zero;
+            chart.ShockZoom = 0;
             chart.FireFrame = Time.frameCount;
             if (camera.orthographic || chart.Zoom >= 38 || Menu || panel >= 0 ||
                 (fleet.Responses.Count == 0 && signals.Impacts.Count == 0) ||
@@ -131,12 +133,17 @@ namespace Tide
             if (!Paused)
                 foreach (var (point, age, strength) in signals.Impacts)
                 {
-                    float falloff = strength * Proximity(point, out float side) * Mathf.Exp(-12 * age);
-                    Vector2 offset = new Vector2(-side * Mathf.Sin(52 * age), Mathf.Sin(37 * age)) * (5.5f * falloff);
+                    float falloff = strength * Proximity(point, out float side) * Mathf.Exp(-9 * age);
+                    Vector2 offset = new Vector2(-side * Mathf.Sin(52 * age), Mathf.Sin(37 * age)) * (7.5f * falloff);
                     if (offset.sqrMagnitude > shock.sqrMagnitude) shock = offset;
+                    // A short push followed by a weaker rebound. Overlapping impacts never stack.
+                    float pulse = .026f * falloff * Mathf.Sin(2 * Mathf.PI * age / .32f);
+                    if (Mathf.Abs(pulse) > Mathf.Abs(chart.ShockZoom)) chart.ShockZoom = pulse;
                 }
             float zoom = Mathf.InverseLerp(38, 12, chart.Zoom);
-            chart.FireOffset = Vector2.ClampMagnitude(impulse * (7 / Mathf.Max(1, energy)) + shock, 4) * zoom;
+            chart.ShockZoom *= zoom;
+            Vector2 recoil = Vector2.ClampMagnitude(impulse * (7 / Mathf.Max(1, energy)), 4);
+            chart.FireOffset = Vector2.ClampMagnitude(recoil + shock, 6) * zoom;
         }
 
         Camera offsetCamera;
@@ -145,8 +152,10 @@ namespace Tide
         {
             var chart = camera == chartPrimary?.Camera ? chartPrimary : chartSecondary;
             if (chart == null || chart.Camera != camera || chart.FireFrame != Time.frameCount ||
-                chart.FireOffset.sqrMagnitude < .001f) return;
+                (chart.FireOffset.sqrMagnitude < .001f && Mathf.Abs(chart.ShockZoom) < .0001f)) return;
             Matrix4x4 projection = camera.projectionMatrix;
+            projection.m00 *= 1 + chart.ShockZoom;
+            projection.m11 *= 1 + chart.ShockZoom;
             projection.m02 -= 2 * chart.FireOffset.x / (900 * camera.aspect);
             projection.m12 -= 2 * chart.FireOffset.y / 900;
             camera.projectionMatrix = projection;

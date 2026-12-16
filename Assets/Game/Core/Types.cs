@@ -133,7 +133,12 @@ namespace Tide
         public float Age, Life, Damage;
         public bool Dead;
     }
-    public struct Flash { public Ruin Ruin; public Spec Emitter; public Shot Flight; public Gun Gun; public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot; public string Kind; }
+    public struct Flash
+    {
+        public Ruin Ruin; public Spec Emitter; public Shot Flight; public Gun Gun;
+        public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot; public string Kind;
+        internal Unit[] ArcTargets;
+    }
     public struct Notice { public string Text; public Vector2 Pos; public int Tick, Owner; public bool Ping, Annotation; }
     public struct Contact { public Vector2 Pos; public Spec Def; public int Tick, Owner, Id; }
     [Serializable] public class Frame { public int Tick; public Command[] Commands=Array.Empty<Command>(); public int Hash; }

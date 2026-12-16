@@ -37,7 +37,8 @@ Shader "Tidelock/Flight"
                 Fragment o;
                 o.position = TransformObjectToHClip(v.position);
                 o.uv = v.particle.xy;
-                o.style = float2(v.particle.z, frac(v.particle.w * .75487767) * 61.0);
+                // Orbs and beams carry an animation phase in place of the particle seed.
+                o.style = float2(v.particle.z, v.particle.z >= 5.0 ? v.particle.w : frac(v.particle.w * .75487767) * 61.0);
                 o.color = v.color;
                 o.surface = v.position.xz;
                 return o;
@@ -100,6 +101,36 @@ Shader "Tidelock/Flight"
                     float lighting = .74 + p.y * .26 - p.x * .12 + billow * .46;
                     half3 scattering = tint * lighting + half3(.10, .097, .09) * (1.0 - mass);
                     return half4(scattering * opacity, opacity);
+                }
+                if (mode >= 6.0)
+                {
+                    // Counter-rotating strands around an irregular, white-hot channel.
+                    float phase = i.style.y;
+                    float travel = i.uv.y * 24.0 - phase;
+                    float noise = FlightNoise(float2(travel, p.x * 3.2 + phase * .36)) - .5;
+                    float x = p.x + noise * .16;
+                    float wave = .56 * sin(travel * .76 + noise * .38);
+                    float strand = abs(abs(x) - abs(wave));
+                    float filaments = exp2(-175.0 * strand * strand);
+                    float core = exp2(-36.0 * x * x);
+                    float envelope = 1.0 - smoothstep(.62, 1.0, abs(p.x));
+                    half3 light = tint * (.65 * filaments + .24 + noise * .32) + core;
+                    return half4(light * (strength * envelope), 0);
+                }
+                if (mode >= 5.0)
+                {
+                    float phase = i.style.y;
+                    float2 axis = float2(cos(phase), sin(phase));
+                    float2 spun = float2(dot(p, axis), dot(p, float2(-axis.y, axis.x)));
+                    float noise = FlightNoise(spun * 4.0 + phase * .4) - .5;
+                    float r = sqrt(rr) + .08 * noise;
+                    float corona = exp2(-150.0 * (r - .71) * (r - .71));
+                    float filament = spun.y + .24 * sin(spun.x * 6.0 + phase) + .12 * noise;
+                    float core = exp2(-9.0 * rr);
+                    float face = 1.0 - smoothstep(.62, .77, r);
+                    half3 energy = tint * (.26 * face + corona + .9 * exp2(-91.0 * filament * filament));
+                    energy += (tint + half3(.77, .84, 1)) * core;
+                    return half4(energy * (strength * (1.0 - smoothstep(.78, 1.0, r))), .93 * face * strength);
                 }
                 if (mode > 3.75)
                 {

@@ -643,8 +643,13 @@ namespace Tide
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             if (gun.Splash > 0f)
             {
-                Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun, emitter: flight == null ? Get(source)?.Def : null);
-                CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier);
+                Spec emitter = flight?.Emitter ?? Get(source)?.Def;
+                // Keep the visual chain on actual splash victims, even when the shot kills them.
+                Unit[] arcs = gun.Kind == ShotKind.Disruptor && emitter?.Tier >= 3
+                    ? new Unit[emitter.Tier == 4 ? 5 : 3] : null;
+                Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun,
+                    emitter: emitter, arcTargets: arcs);
+                CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier, arcs);
             }
             else
             {
@@ -665,9 +670,10 @@ namespace Tide
         }
 
         private void CombatArea(Vector3 point, float radius, float damage, int source, int owner,
-            Targets hits, bool friendlyFire, Unit excluded, float shieldMultiplier)
+            Targets hits, bool friendlyFire, Unit excluded, float shieldMultiplier, Unit[] arcs = null)
         {
             Vector2 center = new Vector2(point.x, point.z);
+            int arcCount = 0;
             // A moving victim can leave a wreck in a cell this blast hasn't visited yet.
             int firstNewId = nextId;
             foreach (Unit victim in Near(center, radius + combatLargestRadius + 2.5f))
@@ -688,6 +694,8 @@ namespace Tide
                         power = CombatAbsorb(bubble, power, shieldMultiplier, Vector3.Lerp(point, body, contact));
                     previous = contact + .00001f;
                 }
+                if (arcs != null && arcCount < arcs.Length && power > .001f && !victim.Def.Debris)
+                    arcs[arcCount++] = victim;
                 power = CombatAbsorb(victim, power, shieldMultiplier, body);
                 CombatDamage(victim, power, source, owner);
             }

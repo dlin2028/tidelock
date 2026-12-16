@@ -7,18 +7,23 @@ namespace Tide
 {
     internal sealed class FlightMesh : IDisposable
     {
-        enum Sprite { Glow, Streak, Puff, Flame, Wake }
+        enum Sprite { Glow, Streak, Puff, Flame, Wake, Orb, Torrent }
 
         readonly Mesh mesh;
-        readonly List<Vector3> positions = new List<Vector3>(4096);
-        readonly List<Vector4> parameters = new List<Vector4>(4096);
-        readonly List<Color> colors = new List<Color>(4096);
-        readonly List<int> indices = new List<int>(6144);
+        readonly List<Vector3> positions;
+        readonly List<Vector4> parameters;
+        readonly List<Color> colors;
+        readonly List<int> indices;
         Camera view;
         Vector3 right, up, forward;
+        public int Count => positions.Count / 4;
 
-        public FlightMesh()
+        public FlightMesh(int quads = 1024)
         {
+            positions = new List<Vector3>(quads * 4);
+            parameters = new List<Vector4>(quads * 4);
+            colors = new List<Color>(quads * 4);
+            indices = new List<int>(quads * 6);
             mesh = new Mesh
             {
                 name = "Tidelock flight effects",
@@ -45,6 +50,18 @@ namespace Tide
             if (radius <= 0 || color.a <= 0) return;
             Quad(center - up * radius, center + up * radius, right * radius, right * radius,
                 color, color, Sprite.Glow, 0, 0);
+        }
+
+        public void Orb(Vector3 center, float radius, Color color, float phase)
+        {
+            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
+                color, color, Sprite.Orb, phase, 0);
+        }
+
+        public void Torrent(Vector3 from, Vector3 to, float radius, Color color, float phase)
+        {
+            Vector3 side = Vector3.Cross(forward, to - from).normalized * radius;
+            Quad(from, to, side, side, color, color, Sprite.Torrent, phase, 0);
         }
 
         public void Puff(Vector3 center, float radius, Color color, float seed, float age01)

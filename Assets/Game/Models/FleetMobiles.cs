@@ -919,6 +919,15 @@ namespace Tide
                         FlightRail(barrels, At(.28f) + V(rail, r * .69f, 0),
                             Forward(.26f) + V(rail * (tier == 4 ? 2.33f : 1.94f), r * .84f, 0),
                             Forward(.97f) + V(rail * 1.52f, r * .11f, 0), r * .63f, r * 1.03f, faction, f);
+                        // Two live prongs sit outside each muzzle. Keep them on its own recoil mesh.
+                        for (int fork = -1; fork <= 1; fork += 2)
+                        {
+                            Vector3 root = Forward(.59f) + V(rail * 1.86f, r * .41f, 0);
+                            Vector3 jaw = Forward(.91f) + V(rail * 1.68f, r * fork * 1.03f, 0);
+                            Vector3 tip = Forward(tier == 4 ? 1.36f : 1.22f) + V(rail * 1.16f, r * fork * 1.51f, 0);
+                            StriderVane(barrels, root, jaw, tip, r * .48f, f.Plate, f.Conduit);
+                            barrels.Tube(jaw, tip, r * .21f, r * .056f, f.Conduit, 6, f.Core);
+                        }
                     }
                 }
                 Articulate(design, barrels, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips,

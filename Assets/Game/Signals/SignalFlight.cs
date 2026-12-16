@@ -189,6 +189,13 @@ namespace Tide
                     from = end;
                 }
                 path.NextPuff = wakes.Count < WakeLimit ? from : age;
+                if (path.Heavy && detail > .2f && !impact)
+                {
+                    Vector3 bow = new Vector3(point.x, .12f, point.z);
+                    float pulse = .78f + .18f * Mathf.Sin(age * 23);
+                    fx.Glow(bow, scale * .68f, Opacity(look.Tint, pulse));
+                    fx.Puff(bow, scale * .35f, Opacity(Spindrift, .74f), path.Seed, pulse);
+                }
                 return;
             }
 
@@ -223,7 +230,23 @@ namespace Tide
             bool close = fleet != null && detail > .18f && pixel < radius * 2.3f;
             if (close)
                 fleet.DrawFlightBody(camera, look.Form, point, direction, radius, length, age * look.Spin, look.Tint);
-            else
+            if (look.Trail == TrailStyle.Plasma)
+            {
+                float phase = age * 14 + (shot.Source & 31);
+                float size = Mathf.Max(pixel * 1.7f, radius * (1.18f + .09f * Mathf.Sin(phase * 2)));
+                Vector3 tail = At(Mathf.Max(0, age - .051f * scale));
+                if (friendly || world.Lit(viewer, Xz(tail)))
+                    fx.Streak(tail, point, size * .09f, size * .91f, Opacity(look.Tint, 0), Opacity(look.Tint, .88f));
+                if (detail > .2f && radius > pixel * 2)
+                {
+                    frame.Lens(point, size * 2.46f, Opacity(look.Tint, .86f));
+                    frame.Lights.Add(point, look.Tint, size * 6, .93f);
+                }
+                fx.Glow(point, size * 3.2f, Opacity(look.Tint, .71f));
+                fx.Orb(point, size, look.Tint, phase);
+                return;
+            }
+            if (!close)
             {
                 float thickness = Mathf.Max(radius, pixel * .79f);
                 fx.Streak(rear, point, thickness * 1.28f, thickness, Opacity(look.Tint, .57f), Opacity(Ivory, .34f));
@@ -246,7 +269,16 @@ namespace Tide
                 float trail = Mathf.Min(age, scale * (drop ? .10f : .046f));
                 Vector3 tail = At(age - trail);
                 if (friendly || world.Lit(viewer, Xz(tail)))
+                {
                     fx.Streak(tail, hot, width * .17f, width * 2.1f, Opacity(look.Tint, 0), Opacity(look.Tint, .55f));
+                    if (close && !rocket)
+                    {
+                        // A falling bomb compresses a wider bow wave than a fast kinetic round.
+                        frame.Lens(hot, width * (drop ? 5 : 3.8f), Opacity(look.Tint, pulse * .79f));
+                        fx.Flame(hot, tail, width * 2.4f, Opacity(Color.Lerp(Fire, look.Tint, .48f), .65f),
+                            shot.Source, Mathf.Repeat(age * 3, 1));
+                    }
+                }
             }
             if (strategic)
             {

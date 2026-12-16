@@ -93,7 +93,10 @@ namespace Tide
                     {
                         DrawImpact(frame, origin, flash, age, age / duration, detail, force, linger > 0);
                         if (flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24)
+                        {
                             DrawHeavyBlast(frame, camera, origin, flash, age, force, linger);
+                            if (flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age);
+                        }
                     }
                     else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 }

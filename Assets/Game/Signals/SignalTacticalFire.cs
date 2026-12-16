@@ -25,15 +25,27 @@ namespace Tide
             }
 
             float wave = age / (giant ? .59f : .43f);
+            float front = radius * (1 - .91f * (1 - wave) * (1 - wave));
             if (surface && wave < 1)
-                GroundWave(frame.Effects, camera, Xz(pos), radius * (1 - .91f * (1 - wave) * (1 - wave)),
+                GroundWave(frame.Effects, camera, Xz(pos), front,
                     .09f + radius * .036f, Opacity(rim, .81f * (1 - wave)), giant ? 36 : 24);
             if (camera.orthographicSize > 76 || radius * camera.pixelHeight < 30 * camera.orthographicSize) return;
-            if (!water && wave < 1)
-                BurstFragments(frame, pos, radius * .47f, wave, seed, tint, giant ? 12 : 7);
+            if (wave < 1)
+            {
+                // Put the strongest refraction on the outward-moving pressure front.
+                frame.Lens(pos, front / .74f, Opacity(rim, 1 - wave * wave));
+                if (!water) BurstFragments(frame, pos, radius * .51f, wave, seed, tint, giant ? 14 : 8);
+                if (giant && wave > .17f)
+                {
+                    float t = (wave - .17f) / .83f;
+                    Vector3 crown = pos + Vector3.up * (radius * (.12f + .69f * Mathf.Sqrt(t)));
+                    frame.Flight.Flame(pos, crown, radius * .43f, Opacity(rim, 1 - t), seed, t);
+                    BurstCloud(frame.Flight, crown, radius * .28f, t, seed + 53, water ? Spindrift : tint, water, 5);
+                }
+            }
 
             // Secondary bursts follow the expanding front. Only the original impact deals damage.
-            int count = giant ? 5 : 3;
+            int count = giant ? 8 : 4;
             for (int i = 0; i < count; i++)
             {
                 float progress = (i + Hash01(seed, i)) / count;
@@ -45,9 +57,15 @@ namespace Tide
                 Vector3 point = pos + direction * (radius * (.31f + .48f * progress));
                 if (surface) point = Surface(Xz(point), .18f);
                 else point.y += radius * (Hash01(seed + 21, i) - .5f) * .64f;
-                float size = radius * (.125f + .073f * Hash01(seed + 63, i));
+                float size = radius * (.15f + .091f * Hash01(seed + 63, i));
                 Color flame = water ? Spindrift : Color.Lerp(Fire, tint, .38f);
                 BurstCloud(frame.Flight, point, size, t, seed + 37 * i, flame, water, 3);
+                float ignition = 1 - Mathf.SmoothStep(0, 1, (age - delay) / .14f);
+                if (ignition > 0)
+                {
+                    frame.Flight.Glow(point, size * .97f, Opacity(Ivory, ignition));
+                    frame.Lights.Add(point, flame, size * 3.2f, ignition * .91f);
+                }
                 frame.Flight.Glow(point, size * 2.2f, Opacity(rim, (1 - t) * (1 - t)));
             }
         }

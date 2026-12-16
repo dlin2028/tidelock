@@ -6,7 +6,7 @@ namespace Tide
     internal enum ProjectileForm
     {
         Needle, Flechette, Lance, Sabot, Slug, Mortar, Howitzer, Broadside, Siege, Wasp, Arrow, Harpoon,
-        Fork, Glider, Booster, Interceptor, Strategic, Counter, Pod, Bomb, Bunker, Torpedo, Decoy, Count
+        Fork, Glider, Booster, Interceptor, Strategic, Counter, Pod, Bomb, Bunker, Torpedo, Decoy, Cage, Manta, Count
     }
 
     public sealed partial class Fleet
@@ -105,6 +105,24 @@ namespace Tide
 
             switch (form)
             {
+                case ProjectileForm.Cage:
+                    // The orb fills the opening between three spinning blades.
+                    Body(.25f, (-.74f, .37f, blueSteel), (-.60f, .41f, trim), (-.49f, .24f, Joint));
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Vector3 spoke = Quaternion.AngleAxis(i * 120, Vector3.forward) * Vector3.right;
+                        Vector3 elbow = spoke * .95f + Vector3.back * .42f;
+                        model.Tube(Vector3.back * .76f + spoke * .23f, elbow, .12f, .16f, nickel, 6);
+                        model.Tube(elbow, spoke * .84f, .16f, .026f, trim, 6, Lamp);
+                    }
+                    break;
+                case ProjectileForm.Manta:
+                    Body(.56f, (-.91f, .88f, Joint), (-.82f, .87f, trim), (-.52f, .78f, blueSteel),
+                        (-.31f, .53f, nickel), (-.26f, .56f, trim), (0, .04f, Steel));
+                    Pods(.98f, .44f, -.99f, -.19f, blueSteel);
+                    Fins(2, 0, .51f, 2.65f, -.94f, -.27f, .47f, trim);
+                    Fins(4, 45, .46f, 1.59f, -.99f, -.57f, .23f, nickel);
+                    break;
                 case ProjectileForm.Needle:
                     Body(.47f, (-.953f, .73f, Joint), (-.866f, .73f, copper), (-.778f, .444f, trim),
                         (-.396f, .407f, nickel), (0, .031f, Steel));

@@ -6,7 +6,7 @@ namespace Tide
 {
     internal enum TrailStyle
     {
-        Taper, Jacket, Rails, Ember,
+        Taper, Jacket, Rails, Ember, Plasma,
         Jet, SplitJet, VaporJet, HeavyJet, PulseJet,
         Wash, Foam, Vee, Bubbles, Fall
     }
@@ -65,7 +65,8 @@ namespace Tide
                 _ => new Color(1, .78f, .51f)
             };
             Color tint = Color.Lerp(heat, trim, kind == ShotKind.Bomb ? .32f : .49f);
-            if (Heavy(emitter, gun))
+            bool heavy = Heavy(emitter, gun);
+            if (heavy)
             {
                 scale *= tier == 4 ? 1.55f : 1.28f;
                 tint = Color.Lerp(tint, Fleet.PowerColor(faction), tier == 4 ? .63f : .46f);
@@ -74,6 +75,14 @@ namespace Tide
                 float spin, float reach, float width) =>
                 new ProjectileLook(form, trail, scale, length * stretch * scale, radius * girth * scale,
                     spin * girth, reach * stretch, width * girth, tint);
+
+            if (heavy && (kind == ShotKind.Bolt || kind == ShotKind.Shell && faction is 2 or 3))
+            {
+                float radius = kind == ShotKind.Bolt ? .33f : .43f;
+                return Round(Cage, Plasma, radius * 2.3f, radius, 520, 2.6f, .82f);
+            }
+            if (heavy && kind == ShotKind.Rocket && gun.Hits != Targets.Air)
+                return Round(Manta, SplitJet, tier == 4 ? 1.82f : 1.52f, .154f, 167, 1.58f, 1.37f);
 
             switch (kind)
             {

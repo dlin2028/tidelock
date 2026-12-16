@@ -75,6 +75,54 @@ namespace Tide
 
     public sealed partial class Signals
     {
+        static void Lightning(FlightMesh fx, Camera camera, Vector3 start, Vector3 end, float width,
+            Color color, float power, int seed)
+        {
+            Vector3 span = end - start;
+            float length = span.magnitude;
+            if (length < .1f || power < .02f) return;
+            int steps = Mathf.Clamp(Mathf.CeilToInt(length * 1.45f), 6, 26);
+            Vector3 side = Vector3.Cross(camera.transform.forward, span).normalized * Mathf.Min(length * .16f, width * 7);
+            Vector3 last = start;
+            Color glow = Opacity(color, .62f * power);
+            Color core = Opacity(Ivory, power);
+            for (int i = 1; i <= steps; i++)
+            {
+                float u = i / (float)steps;
+                float jitter = (Hash01(seed, i) * 2 - 1) * (4 * u * (1 - u));
+                Vector3 next = start + span * u + side * jitter;
+                fx.Streak(last, next, width * 1.9f, width * 1.9f, glow, glow);
+                fx.Streak(last, next, width * .46f, width * .46f, core, core);
+                if (i % 5 == 3 && i < steps)
+                {
+                    Vector3 elbow = next + side * (jitter > 0 ? .84f : -.84f) + span * (.48f / steps);
+                    fx.Streak(next, elbow, width * .91f, width * .52f, core, glow);
+                    fx.Streak(elbow, elbow + span / steps + side * jitter, width * .52f, 0, glow, Opacity(color, 0));
+                }
+                last = next;
+            }
+        }
+
+        void DrawChain(Game game, CameraFrame frame, Camera camera, Flash hit, Vector3 start, float age)
+        {
+            if (age >= .65f || camera.orthographicSize > 64) return;
+            Color color = ShotTint(hit.Emitter, hit.Gun, hit.Slot);
+            float width = Mathf.Max(.095f, 2.4f * camera.orthographicSize / Mathf.Max(1, camera.pixelHeight));
+            foreach (Unit victim in hit.ArcTargets)
+            {
+                if (victim == null || age < 0) break;
+                // Dead units drop out of intel immediately. Keep their last pose only in open view.
+                if (victim.Dead ? world.Config.Fog && !Friendly(game.Viewer, victim.Owner)
+                    : world.Seen(game.Viewer, victim) != Visibility.Visible) continue;
+                Vector3 end = Pose(victim, game.Alpha) + Vector3.up * (.58f * victim.Def.Radius);
+                float power = 1 - Mathf.SmoothStep(0, 1, age / .39f);
+                Lightning(frame.Flight, camera, start, end, width, color, power, victim.Id + Mathf.FloorToInt(age * 19));
+                frame.Flight.Glow(end, width * 8, Opacity(color, power));
+                start = end;
+                age -= .054f;
+            }
+        }
+
         static void DrawRay(CameraFrame frame, Camera camera, Vector3 start, Vector3 end,
             float size, float power, Color energy, bool sourceVisible, bool targetVisible, RayLook look,
             float age, float duration)
@@ -95,12 +143,19 @@ namespace Tide
             if (look.Profile == RayLook.Shape.Pulse || look.Profile == RayLook.Shape.Tractor)
                 opacity *= .69f;
             var fx = frame.Flight;
-            fx.Streak(start, end, width * source, width * target,
-                Opacity(energy, opacity * (focus ? .55f : 1)), Opacity(energy, opacity * (fan ? .43f : .86f)));
+            bool discharge = look.Heavy && look.Profile == RayLook.Shape.Discharge && detail > .1f;
+            if (!discharge)
+                fx.Streak(start, end, width * source, width * target,
+                    Opacity(energy, opacity * (focus ? .55f : 1)), Opacity(energy, opacity * (fan ? .43f : .86f)));
             if (look.Heavy)
             {
-                fx.Streak(start, end, width * 2.6f, width * 2, Opacity(energy, power * .29f), Opacity(energy, power * .18f));
-                fx.Streak(start, end, width * .39f, width * .48f, Opacity(Ivory, power * .86f), Opacity(Ivory, power * .61f));
+                if (discharge)
+                    Lightning(fx, camera, start, end, width, energy, power, Mathf.FloorToInt(age * 21 + start.x));
+                else
+                {
+                    fx.Streak(start, end, width * 2.6f, width * 2, Opacity(energy, power * .29f), Opacity(energy, power * .18f));
+                    fx.Streak(start, end, width * .39f, width * .48f, Opacity(Ivory, power * .86f), Opacity(Ivory, power * .61f));
+                }
                 if (sourceVisible) fx.Glow(start, width * 6, Opacity(energy, power * (.83f + beat * .14f)));
                 if (targetVisible) fx.Glow(end, width * 8, Opacity(energy, power * .8f));
             }
@@ -120,12 +175,29 @@ namespace Tide
                 }
             }
             if (targetVisible) frame.Lights.Add(end, energy, 1.7f + size * .86f, power * .54f);
-            if (detail <= 0 || power < .03f) return;
+            if (discharge || detail <= 0 || power < .03f) return;
 
             Vector3 span = end - start;
             float length = span.magnitude;
             if (length < width * 14) return;
             float strength = detail * power;
+            if (look.Heavy)
+            {
+                bool reverse = look.Profile == RayLook.Shape.Tractor;
+                fx.Torrent(start, end, width * 4.2f, Opacity(energy, strength), (reverse ? -1 : 1) * age * 37);
+                if (sourceVisible && targetVisible)
+                {
+                    float u = Mathf.Repeat(age * 2.6f, 1);
+                    Vector3 crest = start + span * (reverse ? 1 - u : u);
+                    float heat = strength * Mathf.Clamp01(9 * Mathf.Min(u, 1 - u));
+                    if (heat > .01f && frame.Canvas.InView(crest, width * 9))
+                    {
+                        frame.Lens(crest, width * 9, Opacity(energy, heat));
+                        fx.Orb(crest, width * 3.1f, Opacity(energy, heat), age * 17);
+                        frame.Lights.Add(crest, energy, 1 + width * 14, heat);
+                    }
+                }
+            }
             if (focus || fan || look.Profile == RayLook.Shape.Needle)
             {
                 float intensity = strength * (.27f + .08f * beat);
