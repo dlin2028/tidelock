@@ -185,6 +185,9 @@ namespace Tide
             MotionAirStep(u, target, false);
         }
 
+        private static float MotionCruise(Unit u, float throttle = 1) =>
+            u.Def.Speed * (u.Def.Fuel > 0 && u.Fuel <= 0 ? Mathf.Min(.48f, throttle) : throttle);
+
         private void MotionAirStep(Unit u, Vector2 target, bool landing, float throttle = 1)
         {
             target = Map.Clamp(target);
@@ -199,8 +202,7 @@ namespace Tide
             if (delta.sqrMagnitude < .0001f)
                 return;
 
-            bool empty = u.Def.Fuel > 0 && u.Fuel <= 0;
-            float cruise = u.Def.Speed * (empty ? Mathf.Min(.48f, throttle) : throttle);
+            float cruise = MotionCruise(u, throttle);
             if (landing)
             {
                 float limit = Mathf.Sqrt(2 * Mathf.Max(1, u.Def.Accel) * delta.magnitude);
@@ -224,6 +226,11 @@ namespace Tide
                     delta = inward;
             }
             MotionTurn(u, delta);
+            MotionAirAdvance(u, cruise);
+        }
+
+        private void MotionAirAdvance(Unit u, float cruise)
+        {
             float speed = Mathf.MoveTowards(u.Velocity.magnitude, cruise, Mathf.Max(2, u.Def.Accel) * Dt);
             Vector2 next = Map.Clamp(u.Pos + MotionDirection(u.Facing) * speed * Dt);
             u.Velocity = (next - u.Pos) / Dt;

@@ -11,6 +11,7 @@ namespace Tide
         public bool Coaching { get; private set; }
         internal bool UseCenterAim { get; }
         readonly bool directTier2Construction;
+        readonly bool bomberRuns;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -33,6 +34,7 @@ namespace Tide
         {
             UseCenterAim = replayVersion < 3;
             directTier2Construction = replayVersion >= 5;
+            bomberRuns = replayVersion >= 7;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);

@@ -22,6 +22,7 @@ namespace Tide
             public bool Returning, HasGoal, Docked;
             public float? Landing;
             public FighterState Flight;
+            public BomberRun Run;
             public FerryLeg Ferry;
             public readonly HashSet<int> Delivered = new HashSet<int>();
         }
@@ -57,6 +58,7 @@ namespace Tide
                     if (state.Flight != null && state.Dock != 0 && u.First != null &&
                         (u.Def.Fuel <= 0 || u.Fuel >= u.Def.Fuel * .24f)) MotionReleasePad(state);
                     if (state.Flight != null) state.Flight.Enemy = 0;
+                    if (state.Run != null && !BomberKeepRun(u, state)) state.Run = null;
                     state.Order = u.First;
                     state.Layer = u.Layer;
                     state.Origin = u.Pos;
@@ -76,6 +78,11 @@ namespace Tide
                     continue;
                 }
                 bool moving = u.Layer == Layer.Air && MotionServiceAir(u, state);
+                if (UsesBomberRuns(u))
+                {
+                    if (moving || u.Paused) state.Run = null;
+                    else moving = BomberStep(u, state);
+                }
                 if (!moving && !u.Paused && u.First != null)
                     moving = MotionOrder(u, state, u.First);
                 else if (!moving && !u.Paused && motionLoadRequests.TryGetValue(u.Id, out Unit passenger))
@@ -236,7 +243,7 @@ namespace Tide
 
         private bool MotionAdvanceEngage(Unit u, MotionState state)
         {
-            if (u.Role == Role.Fighter) return false;
+            if (u.Role == Role.Fighter || UsesBomberRuns(u)) return false;
             Unit enemy = Get(u.Target);
             if (u.Stance != 0 || enemy == null || enemy.Owner < 0 || Allies(u.Owner, enemy.Owner)
                 || !MotionTrackable(u, enemy))
@@ -301,6 +308,8 @@ namespace Tide
                 MotionFiringDistance(u, target, order.Pos, distance, out near, out far, manual: true);
             if (far <= 0)
                 MotionFiringDistance(u, target, order.Pos, distance, out near, out far);
+            if (far > 0 && UsesBomberRuns(u))
+                return BomberApproach(u, state, target, order.Pos);
             return far > 0 ? MotionEngage(u, state, order.Pos, distance, near, far) : MotionPop(u);
         }
 

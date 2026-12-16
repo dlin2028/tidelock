@@ -27,6 +27,9 @@ namespace Tide
             }
         }
 
+        private static float BombFallTime(Gun gun, float height) =>
+            Mathf.Max(.3f, Mathf.Sqrt(Mathf.Max(0f, 2f * height / CombatGravity(gun))));
+
         private Vector3 CombatVelocity(Gun gun, Vector3 origin, Vector3 point, Unit target, bool disperse)
         {
             return CombatVelocity(gun, origin, point, target, disperse, out _);
@@ -46,7 +49,7 @@ namespace Tide
                     flight = Mathf.Max(.6f, new Vector2(offset.x, offset.z).magnitude / speed);
                     break;
                 case ShotKind.Bomb:
-                    flight = Mathf.Max(.3f, Mathf.Sqrt(Mathf.Max(0f, -2f * offset.y / gravity)));
+                    flight = BombFallTime(gun, -offset.y);
                     break;
                 case ShotKind.Shell:
                     flight = Mathf.Max(MinimumShellFlight, new Vector2(offset.x, offset.z).magnitude / speed);
@@ -148,6 +151,14 @@ namespace Tide
             Mount mount = slot >= 0 && slot < u.Mounts.Length ? u.Mounts[slot] : null;
             int targetId = target == null ? 0 : target.Id;
             Vector3 localOffset = default;
+            if (gun.Kind == ShotKind.Bomb && UsesBomberRuns(u))
+            {
+                // A dropped bomb carries the plane's velocity. Don't lead the target a second time.
+                float fall = BombFallTime(gun, origin.y - point.y);
+                point.x = origin.x + u.Velocity.x * fall;
+                point.z = origin.z + u.Velocity.y * fall;
+                target = null;
+            }
             if (!UseCenterAim && target != null && gun.Kind != ShotKind.Nuke)
             {
                 Vector3 offset = CombatAimOffset(u.Id, gun == combatOvercharge ? -1 : slot, gun, target, origin, point);

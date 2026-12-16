@@ -53,6 +53,8 @@ namespace Tide
             u.Target = 0;
             FighterState flight = null;
             if (u.Role == Role.Fighter && motionStates.TryGetValue(u.Id, out var state)) flight = state.Flight;
+            bool bomber = UsesBomberRuns(u);
+            BomberRun run = bomber && motionStates.TryGetValue(u.Id, out var aircraft) ? aircraft.Run : null;
             Order order = u.First;
             bool coordinate = order != null && order.Kind == ActionKind.Coordinate;
             bool directed = order != null && (order.Kind == ActionKind.Attack || order.Kind == ActionKind.Ground || coordinate);
@@ -86,7 +88,7 @@ namespace Tide
 
                 if (target == null && !ground && synchronized && u.Stance != 2)
                 {
-                    Unit previous = Get(flight != null && flight.Enemy != 0 ? flight.Enemy : mount.Target);
+                    Unit previous = Get(flight != null && flight.Enemy != 0 ? flight.Enemy : run?.Enemy ?? mount.Target);
                     target = CombatCanAttack(u, gun, previous) && CombatAllowsAuto(u, previous)
                         ? previous : CombatAcquire(u, gun);
                 }
@@ -110,11 +112,18 @@ namespace Tide
                 }
 
                 mount.Target = target == null ? 0 : target.Id;
-                Vector3 velocity = CombatVelocity(gun, origin, point, target, false);
                 if (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f)
                     FiringPose.Prime(mount, gun, Tick, synchronized ? 0 : (order.Started - Tick) * Dt);
-                if (!CombatAim(u, mount, gun, velocity) || !synchronized || mount.Cooldown > .001f) continue;
+                if (bomber && gun.Kind == ShotKind.Bomb)
+                {
+                    mount.Yaw = u.Facing;
+                    mount.Pitch = 0;
+                }
+                else if (!CombatAim(u, mount, gun, CombatVelocity(gun, origin, point, target, false))) continue;
+                if (!synchronized || mount.Cooldown > .001f) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
+                if (bomber && (gun.Kind == ShotKind.Bomb || gun.Kind == ShotKind.Torpedo) &&
+                    !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
 
                 int volley = Mathf.Max(1, gun.Salvo);
                 if (mount.Burst <= 0) mount.Burst = volley;
@@ -133,6 +142,20 @@ namespace Tide
                 if (target == null && u.Powered && u.Cooldown <= 0f) target = CombatAcquire(u, combatOvercharge);
                 if (target != null && target.HP >= 100f) CombatCharge(u, target, target.Pos);
             }
+        }
+
+        private static bool BomberRelease(Unit u, BomberRun run, Mount mount, Gun gun, float height)
+        {
+            if (run == null || run.Course == Vector2.zero || mount.Target != run.Enemy) return false;
+            float ahead = Vector2.Dot(run.Crossing - u.Pos, run.Course);
+            if (ahead <= 0) return false;
+
+            // Center the whole salvo on the crossing, rounding to the closest simulation step.
+            float fall = gun.Kind == ShotKind.Bomb ? BombFallTime(gun, height) : 1f;
+            float interval = Mathf.Max(1, Mathf.CeilToInt(gun.SalvoDelay / Dt)) * Dt;
+            float lead = fall + .5f * (gun.Salvo - 1) * interval;
+            float speed = u.Velocity.magnitude;
+            return ahead <= speed * (lead + Dt * .5f) && (mount.Burst > 0 || ahead >= speed * (fall - 2f * Dt));
         }
 
         private float CombatReload(Unit u, Gun gun)

@@ -24,6 +24,12 @@ namespace Tide
             foreach (Unit unit in Units)
             {
                 hash.Add(unit);
+                if (UsesBomberRuns(unit) && motionStates.TryGetValue(unit.Id, out var bomber) && bomber.Run != null)
+                {
+                    hash.Add(bomber.Run.Enemy);
+                    hash.Add(bomber.Run.Course);
+                    hash.Add(bomber.Run.Crossing);
+                }
                 if (unit.Role != Role.Fighter || !motionStates.TryGetValue(unit.Id, out var state) || state.Flight == null) continue;
                 var flight = state.Flight;
                 hash.Add((int)flight.Mode); hash.Add(flight.Enemy); hash.Add(flight.Turning);
