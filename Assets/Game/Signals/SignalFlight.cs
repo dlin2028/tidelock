@@ -36,7 +36,7 @@ namespace Tide
             public readonly int Seed, Owner, Source, Fired;
             public float NextPuff;
             readonly bool instant;
-            public readonly float Born, Scale;
+            public readonly float Born, Scale, Force;
             readonly Vector3 origin;
             readonly float join, exitRate;
             readonly Vector3[] history = new Vector3[5];
@@ -48,6 +48,7 @@ namespace Tide
                 Kind = shot.Gun.Kind;
                 Tint = tint;
                 Heavy = ProjectileLook.Heavy(shot.Emitter, shot.Gun);
+                Force = Spectacle.Force(shot.Gun, shot.Emitter);
                 Owner = shot.Owner;
                 Source = shot.Source;
                 Fired = tick - 1;

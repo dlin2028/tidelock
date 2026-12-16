@@ -106,8 +106,18 @@ namespace Tide
             }
             if (sourceVisible)
             {
-                frame.Lights.Add(start, energy, 1.43f + look.Width * 9, power * .46f);
+                float pulse = age / (look.Heavy ? .19f : .11f);
+                float ignition = look.Profile == RayLook.Shape.Tractor ? 0 : detail * (1 - Mathf.SmoothStep(0, 1, pulse));
+                frame.Lights.Add(start, energy, 1.43f + look.Width * 9, power * .46f + ignition * .69f);
                 if (detail > 0) fx.Glow(start, .1f + width * 1.65f, Opacity(energy, power * detail * .43f));
+                if (ignition > .01f && frame.Canvas.InView(start, 4))
+                {
+                    float scale = .28f + look.Width * 5;
+                    fx.Glow(start, scale * 1.27f, Opacity(energy, ignition));
+                    fx.Glow(start, scale * .43f, Opacity(Ivory, ignition));
+                    if (look.Heavy && scale > pixel * 7)
+                        DrawMuzzleWave(fx, start, (end - start).normalized, scale, pulse, energy, ignition);
+                }
             }
             if (targetVisible) frame.Lights.Add(end, energy, 1.7f + size * .86f, power * .54f);
             if (detail <= 0 || power < .03f) return;
