@@ -27,7 +27,7 @@ namespace Tide
             Vector3 position, Quaternion rotation, float scale)
         {
             if (slot < 0 || slot >= unit.Mounts.Length) return default;
-            var pose = FiringPose.Sample(unit, slot, world.Tick, PoseAlpha);
+            var pose = FiringPose.Sample(unit, slot, world.Tick, PoseAlpha, barrel);
             if (slot == 0 && unit.Role == Role.Commander)
             {
                 for (int extra = unit.Def.Guns.Length; extra < unit.Mounts.Length; extra++)
@@ -39,10 +39,7 @@ namespace Tide
                 }
             }
             if (!pose.Visible) return default;
-            var mount = unit.Mounts[slot];
-            int index = pose.ChargingNext && pose.Kind == ShotKind.Bolt ? mount.Sequence : Discharge(mount);
-            if (barrel >= 0 && barrel != index % 2) return default;
-            var tip = tips != null && tips.Length > 1 ? tips[index % tips.Length] : primary;
+            var tip = tips != null && tips.Length > 1 ? tips[pose.OutletIndex % tips.Length] : primary;
             if (Responses.Count < 128)
             {
                 var port = new Outlet(slot, position + rotation * (tip * scale), rotation * axis);
@@ -81,17 +78,14 @@ namespace Tide
         static void Socket(Design design, int slot, Vector3[] tips, Vector3 direction) =>
             design.Fixed.Add((slot, tips, direction.normalized));
 
-        static int Discharge(Mount mount) =>
-            mount == null || mount.Sequence <= 1 || mount.BeamEnd.HasValue ? 0 : mount.Sequence - 1;
-
         static bool FiredBarrel(Unit unit, Part part) => part.Barrel < 0 ||
-            (part.Index < unit.Mounts.Length && part.Barrel == Discharge(unit.Mounts[part.Index]) % 2);
+            (part.Index < unit.Mounts.Length && FiringPose.FiredBarrel(unit.Mounts[part.Index], part.Barrel));
 
         static Vector3 ActiveTip(Unit unit, int slot, Vector3 primary, Vector3[] tips)
         {
             if (tips == null || tips.Length < 2 || unit.Mounts == null || slot < 0 || slot >= unit.Mounts.Length)
                 return primary;
-            return tips[Discharge(unit.Mounts[slot]) % tips.Length];
+            return tips[FiringPose.Discharge(unit.Mounts[slot]) % tips.Length];
         }
 
         void Attach(int unit, int slot, Vector3 position, Quaternion rotation, float scale, Vector3 tip, Vector3 direction)

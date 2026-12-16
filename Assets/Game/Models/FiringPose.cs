@@ -6,7 +6,7 @@ namespace Tide
     {
         public readonly ShotKind Kind;
         public readonly float Force, Age, Kick, Rock, Heat, Charge, Focus;
-        public readonly bool ChargingNext;
+        public readonly int OutletIndex;
         public bool Visible => Heat > .008f || Charge > .008f || Kick > .008f || Mathf.Abs(Rock) > .008f;
 
         static bool Electrical(ShotKind kind) =>
@@ -43,6 +43,7 @@ namespace Tide
 
         internal static void Fire(Mount mount, Gun gun, int tick, Vector3 velocity)
         {
+            mount.TwoShotsAgo = mount.PreviousFired;
             mount.PreviousFired = mount.Fired;
             mount.Fired = tick;
             mount.Sequence++;
@@ -81,11 +82,13 @@ namespace Tide
                 (1 - Mathf.SmoothStep(0, 1, (age - snap - .045f) / (.29f + .145f * force)));
         }
 
-        static float Travel(Mount mount, float age, float force)
+        static float Travel(Mount mount, float age, float force, int barrel)
         {
             float kick = Stroke(age, force);
-            if (mount.PreviousFired < 0 || age >= .1f) return kick;
-            float lag = (mount.Fired - mount.PreviousFired) * World.Dt;
+            // When a barrel fires again mid-return, continue from its own stroke.
+            int previous = barrel < 0 ? mount.PreviousFired : mount.TwoShotsAgo;
+            if (previous < 0 || age >= World.Dt) return kick;
+            float lag = (mount.Fired - previous) * World.Dt;
             return Mathf.Lerp(Stroke(age + lag, force), 1, kick);
         }
 
@@ -98,36 +101,47 @@ namespace Tide
                 .16f * Mathf.SmoothStep(0, 1, (t - .44f) / .26f) * (1 - Mathf.SmoothStep(0, 1, (t - .7f) / .3f));
         }
 
+        internal static int Discharge(Mount mount) =>
+            mount == null || mount.Sequence <= 1 || mount.BeamEnd.HasValue ? 0 : mount.Sequence - 1;
+
+        internal static bool FiredBarrel(Mount mount, int barrel) =>
+            barrel < 0 || barrel == Discharge(mount) % 2;
+
         public static float Barrel(Unit unit, int slot, int barrel, int tick, float alpha)
         {
             var m = unit.Mounts[slot];
             var gun = m.LastGun;
             if (gun == null) return 0;
-            int fired = barrel < 0 || (m.Sequence - 1) % 2 == barrel ? m.Fired : m.PreviousFired;
+            int fired = FiredBarrel(m, barrel) ? m.Fired : m.PreviousFired;
             if (fired < 0 || tick - fired > 6) return 0;
             float force = Spectacle.Force(gun, unit.Def);
             float age = (tick - 1 - fired + alpha) * World.Dt;
-            return Impulse(gun.Kind) * (barrel < 0 ? Travel(m, age, force) : Stroke(age, force));
+            return Impulse(gun.Kind) * Travel(m, age, force, barrel);
         }
 
-        public static FiringPose Sample(Unit unit, int slot, int tick, float alpha)
+        public static FiringPose Sample(Unit unit, int slot, int tick, float alpha, int barrel = -1)
         {
             var mount = unit.Mounts[slot];
             if (mount == null || (tick - mount.Fired > 11 && tick - mount.Primed > 4 && tick - mount.Heated > 28))
                 return default;
             Gun gun = mount.Primed > mount.Fired ? mount.PrimingGun : mount.LastGun;
-            return gun == null ? default : new FiringPose(unit, gun, mount, tick - 1, alpha);
+            if (gun == null || gun.Kind != ShotKind.Bolt && !FiredBarrel(mount, barrel)) return default;
+            return new FiringPose(unit, gun, mount, tick - 1, alpha, barrel);
         }
 
-        FiringPose(Unit unit, Gun gun, Mount m, int tick, float alpha)
+        FiringPose(Unit unit, Gun gun, Mount m, int tick, float alpha, int barrel)
         {
             Kind = gun.Kind;
-            Age = m.Fired >= 0 ? Mathf.Max(0, (tick - m.Fired + alpha) * World.Dt) : 100;
+            bool current = FiredBarrel(m, barrel);
+            int fired = current ? m.Fired : m.PreviousFired;
+            OutletIndex = current ? Discharge(m) : Mathf.Max(0, m.Sequence - 2);
+            Age = fired >= 0 ? Mathf.Max(0, (tick - fired + alpha) * World.Dt) : 100;
             Force = Spectacle.Force(gun, unit.Def);
-            float impulse = Impulse(Kind);
-            Kick = impulse * Travel(m, Age, Force);
+            // A lingering glow on the other barrel must not emit a second launch gust.
+            float impulse = current ? Impulse(Kind) : 0;
+            Kick = impulse * Travel(m, Age, Force, barrel);
             Rock = impulse * Sway(Age, Force);
-            if (m.PreviousFired >= 0 && Age < .14f)
+            if (barrel < 0 && m.PreviousFired >= 0 && Age < .14f)
             {
                 float lag = (m.Fired - m.PreviousFired) * World.Dt;
                 Rock = Mathf.Lerp(impulse * Sway(Age + lag, Force), Rock, Mathf.SmoothStep(0, 1, Age / .14f));
@@ -136,10 +150,11 @@ namespace Tide
             Heat = m.Heated < 0 ? 0 : Mathf.Lerp(m.ResidualHeat, Cooling(m.StoredHeat, hotAge),
                 Mathf.SmoothStep(0, 1, hotAge / .082f));
 
-            ChargingNext = false;
             Charge = Focus = 0;
             if (!unit.Powered || (!Electrical(Kind) && Kind != ShotKind.Beam)) return;
-            if (m.Primed > m.Fired)
+            // The next bolt can build on one barrel while the last one fades on its own.
+            bool priming = m.Primed > m.Fired && (barrel < 0 || Kind != ShotKind.Bolt || barrel == m.Sequence % 2);
+            if (priming)
             {
                 float held = (Mathf.Min(tick, m.Primed) - m.PrimeStart + (tick <= m.Primed ? alpha : 1)) * World.Dt;
                 float release = Mathf.Max(0, (tick - m.Primed - 1 + alpha) * World.Dt);
@@ -151,11 +166,11 @@ namespace Tide
                 Heat = Mathf.Max(Heat, Focus * .42f);
                 return;
             }
-            float fade = Kind == ShotKind.Bolt ? (m.Primed > m.Fired ? .18f : .42f) : Sustain(gun) + .09f;
+            float fade = Kind == ShotKind.Bolt ? (priming && barrel < 0 ? .18f : .42f) : Sustain(gun) + .09f;
             float discharge = Age >= fade ? 0 : 1 - Mathf.SmoothStep(0, 1, (Age - fade * .24f) / (fade * .76f));
-            if (m.PrimeStart == m.Fired && Age < .046f)
+            if (m.PrimeStart == fired && Age < .046f)
                 discharge *= .56f + .44f * Mathf.SmoothStep(0, 1, Age / .046f);
-            ChargingNext = Focus > discharge;
+            if (Kind == ShotKind.Bolt && Focus > discharge) OutletIndex = m.Sequence;
             Charge = Mathf.Max(Focus, discharge);
         }
     }

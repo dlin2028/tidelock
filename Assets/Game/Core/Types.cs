@@ -83,7 +83,7 @@ namespace Tide
     public class Mount
     {
         public int Target, Burst, Sequence, Fired = -1;
-        internal int PreviousFired = -1, PrimeStart = -1, Primed = -100, Heated = -100;
+        internal int PreviousFired = -1, TwoShotsAgo = -1, PrimeStart = -1, Primed = -100, Heated = -100;
         internal float StoredHeat, ResidualHeat, PrimeDuration;
         internal Gun LastGun, PrimingGun;
         internal Vector3 FiredDirection;
