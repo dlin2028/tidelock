@@ -140,6 +140,19 @@ namespace Tide
             return path;
         }
 
+        float TorpedoHeight(Vector3 point, float launchHeight, float time, float radius)
+        {
+            // Surface targets are aimed at just below the waterline. Give the fins
+            // clearance while preserving the deeper course of a shot tracking a sub.
+            float bed = world.Map.Height(Xz(point));
+            if (bed >= 0) return point.y;
+            float floor = bed + Mathf.Min(1.5f * radius, -.5f * bed);
+            float cruise = Mathf.Max(floor, Mathf.Min(point.y, -.55f - 1.6f * radius));
+            float dive = Mathf.SmoothStep(0, 1, time / (.16f + Mathf.Clamp(launchHeight * .04f, 0, .4f)));
+            if (point.y > 0) dive *= Mathf.SmoothStep(0, 1, -bed);
+            return Mathf.Lerp(point.y, cruise, dive);
+        }
+
         void DrawProjectile(Camera camera, CameraFrame frame, Shot shot, Vector3 raw, float age, float clock,
             float detail, bool friendly, int viewer, float finalFraction)
         {
@@ -159,7 +172,7 @@ namespace Tide
             if (!launch.HasValue) path?.Remember(step, shot.Prev);
             bool final = finalFraction >= 0;
             float duration = final ? ContactTime : World.Dt;
-            Vector3 At(float time)
+            Vector3 Trajectory(float time)
             {
                 if (launch is FreeFlight trajectory)
                     return trajectory.Position(origin, time);
@@ -177,11 +190,22 @@ namespace Tide
                 }
                 return p;
             }
+            Vector3 At(float time)
+            {
+                Vector3 p = Trajectory(time);
+                if (torpedo)
+                {
+                    // The final flash may be on deck. Keep the approach underwater.
+                    if (final && shot.Prev.y < 0 && time >= startTime) p.y = Mathf.Min(p.y, shot.Prev.y);
+                    p.y = TorpedoHeight(p, origin.y, time, look.Radius);
+                }
+                return p;
+            }
             Vector3 point = At(age);
             if (!friendly && !world.Lit(viewer, Xz(point))) return;
             var fx = frame.Flight;
-            bool waterHit = final && shot.Prev.y <= .095f;
-            if (torpedo && (point.y <= .095f || waterHit))
+            bool submerged = torpedo && point.y <= 0;
+            if (submerged)
             {
                 if (detail <= .03f) return;
                 const float spacing = World.Dt * .25f;
@@ -193,27 +217,18 @@ namespace Tide
                     if (end > age + .00001f && !impact) break;
                     if (end > age || age - end < .00001f) end = age;
                     Vector3 a = At(from), b = At(end);
-                    if ((waterHit || a.y <= .095f && b.y <= .095f) &&
+                    if (a.y <= 0 && b.y <= 0 &&
                         (friendly || world.Lit(viewer, Xz(a)) && world.Lit(viewer, Xz(b))))
                     {
-                        a.y = b.y = .095f;
                         if ((b - a).sqrMagnitude > .00001f)
                             wakes.Add(new Wake(a, b, path.Born + from, path.Born + end, look, shot.Owner));
                     }
                     from = end;
                 }
                 path.NextPuff = wakes.Count < WakeLimit ? from : age;
-                if (path.Heavy && detail > .2f && !impact)
-                {
-                    Vector3 bow = new Vector3(point.x, .12f, point.z);
-                    float pulse = .78f + .18f * Mathf.Sin(age * 23);
-                    fx.Glow(bow, scale * .68f, Opacity(look.Tint, pulse));
-                    fx.Puff(bow, scale * .35f, Opacity(Spindrift, .74f), path.Seed, pulse);
-                }
-                return;
             }
 
-            Vector3 tangent = launch is FreeFlight arc ? arc.Velocity - Vector3.up * (arc.Gravity * age)
+            Vector3 tangent = !torpedo && launch is FreeFlight arc ? arc.Velocity - Vector3.up * (arc.Gravity * age)
                 : point - At(Mathf.Max(0, age - .003f));
             Vector3 direction = tangent.sqrMagnitude > .000001f ? tangent.normalized : path?.Port.Direction ?? shot.Velocity.normalized;
             float distance = Vector3.Distance(point, origin);
@@ -243,8 +258,19 @@ namespace Tide
 
             float radius = look.Radius;
             bool close = fleet != null && detail > .18f && pixel < radius * 2.3f;
+            Color body = submerged ? Color.Lerp(look.Tint, Spindrift, .74f) : look.Tint;
             if (close)
-                fleet.DrawFlightBody(camera, look.Form, point, direction, radius, length, age * look.Spin, look.Tint);
+                fleet.DrawFlightBody(camera, look.Form, point, direction, radius, length, age * look.Spin, body);
+            if (submerged)
+            {
+                if (!close)
+                {
+                    float width = Mathf.Max(radius, pixel * 1.2f);
+                    frame.Submerged.Streak(rear, point, width, width * .72f,
+                        Opacity(body, detail * .52f), Opacity(body, detail * .91f));
+                }
+                return;
+            }
             if (look.Trail == TrailStyle.Plasma)
             {
                 float phase = age * 11 * look.Impact.Spin + (shot.Source & 31);
@@ -279,7 +305,7 @@ namespace Tide
                 DrawJet(fx, look, rear, direction, age, pixel, clearance, path.Seed);
             else if (!drop && clearance > 0)
                 DrawTracer(fx, look, rear, direction, pixel, clearance, speed, close);
-            if (detail > .2f && clearance > 0 && ProjectileLook.Heavy(shot.Emitter, shot.Gun))
+            if (!torpedo && detail > .2f && clearance > 0 && ProjectileLook.Heavy(shot.Emitter, shot.Gun))
             {
                 // Follow the actual path through the bend of a launch or an arcing shell.
                 Vector3 hot = rocket ? rear : point;

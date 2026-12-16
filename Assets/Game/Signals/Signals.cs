@@ -15,7 +15,7 @@ namespace Tide
         readonly Dictionary<(Spec, Gun, int), ProjectileLook> projectiles = new();
         readonly Dictionary<(Spec, Gun, int), (RayLook look, Color tint)> rays = new();
         internal readonly List<(Vector3 point, float age, float strength)> Impacts = new(24);
-        readonly Material worldInk, flightInk, refractionInk;
+        readonly Material worldInk, flightInk, submergedInk, refractionInk;
         readonly Material screenInk;
         readonly SignalCanvas glyph;
         readonly float largestBuilding;
@@ -50,6 +50,7 @@ namespace Tide
         {
             public readonly SignalCanvas Canvas = new SignalCanvas();
             public readonly FlightMesh Flight = new FlightMesh();
+            public readonly FlightMesh Submerged = new FlightMesh(256);
             const int LensLimit = 32;
             readonly FlightMesh lenses = new FlightMesh(LensLimit);
             UniversalAdditionalCameraData refracting;
@@ -87,6 +88,7 @@ namespace Tide
                 CornerWeight = 1 + Mathf.InverseLerp(44, 12, camera.orthographicSize);
                 Effects.Clear();
                 Flight.Begin(camera);
+                Submerged.Begin(camera);
                 lenses.Begin(camera);
                 Lights.Clear();
                 Labels.Clear();
@@ -145,6 +147,7 @@ namespace Tide
                 Canvas.Dispose();
                 Effects.Dispose();
                 Flight.Dispose();
+                Submerged.Dispose();
                 RestoreColor();
                 lenses.Dispose();
                 foreach (GlyphBatch batch in Glyphs.Values) batch.Dispose();
@@ -180,7 +183,16 @@ namespace Tide
             if (SystemInfo.supportsInstancing) glyph = new SignalCanvas();
             var flightShader = Resources.Load<Shader>("Tidelock/Flight");
             if (flightShader != null)
+            {
                 flightInk = new Material(flightShader) { name = "Flight", hideFlags = HideFlags.HideAndDontSave };
+                // Composite the water's moving reflections and foam over the bubble trail.
+                // EstuaryWater draws at Transparent-125, after refraction at Transparent-130.
+                submergedInk = new Material(flightShader)
+                {
+                    name = "Submerged flight", renderQueue = (int)RenderQueue.Transparent - 126,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+            }
             var refraction = Resources.Load<Shader>("Tidelock/Refraction");
             if (refraction != null && refraction.isSupported)
                 refractionInk = new Material(refraction) { name = "Refraction", hideFlags = HideFlags.HideAndDontSave };
@@ -222,6 +234,7 @@ namespace Tide
             frame.DrawLenses(cam, refractionInk);
             frame.Effects.Draw(worldInk, cam, Matrix4x4.identity);
             fleet?.FlushFlightBodies(cam);
+            frame.Submerged.Draw(submergedInk);
             frame.Flight.Draw(flightInk);
             foreach (GlyphBatch batch in frame.Corners.Values) batch.Flush(cam);
             foreach (GlyphBatch batch in frame.Glyphs.Values) batch.Flush(cam);
@@ -251,6 +264,7 @@ namespace Tide
             RenderPipelineManager.beginCameraRendering -= BindLights;
             FlightLights.Disable();
             if (flightInk != null) UnityEngine.Object.Destroy(flightInk);
+            if (submergedInk != null) UnityEngine.Object.Destroy(submergedInk);
             if (refractionInk != null) UnityEngine.Object.Destroy(refractionInk);
             cameras.Clear();
             glyph?.Dispose();

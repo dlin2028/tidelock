@@ -18,7 +18,7 @@ namespace Tide
         readonly struct Wake
         {
             public readonly Vector3 A, B;
-            public readonly float Start, End, Width, Life;
+            public readonly float Start, End, Width, Life, Delay;
             public readonly TrailStyle Style;
             public readonly Color Tint;
             public readonly int Owner;
@@ -31,9 +31,17 @@ namespace Tide
                 End = end;
                 Width = look.Width * look.Scale;
                 Life = look.Reach;
+                // Samples follow the nose. Release bubbles once the stern has passed.
+                Delay = Mathf.Min(.16f, look.Length * (end - start) / (Vector3.Distance(a, b) * Life));
                 Style = look.Trail;
-                Tint = Color.Lerp(Spindrift, look.Tint, .27f);
+                Tint = Color.Lerp(Spindrift, look.Tint, .14f);
                 Owner = owner;
+            }
+
+            public Color Bubbles(float age, float detail)
+            {
+                float release = Mathf.SmoothStep(0, 1, (age - Delay) * 34);
+                return Opacity(Tint, detail * release * (1 - age) * (1 - age));
             }
         }
 
@@ -53,30 +61,46 @@ namespace Tide
                     !Friendly(viewer, span.Owner) && (!world.Lit(viewer, Xz(span.A)) || !world.Lit(viewer, Xz(span.B)))) continue;
                 float old = Mathf.Clamp01((clock - span.Start) / span.Life);
                 float width = Mathf.Max(span.Width, pixel * 1.65f);
-                float spread = span.Style == TrailStyle.Foam ? 4.3f : span.Style == TrailStyle.Bubbles ? 1.65f : 3;
-                float a = width * (1 + spread * old);
-                float b = width * (1 + spread * age);
-                Color tail = Opacity(span.Tint, detail * .92f * (1 - old) * (1 - old));
-                Color nose = Opacity(span.Tint, detail * .92f * (1 - age) * (1 - age));
+                float spread = span.Style == TrailStyle.Foam ? 2.6f : span.Style == TrailStyle.Bubbles ? .9f : 1.6f;
+                float a = width * (.8f + spread * old);
+                float b = width * (.8f + spread * age);
+                Color tail = span.Bubbles(old, detail);
+                Color nose = span.Bubbles(age, detail);
+                Vector3 start = span.A, end = span.B;
+                start.y += Mathf.Min(-start.y, .85f) * old;
+                end.y += Mathf.Min(-end.y, .85f) * age;
+                var fx = frame.Submerged;
                 if (span.Style == TrailStyle.Vee && pixel < .19f && drawn < 2047)
                 {
-                    Vector3 side = Vector3.Cross(Vector3.up, span.B - span.A).normalized * .69f;
-                    frame.Flight.Wake(span.A - side * a, span.B - side * b, a * .71f, b * .71f, tail, nose);
-                    frame.Flight.Wake(span.A + side * a, span.B + side * b, a * .71f, b * .71f, tail, nose);
+                    Vector3 side = Vector3.Cross(Vector3.up, end - start).normalized * .62f;
+                    fx.Wake(start - side * a, end - side * b, a * .78f, b * .78f, tail, nose);
+                    fx.Wake(start + side * a, end + side * b, a * .78f, b * .78f, tail, nose);
                     drawn++;
                 }
                 else
                 {
-                    bool bubbles = span.Style == TrailStyle.Bubbles;
-                    frame.Flight.Wake(span.A, span.B, a, b, bubbles ? Opacity(tail, .47f) : tail, nose);
-                    if (bubbles && pixel < .12f && drawn < 2047)
+                    fx.Wake(start, end, a, b, tail, nose);
+                    if (pixel < .12f && drawn < 2047)
                     {
-                        frame.Flight.Puff(span.B + Vector3.up * (.08f * age), b * .94f,
-                            Opacity(nose, .39f), span.End * 47, age);
+                        float drift = Hash01(span.Owner, Mathf.RoundToInt(span.End * 100));
+                        Vector3 bubble = end + WakeNormal((end - start).normalized) * (b * (drift - .5f));
+                        bubble.y += Mathf.Min(-bubble.y, age * drift);
+                        fx.Puff(bubble, b * (.39f + .55f * drift), nose, span.End * 47, age);
                         drawn++;
                     }
                 }
                 drawn++;
+
+                // Only a faint, delayed disturbance reaches the surface on shallow runs.
+                float strength = .19f * Mathf.Clamp01(1 + .52f * span.B.y);
+                if (strength > 0 && drawn < 2048)
+                {
+                    start.y = end.y = .025f;
+                    frame.Flight.Wake(start, end, a * 1.3f, b * 1.3f,
+                        Opacity(tail, strength * Mathf.Clamp01(old * 7)),
+                        Opacity(nose, strength * Mathf.Clamp01(age * 7)));
+                    drawn++;
+                }
             }
             if (kept < wakes.Count) wakes.RemoveRange(kept, wakes.Count - kept);
         }
