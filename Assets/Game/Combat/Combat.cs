@@ -170,26 +170,30 @@ namespace Tide
             }
         }
 
-        private static Targets CombatCategory(Unit u)
+        private static Targets CombatCategory(Unit u) => CombatCategory(u, u.Y);
+
+        private static Targets CombatCategory(Unit u, float height)
         {
             switch (u.Layer)
             {
                 case Layer.Air: return Targets.Air;
                 case Layer.Naval: return Targets.Sea;
                 case Layer.Sub: return Targets.Sub;
-                case Layer.Amphibious: return u.Y < -.65f ? Targets.Sub : Targets.Ground;
-                case Layer.Hover: return u.Y <= .36f ? Targets.Sea : Targets.Ground;
+                case Layer.Amphibious: return height < -.65f ? Targets.Sub : Targets.Ground;
+                case Layer.Hover: return height <= .36f ? Targets.Sea : Targets.Ground;
                 default: return Targets.Ground;
             }
         }
 
         private static float CombatRange(Unit u, Gun gun) => gun.Range * (u.Has(Enhancement.Range) ? 1.25f : 1f);
 
-        private static Vector3 CombatCenter(Unit u)
+        private static Vector3 CombatCenter(Unit u) => CombatCenter(u, u.Pos, u.Y);
+
+        private static Vector3 CombatCenter(Unit u, Vector2 position, float height)
         {
             float offset = u.Layer == Layer.Air || u.Layer == Layer.Naval || u.Layer == Layer.Sub
                 ? 0f : Mathf.Clamp(u.Def.Radius * .48f, .35f, 4f);
-            return new Vector3(u.Pos.x, u.Y + offset, u.Pos.y);
+            return new Vector3(position.x, height + offset, position.y);
         }
 
         public float ShieldCapacity(Unit u) => CombatShieldCapacity(u);

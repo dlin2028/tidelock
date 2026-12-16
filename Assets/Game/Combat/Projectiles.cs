@@ -15,6 +15,7 @@ namespace Tide
 
         private const float MinimumShellFlight = .2f;
         private const float MinimumArtilleryFlight = .8f;
+        private const float TerrainTraceSpacing = 1.4f;
 
         private static float ArtilleryHorizontalSpeed(Gun gun) => Mathf.Max(1f, gun.Speed * .6f);
 
@@ -440,7 +441,7 @@ namespace Tide
 
         private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim)
         {
-            float terrain = CombatTerrainFraction(start, end, gun, 1.4f);
+            float terrain = CombatTerrainFraction(start, end, gun, TerrainTraceSpacing);
             float nearest = terrain;
             victim = null;
             if (gun.Kind != ShotKind.Nuke)
@@ -510,6 +511,52 @@ namespace Tide
             if (discriminant < 0f) return false;
             fraction = (-b - Mathf.Sqrt(discriminant)) / a;
             return fraction >= 0f && fraction <= 1f;
+        }
+
+        private enum ShotPath { Unavailable, Obstructed, Clear }
+
+        // Trace the nominal shot, without consuming any of the salvo's random spread.
+        // Guided shots steer back to the contact. Shells follow the same chords as the flight job.
+        private ShotPath CombatShotPath(Vector3 origin, Gun gun, Unit target)
+        {
+            Vector3 point = CombatTargetPoint(gun, target);
+            Vector3 center = CombatCenter(target);
+            Vector3 velocity = CombatVelocity(gun, origin, point, target, false, out float flight);
+            if (gun.Elevation < 90f && Mathf.Abs(CombatPitch(velocity, out _)) > gun.Elevation + .01f)
+                return ShotPath.Unavailable;
+            float gravity = CombatGravity(gun, flight);
+            bool predict = gravity > 0f || !CombatRay(gun) && !CombatGuided(gun);
+            if (predict)
+            {
+                Vector3 end = origin + velocity * flight;
+                end.y -= .5f * gravity * flight * flight;
+                center += end - point;
+                point = end;
+            }
+
+            Vector3 start = origin;
+            int steps = predict ? Mathf.Max(1, Mathf.CeilToInt(flight / Dt)) : 1;
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector3 end = point;
+                if (i < steps)
+                {
+                    float seconds = i * Dt;
+                    end = origin + velocity * seconds;
+                    end.y -= .5f * gravity * seconds * seconds;
+                }
+                float terrain = CombatTerrainFraction(start, end, gun, TerrainTraceSpacing);
+                if (terrain < 1f)
+                {
+                    // A hit on the near face of the hull, or within splash reach, is still effective.
+                    float radius = Mathf.Max(.35f, target.Def.Radius);
+                    if (gun.Splash > 0f) radius = Mathf.Max(radius, gun.Splash + .7f * target.Def.Radius);
+                    return (Vector3.Lerp(start, end, terrain) - center).sqrMagnitude < radius * radius
+                        ? ShotPath.Clear : ShotPath.Obstructed;
+                }
+                start = end;
+            }
+            return ShotPath.Clear;
         }
 
         private float CombatTerrainFraction(Vector3 start, Vector3 end, Gun gun, float resolution)

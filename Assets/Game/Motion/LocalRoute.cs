@@ -33,7 +33,7 @@ namespace Tide
 
             public static float Horizon(float radius) => (Half - 4) * Mathf.Clamp(radius, 1.5f, 3.5f);
 
-            public bool Find(World world, Unit u, Vector2 next, bool includeParked, List<Vector2> path)
+            void Prepare(World world, Unit u, bool includeParked)
             {
                 body = MotionReadBody(u);
                 terrain = world.Map;
@@ -43,6 +43,11 @@ namespace Tide
                 stride = Mathf.Clamp(radius, 1.5f, 3.5f);
                 margin = Mathf.Clamp(radius * .37f, .45f, 1.3f);
                 Gather(world, u, includeParked);
+            }
+
+            public bool Find(World world, Unit u, Vector2 next, bool includeParked, List<Vector2> path)
+            {
+                Prepare(world, u, includeParked);
                 if (obstacles.Count == 0) return false;
 
                 Vector2 goal = start + Vector2.ClampMagnitude(next - start, Horizon(radius));
@@ -54,9 +59,7 @@ namespace Tide
                     boundary = Mathf.Max(boundary, MotionClearance(body, obstacle, MotionXY(delta)) + margin - delta.magnitude);
                 }
 
-                System.Array.Clear(costs, 0, costs.Length);
-                queue.Clear();
-                Push(Center, 1, 0, 0);
+                Begin();
                 int best = Center;
                 float closest = (start - goal).magnitude;
                 for (int count = 0; queue.Count != 0 && count < Limit; count++)
@@ -77,18 +80,7 @@ namespace Tide
                         best = index;
                         break;
                     }
-                    int x = index % Width;
-                    for (int d = 0; d < Steps.Length; d++)
-                    {
-                        int node = index + Steps[d];
-                        if ((uint)node >= costs.Length || Mathf.Abs(node % Width - x) > 1) continue;
-                        int cost = entry.Cost + (d < 4 ? 10 : 14);
-                        if (costs[node] != 0 && costs[node] <= cost) continue;
-                        Vector2 q = Point(node);
-                        if (!Clear(p, q)) continue;
-                        int remaining = Mathf.RoundToInt((q - goal).magnitude * (11 / stride));
-                        Push(node, cost, index, cost + remaining);
-                    }
+                    Expand(entry, p, goal, 11 / stride);
                 }
 
                 Vector2 end = Point(best);
@@ -105,6 +97,59 @@ namespace Tide
                 }
                 else return false;
                 if ((end - start).sqrMagnitude < .04f) return false;
+                WritePath(best, end, path);
+                return true;
+            }
+
+            public bool FindFiringPosition(World world, Unit u, Unit enemy, bool automatic, List<Vector2> path)
+            {
+                Prepare(world, u, true);
+                Begin();
+                // Prefer short detours, with a slight bias toward the enemy. Automatic
+                // engagements stay within eight grid steps of the route.
+                int limit = automatic ? 96 : Limit;
+                const int automaticCost = 1 + 8 * 10;
+                for (int count = 0; queue.Count != 0 && count < limit; count++)
+                {
+                    Entry entry = Pop();
+                    if (costs[entry.Index] != entry.Cost || automatic && entry.Cost > automaticCost) continue;
+                    Vector2 p = Point(entry.Index);
+                    if (entry.Index != Center &&
+                        world.MotionShotPathAt(u, enemy, p, world.MotionSurfaceHeight(u, p)) == ShotPath.Clear)
+                    {
+                        WritePath(entry.Index, p, path);
+                        return true;
+                    }
+                    Expand(entry, p, enemy.Pos, 4 / stride);
+                }
+                return false;
+            }
+
+            void Begin()
+            {
+                System.Array.Clear(costs, 0, costs.Length);
+                queue.Clear();
+                Push(Center, 1, 0, 0);
+            }
+
+            void Expand(Entry entry, Vector2 p, Vector2 goal, float bias)
+            {
+                int index = entry.Index, x = index % Width;
+                for (int d = 0; d < Steps.Length; d++)
+                {
+                    int node = index + Steps[d];
+                    if ((uint)node >= costs.Length || Mathf.Abs(node % Width - x) > 1) continue;
+                    int cost = entry.Cost + (d < 4 ? 10 : 14);
+                    if (costs[node] != 0 && costs[node] <= cost) continue;
+                    Vector2 q = Point(node);
+                    if (!Clear(p, q)) continue;
+                    int remaining = Mathf.RoundToInt((q - goal).magnitude * bias);
+                    Push(node, cost, index, cost + remaining);
+                }
+            }
+
+            void WritePath(int best, Vector2 end, List<Vector2> path)
+            {
                 trace.Clear();
                 trace.Add(end);
                 for (int i = best; i != Center; i = parents[i])
@@ -116,7 +161,6 @@ namespace Tide
                     current = trace[i];
                     path.Add(current);
                 }
-                return true;
             }
 
             void Gather(World world, Unit u, bool includeParked)

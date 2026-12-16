@@ -57,7 +57,9 @@ namespace Tide
         private static bool CombatKnownContact(Gun gun) => CombatBallistic(gun) || gun.Kind == ShotKind.Torpedo ||
             gun.Kind == ShotKind.Rocket && gun.Turn > 0f;
 
-        private static bool CombatCanUseGun(Unit u, Gun gun) => CombatCategory(u) != Targets.Sub ||
+        private static bool CombatCanUseGun(Unit u, Gun gun) => CombatCanUseGun(CombatCategory(u), gun);
+
+        private static bool CombatCanUseGun(Targets category, Gun gun) => category != Targets.Sub ||
             gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.AntiTorpedo || CombatManual(gun) ||
             (gun.Hits & Targets.Sub) != 0;
 
@@ -188,11 +190,16 @@ namespace Tide
             return Mathf.Max(Dt, gun.Reload);
         }
 
+        private static float CombatPitch(Vector3 direction, out float flat)
+        {
+            flat = Mathf.Sqrt(direction.x * direction.x + direction.z * direction.z);
+            return Mathf.Atan2(direction.y, Mathf.Max(.001f, flat)) * Mathf.Rad2Deg;
+        }
+
         private bool CombatAim(Unit u, Mount mount, Gun gun, Vector3 direction)
         {
-            float flat = Mathf.Sqrt(direction.x * direction.x + direction.z * direction.z);
+            float pitch = CombatPitch(direction, out float flat);
             float yaw = flat > .001f ? Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg : mount.Yaw;
-            float pitch = Mathf.Atan2(direction.y, Mathf.Max(.001f, flat)) * Mathf.Rad2Deg;
             float step = gun.Traverse > 0f ? gun.Traverse * Dt : 360f;
             mount.Yaw = Mathf.Repeat(Mathf.MoveTowardsAngle(mount.Yaw, yaw, step), 360f);
             mount.Pitch = Mathf.MoveTowards(mount.Pitch, pitch, step);
@@ -213,15 +220,19 @@ namespace Tide
                 (ignoreArc || distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
         }
 
-        private bool CombatCanAttack(Unit u, Gun gun, Unit target, bool ignoreArc = false)
+        private static bool CombatHasContact(Gun gun, Visibility visible) =>
+            visible == Visibility.Visible || CombatKnownContact(gun) && visible >= Visibility.Unknown;
+
+        private bool CombatCanAttack(Unit u, Gun gun, Unit target, bool ignoreArc = false, bool ignoreTerrain = false)
         {
             if (target == null || target == u || target.Dead || target.Carrier != 0 ||
                 target.Owner < 0 || Allies(u.Owner, target.Owner) || (gun.Hits & CombatCategory(target)) == 0 ||
                 !CombatInRange(u, gun, target.Pos, ignoreArc)) return false;
 
-            Visibility visible = Seen(u.Owner, target);
-            if (visible != Visibility.Visible && !(CombatKnownContact(gun) && visible >= Visibility.Unknown)) return false;
-            if (CombatBallistic(gun) || gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.Rocket && gun.Turn > 0f) return true;
+            if (!CombatHasContact(gun, Seen(u.Owner, target))) return false;
+            if (ignoreTerrain) return true;
+            if (MotionCanSeekShot(u)) return CombatShotPath(CombatMuzzle(u, gun), gun, target) == ShotPath.Clear;
+            if (CombatKnownContact(gun)) return true;
             return CombatTerrainFraction(CombatMuzzle(u, gun), CombatTargetPoint(gun, target), gun, 3f) >= 1f;
         }
 
@@ -253,7 +264,7 @@ namespace Tide
             return count;
         }
 
-        private Unit CombatAcquire(Unit u, Gun gun, int priorSlots = 0, bool ignoreArc = false)
+        private Unit CombatAcquire(Unit u, Gun gun, int priorSlots = 0, bool ignoreArc = false, bool ignoreTerrain = false)
         {
             Unit best = null;
             float bestScore = float.PositiveInfinity;
@@ -270,7 +281,7 @@ namespace Tide
                 float range = (candidate.Pos - u.Pos).sqrMagnitude;
                 if (score == bestScore && assigned == bestAssigned && (range > bestRangeSquared ||
                     range == bestRangeSquared && best != null && candidate.Id > best.Id)) continue;
-                if (!CombatCanAttack(u, gun, candidate, ignoreArc)) continue;
+                if (!CombatCanAttack(u, gun, candidate, ignoreArc, ignoreTerrain)) continue;
                 best = candidate;
                 bestScore = score;
                 bestAssigned = assigned;
@@ -348,12 +359,14 @@ namespace Tide
             return false;
         }
 
-        internal static Vector3 CombatMuzzle(Unit u, Gun gun)
+        internal static Vector3 CombatMuzzle(Unit u, Gun gun) => CombatMuzzle(u, gun, u.Pos, u.Y);
+
+        private static Vector3 CombatMuzzle(Unit u, Gun gun, Vector2 position, float height)
         {
-            Vector3 point = CombatCenter(u);
-            if (u.Layer != Layer.Air && u.Layer != Layer.Sub && !(u.Def.Building && u.Y < -.65f))
+            Vector3 point = CombatCenter(u, position, height);
+            if (u.Layer != Layer.Air && u.Layer != Layer.Sub && !(u.Def.Building && height < -.65f))
                 point.y += Mathf.Clamp(u.Def.Radius * .24f, .25f, 2.5f);
-            if (gun.Kind == ShotKind.Torpedo && CombatCategory(u) == Targets.Sea) point.y = -.3f;
+            if (gun.Kind == ShotKind.Torpedo && CombatCategory(u, height) == Targets.Sea) point.y = -.3f;
             if (CombatManual(gun)) point.y = Mathf.Max(point.y, .25f);
             return point;
         }

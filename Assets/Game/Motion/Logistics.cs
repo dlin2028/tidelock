@@ -237,6 +237,12 @@ namespace Tide
             u.Pos = next;
         }
 
+        private static float MotionSubDepth(float terrain) =>
+            Mathf.Min(-.35f, Mathf.Max(terrain + .35f, -3.4f));
+
+        private float MotionSurfaceHeight(Unit u, Vector2 position) =>
+            u.Layer == Layer.Sub ? MotionSubDepth(Map.Height(position)) : CombatAltitude(u, position);
+
         private void MotionHeight(Unit u, MotionState state)
         {
             float terrain = Map.Height(u.Pos);
@@ -253,7 +259,7 @@ namespace Tide
                     u.Y = Mathf.MoveTowards(u.Y, .4f, 1.7f * Dt);
                     break;
                 case Layer.Sub:
-                    u.Y = Mathf.MoveTowards(u.Y, Mathf.Min(-.35f, Mathf.Max(terrain + .35f, -3.4f)), 1.7f * Dt);
+                    u.Y = Mathf.MoveTowards(u.Y, MotionSubDepth(terrain), 1.7f * Dt);
                     break;
                 case Layer.Hover:
                     u.Y = Mathf.Max(0, terrain) + .35f;

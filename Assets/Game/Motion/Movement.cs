@@ -19,6 +19,7 @@ namespace Tide
             public int ResumeUntil;
             public Vector2 RequestedGoal, FreePosition;
             public int Dock, LastProgressTick, Waypoint, ArrivalRetry;
+            public int FiringTarget, NextFiringSearch;
             public bool Returning, HasGoal, Docked;
             public float? Landing;
             public FighterState Flight;
@@ -39,6 +40,7 @@ namespace Tide
             MotionCollectPads();
             motionIntents.Clear();
             detoursRemaining = 4;
+            firingSearchesRemaining = 4;
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
@@ -66,9 +68,12 @@ namespace Tide
                     state.Returning = false;
                     state.Ferry = FerryLeg.Collect;
                     state.ArrivalRetry = 0;
+                    state.NextFiringSearch = 0;
                     state.Delivered.Clear();
                     MotionResetRoute(u, state);
                 }
+                else if (state.FiringTarget != 0 && !MotionCanSeekShot(u))
+                    MotionResetRoute(u, state);
 
                 state.Landing = null;
                 if (u.Role == Role.Fighter)
@@ -250,6 +255,12 @@ namespace Tide
         {
             if (u.Stance != 0 || u.Role == Role.Fighter || UsesBomberRuns(u)) return false;
             Unit enemy = Get(u.Target) ?? MotionTurnTarget(u);
+            if (enemy == null && MotionCanSeekShot(u))
+            {
+                Unit contact = Get(state.FiringTarget) ?? MotionSeekContact(u, state);
+                return MotionSeekShot(u, state, contact, automatic: true);
+            }
+            if (state.FiringTarget != 0) MotionResetRoute(u, state);
             if (enemy == null || enemy.Owner < 0 || Allies(u.Owner, enemy.Owner)
                 || !MotionTrackable(u, enemy))
                 return false;
@@ -339,7 +350,10 @@ namespace Tide
             if (target != null)
             {
                 if (!MotionTrackable(u, target))
+                {
+                    if (state.FiringTarget != 0) MotionResetRoute(u, state);
                     return MotionPositionOrder(u, state, order.Pos);
+                }
                 order.Pos = target.Pos;
             }
             else if (order.Kind == ActionKind.Attack)
@@ -349,6 +363,9 @@ namespace Tide
             float near = 0, far = 0;
             if (order.Kind == ActionKind.Coordinate && u.Ammo > 0)
                 MotionFiringDistance(u, target, order.Pos, distance, out near, out far, manual: true);
+            if (far > 0 && state.FiringTarget != 0) MotionResetRoute(u, state);
+            if (far <= 0 && target != null && MotionCanSeekShot(u) && MotionSeekShot(u, state, target, automatic: false))
+                return true;
             if (far <= 0)
                 MotionFiringDistance(u, target, order.Pos, distance, out near, out far);
             if (far > 0 && UsesBomberRuns(u))
@@ -437,6 +454,19 @@ namespace Tide
             state.Crowded = false;
             state.NextDetour = state.NextParking = 0;
             state.Waypoint = 0;
+            state.FiringTarget = 0;
+        }
+
+        private void MotionStartRoute(Unit u, MotionState state, Vector2 goal)
+        {
+            u.Goal = goal;
+            state.RequestedGoal = goal;
+            state.HasGoal = true;
+            state.Waypoint = 0;
+            u.NextPath = Tick + 20 + u.Id % 9;
+            state.Crowded = false;
+            state.LastProgressTick = Tick;
+            state.Closest = float.PositiveInfinity;
         }
 
         private bool MotionTravel(Unit u, MotionState state, Vector2 goal, float arrival, bool acceptNearest = false)
@@ -465,15 +495,8 @@ namespace Tide
             if ((goalMoved && (u.Route.Count == 0 || Tick + 18 >= u.NextPath))
                 || (exhausted && Tick >= u.NextPath))
             {
-                u.Goal = goal;
-                state.RequestedGoal = goal;
-                state.HasGoal = true;
-                state.Waypoint = 0;
-                u.NextPath = Tick + 20 + u.Id % 9;
+                MotionStartRoute(u, state, goal);
                 Map.Path(u.Pos, goal, u.Layer, u.Def.Radius, u.Route);
-                state.Crowded = false;
-                state.LastProgressTick = Tick;
-                state.Closest = float.PositiveInfinity;
             }
 
             float waypointRadius = Mathf.Max(.5f, Mathf.Min(1.4f, u.Def.Radius * .55f));
