@@ -10,6 +10,9 @@ namespace Tide
 
         static Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
 
+        const float StrategicCoreScale = .41f;
+        static float RuptureRadius(in Flash flash) => Mathf.Clamp(flash.Radius, .5f, 68);
+
         void DrawRupture(CameraFrame frame, Camera camera, Flash flash, Vector3 pos, float age, float detail, float force,
             float linger = 0)
         {
@@ -18,9 +21,9 @@ namespace Tide
             bool shock = ruin == null && !strategic;
             int seed = ((ruin?.Id ?? flash.Flight?.Source ?? flash.Source) * 27 + flash.Tick * 59
                 + Mathf.RoundToInt(pos.x * 9 + pos.z * 13)) & 65535;
-            float radius = Mathf.Clamp(flash.Radius, .5f, 68);
+            float radius = RuptureRadius(flash);
             float size = ruin != null ? ruin.Radius * (1 + force * .18f)
-                : strategic ? radius * .41f
+                : strategic ? radius * StrategicCoreScale
                 : Mathf.Clamp(radius * .21f, .76f, 11);
             bool close = detail > .16f && size * camera.pixelHeight > camera.orthographicSize * 14;
             if (ruin != null)

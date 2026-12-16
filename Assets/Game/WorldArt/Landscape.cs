@@ -102,11 +102,11 @@ namespace Tide
             return material;
         }
 
-        public void Draw(int viewer, float clock)
+        public void Draw(int viewer, float clock, Signals signals)
         {
             if (disposed) return;
             UpdateFog(viewer);
-            UpdateScars(clock);
+            UpdateScars(clock, signals);
             foreach (Chunk chunk in chunks)
             {
                 Graphics.DrawMesh(chunk.Ground, Matrix4x4.identity, groundMaterial, 0, null, 0, null,
@@ -118,7 +118,7 @@ namespace Tide
         }
 
         // Accumulate once per impact, independent of the camera, effect budget and flash lifetime.
-        void UpdateScars(float clock)
+        void UpdateScars(float clock, Signals signals)
         {
             int through = Mathf.Min(world.Tick - 1, Mathf.FloorToInt((clock - Signals.ContactTime) / World.Dt));
             if (through <= scarTick) return;
@@ -134,7 +134,11 @@ namespace Tide
                 bool splash = hit.Kind is "blast" or "nuke";
                 if (!splash && world.Map.Height(point) <= WaterLevel) continue;
 
-                marks.Add(new Scar { Origin = origin, Radius = hit.Radius, Tick = hit.Tick, Splash = splash });
+                marks.Add(new Scar
+                {
+                    Origin = origin, Tick = hit.Tick, Radius = signals.ScarRadius(hit),
+                    SplashRadius = splash ? hit.Radius : 0
+                });
             }
             scarTick = through;
             if (marks.Length == 0) return;
@@ -154,9 +158,8 @@ namespace Tide
         struct Scar
         {
             public Vector3 Origin;
-            public float Radius;
+            public float Radius, SplashRadius;
             public int Tick;
-            public bool Splash;
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]
@@ -176,9 +179,11 @@ namespace Tide
 
             void Stamp(Scar mark)
             {
-                float radius = Mathf.Max(1.25f, Scale * Mathf.Min(64, .33f + .85f * mark.Radius));
-                float splashRadius = mark.Radius * Scale;
-                float strength = mark.Splash ? 1 : .72f;
+                // Keep sub-texel hits visible without clearing a full crater on large maps.
+                float footprint = mark.Radius * Scale;
+                float radius = Mathf.Max(1, footprint);
+                float splashRadius = mark.SplashRadius * Scale;
+                float strength = (splashRadius > 0 ? 1 : .72f) * Mathf.Min(1, footprint);
                 Vector2 center = new Vector2(mark.Origin.x, mark.Origin.z) * Scale - Vector2.one * .5f;
                 int x0 = Mathf.Max(0, Mathf.CeilToInt(center.x - radius));
                 int z0 = Mathf.Max(0, Mathf.CeilToInt(center.y - radius));
@@ -191,7 +196,7 @@ namespace Tide
                     float d2 = dx * dx + dz * dz;
                     float reach2 = radius * radius;
                     if (d2 >= reach2) continue;
-                    if (mark.Splash)
+                    if (splashRadius > 0)
                     {
                         // Clip the scar to the blast sphere at each texel, including slopes and shorelines.
                         float ground = Geometry.Height(new Vector2((x + .5f) / Scale, (z + .5f) / Scale), Terrain);
@@ -200,6 +205,7 @@ namespace Tide
                         reach2 = Mathf.Min(reach2, splashRadius * splashRadius - dy * dy);
                         if (d2 >= reach2) continue;
                     }
+                    // The ground rim and vegetation fade both follow this normalized depth.
                     float depth = 1 - Mathf.Sqrt(d2 / reach2) * (1 + .32f * Hash(x, z, mark.Tick));
                     int index = z * Width + x;
                     int value = Mathf.RoundToInt(depth * strength * 255);

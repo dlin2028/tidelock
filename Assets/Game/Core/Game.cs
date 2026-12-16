@@ -355,7 +355,7 @@ namespace Tide
             var livery = Team(Mathf.Max(0, Local));
             fleet.RenderPortraits(livery);
             UpdateInspection(livery);
-            landscape.Draw(Viewer, VisualTime);
+            landscape.Draw(Viewer, VisualTime, signals);
             foreach (var cam in Views)
             {
                 understory.Draw(cam);

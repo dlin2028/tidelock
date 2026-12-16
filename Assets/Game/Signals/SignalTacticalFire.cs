@@ -11,14 +11,13 @@ namespace Tide
             public readonly Color Tint;
             public readonly float Size, Duration, Pressure;
 
-            public Impact(in Flash hit, ImpactLook look, Color tint, float width)
+            public static float SizeFor(in Flash hit, float width, float damage)
             {
-                Look = look;
                 var kind = hit.Gun?.Kind ?? ShotKind.Bolt;
                 bool air = hit.Gun?.Hits == Targets.Air;
                 // Tier bonuses widen gameplay splash even for small secondary mounts.
                 // Bound the visible burst by the round's radius or ray's width and its per-shot damage.
-                float power = Mathf.Sqrt(Mathf.Max(0, hit.Gun?.Damage ?? 0));
+                float power = Mathf.Sqrt(Mathf.Max(0, damage));
                 float limit = kind switch
                 {
                     ShotKind.AntiMissile or ShotKind.AntiTorpedo => .36f,
@@ -30,8 +29,21 @@ namespace Tide
                     ShotKind.Rocket or ShotKind.Torpedo => .04f * power + 4 * width,
                     _ => .077f * power + 3.25f * width
                 };
-                float radius = hit.Radius * (hit.Kind == "blast" ? .42f : .64f);
-                Size = Mathf.Clamp(Mathf.Min(radius, limit), .19f, 5.8f);
+                float radius = hit.Kind switch
+                {
+                    "blast" => hit.Radius * .42f,
+                    "beam" => 3 * width + .02f * power,
+                    _ => hit.Radius * .64f
+                };
+                return Mathf.Clamp(Mathf.Min(radius, limit), .19f, 5.8f);
+            }
+
+            public Impact(in Flash hit, ImpactLook look, Color tint, float width)
+            {
+                Look = look;
+                var kind = hit.Gun?.Kind ?? ShotKind.Bolt;
+                bool air = hit.Gun?.Hits == Targets.Air;
+                Size = SizeFor(hit, width, hit.Gun?.Damage ?? 0);
                 Tint = Opacity(tint, Mathf.Lerp(.55f, .88f, Size / 4));
 
                 bool explosive = !air && kind is (ShotKind.Shell or ShotKind.Rocket or ShotKind.Bomb
@@ -45,6 +57,15 @@ namespace Tide
                     _ => .14f + .15f * Size
                 };
             }
+        }
+
+        internal float ScarRadius(in Flash hit)
+        {
+            if (hit.Kind == "nuke") return RuptureRadius(hit) * StrategicCoreScale;
+            float width = hit.Gun.Kind is ShotKind.Beam or ShotKind.Disruptor
+                ? Ray(hit.Emitter, hit.Gun, hit.Slot, out _).Width
+                : Projectile(hit.Emitter, hit.Gun, hit.Slot).Radius;
+            return Impact.SizeFor(hit, width, hit.Flight?.Damage ?? hit.Gun.Damage);
         }
 
         Impact Contact(in Flash hit)
