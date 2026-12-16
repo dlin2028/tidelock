@@ -328,7 +328,9 @@ namespace Tide
         internal void QueueConstructionModel(Camera camera, Spec spec, Vector2 point, Color tint)
         {
             float scale = spec.Radius;
-            Vector3 position = V(point.x, Mathf.Max(0, world.Map.Height(point)) + .08f, point.y);
+            float y = world.Map.BuildsAircraftOnGround(spec) ? world.Map.AircraftBuildHeight(point, spec)
+                : Mathf.Max(0, world.Map.Height(point)) + .08f;
+            Vector3 position = V(point.x, y, point.y);
             if (!InsideView(position, scale * 3)) return;
 
             Design design = GetDesign(spec, 0);
@@ -573,7 +575,7 @@ namespace Tide
             {
                 gear = PoseFighter(u, time, ref movement, out pitch, out roll);
             }
-            else if (u.Def.Layer == Layer.Air)
+            else if (u.Def.Layer == Layer.Air && (u.Ready || !world.Map.BuildsAircraftOnGround(u.Def)))
             {
                 float bank = Vector2.Dot(velocity, P(Mathf.Cos(facing * Mathf.Deg2Rad), -Mathf.Sin(facing * Mathf.Deg2Rad)));
                 y += Mathf.Sin(phase * .21f) * .034f * scale;

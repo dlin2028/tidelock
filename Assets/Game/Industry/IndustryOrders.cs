@@ -159,9 +159,11 @@ namespace Tide
             return PlacementIssue.None;
         }
 
-        static bool IndustryOverlap(Spec d, Vector2 p, Unit other)
+        bool IndustryOverlap(Spec d, Vector2 p, Unit other)
         {
-            if ((d.Layer == Layer.Air || other.Layer == Layer.Air) && d.Layer != other.Layer)
+            bool airborne = d.Layer == Layer.Air && !Map.BuildsAircraftOnGround(d);
+            bool otherAirborne = other.Layer == Layer.Air && !(other.Progress < 1 && Map.BuildsAircraftOnGround(other.Def));
+            if (airborne != otherAirborne)
                 return false;
             Vector2 delta = other.Pos - p;
             float x = Mathf.Abs(delta.x), z = Mathf.Abs(delta.y);

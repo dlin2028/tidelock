@@ -33,12 +33,14 @@ namespace Tide
         readonly MapKind kind;
         readonly int seed;
         readonly bool symmetric;
+        readonly bool groundAircraftConstruction;
         readonly bool[] occupiedStarts;
         readonly float highest;
 
-        public Field(Setup config)
+        public Field(Setup config, bool groundAircraftConstruction = true)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
+            this.groundAircraftConstruction = groundAircraftConstruction;
             CustomMap custom = ParseCustom(config);
             Size = custom != null && Finite(custom.Size) && custom.Size > 0
                 ? Mathf.Clamp(custom.Size, 100, 8100) : Mathf.Clamp(config.Km, 1, 81) * 100;
@@ -132,6 +134,15 @@ namespace Tide
 
         public bool Site(Vector2 p, Spec d) => SiteIssue(p, d) == PlacementIssue.None;
 
+        internal bool BuildsAircraftOnGround(Spec d) => groundAircraftConstruction && d.Layer == Layer.Air && d.Tier == 4;
+
+        internal float AircraftBuildHeight(Vector2 p, Spec d)
+        {
+            SampleFootprint(p, d.Radius, out _, out float high);
+            // Aircraft pivots sit above the ground, as they do when parked.
+            return Mathf.Max(0, high) + .32f * d.Radius;
+        }
+
         internal static bool NeedsDeepWater(Spec d) =>
             d.Layer == Layer.Naval || d.Layer == Layer.Sub || d.Building && d.Factory == Branch.Naval;
 
@@ -141,7 +152,7 @@ namespace Tide
         internal PlacementIssue SiteIssue(Vector2 p, Spec d)
         {
             if (d == null) return PlacementIssue.MissingPlan;
-            if (!d.Building) return FootprintIssue(p, d.Layer, d.Radius, 0);
+            if (!d.Building && !BuildsAircraftOnGround(d)) return FootprintIssue(p, d.Layer, d.Radius, 0);
             if (NeedsDeepWater(d))
                 return FootprintIssue(p, d.Layer == Layer.Sub ? Layer.Sub : Layer.Naval, d.Radius, 0);
 

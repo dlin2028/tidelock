@@ -39,7 +39,7 @@ namespace Tide
             randomState = ((uint)config.Seed ^ 0x9e3779b9u) | 1;
             Catalog.Fill(Specs, Factions, replayVersion);
             Mods.Apply(this);
-            Map = new Field(config);
+            Map = new Field(config, groundAircraftConstruction: replayVersion >= 6);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];
             Players = new Player[config.Seats.Length];
@@ -156,7 +156,8 @@ namespace Tide
             };
             Refit(u, d);
             float h = Map.Height(pos);
-            u.Y = d.Layer == Layer.Air ? Mathf.Max(h, 0) + d.Altitude :
+            u.Y = progress < 1 && Map.BuildsAircraftOnGround(d) ? Map.AircraftBuildHeight(pos, d) :
+                d.Layer == Layer.Air ? Mathf.Max(h, 0) + d.Altitude :
                 d.Layer == Layer.Sub ? Mathf.Max(h + .25f, -2f) :
                 d.Layer == Layer.Naval || d.Layer == Layer.Hover ? Mathf.Max(h, 0) : h;
             u.PrevHeight = u.Y;
