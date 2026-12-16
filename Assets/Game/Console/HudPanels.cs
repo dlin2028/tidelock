@@ -43,7 +43,7 @@ namespace Tide
             }
             Layer(HudLayer.Ranges, HudIcon.Range, "Weapon and construction ranges");
             Layer(HudLayer.Intel, HudIcon.Radar, "Radar, sonar, and vision ranges");
-            Layer(HudLayer.Paths, HudIcon.Paths, "Queued orders and waypoint paths");
+            Layer(HudLayer.Paths, HudIcon.Paths, "Selected units' paths and build sites. Hold Shift to see all of yours.");
             Layer(HudLayer.Salvage, HudIcon.Reclaim, "Recoverable resources in debris");
             Layer(HudLayer.Health, HudIcon.Repair, "Health, shields, veterancy and fuel");
             Layer(HudLayer.Economy, HudIcon.Economy, "Economic output and adjacency overlay");

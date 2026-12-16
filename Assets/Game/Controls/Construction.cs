@@ -445,6 +445,7 @@ namespace Tide
         {
             if (W == null || chartPrimary == null || Menu || Event.current.type != EventType.Repaint) return;
             DrawChartChrome();
+            bool showAll = ShowAllOrders;
             foreach (Camera camera in Views)
             {
                 if (camera.targetDisplay != 0) continue;
@@ -452,7 +453,7 @@ namespace Tide
                 Rect clip = Rect.MinMaxRect(r.xMin, Mathf.Max(r.yMin, FieldTop), r.xMax, Mathf.Min(r.yMax, FieldBottom));
                 if (clip.height <= 0 || clip.width <= 0) continue;
                 GUI.BeginClip(clip);
-                if (Paths) DrawQueuedConstruction(camera, clip);
+                if (Paths || showAll) DrawQueuedConstruction(camera, clip, showAll);
                 if (fieldPointerInWorld && fieldPointerCamera == camera && !OrdersBlocked)
                     DrawFieldGesture(camera, clip);
                 GUI.EndClip();
@@ -577,26 +578,27 @@ namespace Tide
                 && (W.IndustryAdjacency(constructionDonorProbe, unit) || W.IndustryAdjacency(unit, constructionDonorProbe));
         }
 
-        void DrawQueuedConstruction(Camera camera, Rect clip)
+        void DrawQueuedConstruction(Camera camera, Rect clip, bool showAll)
         {
             int count = 0;
-            foreach (ConstructionSite site in QueuedConstruction())
+            foreach (ConstructionSite site in QueuedConstruction(showAll))
             {
                 Vector2 point = FieldProject(camera, site.Position, clip);
                 if (point.x < -18 || point.y < -18 || point.x > clip.width + 18 || point.y > clip.height + 18)
                     continue;
-                DrawFootprint(camera, clip, site, Ink.Fade(Ink.Cyan, .49f), false);
+                DrawFootprint(camera, clip, site, Ink.Fade(Ink.Cyan, showAll ? .74f : .49f), showAll);
                 if (++count >= ConstructionLimit) return;
             }
         }
 
-        IEnumerable<ConstructionSite> QueuedConstruction()
+        IEnumerable<ConstructionSite> QueuedConstruction(bool showAll = false)
         {
             constructionTileSet.Clear();
-            foreach (int id in Selected)
+            int count = showAll ? W.Units.Count : Selected.Count;
+            for (int i = 0; i < count; i++)
             {
-                Unit unit = W.Get(id);
-                if (unit == null || !FieldSelectable(unit)) continue;
+                Unit unit = showAll ? W.Units[i] : W.Get(Selected[i]);
+                if (unit == null || unit.Orders.Count == 0 || !FieldSelectable(unit) || (showAll && !ViewerOwns(unit))) continue;
                 foreach (Order order in unit.Orders)
                 {
                     if (order.Kind != ActionKind.Build || order.Target != 0
@@ -607,7 +609,7 @@ namespace Tide
             }
         }
 
-        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool active)
+        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool detailed)
         {
             float radius = site.Spec.Radius;
             Vector2 p = site.Position;
@@ -616,7 +618,7 @@ namespace Tide
             float scale = camera.pixelRect.height / UiScale / (camera.orthographicSize * 2);
             if (camera.orthographicSize > 100 || radius * scale < 2.8f)
             {
-                if (!active)
+                if (!detailed)
                 {
                     Ink.Border(new Rect(center.x - 4, center.y - 4, 8, 8), color);
                     return;
@@ -633,12 +635,12 @@ namespace Tide
             Vector2 b = FieldProject(camera, p + new Vector2(-radius, radius), clip);
             Vector2 c = FieldProject(camera, p + new Vector2(radius, radius), clip);
             Vector2 d = FieldProject(camera, p + new Vector2(radius, -radius), clip);
-            float line = active ? 2f : 1f;
+            float line = detailed ? 2f : 1f;
             Ink.LineTo(a, b, color, line);
             Ink.LineTo(b, c, color, line);
             Ink.LineTo(c, d, color, line);
             Ink.LineTo(d, a, color, line);
-            if (!active) return;
+            if (!detailed) return;
 
             float ghostHeight = Mathf.Max(1, radius * .45f);
             float roof = Mathf.Max(0, W.Map.Height(p)) + ghostHeight;

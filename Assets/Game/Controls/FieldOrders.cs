@@ -70,6 +70,9 @@ namespace Tide
         bool fieldPointerInWorld;
 
         bool FieldHasAuthority => Local >= 0 && !Replay && W != null && W.Winner == -1;
+        internal bool ShowAllOrders => Application.isFocused && !OrdersBlocked && Shift;
+        internal bool ViewerOwns(Unit unit) => unit.Owner >= 0 && (Viewer < 0 || unit.Owner == Viewer);
+
         float FieldPixelScale(Camera camera) => camera.targetDisplay == 0 || camera.targetDisplay >= Display.displays.Length
             ? Mathf.Max(1, Screen.height) / Mathf.Max(1, Height)
             : Mathf.Max(1, Display.displays[camera.targetDisplay].renderingHeight) / 900f;

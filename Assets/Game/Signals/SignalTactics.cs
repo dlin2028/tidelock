@@ -17,6 +17,18 @@ namespace Tide
 
         void DrawSelectedCues(Game game, CameraFrame frame)
         {
+            const int detailedPaths = 24;
+            bool showAll = game.ShowAllOrders;
+            if (showAll)
+            {
+                foreach (Unit unit in world.Units)
+                {
+                    if ((unit.Orders.Count == 0 && unit.Rally.Count == 0) || !game.ViewerOwns(unit) ||
+                        selectedIds.Contains(unit.Id) || world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
+                    DrawUnitPaths(game, frame.Canvas, unit, lead: false, compact: true);
+                }
+            }
+
             int rings = 0;
             int paths = 0;
             for (int i = 0; i < game.Selected.Count; i++)
@@ -43,11 +55,9 @@ namespace Tide
                     rings++;
                 }
 
-                if (friendly && game.Paths && paths < 24 && (unit.Orders.Count > 0 || unit.Rally.Count > 0))
+                if (friendly && (showAll || (game.Paths && paths < detailedPaths)) && (unit.Orders.Count > 0 || unit.Rally.Count > 0))
                 {
-                    Vector2 origin = Xz(Pose(unit, game.Alpha));
-                    DrawPath(game, frame.Canvas, origin, unit, false, i == 0 ? 1 : .60f);
-                    DrawPath(game, frame.Canvas, origin, unit, true, i == 0 ? .9f : .48f);
+                    DrawUnitPaths(game, frame.Canvas, unit, i == 0, paths >= detailedPaths);
                     paths++;
                 }
             }
@@ -110,11 +120,26 @@ namespace Tide
             }
         }
 
-        void DrawPath(Game game, SignalCanvas canvas, Vector2 at, Unit unit, bool rally, float alpha)
+        void DrawUnitPaths(Game game, SignalCanvas canvas, Unit unit, bool lead, bool compact)
+        {
+            Vector2 origin = Xz(Pose(unit, game.Alpha));
+            if (unit.Orders.Count > 0) DrawPath(game, canvas, origin, unit, false, lead ? 1 : .60f, compact);
+            if (unit.Rally.Count > 0) DrawPath(game, canvas, origin, unit, true, lead ? .9f : .48f, compact);
+        }
+
+        void DrawPath(Game game, SignalCanvas canvas, Vector2 at, Unit unit, bool rally, float alpha, bool compact)
         {
             var orders = rally ? unit.Rally : unit.Orders;
             int count = Mathf.Min(orders.Count, 32);
             Vector2 previous = canvas.Project(Surface(at, .55f));
+            void Segment(Vector2 end, Color tint, float width)
+            {
+                // Keep army-wide paths to one quad per segment, reserving dashes for the selection.
+                if (compact) canvas.Line(previous, end, tint);
+                else canvas.Stipple(previous, end, tint, width);
+                previous = end;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 Order order = orders[i];
@@ -130,11 +155,15 @@ namespace Tide
                     for (int node = 0; node < routeEnd; node++)
                     {
                         Vector2 pass = canvas.Project(Surface(unit.Route[node], .45f));
-                        canvas.Stipple(previous, pass, Opacity(color, .40f * alpha), 1.12f);
-                        previous = pass;
+                        Segment(pass, Opacity(color, .40f * alpha), 1.12f);
                     }
                 }
-                canvas.Stipple(previous, p, Opacity(color, .68f * alpha), 1.2f);
+                Segment(p, Opacity(color, .68f * alpha), 1.2f);
+                if (compact)
+                {
+                    if (canvas.Contains(p, 2)) canvas.Fill(p - Vector2.one * 1.5f, 3, 3, Opacity(color, alpha));
+                    continue;
+                }
                 if (canvas.Contains(p, 9))
                 {
                     canvas.Polygon(p, i == 0 ? 5 : 3.7f, i == 0 ? 5 : 3.7f, rally ? 3 : 4, rally ? -Mathf.PI * .5f : 0,
@@ -143,7 +172,6 @@ namespace Tide
                 }
                 if (order.Kind == ActionKind.AreaReclaim)
                     DrawCoverage(canvas, ground, order.Value > 0 ? order.Value : 25, Opacity(Gold, .58f * alpha), 1.1f, true);
-                previous = p;
             }
         }
 
@@ -331,7 +359,9 @@ namespace Tide
                 }
                 else DrawIcon(canvas, p, unit.Def, radius, team, transition, full);
             }
-            if (detail <= .35f && !commander && !selected) return;
+            bool construction = unit.Def.Building && (unit.Progress < 1 || unit.Project > .001f) &&
+                game.ViewerOwns(unit) && game.ShowAllOrders;
+            if (detail <= .35f && !commander && !selected && !construction) return;
 
             float top = 0, bottom = 0;
             if (selected)
@@ -342,14 +372,15 @@ namespace Tide
             bool work = unit.Progress < 1 || (friendly && unit.Project > .001f);
             bool shield = unit.Shield > .01f && (selected || remaining < .99f);
             bool canShowStatus = (selected && selectedIds.Count == 1) || commander || detail > .35f;
-            if (canShowStatus && (work || (game.Health && (selected || remaining < .995f || shield))))
+            bool showHealth = canShowStatus && game.Health && (selected || remaining < .995f || shield);
+            if (construction || (canShowStatus && work) || showHealth)
             {
                 float height = commander ? 2.2f : unit.Def.Building ? 1.52f : unit.Layer == Layer.Air ? .6f : 1.08f;
                 Vector2 above = canvas.Project(position + Vector3.up * (height * unit.Def.Radius));
                 Vector2 status = Vector2.Lerp(above + new Vector2(0, -6), p + new Vector2(0, -radius - 7), transition);
                 if (selected) status.y = Mathf.Min(status.y, top - 4);
-                float size = commander ? 34f : selected ? 28f : 22f;
-                if (game.Health && (selected || remaining < .995f || shield))
+                float size = commander ? 34f : (selected || construction) ? 28f : 22f;
+                if (showHealth)
                 {
                     Color health = remaining > .60f ? Green : remaining > .30f ? Gold : Coral;
                     DrawBar(canvas, status, size, remaining, health, 2.7f);
@@ -362,7 +393,7 @@ namespace Tide
                 }
 
                 if (work)
-                    DrawBar(canvas, status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, 2);
+                    DrawBar(canvas, status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, construction ? 3 : 2);
                 if (work) status.y -= 3;
                 if (game.Health && selected && friendly && unit.Level > 0)
                     DrawVeterancy(canvas, status, unit.Level);

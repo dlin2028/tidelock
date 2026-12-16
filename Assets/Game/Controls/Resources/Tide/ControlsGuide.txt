@@ -50,6 +50,7 @@ Ctrl+Shift+key            Remove up to five matching units at each factory
 V   Set rally point         N   Repeat queue         M   Pause or resume work
 
 ORDERS
+Hold Shift to see your units' paths, rally routes and construction sites.
 Right-click gives a context order. Hold Shift while clicking to append a stop.
 Shift+drag edits a waypoint. Shift+right-click removes it.
 Right-click or Esc cancels an armed tool.
