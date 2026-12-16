@@ -49,6 +49,7 @@ namespace Tide
             randomState = ((uint)config.Seed ^ 0x9e3779b9u) | 1;
             Catalog.Fill(Specs, Factions, replayVersion);
             Mods.Apply(this);
+            if (replayVersion >= 12) ConfigureArtillery();
             Map = new Field(config, groundAircraftConstruction: replayVersion >= 6);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];

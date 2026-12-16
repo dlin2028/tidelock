@@ -43,6 +43,7 @@ namespace Tide
         public float Range=27, Min, Damage=25, Speed=58, Reload=1.2f, Splash, Turn, Spread, Arc=360, Traverse=180, Elevation=90, SalvoDelay=.18f;
         public int Salvo=1;
         public bool Stationary, FriendlyFire;
+        internal bool HighArc;
         public string Effect="";
     }
     [Serializable] public class Spec

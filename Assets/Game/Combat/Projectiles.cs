@@ -14,9 +14,19 @@ namespace Tide
         private readonly Dictionary<Shot, int> combatThreatFlights = new Dictionary<Shot, int>();
 
         private const float MinimumShellFlight = .2f;
+        private const float MinimumArtilleryFlight = .8f;
+
+        private static float ArtilleryHorizontalSpeed(Gun gun) => Mathf.Max(1f, gun.Speed * .6f);
 
         private static float CombatGravity(Gun gun, float flight = 0f)
         {
+            if (gun.HighArc && flight > 0f)
+            {
+                // Rise one quarter of the nominal travel distance above the sight line at mid-flight.
+                // Limit the height of map-spanning shots and use the same acceleration through impact.
+                float rise = Mathf.Min(100f, ArtilleryHorizontalSpeed(gun) * flight * .25f);
+                return 8f * rise / (flight * flight);
+            }
             switch (gun.Kind)
             {
                 case ShotKind.Nuke: return flight > 0f ? Mathf.Min(25f, 1280f / (flight * flight)) : 25f;
@@ -38,9 +48,12 @@ namespace Tide
         private Vector3 CombatVelocity(Gun gun, Vector3 origin, Vector3 point, Unit target, bool disperse, out float flight)
         {
             Vector3 offset = point - origin;
-            float speed = Mathf.Max(1f, gun.Speed);
-            float gravity = CombatGravity(gun);
-            switch (gun.Kind)
+            float speed = gun.HighArc ? ArtilleryHorizontalSpeed(gun) : Mathf.Max(1f, gun.Speed);
+            float minimumFlight = gun.HighArc ? MinimumArtilleryFlight : MinimumShellFlight;
+            bool ballistic = CombatBallistic(gun);
+            // Rocket artillery follows the shell trajectory while retaining horizontal guidance.
+            ShotKind trajectory = gun.HighArc ? ShotKind.Shell : gun.Kind;
+            switch (trajectory)
             {
                 case ShotKind.Nuke:
                     flight = Mathf.Max(1.5f, new Vector2(offset.x, offset.z).magnitude / speed);
@@ -52,7 +65,7 @@ namespace Tide
                     flight = BombFallTime(gun, -offset.y);
                     break;
                 case ShotKind.Shell:
-                    flight = Mathf.Max(MinimumShellFlight, new Vector2(offset.x, offset.z).magnitude / speed);
+                    flight = Mathf.Max(minimumFlight, new Vector2(offset.x, offset.z).magnitude / speed);
                     break;
                 default:
                     flight = offset.magnitude / speed;
@@ -62,11 +75,12 @@ namespace Tide
             if (target != null && !CombatRay(gun) && gun.Kind != ShotKind.Nuke && gun.Kind != ShotKind.Tactical)
             {
                 Vector3 lead = new Vector3(target.Velocity.x, 0f, target.Velocity.y);
-                if (gun.Kind == ShotKind.Shell || gravity <= 0f)
+                if (trajectory == ShotKind.Shell || !ballistic)
                 {
-                    Vector3 bearing = gun.Kind == ShotKind.Shell ? new Vector3(offset.x, 0f, offset.z) : offset;
+                    Vector3 bearing = trajectory == ShotKind.Shell ? new Vector3(offset.x, 0f, offset.z) : offset;
                     float contact = CombatLeadTime(bearing, lead, speed);
-                    if (contact > 0f && contact <= 4f) flight = gun.Kind == ShotKind.Shell ? Mathf.Max(MinimumShellFlight, contact) : contact;
+                    if (contact > 0f && contact <= 4f)
+                        flight = trajectory == ShotKind.Shell ? Mathf.Max(minimumFlight, contact) : contact;
                 }
                 float leadTime = Mathf.Min(4f, flight);
                 Vector3 forecast = point + lead * leadTime;
@@ -85,7 +99,7 @@ namespace Tide
                 offset.z = offset.z * cos - offset.x * sin;
                 offset.x = x;
                 float jitter = (Rand() * 2f - 1f) * gun.Spread * Mathf.Deg2Rad * .25f;
-                if (gravity > 0f)
+                if (ballistic)
                 {
                     offset.x *= 1f + jitter;
                     offset.z *= 1f + jitter;
@@ -96,7 +110,7 @@ namespace Tide
                 }
             }
 
-            if (gravity <= 0f) return offset.sqrMagnitude > .00001f ? offset.normalized * speed : Vector3.down * speed;
+            if (!ballistic) return offset.sqrMagnitude > .00001f ? offset.normalized * speed : Vector3.down * speed;
             Vector3 velocity = offset / Mathf.Max(.1f, flight);
             velocity.y += CombatGravity(gun, flight) * flight * .5f;
             return velocity;
@@ -296,7 +310,7 @@ namespace Tide
                     if (!UseCenterAim) shot.Goal += Quaternion.AngleAxis(target.Facing, Vector3.up) * shot.TargetLocalOffset;
                     flight.Course = CombatFloat(shot.Goal - shot.Pos);
                     flight.Turn = gun.Turn * Mathf.Deg2Rad * elapsed;
-                    flight.Planar = gun.Kind == ShotKind.Tactical ? (byte)1 : (byte)0;
+                    flight.Planar = gun.HighArc || gun.Kind == ShotKind.Tactical ? (byte)1 : (byte)0;
                 }
             }
             return flight;

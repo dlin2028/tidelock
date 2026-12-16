@@ -32,7 +32,24 @@ namespace Tide
         private static bool CombatIntercepts(Gun gun) => gun.Kind == ShotKind.AntiMissile ||
             gun.Kind == ShotKind.AntiTorpedo || gun.Kind == ShotKind.AntiNuke;
 
-        private static bool CombatBallistic(Gun gun) => gun.Kind == ShotKind.Shell || gun.Kind == ShotKind.Bomb || CombatManual(gun);
+        private void ConfigureArtillery()
+        {
+            foreach (Spec spec in Specs.Values)
+            {
+                if (spec.Role is Role.Artillery or Role.Supergun)
+                {
+                    foreach (Gun gun in spec.Guns)
+                        gun.HighArc = (gun.Kind is ShotKind.Shell or ShotKind.Rocket) && (gun.Hits & Targets.Surface) != 0;
+                }
+                // The Marching Foundry carries a siege battery alongside its direct-fire mounts.
+                else if (spec.Role == Role.Behemoth && spec.Factory == Branch.Land &&
+                    spec.Guns.Length > 0 && spec.Guns[0].Kind == ShotKind.Shell)
+                    spec.Guns[0].HighArc = true;
+            }
+        }
+
+        private static bool CombatBallistic(Gun gun) => gun.HighArc || gun.Kind == ShotKind.Shell ||
+            gun.Kind == ShotKind.Bomb || CombatManual(gun);
 
         private static bool CombatRay(Gun gun) => gun.Kind == ShotKind.Beam || gun.Kind == ShotKind.Disruptor ||
             gun.Kind == ShotKind.Tractor;
