@@ -199,6 +199,13 @@ namespace Tide
                 {
                     FiringPose.Fire(mount, gun, Tick, contact - origin);
                     mount.BeamEnd = contact;
+                    mount.BeamVictim = victim?.Id ?? 0;
+                    if (!gun.Sweeping && victim != null)
+                    {
+                        // Keep the visual contact on the hull we struck, even if the mount retargets.
+                        var center = new Vector3(victim.Pos.x, victim.Y, victim.Pos.y);
+                        mount.BeamLocalOffset = Quaternion.AngleAxis(-victim.Facing, Vector3.up) * (contact - center);
+                    }
                 }
                 Fx("beam", origin, Mathf.Max(.2f, gun.Splash * .2f), u.Owner, contact, u.Id, slot, gun: gun, emitter: u.Def,
                     terrainImpact: damage > 0f && gun.Splash <= 0f ? DirectTerrainImpact(end, victim, target == null) : null);
@@ -499,6 +506,7 @@ namespace Tide
             {
                 // Only a real discharge can ignite the beam. Later pulses keep the same animation clock.
                 mount.Sweep ??= new BeamSweep();
+                mount.Sweep.Miss = false;
                 if (!mount.Sweep.Previous.HasValue) mount.Sweep.Started = Tick;
             }
             else
@@ -518,6 +526,9 @@ namespace Tide
                 // Trace the moving ray without triggering impacts or consuming shield charge during reload.
                 float nearest = CombatFirstContact(origin, point, gun, source.Id, source.Owner, out Unit victim);
                 Unit shield = CombatFindBubble(origin, point, source.Owner, -1, nearest, out float contact);
+                // Between targets, the ray can reach its range limit in empty space.
+                mount.Sweep.Miss = !aligned && shield == null && victim == null && nearest >= 1f;
+                mount.BeamVictim = shield == null ? victim?.Id ?? 0 : 0;
                 mount.BeamEnd = shield != null ? Vector3.Lerp(origin, point, contact)
                     : ImpactEffectPoint(victim, Vector3.Lerp(origin, point, nearest));
             }

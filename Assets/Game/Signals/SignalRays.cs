@@ -125,8 +125,45 @@ namespace Tide
             }
         }
 
+        static void DrawRayContact(CameraFrame frame, Camera camera, Vector3 end, float targetRadius,
+            RayLook look, Color energy, float power, float age, float detail, float pixel)
+        {
+            // Keep the light at the hit. Bias the sprites towards the camera so the hull
+            // doesn't bury their core, without shifting the contact on screen.
+            float size = .12f + 4 * look.Width;
+            Vector3 center = end - camera.transform.forward * Mathf.Max(.35f * size, .55f * targetRadius);
+            float flicker = .9f + .1f * Mathf.Sin(age * 43);
+            frame.Lights.Add(end, energy, .8f + size * 1.7f, power * flicker * .61f);
+            var fx = frame.Flight;
+            float radius = Mathf.Max(4.5f * pixel, size * flicker);
+            fx.Glow(center, radius * 1.6f, Opacity(energy, power * .78f));
+            fx.Glow(center, radius * .72f, Opacity(Ivory, power));
+            float strength = power * detail;
+            if (strength < .03f || fx.Count >= (look.Heavy ? 4096 : 2048)) return;
+
+            // Stagger the sparks over the whole beam lifetime, including between damage pulses.
+            bool pull = look.Profile == RayLook.Shape.Tractor;
+            int count = look.Heavy ? 6 : 3;
+            float width = Mathf.Max(.9f * pixel, size * .08f);
+            for (int i = 0; i < count; i++)
+            {
+                float cycle = age * 4.5f + i / (float)count;
+                int wave = Mathf.FloorToInt(cycle);
+                float t = cycle - wave;
+                float angle = i * (2 * Mathf.PI / count) + wave * look.Impact.Spin;
+                float reach = size * (1.1f + Hash01(wave, i));
+                Vector3 offset = (Radial(angle) + Vector3.up * (.68f * look.Impact.Rise)) * reach;
+                float travel = pull ? 1 - t : t;
+                Vector3 tip = center + offset * travel;
+                Vector3 tail = center + offset * (pull ? travel + .29f : Mathf.Max(0, travel - .29f));
+                float flash = strength * Mathf.Sin(Mathf.PI * t);
+                fx.Streak(tail, tip, 0, width, Opacity(energy, 0), Opacity(Ivory, flash));
+                fx.Glow(tip, width * 3, Opacity(energy, flash));
+            }
+        }
+
         static void DrawRay(CameraFrame frame, Camera camera, Vector3 start, Vector3 end,
-            float size, float power, Color energy, bool sourceVisible, bool targetVisible, RayLook look,
+            float? targetRadius, float power, Color energy, bool sourceVisible, bool targetVisible, RayLook look,
             float age, float duration)
         {
             if (power <= 0) return;
@@ -159,7 +196,6 @@ namespace Tide
                     fx.Streak(start, end, width * .39f, width * .48f, Opacity(Ivory, power * .86f), Opacity(Ivory, power * .61f));
                 }
                 if (sourceVisible) fx.Glow(start, width * 6, Opacity(energy, power * (.83f + beat * .14f)));
-                if (targetVisible) fx.Glow(end, width * 5, Opacity(energy, power * .48f));
             }
             if (sourceVisible)
             {
@@ -176,7 +212,8 @@ namespace Tide
                         DrawMuzzleWave(fx, start, (end - start).normalized, scale, pulse, energy, ignition);
                 }
             }
-            if (targetVisible) frame.Lights.Add(end, energy, .8f + Mathf.Min(size, look.Width * 6), power * .34f);
+            if (targetVisible && targetRadius.HasValue && frame.Canvas.InView(end, 5))
+                DrawRayContact(frame, camera, end, targetRadius.Value, look, energy, power, age, detail, pixel);
             if (discharge || detail <= 0 || power < .03f) return;
 
             Vector3 span = end - start;

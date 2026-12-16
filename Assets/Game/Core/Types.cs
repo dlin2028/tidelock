@@ -86,6 +86,7 @@ namespace Tide
     {
         internal int Started;
         internal Vector3? Previous;
+        internal bool Miss;
     }
     public class Mount
     {
@@ -95,6 +96,8 @@ namespace Tide
         internal Gun LastGun, PrimingGun;
         internal Vector3 FiredDirection;
         public Vector3? BeamEnd;
+        internal int BeamVictim;
+        internal Vector3 BeamLocalOffset;
         internal BeamSweep Sweep;
         internal Vector3 BeamPoint(float alpha) => Sweep?.Previous is Vector3 previous
             ? Vector3.Lerp(previous, BeamEnd.Value, alpha) : BeamEnd.Value;

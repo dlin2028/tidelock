@@ -27,14 +27,13 @@ namespace Tide
                 var beam = new Flash
                 {
                     Source = source.Id, Owner = source.Owner, Emitter = source.Def, Gun = gun, Slot = slot,
-                    Pos = World.CombatMuzzle(source, gun), End = mount.BeamPoint(game.Alpha),
-                    Radius = Mathf.Max(.2f, gun.Splash * .2f)
+                    Pos = World.CombatMuzzle(source, gun), End = mount.BeamPoint(game.Alpha)
                 };
                 if (!frame.Canvas.InView((beam.Pos + beam.End) * .5f, (beam.End - beam.Pos).magnitude * .5f + 10)) continue;
                 float age = Age(game, mount.Sweep.Started);
                 float power = FiringPose.BeamIntensity(age, float.PositiveInfinity);
                 if (world.Winner != -1) power *= 1 - Mathf.SmoothStep(0, 1, Age(game, world.Tick) / .24f);
-                DrawBeam(frame, camera, viewer, beam, age, float.PositiveInfinity, power);
+                DrawBeam(game, frame, camera, beam, mount, age, float.PositiveInfinity, power);
             }
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
@@ -56,13 +55,18 @@ namespace Tide
                     if (flash.Gun?.Sweeping == true) continue;
                     float sustain = FiringPose.Sustain(flash.Gun);
                     if (age >= sustain) continue;
+                    Mount mount = null;
                     if (flash.Source != 0 && flash.Slot >= 0)
                     {
                         Unit source = world.Get(flash.Source);
-                        if (source == null || !source.Powered ||
-                            (flash.Slot < source.Mounts.Length && source.Mounts[flash.Slot].Fired > flash.Tick)) continue;
+                        if (source == null || !source.Powered) continue;
+                        if (flash.Slot < source.Mounts.Length)
+                        {
+                            mount = source.Mounts[flash.Slot];
+                            if (mount.Fired > flash.Tick) continue;
+                        }
                     }
-                    if (DrawBeam(frame, camera, viewer, flash, age, sustain, FiringPose.BeamIntensity(age, sustain)))
+                    if (DrawBeam(game, frame, camera, flash, mount, age, sustain, FiringPose.BeamIntensity(age, sustain)))
                         ordinaryFlashes++;
                     continue;
                 }
@@ -209,18 +213,29 @@ namespace Tide
             }
         }
 
-        bool DrawBeam(CameraFrame frame, Camera camera, int viewer, Flash flash, float age, float duration, float intensity)
+        bool DrawBeam(Game game, CameraFrame frame, Camera camera, Flash flash, Mount mount,
+            float age, float duration, float intensity)
         {
-            bool friendly = Friendly(viewer, flash.Owner);
-            bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
-            bool endVisible = friendly || world.Lit(viewer, Xz(flash.End));
+            int viewer = game.Viewer;
+            bool startVisible = Friendly(viewer, flash.Owner) || world.Lit(viewer, Xz(flash.Pos));
+            Unit victim = mount?.BeamVictim > 0 ? world.Get(mount.BeamVictim) : null;
+            bool endVisible = victim == null || world.Seen(viewer, victim) == Visibility.Visible;
+            if (endVisible && victim != null && mount.Sweep == null)
+            {
+                Vector2 p = Vector2.Lerp(victim.Prev, victim.Pos, game.Alpha);
+                float height = Mathf.Lerp(victim.PrevHeight, victim.Y, game.Alpha);
+                float facing = Mathf.LerpAngle(victim.PrevFacing, victim.Facing, game.Alpha);
+                flash.End = new Vector3(p.x, height, p.y) + Quaternion.AngleAxis(facing, Vector3.up) * mount.BeamLocalOffset;
+            }
+            endVisible = endVisible && world.Lit(viewer, Xz(flash.End));
             if (!startVisible && !endVisible) return false;
             if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, out var port))
                 flash.Pos = port.Point;
             Vector3 start = startVisible ? flash.Pos : Vector3.Lerp(flash.End, flash.Pos, .16f);
             Vector3 end = endVisible ? flash.End : Vector3.Lerp(flash.Pos, flash.End, .16f);
             RayLook ray = Ray(flash.Emitter, flash.Gun, flash.Slot, out var energy);
-            DrawRay(frame, camera, start, end, flash.Radius, intensity, energy, startVisible, endVisible, ray, age, duration);
+            float? targetRadius = mount?.Sweep?.Miss == true ? null : victim?.Def.Radius ?? 0;
+            DrawRay(frame, camera, start, end, targetRadius, intensity, energy, startVisible, endVisible, ray, age, duration);
             return true;
         }
 
