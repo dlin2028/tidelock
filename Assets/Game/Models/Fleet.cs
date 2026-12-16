@@ -8,7 +8,8 @@ namespace Tide
 {
     public sealed partial class Fleet : IDisposable
     {
-        private enum Motion { Gun, Stride, Rotor, Sweep, Tool, Door, Wheel, Fan, Pulse, Flap, Aileron, Drive, Beacon, Indicator, Shin, Foot, Traverse, Torso }
+        private enum Motion { Gun, Stride, Rotor, Sweep, Tool, Door, Wheel, Fan, Pulse, Flap, Aileron, Drive, Beacon, Indicator, Shin, Foot, Traverse, Torso,
+            Fabricator, Ramp, DockGate, Deflector }
 
         private readonly struct Part
         {
@@ -297,6 +298,7 @@ namespace Tide
             if (disposed || cam == null) return;
             BeginTrails(cam, game);
             outlets.Clear();
+            deckPoses.Clear();
             Responses.Clear();
             ExpirePoses();
             PoseAlpha = game.Alpha;
@@ -327,30 +329,10 @@ namespace Tide
                 if (world.Seen(game.Viewer, u) != Visibility.Visible) continue;
                 Design design = GetDesign(d, u.Id);
                 DrawUnit(game, cam, u, design, p, scale, alpha, visualTime);
-                if (world.FactoryLaunches && u.Ready && d.Factory != Branch.None && u.Project > 0 &&
-                    u.Upgrade.Length == 0 && u.Enhancing == Enhancement.None && u.Queue.Count > 0 &&
-                    world.Specs.TryGetValue(u.Queue[0], out var product) && product.MadeAt == d.Factory)
-                    DrawFactoryProject(cam, u, product, game.Team(u.Owner), alpha);
             }
             game.QueueConstructionModels(this, cam);
             foreach (Batch batch in batches) batch.Flush(cam);
             FlushTrails(cam);
-        }
-
-        private void DrawFactoryProject(Camera camera, Unit factory, Spec product, Color tint, float alpha)
-        {
-            var bay = new World.FactoryBay(factory, product, PoseAlpha);
-            Design design = GetDesign(product, 0);
-            Vector3 position = V(bay.Position.x, bay.Height, bay.Position.y);
-            Quaternion rotation = Quaternion.Euler(0, bay.Facing, 0);
-            Vector3 size = Vector3.one * bay.Scale;
-            Bounds bounds = design.SelectionBounds;
-            float cut = bay.Height + bay.Scale * Mathf.Lerp(bounds.min.y, bounds.max.y, factory.Project);
-            var state = new Vector4(alpha, cut, factory.Project, factory.Powered ? 1 : .57f);
-            tint.a = factory.Power > 0 ? 1 : 0;
-            bool small = bay.Scale * camera.pixelHeight < 27 * camera.orthographicSize;
-            DrawConstruction(camera, design, Matrix4x4.TRS(position, rotation, size), tint, state, small);
-            if (!small && product.Layer == Layer.Air) DrawGear(camera, position, rotation, size, tint, state, 1);
         }
 
         internal void QueueConstructionModel(Camera camera, Spec spec, Vector2 point, Color tint)
@@ -370,11 +352,12 @@ namespace Tide
             DrawConstruction(camera, design, frame, tint, state, small);
         }
 
-        private static void DrawConstruction(Camera camera, Design design, Matrix4x4 frame, Color tint, Vector4 state, bool small)
+        private static void DrawConstruction(Camera camera, Design design, Matrix4x4 frame, Color tint, Vector4 state, bool small,
+            Vector4 plane = default)
         {
-            design.Body.Add(camera, frame, tint, state, small);
+            design.Body.Add(camera, frame, tint, state, small, plane);
             foreach (Part part in design.Parts)
-                part.Batch.Add(camera, frame * Matrix4x4.Translate(part.Pivot), tint, state, small);
+                part.Batch.Add(camera, frame * Matrix4x4.Translate(part.Pivot), tint, state, small, plane);
         }
 
         private bool InsideView(Vector3 position, float radius)
@@ -403,6 +386,7 @@ namespace Tide
                 Ground(design, d, faction, tier, finish);
                 if (mounts > 1) AuxiliaryMounts(design, d, mounts, finish);
             }
+            if (world.FactoryLaunches && d.Factory != Branch.None) FactoryEquipment(design, d, finish);
             design.Body = Register(design.Hull, d.Role + " hull");
             design.Hull = null;
             design.Height = Mathf.Max(design.Height, design.Body.Bounds.max.y);
@@ -503,10 +487,16 @@ namespace Tide
         }
 
         private void Pose(Part part, Spec d, Unit u, Quaternion orientation, float time, float phase, float movement,
-            float travel, out Vector3 pivot, out Quaternion local, Vector3 position = default, float gear = 0, Stride stride = null)
+            float travel, out Vector3 pivot, out Quaternion local, Vector3 position = default, float gear = 0, Stride stride = null,
+            FactoryCycle factoryCycle = default)
         {
             pivot = part.Pivot;
             local = Quaternion.identity;
+            if (d.Factory != Branch.None && world.FactoryLaunches)
+            {
+                if (u == null) factoryCycle = new FactoryCycle(null, .5f - .5f * Mathf.Cos(time * 1.3f), 0);
+                if (PoseFactory(part, factoryCycle, ref pivot, ref local)) return;
+            }
             if (u != null && !u.Powered) return;
             if (gear >= 1 && movement == 0 && part.Motion is Motion.Aileron or Motion.Flap or Motion.Rotor) return;
             float cycle = time * 7.5f;
@@ -574,8 +564,6 @@ namespace Tide
                 case Motion.Door:
                     float aperture = u == null ? .5f - .5f * Mathf.Cos(time * 1.65f)
                         : u.Project > .001f ? Mathf.Clamp01(u.Project * 7) : .13f;
-                    if (u != null && u.DoorOpenUntil > world.Tick)
-                        aperture = Mathf.Max(aperture, Mathf.Clamp01((u.DoorOpenUntil - world.Tick + 1 - PoseAlpha) / 4));
                     pivot.x += part.Index * aperture * .32f;
                     break;
             }
@@ -643,8 +631,7 @@ namespace Tide
                 roll += sway;
             }
 
-            if (u.Launch != null && u.Layer == Layer.Air)
-                gear = 1 - Mathf.InverseLerp(.5f, .95f, launch);
+            if (u.Launch != null) DepartureAttitude(u, launch, ref y, ref pitch, ref roll, ref gear);
             var position = V(p.x, y, p.y);
             Quaternion orientation = Quaternion.Euler(pitch, yaw, roll);
             if (u.Launch == null && !neutral && !u.Def.Building && (u.Layer == Layer.Land || u.Layer == Layer.Amphibious)
@@ -663,6 +650,7 @@ namespace Tide
                     orientation = Quaternion.RotateTowards(Quaternion.identity, slope, 12 * settle) * orientation;
                 }
             }
+            if (u.Launch != null) LeaveDeck(u, launch, ref position, ref orientation);
             if (!neutral) ReactToFire(u, scale, ref position, ref orientation);
             if (stride != null) stride.Solve(game, u, facing, phase, scale, orientation, ref position);
             if (selectionPoses.ContainsKey(u.Id)) selectionPoses[u.Id] = new UnityEngine.Pose(position, orientation);
@@ -696,11 +684,19 @@ namespace Tide
             if (gear > 0 && !small) DrawGear(cam, position, orientation, size, livery, state, gear);
             HullPose last = close && !small && !u.Def.Building
                 ? RememberPose(u.Id, design, orientation, position.y, gear) : null;
+            FactoryCycle cycle = default;
+            if (u.Def.Factory != Branch.None && world.FactoryLaunches && u.Ready)
+            {
+                cycle = ProductionCycle(u);
+                var deck = new UnityEngine.Pose(position, orientation);
+                if (!u.Def.Building && u.DoorOpenUntil >= world.Tick) deckPoses[u.Id] = deck;
+                if (cycle.Product != null) DrawFactoryProject(cam, u, deck, cycle, livery, alpha);
+            }
             int index = 0;
             foreach (Part part in design.Parts)
             {
                 Pose(part, u.Def, u, orientation, time, phase, movement, travel,
-                    out Vector3 pivot, out Quaternion local, position, gear, stride);
+                    out Vector3 pivot, out Quaternion local, position, gear, stride, cycle);
                 if (last != null) last.Parts[index++] = new UnityEngine.Pose(pivot, local);
                 Vector3 localPosition = position + orientation * (pivot * scale);
                 Quaternion rotation = orientation * local;
@@ -708,13 +704,15 @@ namespace Tide
                     ? Respond(u, part.Index, part.Barrel, part.Tip, part.Tips, Vector3.forward, localPosition, rotation, scale)
                     : default;
                 part.Batch.Add(cam, Matrix4x4.TRS(localPosition, rotation, size), livery, state, small, pulse);
+                if (part.Motion == Motion.Fabricator && cycle.Work > 0)
+                    Attach(u.Id, part.Index < 0 ? LeftWelder : RightWelder, localPosition, rotation, scale, part.Tip, Vector3.forward);
                 if (part.Motion == Motion.Tool || part.Motion == Motion.Gun && FiredBarrel(u, part))
                     Attach(u.Id, part.Motion == Motion.Tool ? -1 : part.Index, localPosition, rotation, scale,
                         ActiveTip(u, part.Index, part.Tip, part.Tips), Vector3.forward);
             }
 
             if (!neutral && trailVisibility > 0 && !u.Def.Building && u.Ready && (stride != null || movement >= .035f))
-                Trail(game, cam, u, design, V(p.x, y, p.y), orientation, yaw, scale, movement, alpha, stride);
+                Trail(game, cam, u, design, u.Launch == null ? V(p.x, y, p.y) : position, orientation, yaw, scale, movement, alpha, stride);
             if (groundShadow != null && u.Def.Layer != Layer.Naval && u.Def.Layer != Layer.Sub)
                 DrawContact(cam, u, design, p, scale, yaw, alpha);
         }

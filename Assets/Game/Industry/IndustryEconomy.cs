@@ -98,6 +98,8 @@ namespace Tide
 
             foreach (var u in Units)
             {
+                // Interpolate the work actually delivered, including assists and resource stalls.
+                if (u.Def.Factory != Branch.None) u.PrevProject = u.Project;
                 u.Power = 0;
                 u.PowerStarved = false;
                 u.Active = u.Ready && !u.Off;

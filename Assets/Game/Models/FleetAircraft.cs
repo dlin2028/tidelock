@@ -47,7 +47,7 @@ namespace Tide
         Batch landingGear;
 
         void DrawGear(Camera camera, Vector3 position, Quaternion orientation, Vector3 size, Color livery,
-            Vector4 state, float extension)
+            Vector4 state, float extension, Vector4 plane = default)
         {
             if (landingGear == null)
             {
@@ -64,7 +64,7 @@ namespace Tide
             {
                 Vector3 pivot = V(i * .308f, -.02f, i == 0 ? .57f : -.34f);
                 Vector3 origin = position + orientation * (pivot * size.x);
-                landingGear.Add(camera, Matrix4x4.TRS(origin, tilt, size), livery, state);
+                landingGear.Add(camera, Matrix4x4.TRS(origin, tilt, size), livery, state, pulse: plane);
             }
         }
 

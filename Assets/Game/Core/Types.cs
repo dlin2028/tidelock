@@ -128,6 +128,7 @@ namespace Tide
         public Spec Def;
         public Vector2 Pos, Prev, Velocity, Goal, PrevVelocity;
         public float PrevFacing, PrevHeight;
+        internal float PrevProject;
         public float Y, Facing, HP, MaxHP, Shield, Fuel, Experience, Progress=1, Capture, Project, Power, MassBonus, EnergyBonus, DiscountMass, DiscountEnergy, Cooldown;
         public bool Dead, Paused, Off, Repeat, Diving, AutoCharge, Cloaked, Active=true;
         internal bool PowerStarved;

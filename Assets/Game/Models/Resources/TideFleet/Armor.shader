@@ -72,12 +72,21 @@ Shader "Tide/Fleet Armor"
             }
         }
 
-        float Coverage(float2 pixel, float3 world, float4 state)
+        // Factory projects carry their cutting plane in the unused emitter vector.
+        // Compute the signed distance before interpolation to keep world coordinates at full precision.
+        float CutDistance(float3 world, float4 state)
+        {
+            if (state.z < 0)
+                return state.y - dot(world, UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse).xyz);
+            return state.y - world.y;
+        }
+
+        float Coverage(float2 pixel, float4 state)
         {
             if (state.x < .999)
                 clip(state.x - frac(52.9829189 * frac(dot(floor(pixel), float2(.06711056,.00583715)))));
             if (state.z >= .999) return 0;
-            float cut = state.y - world.y;
+            float cut = state.y;
             clip(cut);
             return 1 - smoothstep(.025,.17,cut);
         }
@@ -118,7 +127,9 @@ Shader "Tide/Fleet Armor"
                 o.world = TransformObjectToWorld(v.vertex);
                 o.pos = TransformWorldToHClip(o.world);
                 o.n = TransformObjectToWorldNormal(v.normal);
-                o.state = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetState);
+                float4 state = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetState);
+                o.state = state;
+                o.state.y = CutDistance(o.world, state);
                 half4 livery = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetLivery);
                 half3 team = livery.rgb;
                 o.state.w += step(.999, o.state.w) * livery.a;
@@ -133,6 +144,7 @@ Shader "Tide/Fleet Armor"
                 o.finish.x = v.texcoord1.x + tactical * plate * .38;
                 o.uv = v.texcoord;
                 o.response = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse);
+                if (o.state.z < 0) o.response = 0;
                 if (o.state.w < 0) o.response.x = livery.a;
                 o.local = v.vertex;
                 half3 w = v.normal * v.normal;
@@ -226,7 +238,7 @@ Shader "Tide/Fleet Armor"
 
             half4 ArtFragment(Varying i) : SV_Target
             {
-                half assembly = Coverage(i.pos.xy, i.world, i.state);
+                half assembly = Coverage(i.pos.xy, i.state);
                 half3 n = normalize(i.n);
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 if (i.state.z > 1.5)
@@ -374,6 +386,7 @@ Shader "Tide/Fleet Armor"
                 ShadowSample o;
                 o.state = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetState);
                 o.world = TransformObjectToWorld(v.vertex);
+                o.state.y = CutDistance(o.world, o.state);
                 float3 normalWS = TransformObjectToWorldNormal(v.normal);
                 float3 biased = ApplyShadowBias(o.world, normalWS, _LightDirection);
                 o.pos = ApplyShadowClamping(TransformWorldToHClip(biased));
@@ -382,7 +395,7 @@ Shader "Tide/Fleet Armor"
             float4 ShadowFragment(ShadowSample i) : SV_Target
             {
                 clip(1.5 - i.state.z);
-                Coverage(i.pos.xy, i.world, i.state);
+                Coverage(i.pos.xy, i.state);
                 return 0;
             }
             ENDHLSL

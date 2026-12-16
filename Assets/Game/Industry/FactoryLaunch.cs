@@ -7,15 +7,16 @@ namespace Tide
     {
         internal readonly Vector2 Start, Gate;
         internal readonly float Deck, Scale;
-        internal readonly int Ticks;
+        internal readonly int Ticks, FactoryId;
 
-        internal FactoryLaunch(World.FactoryBay bay, Vector2 gate, int ticks)
+        internal FactoryLaunch(World.FactoryBay bay, Vector2 gate, int ticks, int factoryId)
         {
             Start = bay.Position;
             Gate = gate;
             Deck = bay.Height;
             Scale = bay.Scale;
             Ticks = ticks;
+            FactoryId = factoryId;
         }
 
         internal static Vector2 Position(Vector2 start, Vector2 gate, Vector2 end, float t) =>
@@ -40,7 +41,7 @@ namespace Tide
                 float along = rear ? .86f : !factory.Def.Building ? 0 :
                     factory.Def.Factory == Branch.Naval ? Mathf.Clamp(1.8f * product.Radius / radius - .1f, .54f, .82f) : .38f;
                 Position = Vector2.Lerp(factory.Prev, factory.Pos, alpha) + radius *
-                    (Forward * along + MotionDirection(yaw + 90) * AircraftDeckSide(factory));
+                    (Forward * along + MotionDirection(yaw + 90) * AircraftDeckSide(factory.Def));
                 float baseY = Mathf.Lerp(factory.PrevHeight, factory.Y, alpha);
                 Height = factory.Def.Factory switch
                 {
@@ -92,7 +93,7 @@ namespace Tide
                 : distance * 1.4f / d.Speed;
             int ticks = Mathf.CeilToInt(Mathf.Max(.7f, seconds) / Dt);
             Unit product = Add(d, factory.Owner, bay.Position);
-            product.Launch = new FactoryLaunch(bay, gate, ticks);
+            product.Launch = new FactoryLaunch(bay, gate, ticks, factory.Id);
             product.Goal = end;
             product.Facing = bay.Facing;
             product.Y = bay.Height;

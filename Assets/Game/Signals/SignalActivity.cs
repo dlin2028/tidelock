@@ -4,9 +4,9 @@ namespace Tide
 {
     public sealed partial class Signals
     {
-        static bool HasActivity(Unit unit) => unit.Role switch
+        static bool HasActivity(Unit unit) => unit.Def.Factory != Branch.None ? unit.Power > .03f : unit.Role switch
         {
-            Role.Engineer or Role.Commander or Role.Station or Role.Factory => unit.Power > .03f,
+            Role.Engineer or Role.Commander or Role.Station => unit.Power > .03f,
             Role.Shield => unit.Shield > 0,
             Role.Scout or Role.Radar or Role.Omni or Role.Sonar or Role.Stealth or Role.Jammer or
             Role.Transport or Role.Staging or Role.Generator or Role.Reactor or Role.Hydro or
@@ -30,6 +30,25 @@ namespace Tide
             Color light = Fleet.PowerColor(d.Faction);
             Color core = Color.Lerp(light, Ivory, .54f);
             Vector3 At(float x, float y, float z) => pos + facing * (new Vector3(x, y, z) * r);
+            if (d.Factory != Branch.None && world.FactoryLaunches && unit.Upgrade.Length == 0)
+            {
+                if (fleet == null || !fleet.TryOutlet(unit.Id, Fleet.WeldPoint, out var seam) ||
+                    !fleet.TryOutlet(unit.Id, Fleet.LeftWelder, out var left) ||
+                    !fleet.TryOutlet(unit.Id, Fleet.RightWelder, out var right)) return false;
+                Vector3 point = seam.Point + seam.Direction * (Mathf.Sin(time * 7) * .055f * r);
+                Color arc = Opacity(core, strength * pulse);
+                fx.Streak(left.Point, point, .014f * r, .025f * r, Opacity(light, strength), arc);
+                fx.Streak(right.Point, point, .014f * r, .025f * r, Opacity(light, strength), arc);
+                fx.Glow(point, .18f * r, arc);
+                for (int i = 0; i < 5; ++i)
+                {
+                    float age = Mathf.Repeat(time * 3 + i * .2f, 1);
+                    Vector3 spark = (Radial(i * 2.4f) * .14f + Vector3.up * (.33f - .37f * age)) * (age * r);
+                    fx.Streak(point + spark * .82f, point + spark, .006f * r, .011f * r,
+                        Opacity(core, 0), Opacity(Ivory, strength * (1 - age)));
+                }
+                return true;
+            }
             switch (unit.Role)
             {
                 case Role.Scout:
