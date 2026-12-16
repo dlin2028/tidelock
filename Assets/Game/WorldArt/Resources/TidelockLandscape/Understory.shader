@@ -3,6 +3,7 @@ Shader "Tide/Understory"
     Properties
     {
         [HideInInspector] _Visibility("Visibility", 2D) = "white" {}
+        [HideInInspector] _Scars("Impact scars", 2D) = "black" {}
         [HideInInspector] _MapSize("Map size", Float) = 500
         [HideInInspector] _Aridity("Aridity", Range(0,1)) = 0
         [HideInInspector] _FarZoom("Fade distance", Float) = 52
@@ -54,6 +55,7 @@ Shader "Tide/Understory"
                 float hue = frac(dot(root, float2(.727, .849)));
                 float zoom = unity_OrthoParams.y;
                 float fade = smoothstep(_FarZoom - 10 - hue * 19, _FarZoom - hue * 19, zoom);
+                fade = max(fade, smoothstep(.09, .33, EstuaryScar(root)));
                 float gust = sin(dot(root, float2(.57, .40)) + _Time.y * 1.75);
                 v.vertex.y *= 1 + v.color.a * .45;
                 v.vertex.xyz *= 1 - fade;

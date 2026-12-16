@@ -12,6 +12,7 @@ namespace Tide
             int viewer = game.Viewer;
             SignalMesh mesh = frame.Effects;
             int ordinaryFlashes = 0;
+            int lingeringBlasts = 0;
             int largeBursts = 0;
             int heavyBursts = 0;
             int projectiles = 0;
@@ -20,7 +21,10 @@ namespace Tide
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
                 Flash flash = world.Flashes[i];
-                if (flash.Kind == "fire" || flash.Kind == "launch" || flash.Kind != "nuke" && ordinaryFlashes >= 180) continue;
+                if (flash.Kind == "fire" || flash.Kind == "launch") continue;
+                float linger = Spectacle.LargeBlastDuration(flash);
+                bool priority = linger > 0 && lingeringBlasts < 24;
+                if (!priority && flash.Kind != "nuke" && ordinaryFlashes >= 180) continue;
                 float age = Age(game, flash.Tick);
                 bool friendly = Friendly(viewer, flash.Owner);
                 if (flash.Flight != null)
@@ -50,7 +54,9 @@ namespace Tide
                 else if (flash.Kind == "blast" && flash.Radius >= 5)
                     force = Mathf.Clamp(flash.Radius / 26, .36f, 1);
                 bool rupture = !contact && force > 0 && (detail > .08f || flash.Kind == "nuke");
-                float duration = flash.Kind == "beam" ? FiringPose.Sustain(flash.Gun) : rupture ? 2 : FlashDuration(flash.Kind);
+                float duration = linger;
+                if (duration <= 0)
+                    duration = flash.Kind == "beam" ? FiringPose.Sustain(flash.Gun) : rupture ? 2 : FlashDuration(flash.Kind);
                 if (age >= duration) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
                 bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
@@ -81,17 +87,18 @@ namespace Tide
                     if (rupture)
                     {
                         float quality = largeBursts++ < 32 || flash.Kind == "nuke" ? detail : .12f;
-                        DrawRupture(frame, camera, flash, origin, age, quality, force);
+                        DrawRupture(frame, camera, flash, origin, age, quality, force, linger);
                     }
                     else if (contact)
                     {
-                        DrawImpact(frame, origin, flash, age, age / duration, detail, force);
+                        DrawImpact(frame, origin, flash, age, age / duration, detail, force, linger > 0);
                         if (flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24)
-                            DrawHeavyBlast(frame, camera, origin, flash, age, force);
+                            DrawHeavyBlast(frame, camera, origin, flash, age, force, linger);
                     }
                     else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 }
-                ordinaryFlashes++;
+                if (priority) lingeringBlasts++;
+                else ordinaryFlashes++;
             }
 
             foreach (Shot shot in world.Shots)

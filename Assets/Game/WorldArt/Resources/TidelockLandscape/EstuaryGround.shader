@@ -3,6 +3,7 @@ Shader "Tide/Estuary Ground"
     Properties
     {
         [HideInInspector] _Visibility("Visibility", 2D) = "white" {}
+        [HideInInspector] _Scars("Impact scars", 2D) = "black" {}
         [HideInInspector] _Grain("Sediment grain", 2D) = "gray" {}
         [HideInInspector] _MapSize("Map size", Float) = 500
         [HideInInspector] _Alpine("Alpine", Float) = 0
@@ -28,6 +29,7 @@ Shader "Tide/Estuary Ground"
             float _MapSize;
             float _Alpine;
             float _Aridity;
+            float4 _Scars_TexelSize;
         CBUFFER_END
         ENDHLSL
 
@@ -219,6 +221,29 @@ Shader "Tide/Estuary Ground"
                     half3 frost = lerp(half3(.59,.73,.84), half3(.96,.98,1), saturate(.35+cover.g*.82-hollow*.22));
                     ground = lerp(lerp(ground,gneiss,cliff),frost,ice);
                     relief *= 1 - .68*ice;
+                }
+                half damage = EstuaryScar(xz) * smoothstep(.016, .14, world.y);
+                if (damage > 0)
+                {
+                    // Disturbed earth, a broken lip and a charred bowl follow the terrain's own lighting.
+                    half depthInScar = damage * (.79 + .42 * grit.b);
+                    half disturbed = smoothstep(.015, .24, depthInScar);
+                    half charred = smoothstep(.26, .64, depthInScar);
+                    half3 dirt = soil * half3(.87, .67, .51) * (.78 + .44 * grit.g);
+                    half3 ash = half3(.057, .048, .041) + rock.color * .14;
+                    ground = lerp(ground, lerp(dirt, ash, charred), disturbed);
+                    float2 uv = xz / _MapSize;
+                    float2 stepUV = _Scars_TexelSize.xy;
+                    half2 slopeXZ = half2(
+                        SAMPLE_TEXTURE2D_LOD(_Scars, sampler_Scars, uv + float2(stepUV.x, 0), 0).r,
+                        SAMPLE_TEXTURE2D_LOD(_Scars, sampler_Scars, uv + float2(0, stepUV.y), 0).r)
+                        - half2(
+                        SAMPLE_TEXTURE2D_LOD(_Scars, sampler_Scars, uv - float2(stepUV.x, 0), 0).r,
+                        SAMPLE_TEXTURE2D_LOD(_Scars, sampler_Scars, uv - float2(0, stepUV.y), 0).r);
+                    half lip = smoothstep(.14, .34, depthInScar);
+                    half2 wall = clamp(slopeXZ * 2.7, -.65, .65) * (2 * lip - 1);
+                    relief.xz = lerp(relief.xz, soilBump * .73 + wall, disturbed);
+                    hollow += charred * .66;
                 }
                 half3 tangentRelief = relief - up * dot(up, relief);
                 half3 normal = normalize(up + tangentRelief * lerp(1.32, 1.07, cliff));

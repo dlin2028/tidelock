@@ -31,11 +31,14 @@ namespace Tide
         readonly Material groundMaterial;
         readonly Material waterMaterial;
         readonly Texture2D fog;
+        readonly Texture2D scars;
         readonly Texture2D grain;
         readonly byte[] fogPixels;
         readonly int fogSize;
         readonly float[,] groundHeights;
         internal Texture Visibility => fog;
+        internal Texture Scars => scars;
+        int scarTick = -1;
         int fogViewer = int.MinValue;
         int fogTick = -1;
         bool fogEnabled;
@@ -53,8 +56,19 @@ namespace Tide
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.DontSave
             };
+            int resolution = Mathf.Clamp(Mathf.CeilToInt(w.Size * 4), 512, 4096);
+            scars = new Texture2D(resolution, resolution, TextureFormat.R8, false, true)
+            {
+                name = "Tidelock impact scars",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave
+            };
+            scars.LoadRawTextureData(new byte[resolution * resolution]);
+            scars.Apply(false, false);
             grain = MakeGrain(w.Config.Seed);
             groundMaterial = Surface("EstuaryGround");
+            groundMaterial.SetTexture("_Scars", scars);
             groundMaterial.SetFloat("_Aridity", world.Config.Map == MapKind.Desert ? 1 : 0);
             BindLayer("_Meadow", "rocky_terrain_02", "2k");
             BindLayer("_Soil", "grass_path_2");
@@ -85,10 +99,11 @@ namespace Tide
             return material;
         }
 
-        public void Draw(int viewer)
+        public void Draw(int viewer, float clock)
         {
             if (disposed) return;
             UpdateFog(viewer);
+            UpdateScars(clock);
             foreach (Chunk chunk in chunks)
             {
                 Graphics.DrawMesh(chunk.Ground, Matrix4x4.identity, groundMaterial, 0, null, 0, null,
@@ -97,6 +112,51 @@ namespace Tide
                     Graphics.DrawMesh(chunk.Water, Matrix4x4.identity, waterMaterial, 0, null, 0, null,
                         ShadowCastingMode.Off, true, null, LightProbeUsage.Off);
             }
+        }
+
+        // Accumulate once per impact, independent of the camera, effect budget and flash lifetime.
+        void UpdateScars(float clock)
+        {
+            int through = Mathf.Min(world.Tick - 1, Mathf.FloorToInt((clock - Signals.ContactTime) / World.Dt));
+            if (through <= scarTick) return;
+            bool changed = false;
+            int width = scars.width;
+            float scale = width / world.Size;
+            var pixels = scars.GetRawTextureData<byte>();
+            for (int i = world.Flashes.Count - 1; i >= 0; i--)
+            {
+                Flash hit = world.Flashes[i];
+                if (hit.Tick <= scarTick) break;
+                if (hit.Tick > through || hit.Kind is not ("hit" or "blast" or "nuke") ||
+                    hit.Gun == null || (hit.Gun.Hits & Targets.Ground) == 0 || hit.Gun.Kind == ShotKind.Tractor) continue;
+                var point = new Vector2(hit.Pos.x, hit.Pos.z);
+                float ground = world.Map.Height(point);
+                if (ground <= WaterLevel || hit.Pos.y - ground > .8f + .65f * hit.Radius) continue;
+
+                float radius = Mathf.Max(1.25f, scale * Mathf.Min(64, .33f + .85f * hit.Radius));
+                float inverseRadius = 1 / radius;
+                float strength = hit.Kind == "hit" ? .72f : 1;
+                Vector2 center = point * scale - Vector2.one * .5f;
+                int x0 = Mathf.Max(0, Mathf.CeilToInt(center.x - radius));
+                int z0 = Mathf.Max(0, Mathf.CeilToInt(center.y - radius));
+                int x1 = Mathf.Min(width - 1, Mathf.FloorToInt(center.x + radius));
+                int z1 = Mathf.Min(width - 1, Mathf.FloorToInt(center.y + radius));
+                for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = x - center.x, dz = z - center.y;
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 >= radius * radius) continue;
+                    float depth = 1 - Mathf.Sqrt(d2) * inverseRadius * (1 + .32f * Hash(x, z, hit.Tick));
+                    int index = z * width + x;
+                    int value = Mathf.RoundToInt(depth * strength * 255);
+                    if (value <= pixels[index]) continue;
+                    pixels[index] = (byte)value;
+                    changed = true;
+                }
+            }
+            scarTick = through;
+            if (changed) scars.Apply(false, false);
         }
 
         void UpdateFog(int viewer)
@@ -303,6 +363,7 @@ namespace Tide
             UnityEngine.Object.Destroy(waterMaterial);
             UnityEngine.Object.Destroy(grain);
             UnityEngine.Object.Destroy(fog);
+            UnityEngine.Object.Destroy(scars);
         }
     }
 }

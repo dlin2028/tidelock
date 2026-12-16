@@ -61,6 +61,7 @@ namespace Tide
                 name = "Ground cover", enableInstancing = true, hideFlags = HideFlags.DontSave
             };
             material.SetTexture("_Visibility", terrain.Visibility);
+            material.SetTexture("_Scars", terrain.Scars);
             material.SetFloat("_MapSize", size);
             material.SetFloat("_Aridity", desert ? 1 : 0);
             material.SetFloat("_FarZoom", FarZoom);

@@ -134,6 +134,14 @@ namespace Tide
 
     public static class Spectacle
     {
+        // Only oversized blasts outlive the ordinary two-second effects window.
+        public static float LargeBlastDuration(in Flash flash)
+        {
+            if (flash.Kind == "nuke") return 9;
+            if (flash.Kind != "blast" || flash.Radius < 8) return 0;
+            return Mathf.Lerp(3.5f, 7, Mathf.InverseLerp(8, 28, flash.Radius));
+        }
+
         public static float Force(Gun gun, Spec emitter)
         {
             if (gun == null) return 0;

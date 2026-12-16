@@ -11,6 +11,17 @@ TEXTURE2D(_Grain);
 SAMPLER(sampler_Grain);
 TEXTURE2D(_Visibility);
 SAMPLER(sampler_Visibility);
+TEXTURE2D(_Scars);
+SAMPLER(sampler_Scars);
+
+half EstuaryScar(float2 xz)
+{
+    float2 uv = xz / _MapSize;
+    if (any(uv < 0) || any(uv > 1)) return 0;
+    // A previously surveyed area must not reveal new fighting through the fog.
+    half sight = SAMPLE_TEXTURE2D_LOD(_Visibility, sampler_Visibility, uv, 0).r;
+    return SAMPLE_TEXTURE2D_LOD(_Scars, sampler_Scars, uv, 0).r * smoothstep(.7, .98, sight);
+}
 
 Light EstuarySun(float3 world, bool transparent)
 {

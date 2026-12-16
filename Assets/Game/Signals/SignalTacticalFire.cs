@@ -4,7 +4,7 @@ namespace Tide
 {
     public sealed partial class Signals
     {
-        void DrawHeavyBlast(CameraFrame frame, Camera camera, Vector3 pos, Flash hit, float age, float force)
+        void DrawHeavyBlast(CameraFrame frame, Camera camera, Vector3 pos, Flash hit, float age, float force, float linger)
         {
             bool giant = hit.Emitter.Tier == 4;
             float radius = Mathf.Min(24, hit.Radius);
@@ -38,7 +38,8 @@ namespace Tide
             {
                 float progress = (i + Hash01(seed, i)) / count;
                 float delay = .055f + progress * (giant ? .42f : .27f);
-                float t = (age - delay) / (giant ? .51f : .39f);
+                float life = linger > 0 ? (linger - delay) * (.56f + .44f * progress) : giant ? .51f : .39f;
+                float t = (age - delay) / life;
                 if (t < 0 || t >= 1) continue;
                 Vector3 direction = Radial(seed + i * 2.4f);
                 Vector3 point = pos + direction * (radius * (.31f + .48f * progress));
@@ -51,7 +52,7 @@ namespace Tide
             }
         }
 
-        void DrawImpact(CameraFrame frame, Vector3 pos, Flash hit, float age, float t, float detail, float force)
+        void DrawImpact(CameraFrame frame, Vector3 pos, Flash hit, float age, float t, float detail, float force, bool lingering)
         {
             bool blast = hit.Kind == "blast";
             float radius = hit.Radius;
@@ -66,8 +67,9 @@ namespace Tide
             int seed = (hit.Tick * 31 + Mathf.RoundToInt(pos.x * 12 + pos.z * 7)) & 65535;
 
             float heat = 1 - Mathf.SmoothStep(0, 1, age / (blast ? .16f : .055f));
+            float fire = lingering ? 1 - Mathf.SmoothStep(0, 1, t * 2.8f) : heat;
             float spread = Mathf.Sqrt(t);
-            float fade = (1 - t) * (1 - t);
+            float fade = lingering ? 1 - t * t : (1 - t) * (1 - t);
             var ash = water ? Spindrift : blast ? Soot : Vapor;
             int slot = hit.Flight?.Slot ?? hit.Slot;
             var tintAtSource = ShotTint(hit.Emitter, hit.Gun, slot);
@@ -83,7 +85,7 @@ namespace Tide
                 float rise = water ? 3.5f * t * (1 - t) : .61f * spread + .92f * t;
                 Vector3 center = pos + size * (side * (spread * drift) + Vector3.up * (lift * rise));
                 float width = size * ((i == 0 ? .48f : .21f) + spread * lift);
-                Color tint = Color.Lerp(ash, hot, heat * (i == 0 ? 1 : .52f));
+                Color tint = Color.Lerp(ash, hot, fire * (i == 0 ? 1 : .52f));
                 fx.Puff(center, width, Opacity(tint, fade * (blast ? .78f : .52f)), seed + i, t);
 
                 if (blast && !water && i > 0 && t < .46f && detail > .5f)

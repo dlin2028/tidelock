@@ -232,9 +232,15 @@ namespace Tide
         public void Step(Command[] commands)
         {
             if (Winner != -1) return;
-            int old = 0;
-            while (old < Flashes.Count && Flashes[old].Tick + 20 < Tick) old++;
-            if (old > 0) Flashes.RemoveRange(0, old);
+            // Keep the older, still-visible explosions in tick order without extending every tracer.
+            int old = 0, kept = 0;
+            while (old < Flashes.Count && Flashes[old].Tick + 20 < Tick)
+            {
+                Flash flash = Flashes[old++];
+                if ((Tick - flash.Tick - 1) * Dt <= Spectacle.LargeBlastDuration(flash))
+                    Flashes[kept++] = flash;
+            }
+            if (old > kept) Flashes.RemoveRange(kept, old - kept);
             foreach (Unit u in Units)
             {
                 u.Prev = u.Pos;

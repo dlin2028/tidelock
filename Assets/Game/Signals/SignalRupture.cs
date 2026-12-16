@@ -10,7 +10,8 @@ namespace Tide
 
         static Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
 
-        void DrawRupture(CameraFrame frame, Camera camera, Flash flash, Vector3 pos, float age, float detail, float force)
+        void DrawRupture(CameraFrame frame, Camera camera, Flash flash, Vector3 pos, float age, float detail, float force,
+            float linger = 0)
         {
             var ruin = flash.Ruin;
             bool strategic = flash.Kind == "nuke";
@@ -30,8 +31,10 @@ namespace Tide
             }
 
             Color tint = Cinder;
-            float duration = strategic ? 1.98f : .92f + force * .94f;
+            float burst = strategic ? 1.98f : .92f + force * .94f;
+            float duration = linger > 0 ? linger : burst;
             if (age >= duration) return;
+            float front = age / burst;
             float t = age / duration;
             float ground = world.Map.Height(Xz(pos));
             bool surface = pos.y - Mathf.Max(0, ground) < size * .75f + 1.2f;
@@ -39,7 +42,7 @@ namespace Tide
             bool submerged = water && ruin != null && ruin.Impact.y < -.35f;
             if (surface && (size > 1.35f || shock || water || strategic))
             {
-                float wave = Mathf.Clamp01(t * (strategic ? 1.28f : 1.65f));
+                float wave = Mathf.Clamp01(front * (strategic ? 1.28f : 1.65f));
                 if (wave < 1 && (close || force >= .4f || shock || strategic))
                 {
                     float reach = radius * (ruin != null ? 1.51f : 1.04f);
@@ -62,12 +65,12 @@ namespace Tide
                 }
             }
 
-            float pulse = 1 - Mathf.SmoothStep(0, 1, t * (strategic ? 2.4f : 3.68f));
+            float pulse = 1 - Mathf.SmoothStep(0, 1, front * (strategic ? 2.4f : 3.68f));
             var fx = frame.Flight;
             if (close)
             {
                 BurstCloud(fx, pos, size, t, seed, tint, water, 4 + (int)(8 * force), submerged);
-                if (!strategic && !submerged) BurstFragments(frame, pos, size, t, seed, tint, 6 + (int)(force * 20));
+                if (!strategic && !submerged && front < 1) BurstFragments(frame, pos, size, front, seed, tint, 6 + (int)(force * 20));
                 if (ruin != null && !water && force > .28f)
                 {
                     int count = 1 + (int)(force * 3);
