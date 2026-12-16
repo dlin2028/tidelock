@@ -183,6 +183,7 @@ namespace Tide
         {
             if (d.Factory != Branch.None) return 2;
             if (d.MassIn > 0 || d.EnergyIn > 0 || d.MassStore > 0 || d.EnergyStore > 0 || d.Role == Role.Station) return 1;
+            if (d.Role == Role.Scout && d.Layer == Layer.Air) return 4;
             if (d.Radar > 0 || d.Sonar > 0 || d.Omni > 0 || d.Jamming > 0 || d.Veil > 0) return 4;
             if (d.Building && (d.Guns.Length > 0 || d.Shield > 0 || d.Role == Role.Wall)) return 3;
             return 5;
@@ -562,9 +563,10 @@ namespace Tide
                 if (index < 0)
                     title = u.Enhancing != Enhancement.None ? HudName(u.Enhancing.ToString()) :
                         W.Specs.TryGetValue(u.Upgrade, out Spec d) ? d.Name : "Upgrade";
-                else
-                    title = W.Specs.TryGetValue(u.Queue[index], out Spec queued) ? RoleTitle(queued) :
-                        u.Queue[index] == "@ordnance" ? "Ordnance" : u.Queue[index];
+                else if (W.Specs.TryGetValue(u.Queue[index], out Spec queued))
+                    title = queued.Role == Role.Scout && queued.Layer == Layer.Air
+                        ? HudTier(queued.Tier) + " " + RoleTitle(queued) : RoleTitle(queued);
+                else title = u.Queue[index] == "@ordnance" ? "Ordnance" : u.Queue[index];
                 Rect card = new Rect(r.x + i * (w + 4), r.y + 91, w, 31);
                 float progress = slot == 0 ? u.Project : -1;
                 if (HudQueueCard(card, slot + 1, title, progress, owned, slot == 0, "Current production or refit", out _))

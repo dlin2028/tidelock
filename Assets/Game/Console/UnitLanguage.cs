@@ -22,7 +22,7 @@ namespace Tide
         {
             Role.Engineer when d.Layer == Layer.Air => "Air engineer",
             Role.Engineer when d.MadeAt == Branch.Naval => "Naval engineer",
-            Role.Scout when d.Layer == Layer.Air => "Air scout",
+            Role.Scout when d.Layer == Layer.Air => "Scout plane",
             Role.Heavy => "Heavy tank",
             Role.Radar when !d.Building => d.Layer == Layer.Air ? "Radar plane" : "Mobile radar",
             Role.Shield => d.Building ? "Shield generator" : "Mobile shield",
@@ -50,6 +50,10 @@ namespace Tide
             Role.Engineer when d.Tier == 2 => "Builds every T1 and T2 structure, including mass extractors, factory HQs and support factories.",
             Role.Engineer when d.MadeAt == Branch.Air => "A ground builder from the air factory. Use a transport to cross water.",
             Role.Engineer => "Builds, repairs and recycles wrecks. Assist a factory to speed up production.",
+            Role.Scout when d.Layer == Layer.Air && d.Tier == 1 =>
+                $"Fly over water and cliffs to spot early expansions within {GuideDistance(d.Vision)}.",
+            Role.Scout when d.Layer == Layer.Air =>
+                $"Patrol distant bases with {GuideDistance(d.Vision)} vision and extra fuel. Avoid fighters.",
             Role.Scout => "Send ahead of your army to find enemies. Pull back when spotted.",
             Role.Tank => "Fights on the front line. Group tanks together and bring anti-air support.",
             Role.Heavy => "Absorbs damage so lighter units can attack from behind it.",

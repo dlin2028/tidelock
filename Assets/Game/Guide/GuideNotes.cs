@@ -13,6 +13,10 @@ namespace Tide
                 Role.Commander => "Build your first factory, take nearby mass deposits and defend your expansion. The commander can fight, build and reclaim.",
                 Role.Engineer when d.Tier == 2 => "Build T2 extractors and factory HQs from the Build grid. Open All buildings for every T1 and T2 structure, including support factories.",
                 Role.Engineer => "Build bases and claim deposits. Assist a factory for faster production, or reclaim wrecks to recover resources.",
+                Role.Scout when d.Layer == Layer.Air && d.Tier == 1 =>
+                    "Cross cliffs and water early to find enemy factories. Fly past radar contacts to identify them for your team.",
+                Role.Scout when d.Layer == Layer.Air =>
+                    "Use its wider view and longer flight time to patrol distant expansions and spot reinforcements before they arrive.",
                 Role.Scout => "Find enemy expansions and undefended routes. Send one ahead of your army so the main force can choose its fight.",
                 Role.Tank when d.Tier == 2 && d.Layer != Layer.Land => "Raid around the front line. Cross water to hit exposed engineers and resource sites.",
                 Role.Tank => "Raid exposed extractors or group several tanks to hold ground. Bring scouts to find targets and anti-air for cover.",
@@ -66,6 +70,10 @@ namespace Tide
         string GuideAcquire(Spec d)
         {
             if (d.Role == Role.Commander) return "Your commander deploys at the start of a match. Select it to open the build menu or install enhancements.";
+            if (d.Role == Role.Scout && d.Layer == Layer.Air)
+                return d.Tier == 1
+                    ? "Select your air factory and choose Scout plane. When the grid shows T3, use the T1 Scout plane button below it."
+                    : "Select a T3 air HQ and choose Scout plane. A T3 air support factory can train it with a matching allied T3 air HQ.";
             if (d.MadeAt != Branch.None)
             {
                 Spec factory = GuideFactory(d, d.MadeAt, d.Tier);
@@ -136,6 +144,8 @@ namespace Tide
                     return "Loss of your commander defeats you in Assassination. Fall back from concentrated fire and keep an escape route.";
                 case Role.Engineer:
                     return "It has no weapons. Escort it past the front line and use smaller build queues if you are running out of resources.";
+                case Role.Scout when d.Layer == Layer.Air:
+                    return "Scout planes are unarmed. Route around anti-air defenses and keep a repair pad or carrier nearby for refueling.";
                 case Role.Scout:
                     return "Scouts are fragile. Give them a route out and send another route around known defenses.";
                 case Role.Tank:
@@ -246,6 +256,11 @@ namespace Tide
             if (d.Capacity > 0) facts.Add($"{d.Capacity} cargo slots");
             if (d.Staging > 0) facts.Add($"Services {d.Staging} aircraft");
             if (d.Shield > 0) facts.Add($"{GuideDistance(d.Bubble)} shield radius");
+            if (d.Role == Role.Scout && d.Layer == Layer.Air)
+            {
+                facts.Add($"{GuideDistance(d.Vision)} vision radius, {GuideNumber(d.Fuel)} s of fuel");
+                if (d.Stealth) facts.Add("Radar stealth while powered");
+            }
             if (d.Omni > 0) facts.Add($"{GuideDistance(d.Omni)} omni detection");
             if (d.Radar > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.Radar)} radar");
             if (d.Sonar > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.Sonar)} sonar");

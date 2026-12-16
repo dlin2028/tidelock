@@ -113,27 +113,38 @@ namespace Tide
 
         static void DeckLabel(Rect r, string title, string subtitle)
         {
-            Ink.Label(new Rect(r.x + 3, r.y + 54, r.width - 6, 26), title, 17, hudText, TextAnchor.MiddleCenter, true);
+            Ink.Label(new Rect(r.x + 3, r.y + 54, r.width - 6, 26), title, r.width < 140 ? 14 : 17, hudText, TextAnchor.MiddleCenter, true);
             Ink.Label(new Rect(r.x + 3, r.y + 79, r.width - 6, 22), subtitle, 14, hudMute, TextAnchor.MiddleCenter);
         }
 
         void QuickFind(Rect r)
         {
             int owner = Local >= 0 ? Local : Mathf.Max(0, Viewer);
+            bool Visible(Unit u) => u.Ready && W.Seen(Viewer, u) == Visibility.Visible;
+            bool Plane(Unit u, int tier) => u.Owner == owner && u.Role == Role.Scout && u.Layer == Layer.Air && u.Def.Tier == tier;
+            Unit basic = W.Units.Find(u => Plane(u, 1) && Visible(u));
+            Unit elite = W.Units.Find(u => Plane(u, 3) && Visible(u));
+            int columns = findFavorites.Length + (basic == null ? 0 : 1) + (elite == null ? 0 : 1);
             int index = 0;
-            foreach (var role in findFavorites)
+            void Show(Unit unit, string label, Predicate<Unit> matches)
             {
-                var unit = W.Units.Find(u => u.Owner == owner && u.Role == role && u.Ready && W.Seen(Viewer, u) == Visibility.Visible);
-                if (unit == null) continue;
-                var cell = DeckCell(r, index++, findFavorites.Length);
+                var cell = DeckCell(r, index++, columns);
                 if (HudPress(cell, false, true, Purpose(unit.Def)))
                 {
-                    SelectFieldUnits(u => u.Owner == owner && u.Role == role, false, false);
+                    SelectFieldUnits(matches, false, false);
                     Focus(unit.Pos);
                 }
                 Portrait(new Rect(cell.x, cell.y, cell.width, 61), unit.Def);
-                DeckLabel(cell, role == Role.Factory ? "Factories" : RoleTitle(unit.Def), "Select and center");
+                DeckLabel(cell, label, cell.width < 120 ? "Select" : "Select and center");
             }
+            foreach (var role in findFavorites)
+            {
+                bool Matches(Unit u) => u.Owner == owner && u.Role == role && (role != Role.Scout || u.Layer != Layer.Air);
+                var unit = W.Units.Find(u => Matches(u) && Visible(u));
+                if (unit != null) Show(unit, role == Role.Factory ? "Factories" : RoleTitle(unit.Def), Matches);
+            }
+            if (basic != null) Show(basic, "T1 Scout plane", u => Plane(u, 1));
+            if (elite != null) Show(elite, "T3 Scout plane", u => Plane(u, 3));
             if (index == 0) Ink.Label(r, "Select a visible unit to inspect it.", 18, hudMute, TextAnchor.MiddleCenter);
         }
 
@@ -216,6 +227,39 @@ namespace Tide
             else Arm(sandbox ? ActionKind.Spawn : ActionKind.Build, d);
         }
 
+        void PlanButton(Rect cell, Spec d, bool train, bool sandbox, bool chosen, bool locked, string tip)
+        {
+            var ev = Event.current;
+            if (train && ev.type == EventType.MouseDown && ev.button == 1 && cell.Contains(Pointer))
+            {
+                HudSend(ActionKind.RemoveProduction, text: d.Id);
+                ev.Use();
+            }
+            if (!HudPress(cell, chosen, !locked, tip)) return;
+            if (chosen) CancelTool();
+            else ChoosePlan(d, train, sandbox, ev.shift);
+        }
+
+        void PlanQueue(Rect cell, float art, Unit lead, Spec d)
+        {
+            int count = 0;
+            foreach (string id in lead.Queue) if (id == d.Id) count++;
+            if (count == 0) return;
+            var badge = new Rect(cell.x + 2, cell.yMax - 19, art - 2, 16);
+            Ink.Box(badge, hudTeal);
+            Ink.Label(badge, "×" + count, 12, hudDeep, TextAnchor.MiddleCenter, true);
+            if (lead.Queue[0] == d.Id && lead.Enhancing == Enhancement.None && string.IsNullOrEmpty(lead.Upgrade))
+                HudBar(new Rect(cell.x, cell.yMax - 3, cell.width, 3), lead.Project, hudTeal);
+        }
+
+        static void PlanCost(float x, float y, Spec d)
+        {
+            HudMark(new Rect(x, y + 4, 10, 10), HudIcon.Mass, hudGold);
+            Ink.Label(new Rect(x + 13, y, 35, 18), HudNumber(d.Mass), 12, hudGold);
+            HudMark(new Rect(x + 47, y + 4, 10, 10), HudIcon.Energy, hudTeal);
+            Ink.Label(new Rect(x + 59, y, 39, 18), HudNumber(d.Energy), 12, hudTeal);
+        }
+
         void BuildGrid(Rect r, Unit lead, bool train, bool sandbox, int offset)
         {
             float width = (r.width - 16) / 5;
@@ -248,17 +292,7 @@ namespace Tide
                         "\nShift adds five. Right-click removes the last match per factory.";
                 }
 
-                var ev = Event.current;
-                if (train && hover && ev.type == EventType.MouseDown && ev.button == 1)
-                {
-                    HudSend(ActionKind.RemoveProduction, text: d.Id);
-                    ev.Use();
-                }
-                if (HudPress(cell, chosen, !locked, tip))
-                {
-                    if (chosen) CancelTool();
-                    else ChoosePlan(d, train, sandbox, ev.shift);
-                }
+                PlanButton(cell, d, train, sandbox, chosen, locked, tip);
 
                 float art = width < 190 ? 35 : 43;
                 Portrait(new Rect(cell.x + 1, cell.y, art, height), d);
@@ -269,26 +303,27 @@ namespace Tide
                 KeyBadge(new Rect(cell.xMax - badgeWidth - 4, cell.y + 4, badgeWidth, 18), key, chosen || !DirectKeys && ChartAlt && !locked);
                 float y = cell.yMax - 23;
                 Ink.Label(new Rect(x, y, 22, 18), HudTier(d.Tier), 12, hudMute, TextAnchor.MiddleLeft, true);
-                HudMark(new Rect(x + 23, y + 4, 10, 10), HudIcon.Mass, hudGold);
-                Ink.Label(new Rect(x + 36, y, 35, 18), HudNumber(d.Mass), 12, hudGold);
-                HudMark(new Rect(x + 70, y + 4, 10, 10), HudIcon.Energy, hudTeal);
-                Ink.Label(new Rect(x + 82, y, 39, 18), HudNumber(d.Energy), 12, hudTeal);
+                PlanCost(x + 23, y, d);
                 if (locked) Ink.Box(cell, Ink.Fade(hudDeep, .52f));
-                if (train)
-                {
-                    int count = 0;
-                    foreach (string id in lead.Queue) if (id == d.Id) count++;
-                    if (count > 0)
-                    {
-                        var badge = new Rect(cell.x + 2, cell.yMax - 19, art - 2, 16);
-                        Ink.Box(badge, hudTeal);
-                        Ink.Label(badge, "×" + count, 12, hudDeep, TextAnchor.MiddleCenter, true);
-                        if (lead.Queue[0] == d.Id && lead.Enhancing == Enhancement.None && string.IsNullOrEmpty(lead.Upgrade))
-                            HudBar(new Rect(cell.x, cell.yMax - 3, cell.width, 3), lead.Project, hudTeal);
-                    }
-                }
+                if (train) PlanQueue(cell, art, lead, d);
                 if (recommended) Ink.Border(cell, hudGold, 2);
             }
+        }
+
+        // The main scout key follows the highest unlocked tier. Keep the cheap plane
+        // beside the factory controls once the grid switches to the T3 plane.
+        void BasicScoutButton(Rect cell, Unit lead)
+        {
+            Spec scout = W.Find(lead.Def.Faction, Role.Scout, 1, Branch.Air);
+            if (!W.CanMake(lead, scout) || hudSpecs.Contains(scout)) return;
+            string tip = cell.Contains(Pointer)
+                ? scout.Name + "\n" + Purpose(scout) + "\nShift adds five. Right-click removes the last match per factory."
+                : null;
+            PlanButton(cell, scout, train: true, sandbox: false, chosen: false, locked: false, tip: tip);
+            Portrait(new Rect(cell.x + 1, cell.y, 35, cell.height), scout);
+            Ink.Label(new Rect(cell.x + 36, cell.y, 101, cell.height), "T1 " + RoleTitle(scout), 13, hudText, TextAnchor.MiddleLeft, true);
+            PlanCost(cell.x + 137, cell.y + 6, scout);
+            PlanQueue(cell, 35, lead, scout);
         }
 
         void QuickBuild(Rect r, Unit lead, bool train)
@@ -301,7 +336,10 @@ namespace Tide
                 UtilityButton(new Rect(foot.x, foot.y, 130, 30), lead, DirectKeys ? ActionKind.Rally : ActionKind.Repeat);
                 UtilityButton(new Rect(foot.x + 134, foot.y, 138, 30), lead, DirectKeys ? ActionKind.Repeat : ActionKind.Pause);
                 UtilityButton(new Rect(foot.x + 276, foot.y, 126, 30), lead, DirectKeys ? ActionKind.Pause : ActionKind.Rally);
-                HudUpgradeButtons(new Rect(foot.x, foot.y, foot.width - 210, 30), lead, foot.x + 406, foot.y);
+                if (lead.Def.Factory == Branch.Air && lead.Def.Tier >= 3 &&
+                    string.IsNullOrEmpty(lead.Def.Upgrade) && string.IsNullOrEmpty(lead.Def.SupportUpgrade))
+                    BasicScoutButton(new Rect(foot.x + 406, foot.y, 235, 30), lead);
+                else HudUpgradeButtons(new Rect(foot.x, foot.y, foot.width - 210, 30), lead, foot.x + 406, foot.y);
                 string hint = DirectKeys ? "Shift +5    /    Ctrl −1" : "Shift ×5    /    Right-click −1";
                 Ink.Label(new Rect(foot.xMax - 205, foot.y, 205, 30), hint, 14, hudMute, TextAnchor.MiddleRight, true);
                 return;

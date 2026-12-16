@@ -29,7 +29,7 @@ Selection       Q             W             E             R             T
 Troops          Move          Patrol        Guard         Ground fire   Coordinate
 Builder         Extractor     Wall          Generator     Radar         Turret
 Land factory    Tank          Engineer      Scout         Artillery     Anti-air
-Air factory     Fighter       Engineer      Bomber        Scout         Transport
+Air factory     Fighter       Engineer      Bomber        Scout plane   Transport
 Naval factory   Frigate       Engineer      Submarine     Destroyer     Cruiser
 
 Selection       A             S             D             F             G
@@ -41,6 +41,8 @@ Naval factory   Battleship    Battlecruiser Carrier       Missile sub   Sonar
 
 With a build or train grid visible, hold Alt for the troop orders above.
 Press O for Orders to use those commands directly. Tab restores the main grid.
+The air factory's Scout plane key trains T1 until T3 is unlocked. Once it
+trains T3, click T1 Scout plane below the grid to queue the cheaper plane.
 
 FACTORIES
 Key or click              Queue one at each compatible factory

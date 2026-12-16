@@ -63,7 +63,8 @@ In a head-on fight, a Tech 2 heavy can take on roughly five Tech 1 tanks and a T
 | --- | --- |
 | Commander | Start your base, repair buildings and help with construction. Losing it ends the starting match for you. |
 | Engineer | Expand away from your commander. Recover resources from wrecks, repair damage or help another builder. |
-| Scout | See farther ahead of your main group. |
+| Scout | Explore ahead of your ground forces. |
+| Scout plane | Cross cliffs and water to identify radar contacts or patrol distant bases. |
 | Tank | Hold ground with a group of mobile units. |
 | Fighter | Intercept enemy aircraft or escort a bomber. |
 | Anti-air | Protect your group when enemy aircraft arrive. |
@@ -72,6 +73,21 @@ In a head-on fight, a Tech 2 heavy can take on roughly five Tech 1 tanks and a T
 | Land factory | Train ground units and additional engineers. |
 
 Construction spends mass and energy over time. The top bar shows stored amounts and net income each second. If storage runs dry and **Build speed** drops, check which resource is short. Build an extractor for mass or a generator for energy. An extra engineer can speed up construction when you can afford the increased demand.
+
+## Scout planes
+
+Select an air factory and press **R** to train a scout plane. The key trains T1 until T3 becomes available at that factory. Then **R** trains T3 and **T1 Scout plane** below the grid queues the cheaper plane. You can also open **All units** and choose **I** or **III**.
+
+Clear your selection and use **Find units** to select all your T1 or T3 scout planes separately from ground scouts.
+
+| Faction | T1 scout plane | T3 scout plane |
+| --- | --- | --- |
+| Murican | Kiteglass | Glacier |
+| Cybraig | Brisk | Night Braid |
+| Iskur | Lensbird | Needleglass |
+| Xebyll | Ember Kite | Ash Moth |
+
+T1 planes have a 580 m vision radius and 125 seconds of fuel. T3 planes see up to 820 m and carry 300 seconds of fuel. Night Braid and Needleglass evade ordinary radar while powered. Night Braid also carries radar. All scout planes are unarmed, so route patrols around air defenses.
 
 ## Fighter orders
 
