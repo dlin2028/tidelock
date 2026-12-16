@@ -29,7 +29,7 @@ namespace Tide
                     pitch = Mathf.Asin(Mathf.Clamp(direction.y, -1, 1)) * Mathf.Rad2Deg;
                     if (weight > 0)
                     {
-                        Vector3 contact = Quaternion.Inverse(orientation) * (mount.BeamEnd.Value - position) / ScaleOf(unit);
+                        Vector3 contact = Quaternion.Inverse(orientation) * (mount.BeamPoint(PoseAlpha) - position) / ScaleOf(unit);
                         Vector3 fromBase = contact - (part.Pivot - part.Axis);
                         float bearing = Bearing(fromBase, part.Axis.x + part.Tip.x);
                         Vector3 fromHinge = Quaternion.AngleAxis(-bearing, Vector3.up) * fromBase - part.Axis;

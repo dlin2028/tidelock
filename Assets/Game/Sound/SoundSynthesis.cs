@@ -71,6 +71,22 @@ namespace Tide
             }
         }
 
+        public static float[] BeamLoop()
+        {
+            // Each oscillator completes whole cycles in two seconds, including the phase modulation.
+            var pcm = new float[2 * Rate];
+            for (int i = 0; i < pcm.Length; i++)
+            {
+                double t = Turn * i / Rate;
+                double phase = 110 * t;
+                double drift = .65 * Math.Sin(1.5 * t) + .16 * Math.Sin(8 * t);
+                double core = Math.Sin(2 * phase + .74 * Math.Sin(3 * phase + drift));
+                double shimmer = Math.Sin(6 * phase + 1.16 * Math.Sin(4 * phase - drift));
+                pcm[i] = (float)Limit(.29 * Math.Sin(phase) + .38 * core + .14 * shimmer);
+            }
+            return pcm;
+        }
+
         public static float[] Score()
         {
             const double bar = 4;

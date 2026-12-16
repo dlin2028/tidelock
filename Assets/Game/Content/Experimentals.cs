@@ -100,10 +100,11 @@ namespace Tide
             {
                 Spec ark = Mobile("ark4", "Floating Meridian", Role.Ark, 4, Branch.None, Layer.Hover, 6.2f, 6850,
                     4.1f, 4780, 46100, 5170,
-                    "Hover platform with a naval factory, area shield, and precision guns. Produce ships from open water.",
+                    "Shielded hover platform with a forward beam that sweeps between surface targets. Its naval factory builds ships on open water.",
                     Arm(ShotKind.Beam, Surface, 74, 535, 2, 145),
                     Arm(ShotKind.Disruptor, Surface, 60, 290, 2, 120),
                     Arm(ShotKind.Rocket, Targets.Air, 59, 95, 1.75f, 115, turn: 170, salvo: 3));
+                ark.Guns[0].Sweeping = true;
                 ark.Factory = Branch.Naval;
                 ark.Power = 46;
                 ark.Shield = 3650;
@@ -115,9 +116,10 @@ namespace Tide
 
                 Spec flyer = Airframe("flyingcarrier4", "Sunline", Role.FlyingCarrier, 4, 6.3f, 7100, 8.8f,
                     5300, 57800, 5750, 670, 20,
-                    "Flying air factory and refueling base that can ferry troops or a heavy experimental. Its downward beam clears opposition at the landing zone.",
+                    "Flying air factory and refueling base that can ferry troops or a heavy experimental. Its downward beam sweeps the landing zone.",
                     Arm(ShotKind.Beam, Surface, 34, 238, .54f, 150),
                     Arm(ShotKind.Rocket, Targets.Air, 50, 86, 1.8f, 110, turn: 173, salvo: 4));
+                flyer.Guns[0].Sweeping = true;
                 flyer.Factory = Branch.Air;
                 flyer.Power = 49;
                 flyer.Staging = 12;

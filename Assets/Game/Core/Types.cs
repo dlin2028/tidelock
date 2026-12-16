@@ -43,7 +43,7 @@ namespace Tide
         public float Range=27, Min, Damage=25, Speed=58, Reload=1.2f, Splash, Turn, Spread, Arc=360, Traverse=180, Elevation=90, SalvoDelay=.18f;
         public int Salvo=1;
         public bool Stationary, FriendlyFire;
-        internal bool HighArc;
+        internal bool HighArc, Sweeping;
         public string Effect="";
     }
     [Serializable] public class Spec
@@ -80,6 +80,11 @@ namespace Tide
         public string Text="";
         public Order Copy() => (Order)MemberwiseClone();
     }
+    internal sealed class BeamSweep
+    {
+        internal int Started;
+        internal Vector3? Previous;
+    }
     public class Mount
     {
         public int Target, Burst, Sequence, Fired = -1;
@@ -88,6 +93,9 @@ namespace Tide
         internal Gun LastGun, PrimingGun;
         internal Vector3 FiredDirection;
         public Vector3? BeamEnd;
+        internal BeamSweep Sweep;
+        internal Vector3 BeamPoint(float alpha) => Sweep?.Previous is Vector3 previous
+            ? Vector3.Lerp(previous, BeamEnd.Value, alpha) : BeamEnd.Value;
         public float Yaw, Pitch, Cooldown, PrevYaw, PrevPitch;
         internal bool Returning;
         internal bool Tracking => Returning || Target != 0 || Cooldown > 0;

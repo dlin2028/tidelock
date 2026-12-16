@@ -159,22 +159,27 @@ namespace Tide
                 mount.Target = target == null ? 0 : target.Id;
                 if (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f)
                     FiringPose.Prime(mount, gun, Tick, synchronized ? 0 : (order.Started - Tick) * Dt);
+                bool aligned = true;
                 if (bomber && gun.Kind == ShotKind.Bomb)
                 {
                     mount.Yaw = u.Facing;
                     mount.Pitch = 0;
                 }
-                else if (!CombatAim(u, mount, gun, CombatVelocity(gun, origin, point, target, false))) continue;
-                if (!synchronized || mount.Cooldown > .001f) continue;
+                else aligned = CombatAim(u, mount, gun, CombatVelocity(gun, origin, point, target, false));
+                if (!synchronized) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
-                if (runWeapon && !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
 
-                int volley = Mathf.Max(1, gun.Salvo);
-                if (mount.Burst <= 0) mount.Burst = volley;
-                mount.Burst--;
-                mount.Cooldown = mount.Burst > 0 ? Mathf.Max(Dt, gun.SalvoDelay) : CombatReload(u, gun);
-                float damage = gun.Damage * (u.Has(Enhancement.Damage) ? 1.35f : 1f);
-                CombatFire(u, gun, target, origin, point, damage, slot);
+                if (aligned && mount.Cooldown <= .001f)
+                {
+                    if (runWeapon && !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
+                    int volley = Mathf.Max(1, gun.Salvo);
+                    if (mount.Burst <= 0) mount.Burst = volley;
+                    mount.Burst--;
+                    mount.Cooldown = mount.Burst > 0 ? Mathf.Max(Dt, gun.SalvoDelay) : CombatReload(u, gun);
+                    float damage = gun.Damage * (u.Has(Enhancement.Damage) ? 1.35f : 1f);
+                    CombatFire(u, gun, target, origin, point, damage, slot);
+                }
+                if (gun.Sweeping) CombatSweep(u, slot, gun, target, origin, point, aligned);
             }
 
             if (coordinate && synchronized && CombatLaunchMissile(u, order.Target, order.Pos))

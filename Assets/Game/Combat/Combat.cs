@@ -17,6 +17,7 @@ namespace Tide
 
         private readonly List<CombatExplosion> combatExplosions = new List<CombatExplosion>();
         private readonly List<Unit> combatBubbles = new List<Unit>();
+        internal readonly List<(Unit source, int slot)> SweepingBeams = new List<(Unit, int)>();
         private float combatLargestRadius;
 
         private readonly Gun combatCommanderTorpedo = new Gun
@@ -68,6 +69,7 @@ namespace Tide
         {
             int count = Units.Count;
             combatBubbles.Clear();
+            SweepingBeams.Clear();
             combatLargestRadius = 1f;
             RecoverUnits();
             for (int i = 0; i < count; i++)

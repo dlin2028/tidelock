@@ -136,9 +136,9 @@ namespace Tide
         private static bool CombatGuided(Gun gun) =>
             gun.Turn > 0f && (gun.Kind == ShotKind.Rocket || gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.Tactical);
 
-        private Vector3 CombatAimOffset(int source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point)
+        private Vector3 CombatAimOffset(int tick, int source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point)
         {
-            uint seed = math.hash(new int4(Tick, source, slot, target.Id));
+            uint seed = math.hash(new int4(tick, source, slot, target.Id));
             var sampler = Unity.Mathematics.Random.CreateFromIndex(seed == uint.MaxValue ? 0u : seed);
             float2 sample = sampler.NextFloat2(new float2(-1), new float2(1));
             sample.y *= Mathf.Sqrt(1f - sample.x * sample.x);
@@ -176,7 +176,7 @@ namespace Tide
             }
             if (!UseCenterAim && target != null && gun.Kind != ShotKind.Nuke)
             {
-                Vector3 offset = CombatAimOffset(u.Id, gun == combatOvercharge ? -1 : slot, gun, target, origin, point);
+                Vector3 offset = CombatAimOffset(Tick, u.Id, gun == combatOvercharge ? -1 : slot, gun, target, origin, point);
                 point += offset;
                 if (CombatGuided(gun)) localOffset = Quaternion.AngleAxis(-target.Facing, Vector3.up) * offset;
             }
@@ -440,10 +440,41 @@ namespace Tide
             else if (terrain < 1f) interceptor.Dead = true;
         }
 
-        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim)
+        private void CombatSweep(Unit source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point, bool aligned)
         {
-            float terrain = CombatTerrainFraction(start, end, gun, TerrainTraceSpacing);
-            float nearest = terrain;
+            Mount mount = source.Mounts[slot];
+            if (mount.BeamEnd.HasValue)
+            {
+                // Only a real discharge can ignite the beam. Later pulses keep the same animation clock.
+                mount.Sweep ??= new BeamSweep();
+                if (!mount.Sweep.Previous.HasValue) mount.Sweep.Started = Tick;
+            }
+            else
+            {
+                if (mount.Sweep?.Previous == null) return;
+                if (!aligned)
+                {
+                    Vector3 direction = Quaternion.Euler(-mount.Pitch, mount.Yaw, 0) * Vector3.forward;
+                    point = origin + direction * Mathf.Max(CombatRange(source, gun), (point - origin).magnitude);
+                }
+                else if (!UseCenterAim && target != null)
+                {
+                    // Follow the same spot on a moving target until the next pulse.
+                    point += CombatAimOffset(mount.Fired, source.Id, slot, gun, target, origin, point);
+                }
+
+                // Trace the moving ray without triggering impacts or consuming shield charge during reload.
+                float nearest = CombatFirstContact(origin, point, gun, source.Id, source.Owner, out Unit victim);
+                Unit shield = CombatFindBubble(origin, point, source.Owner, -1, nearest, out float contact);
+                mount.BeamEnd = shield != null ? Vector3.Lerp(origin, point, contact)
+                    : ImpactEffectPoint(victim, Vector3.Lerp(origin, point, nearest));
+            }
+            SweepingBeams.Add((source, slot));
+        }
+
+        private float CombatFirstContact(Vector3 start, Vector3 end, Gun gun, int source, int owner, out Unit victim)
+        {
+            float nearest = CombatTerrainFraction(start, end, gun, TerrainTraceSpacing);
             victim = null;
             if (gun.Kind != ShotKind.Nuke)
             {
@@ -462,6 +493,12 @@ namespace Tide
                 }
             }
 
+            return nearest;
+        }
+
+        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim)
+        {
+            float nearest = CombatFirstContact(start, end, gun, source, owner, out victim);
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             float traced = -1f;
             while (damage > 0f)

@@ -73,6 +73,7 @@ namespace Tide
             host = new GameObject("Tidelock Audio") { hideFlags = HideFlags.DontSave };
             DefineCues();
             LoadSystems();
+            LoadBeams();
             for (int i = 0; i < voices.Length; i++)
             {
                 if (i < OrderVoices)
@@ -126,6 +127,7 @@ namespace Tide
             double now = AudioSettings.dspTime;
             Camera camera = world != null && game.Views.Count > 0 ? game.Views[0] : null;
             UpdateMotors(game, camera, now);
+            UpdateBeams(game, camera, now);
             if (world != null)
             {
                 float contactDelay = Mathf.Max(0, Signals.ContactTime - World.Dt * game.Alpha) / game.Speed;
@@ -151,6 +153,8 @@ namespace Tide
 
             score.Stop();
             StopMotors();
+            StopBeams();
+            Destroy(beamLoop);
             foreach (Voice voice in voices) voice.Source.Stop();
             foreach (Cue cue in orders.Values) Destroy(cue.Generated);
             foreach (Cue cue in field.Values)
@@ -275,23 +279,33 @@ namespace Tide
             }
         }
 
-        private void Consider(Flash flash, Camera camera, double now, int index, float contactDelay)
+        private bool Listen(Camera camera, Vector3 point, out Heard heard)
         {
-            if (flash.Kind == "crash" && flash.Ruin != null && flash.Ruin.Drop < .2f) return;
-            if (flash.Kind == null || flash.Kind == "tracer" ||
-                !field.TryGetValue(FieldSound(flash), out Cue cue) || now < cue.NextPlay) return;
-            Vector3 screen = camera.WorldToViewportPoint(flash.Pos);
-            if (screen.z < camera.nearClipPlane || screen.z > camera.farClipPlane) return;
+            heard = default;
+            Vector3 screen = camera.WorldToViewportPoint(point);
+            if (screen.z < camera.nearClipPlane || screen.z > camera.farClipPlane) return false;
             float horizontal = (screen.x - .5f) * 2;
             float vertical = (screen.y - .5f) * 2;
             float edge = Mathf.Max(Mathf.Abs(horizontal), Mathf.Abs(vertical));
-            if (edge > 1.15f || !world.Lit(viewer, new Vector2(flash.Pos.x, flash.Pos.z))) return;
+            if (edge > 1.15f || !world.Lit(viewer, new Vector2(point.x, point.z))) return false;
             float proximity = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.12f, 1.15f, edge)) * .88f;
             float zoom = Mathf.InverseLerp(32, 185, camera.orthographicSize);
-            float distance = Mathf.Lerp(1, .26f, zoom);
+            heard.Gain = proximity * Mathf.Lerp(1, .26f, zoom);
+            heard.Pan = Mathf.Clamp(horizontal * .86f, -.86f, .86f);
+            heard.Cutoff = 21500 / (1 + 9 * zoom + 2 * edge * edge);
+            return true;
+        }
+
+        private void Consider(Flash flash, Camera camera, double now, int index, float contactDelay)
+        {
+            if (flash.Gun?.Sweeping == true) return; // The live mount owns the sound, including its contact.
+            if (flash.Kind == "crash" && flash.Ruin != null && flash.Ruin.Drop < .2f) return;
+            if (flash.Kind == null || flash.Kind == "tracer" ||
+                !field.TryGetValue(FieldSound(flash), out Cue cue) || now < cue.NextPlay) return;
+            if (!Listen(camera, flash.Pos, out Heard candidate)) return;
             bool firing = flash.Kind is "fire" or "launch" or "beam";
             float scale = firing ? 1 : Mathf.Lerp(.75f, 1, Mathf.InverseLerp(1, 12, flash.Radius));
-            float gain = proximity * distance * scale;
+            float gain = candidate.Gain * scale;
             float pitch = 1;
             if (firing && flash.Gun != null)
                 pitch = Mathf.Lerp(1.06f, .91f, Mathf.InverseLerp(3, 19, Mathf.Sqrt(Mathf.Max(0, flash.Gun.Damage))));
@@ -306,13 +320,11 @@ namespace Tide
                 }
                 else if (flash.Ruin.Weight >= CollapseWeight) pitch *= Mathf.Lerp(1.23f, .85f, flash.Ruin.Weight);
             }
-            var candidate = new Heard
-            {
-                Cue = cue, Gain = gain, Pan = Mathf.Clamp(horizontal * .86f, -.86f, .86f),
-                Rank = gain * cue.Importance, Pitch = pitch,
-                Cutoff = 21500 / (1 + 9 * zoom + 2 * edge * edge),
-                Delay = flash.Flight != null ? contactDelay : 0
-            };
+            candidate.Cue = cue;
+            candidate.Gain = gain;
+            candidate.Rank = gain * cue.Importance;
+            candidate.Pitch = pitch;
+            candidate.Delay = flash.Flight != null ? contactDelay : 0;
             for (int i = 0; i < scene.Count; i++)
             {
                 if (scene[i].Cue != cue) continue;
@@ -371,6 +383,7 @@ namespace Tide
         private void StopBattlefield()
         {
             StopMotors();
+            StopBeams();
             foreach (Voice voice in voices)
             {
                 if (!voice.Battlefield) continue;

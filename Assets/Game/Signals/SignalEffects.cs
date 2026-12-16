@@ -18,6 +18,24 @@ namespace Tide
             int projectiles = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
+            // A sweep can outlast the entire flash history while traversing. Draw one ray per active mount.
+            foreach (var (source, slot) in world.SweepingBeams)
+            {
+                if (!source.Powered) continue;
+                Mount mount = source.Mounts[slot];
+                Gun gun = mount.LastGun;
+                var beam = new Flash
+                {
+                    Source = source.Id, Owner = source.Owner, Emitter = source.Def, Gun = gun, Slot = slot,
+                    Pos = World.CombatMuzzle(source, gun), End = mount.BeamPoint(game.Alpha),
+                    Radius = Mathf.Max(.2f, gun.Splash * .2f)
+                };
+                if (!frame.Canvas.InView((beam.Pos + beam.End) * .5f, (beam.End - beam.Pos).magnitude * .5f + 10)) continue;
+                float age = Age(game, mount.Sweep.Started);
+                float power = FiringPose.BeamIntensity(age, float.PositiveInfinity);
+                if (world.Winner != -1) power *= 1 - Mathf.SmoothStep(0, 1, Age(game, world.Tick) / .24f);
+                DrawBeam(frame, camera, viewer, beam, age, float.PositiveInfinity, power);
+            }
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
                 Flash flash = world.Flashes[i];
@@ -26,6 +44,21 @@ namespace Tide
                 bool priority = linger > 0 && lingeringBlasts < 24;
                 if (!priority && flash.Kind != "nuke" && ordinaryFlashes >= 180) continue;
                 float age = Age(game, flash.Tick);
+                if (flash.Kind == "beam")
+                {
+                    if (flash.Gun?.Sweeping == true) continue;
+                    float sustain = FiringPose.Sustain(flash.Gun);
+                    if (age >= sustain) continue;
+                    if (flash.Source != 0 && flash.Slot >= 0)
+                    {
+                        Unit source = world.Get(flash.Source);
+                        if (source == null || !source.Powered ||
+                            (flash.Slot < source.Mounts.Length && source.Mounts[flash.Slot].Fired > flash.Tick)) continue;
+                    }
+                    if (DrawBeam(frame, camera, viewer, flash, age, sustain, FiringPose.BeamIntensity(age, sustain)))
+                        ordinaryFlashes++;
+                    continue;
+                }
                 bool friendly = Friendly(viewer, flash.Owner);
                 if (flash.Flight != null)
                 {
@@ -55,49 +88,29 @@ namespace Tide
                     force = Mathf.Clamp(flash.Radius / 26, .36f, 1);
                 bool rupture = !contact && force > 0 && (detail > .08f || flash.Kind == "nuke");
                 float duration = linger;
-                if (duration <= 0)
-                    duration = flash.Kind == "beam" ? FiringPose.Sustain(flash.Gun) : rupture ? 2 : FlashDuration(flash.Kind);
+                if (duration <= 0) duration = rupture ? 2 : FlashDuration(flash.Kind);
                 if (contact && flash.Gun?.Kind == ShotKind.Tractor) duration = Mathf.Max(duration, .72f);
                 if (age >= duration) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
                 bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
                 if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, out var port))
                     flash.Pos = port.Point;
-                if (flash.Kind == "beam")
+                Vector3 origin = flash.Ruin?.Impact ?? flash.Pos;
+                if (!startVisible || !frame.Canvas.InView(origin, Mathf.Max(4, flash.Radius * 1.6f))) continue;
+                if (rupture || contact)
+                    origin.y = Mathf.Max(origin.y, Mathf.Max(0, world.Map.Height(Xz(origin))) + .14f);
+                if (rupture)
                 {
-                    if (flash.Source != 0 && flash.Slot >= 0)
-                    {
-                        Unit source = world.Get(flash.Source);
-                        if (source == null || !source.Powered ||
-                            (flash.Slot < source.Mounts.Length && source.Mounts[flash.Slot].Fired > flash.Tick)) continue;
-                    }
-                    bool endVisible = friendly || world.Lit(viewer, Xz(flash.End));
-                    if (!startVisible && !endVisible) continue;
-                    Vector3 start = startVisible ? flash.Pos : Vector3.Lerp(flash.End, flash.Pos, .16f);
-                    Vector3 end = endVisible ? flash.End : Vector3.Lerp(flash.Pos, flash.End, .16f);
-                    float intensity = FiringPose.BeamIntensity(age, duration);
-                    RayLook ray = Ray(flash.Emitter, flash.Gun, flash.Slot, out var energy);
-                    DrawRay(frame, camera, start, end, flash.Radius, intensity, energy, startVisible, endVisible, ray, age, duration);
+                    float quality = largeBursts++ < 32 || flash.Kind == "nuke" ? detail : .12f;
+                    DrawRupture(frame, camera, flash, origin, age, quality, force, linger);
                 }
-                else
+                else if (contact)
                 {
-                    Vector3 origin = flash.Ruin?.Impact ?? flash.Pos;
-                    if (!startVisible || !frame.Canvas.InView(origin, Mathf.Max(4, flash.Radius * 1.6f))) continue;
-                    if (rupture || contact)
-                        origin.y = Mathf.Max(origin.y, Mathf.Max(0, world.Map.Height(Xz(origin))) + .14f);
-                    if (rupture)
-                    {
-                        float quality = largeBursts++ < 32 || flash.Kind == "nuke" ? detail : .12f;
-                        DrawRupture(frame, camera, flash, origin, age, quality, force, linger);
-                    }
-                    else if (contact)
-                    {
-                        bool heavy = flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
-                        DrawImpact(frame, camera, origin, flash, age, duration, detail, force, heavy);
-                        if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age);
-                    }
-                    else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
+                    bool heavy = flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
+                    DrawImpact(frame, camera, origin, flash, age, duration, detail, force, heavy);
+                    if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age);
                 }
+                else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 if (priority) lingeringBlasts++;
                 else ordinaryFlashes++;
             }
@@ -182,6 +195,21 @@ namespace Tide
                 if (unit.Def.Builder && unit.Power > .03f && beams < 70 && DrawWorkBeam(game, frame, camera, unit, position, detail))
                     beams++;
             }
+        }
+
+        bool DrawBeam(CameraFrame frame, Camera camera, int viewer, Flash flash, float age, float duration, float intensity)
+        {
+            bool friendly = Friendly(viewer, flash.Owner);
+            bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
+            bool endVisible = friendly || world.Lit(viewer, Xz(flash.End));
+            if (!startVisible && !endVisible) return false;
+            if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, out var port))
+                flash.Pos = port.Point;
+            Vector3 start = startVisible ? flash.Pos : Vector3.Lerp(flash.End, flash.Pos, .16f);
+            Vector3 end = endVisible ? flash.End : Vector3.Lerp(flash.Pos, flash.End, .16f);
+            RayLook ray = Ray(flash.Emitter, flash.Gun, flash.Slot, out var energy);
+            DrawRay(frame, camera, start, end, flash.Radius, intensity, energy, startVisible, endVisible, ray, age, duration);
+            return true;
         }
 
         static float FlashDuration(string kind)

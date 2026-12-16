@@ -60,6 +60,7 @@ namespace Tide
         float BeamWeight(Mount mount)
         {
             if (!mount.BeamEnd.HasValue || mount.Fired < 0) return 0;
+            if (mount.Sweep != null) return 1;
             float age = (world.Tick - 1 + PoseAlpha - mount.Fired) * World.Dt;
             return 1 - Mathf.SmoothStep(0, 1, (age - FiringPose.Sustain(mount.LastGun) + .08f) / .18f);
         }

@@ -267,6 +267,12 @@ namespace Tide
                 {
                     m.PrevYaw = m.Yaw;
                     m.PrevPitch = m.Pitch;
+                    if (m.Sweep != null)
+                    {
+                        m.Sweep.Previous = m.BeamEnd;
+                        // Only a mount with a valid firing solution this step can keep the beam lit.
+                        m.BeamEnd = null;
+                    }
                 }
             }
             if (!Coaching) Think();
