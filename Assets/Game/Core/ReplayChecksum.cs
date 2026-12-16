@@ -32,6 +32,7 @@ namespace Tide
                 }
                 if (!UsesFlightState(unit) || !motionStates.TryGetValue(unit.Id, out var state) || state.Flight == null) continue;
                 var flight = state.Flight;
+                if (UsesBankedFlight(unit)) hash.Add(flight.Bank);
                 hash.Add((int)flight.Mode); hash.Add(flight.Enemy); hash.Add(flight.Turning);
                 hash.Add(flight.LastContact); hash.Add(flight.RememberUntil);
                 hash.Add(flight.Exit); hash.Add(flight.Until); hash.Add(flight.NextSearch);

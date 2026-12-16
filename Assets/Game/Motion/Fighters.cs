@@ -15,20 +15,71 @@ namespace Tide
             public int Enemy, Until, NextSearch, Berth, Turning, RememberUntil;
             public int BerthMask => Berth == WholeDeck ? 0b1110 : 1 << Berth;
             public Vector2 Exit, Site, LastContact;
-            public float GroundY;
+            public float GroundY, Bank;
         }
 
         private readonly Dictionary<int, int> aircraftBerths = new Dictionary<int, int>();
 
         private bool UsesFlightState(Unit u) => u.Role == Role.Fighter || landIdleAircraft && u.Layer == Layer.Air;
+        internal bool UsesBankedFlight(Unit u) => bankedFlight && u.Def.FixedWing;
+        internal float PlaneBank(Unit u) => motionStates.TryGetValue(u.Id, out var state) ? state.Flight?.Bank ?? 0 : 0;
 
         internal FlightMode FlightPhase(Unit u) => UsesFlightState(u) &&
             motionStates.TryGetValue(u.Id, out var state) && state.Flight != null ? state.Flight.Mode : FlightMode.Cruise;
 
         internal bool AircraftGrounded(Unit u) => FlightPhase(u) == FlightMode.Parked;
 
-        internal bool AircraftLanding(Unit u) => motionStates.TryGetValue(u.Id, out var state) &&
-            state.Flight?.Mode == FlightMode.Approach && state.Landing.HasValue;
+        internal bool AircraftLanding(Unit u) => motionStates.TryGetValue(u.Id, out var state) && state.Landing.HasValue &&
+            (state.Flight?.Mode == FlightMode.Approach || UsesBankedFlight(u) && state.Flight?.Mode == FlightMode.Cruise);
+
+        private void PlaneStep(Unit u, Vector2 delta, float cruise, bool landing)
+        {
+            FlightState flight = motionStates[u.Id].Flight;
+            float speed = u.Velocity.magnitude;
+            float distance = delta.magnitude;
+            float turn = Mathf.Max(1, u.Def.Turn);
+            float radius = u.Def.Speed / (turn * Mathf.Deg2Rad);
+            float accel = Mathf.Max(2, u.Def.Accel);
+            Vector2 forward = MotionDirection(u.Facing);
+            float alignment = Vector2.Dot(forward, delta) / distance;
+            float rollTime = u.Role == Role.Fighter ? .3f : .45f;
+
+            // Leave space for the bank to build before reaching the map edge. An
+            // order aimed at the edge can still fly straight in and slow down.
+            float turnRate = turn * Mathf.Min(1, .86f * u.Def.Speed / Mathf.Max(1, speed));
+            float margin = speed / (turnRate * Mathf.Deg2Rad) + speed * rollTime;
+            if (!landing && !CombatOnMap(u.Pos + forward * margin))
+            {
+                if (alignment < .7f)
+                    delta = Vector2.one * (Size * .5f) - u.Pos;
+                else
+                    cruise = Mathf.Min(cruise, Mathf.Sqrt(2 * accel * distance));
+            }
+
+            float error = Mathf.DeltaAngle(u.Facing, MotionHeading(delta));
+            // Bank is the signed fraction of available lateral acceleration.
+            // Roll on and off over several ticks, then turn at a rate set by airspeed.
+            float demand = Mathf.Clamp(error / (turnRate * rollTime), -1, 1);
+            flight.Bank = Mathf.MoveTowards(flight.Bank, demand, Dt / rollTime);
+            float yaw = flight.Bank * turnRate * Dt;
+            if (yaw * error >= 0 && Mathf.Abs(yaw) > Mathf.Abs(error)) yaw = error;
+            u.Facing = Mathf.Repeat(u.Facing + yaw, 360);
+
+            // Trade speed for a tighter turn, especially if a new waypoint lies
+            // inside the normal turning circle. Keep moving through the reversal.
+            float load = Mathf.Abs(flight.Bank);
+            float tight = Mathf.Clamp01(1.5f - distance / radius);
+            cruise = Mathf.Min(cruise, u.Def.Speed * (1 - load * (.07f + .5f * tight)));
+            if (landing)
+            {
+                // Allow for one step of travel before the next braking decision.
+                float halfStep = .5f * accel * Dt;
+                float stop = Mathf.Sqrt(2 * accel * distance + halfStep * halfStep) - halfStep;
+                float approach = Mathf.Min(cruise * .7f, stop);
+                cruise = approach * Mathf.Lerp(.3f, 1, Mathf.Clamp01(alignment));
+            }
+            MotionAirAdvance(u, cruise);
+        }
 
         // Service, landing and takeoff take precedence over navigation for every aircraft.
         private bool PrepareFlight(Unit u, MotionState state, bool idle)
@@ -56,9 +107,12 @@ namespace Tide
                 flight.Mode = FlightMode.Launch;
             if (flight.Mode == FlightMode.Launch)
             {
+                flight.Bank = 0;
                 if (u.Y < Mathf.Max(0, Map.Height(u.Pos)) + 2)
                 {
-                    MotionBrake(u);
+                    // Accelerate down the departure heading before banking.
+                    if (UsesBankedFlight(u)) MotionAirAdvance(u, MotionCruise(u));
+                    else MotionBrake(u);
                     return true;
                 }
                 flight.Mode = FlightMode.Cruise;

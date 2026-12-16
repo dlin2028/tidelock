@@ -19,6 +19,7 @@ namespace Tide
         readonly bool seekFiringPositions;
         readonly bool landIdleAircraft;
         readonly bool recenterIdleMounts;
+        readonly bool bankedFlight;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -49,6 +50,7 @@ namespace Tide
             seekFiringPositions = replayVersion >= 14;
             landIdleAircraft = replayVersion >= 16;
             recenterIdleMounts = replayVersion >= 17;
+            bankedFlight = replayVersion >= 18;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);

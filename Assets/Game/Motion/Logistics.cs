@@ -114,14 +114,17 @@ namespace Tide
             Vector2 parking = flight != null && flight.Berth != 0 ? AircraftDeckPoint(dock, flight.Berth) :
                 Map.Clamp(dock.Pos + MotionDirection(u.Id * 137.508f) * dock.Def.Radius * .46f);
             float distanceToPad = Vector2.Distance(u.Pos, parking);
-            if (distanceToPad <= Mathf.Max(8, u.Def.Speed * .9f))
+            bool plane = UsesBankedFlight(u);
+            if (plane && distanceToPad <= PlaneGlideDistance(u))
+                state.Landing = PlaneGlideHeight(u, deck, distanceToPad);
+            else if (!plane && distanceToPad <= Mathf.Max(8, u.Def.Speed * .9f))
                 state.Landing = deck;
             float capture = flight == null ? Mathf.Max(1.1f, u.Def.Radius) : .42f + dock.Velocity.magnitude * Dt;
             if (!state.Docked && distanceToPad > capture)
             {
                 MotionBurnFuel(u);
                 Vector2 aim = flight == null ? parking : parking + dock.Velocity * Mathf.Min(.75f, distanceToPad / Mathf.Max(1, u.Def.Speed) + Dt);
-                MotionAirStep(u, aim, state.Landing.HasValue);
+                MotionAirStep(u, aim, plane ? distanceToPad <= u.Def.Speed : state.Landing.HasValue);
                 return true;
             }
 
@@ -131,6 +134,7 @@ namespace Tide
             state.Landing = deck;
             if (flight != null)
             {
+                flight.Bank = 0;
                 u.Goal = parking;
                 MotionTurn(u, MotionDirection(dock.Facing));
                 if (Mathf.Abs(u.Y - deck) <= .1f) flight.Mode = FlightMode.Parked;
@@ -189,6 +193,9 @@ namespace Tide
         private static float MotionCruise(Unit u, float throttle = 1) =>
             u.Def.Speed * (u.Def.Fuel > 0 && u.Fuel <= 0 ? Mathf.Min(.48f, throttle) : throttle);
 
+        private static float MotionCruiseHeight(Unit u) => u.Def.Fuel > 0 && u.Fuel <= 0
+            ? Mathf.Max(2.5f, u.Def.Altitude * .42f) : Mathf.Max(3, u.Def.Altitude);
+
         private void MotionAirStep(Unit u, Vector2 target, bool landing, float throttle = 1)
         {
             target = Map.Clamp(target);
@@ -204,6 +211,17 @@ namespace Tide
                 return;
 
             float cruise = MotionCruise(u, throttle);
+            if (UsesBankedFlight(u))
+            {
+                // Reserve the low-speed deck and landing-site correction for touchdown.
+                float settle = u.Def.Speed * .1f;
+                if (!landing || delta.sqrMagnitude > settle * settle || u.Velocity.magnitude > u.Def.Speed * .35f)
+                {
+                    PlaneStep(u, delta, cruise, landing);
+                    return;
+                }
+                motionStates[u.Id].Flight.Bank = 0;
+            }
             if (landing)
             {
                 float limit = Mathf.Sqrt(2 * Mathf.Max(1, u.Def.Accel) * delta.magnitude);
@@ -250,9 +268,14 @@ namespace Tide
             switch (u.Layer)
             {
                 case Layer.Air:
-                    float cruise = Mathf.Max(0, terrain) + Mathf.Max(3, u.Def.Altitude);
-                    if (u.Def.Fuel > 0 && u.Fuel <= 0)
-                        cruise = Mathf.Max(0, terrain) + Mathf.Max(2.5f, u.Def.Altitude * .42f);
+                    float height = MotionCruiseHeight(u);
+                    float cruise = Mathf.Max(0, terrain) + height;
+                    if (UsesBankedFlight(u) && !state.Landing.HasValue)
+                    {
+                        // Start climbing before a ridge moves underneath the plane.
+                        float ahead = Map.Height(u.Pos + u.Velocity * .75f);
+                        cruise = Mathf.Max(cruise, ahead + height * .8f);
+                    }
                     float altitude = state?.Landing ?? cruise;
                     // Scout landing gear is shorter than the normal flight clearance.
                     float clearance = landIdleAircraft && state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;

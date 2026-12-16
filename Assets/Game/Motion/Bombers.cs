@@ -16,6 +16,10 @@ namespace Tide
         private bool UsesBomberRuns(Unit u) => bomberRuns && u.Layer == Layer.Air &&
             (u.Role == Role.Bomber || u.Role == Role.TorpedoBomber);
 
+        // A faster transit must still leave room for the drop within the existing
+        // release range. Use the same speed to plan and fly both legs of the pass.
+        private float BomberPassThrottle(Unit u) => bankedFlight && u.Role == Role.Bomber ? .84f : 1;
+
         private bool BomberKeepRun(Unit u, MotionState state)
         {
             // The computer refreshes its orders more often than a pass takes.
@@ -33,7 +37,7 @@ namespace Tide
             if (run != null && run.Course != Vector2.zero)
             {
                 // Finish the pass even if the target disappears on impact.
-                float cruise = MotionCruise(u);
+                float cruise = MotionCruise(u, BomberPassThrottle(u));
                 float past = Vector2.Dot(u.Pos - run.Crossing, run.Course);
                 if (past < BomberLegSeconds * cruise && (past < 0 || CombatOnMap(u.Pos + run.Course * cruise * Dt)))
                 {
@@ -65,7 +69,8 @@ namespace Tide
         {
             var run = state.Run ??= new BomberRun();
             run.Enemy = enemy?.Id ?? 0;
-            float speed = MotionCruise(u);
+            float throttle = BomberPassThrottle(u);
+            float speed = MotionCruise(u, throttle);
             if (enemy != null)
             {
                 Vector2 delta = enemy.Prev - u.Pos;
@@ -100,11 +105,13 @@ namespace Tide
             else
             {
                 u.Goal = point;
-                MotionAirStep(u, point, false);
+                // Bleed off transit speed ahead of the straight leg.
+                MotionAirStep(u, point, false, distance <= speed * (BomberLegSeconds + .5f) ? throttle : 1);
                 return true;
             }
 
             u.Goal = Map.Clamp(run.Crossing + run.Course * (speed * BomberLegSeconds));
+            if (bankedFlight) state.Flight.Bank = 0;
             MotionAirAdvance(u, speed);
             return true;
         }

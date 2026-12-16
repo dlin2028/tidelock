@@ -22,6 +22,9 @@ namespace Tide
                 foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
             if (replayVersion >= 13)
                 foreach (Spec spec in specs.Values) WidenBlasts(spec, replayVersion);
+            if (replayVersion >= 18)
+                foreach (Spec spec in specs.Values)
+                    if (spec.FixedWing) ConfigurePlane(spec);
             foreach (Spec spec in specs.Values)
                 foreach (Gun gun in spec.Guns)
                     ConfigureGunMotion(gun, spec.Role, replayVersion);
@@ -39,6 +42,22 @@ namespace Tide
                     Work = 0
                 });
             }
+        }
+
+        private static void ConfigurePlane(Spec spec)
+        {
+            // Preserve each airframe's speed advantage within its role and faction.
+            var (speed, secondsToCruise, turn) = spec.Role switch
+            {
+                Role.Fighter => (2f, 1.35f, 100f),
+                Role.Scout => (1.9f, 1.5f, 85f),
+                Role.Bomber when spec.Tier >= 3 => (1.8f, 2f, 64f),
+                Role.Radar => (1.8f, 1.9f, 68f),
+                _ => (1.8f, 1.7f, 75f)
+            };
+            spec.Speed *= speed;
+            spec.Accel = spec.Speed / secondsToCruise;
+            spec.Turn = turn;
         }
 
         // Beyond these bearings the forward barrels have to lift over the superstructure.

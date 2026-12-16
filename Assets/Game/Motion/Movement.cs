@@ -211,16 +211,25 @@ namespace Tide
 
         private bool MotionPositionOrder(Unit u, MotionState state, Vector2 goal)
         {
-            if (MotionTravel(u, state, goal, MotionArrival(u), true))
+            bool moving = MotionTravel(u, state, goal, MotionArrival(u), true);
+            if (state.Flight == null || u.Orders.Count != 1)
+                return moving || MotionPop(u);
+
+            // Descend while still moving on the last leg to clear ground. Fly
+            // through intermediate waypoints and keep altitude over unsafe sites.
+            bool plane = UsesBankedFlight(u);
+            float distance = plane ? Vector2.Distance(u.Pos, goal) : 0;
+            if (moving && (!plane || distance > PlaneGlideDistance(u) || Vector2.Dot(u.Velocity, goal - u.Pos) <= 0))
                 return true;
-            if (state.Flight != null && u.Orders.Count == 1 && Map.AircraftFooting(goal, u.Def.Radius, out float height)
-                && AircraftSiteClear(u, goal))
+            if (Map.AircraftFooting(goal, u.Def.Radius, out float height) && AircraftSiteClear(u, goal))
             {
+                if (plane) state.Landing = PlaneGlideHeight(u, height, distance);
+                if (moving) return true;
                 state.Flight.Mode = FlightMode.Approach;
                 state.Flight.Site = goal;
                 state.Flight.GroundY = height;
             }
-            return MotionPop(u);
+            return moving || MotionPop(u);
         }
 
         private bool MotionPatrol(Unit u, MotionState state, Order order)
@@ -447,12 +456,12 @@ namespace Tide
             return false;
         }
 
-        private static float MotionArrival(Unit u)
+        private float MotionArrival(Unit u)
         {
             if (u.Layer != Layer.Air)
                 return Mathf.Max(.65f, u.Def.Radius * .65f);
             float turning = u.Def.Speed / Mathf.Max(1f, u.Def.Turn * Mathf.Deg2Rad);
-            return Mathf.Max(2f, turning * .78f);
+            return Mathf.Max(2f, turning * (UsesBankedFlight(u) ? .55f : .78f));
         }
 
         private static void MotionResetRoute(Unit u, MotionState state)
@@ -492,8 +501,9 @@ namespace Tide
             {
                 state.Orbit = u.Pos;
                 u.Goal = goal;
-                bool braking = state.Flight != null && u.First?.Kind == ActionKind.Move &&
-                    u.Orders.Count == 1 && toGoal.sqrMagnitude < u.Def.Speed * u.Def.Speed;
+                bool braking = state.Flight != null && u.Orders.Count == 1 &&
+                    (u.First?.Kind == ActionKind.Move || UsesBankedFlight(u) && u.First?.Kind is (ActionKind.Formation or ActionKind.Advance))
+                    && toGoal.sqrMagnitude < u.Def.Speed * u.Def.Speed;
                 MotionAirStep(u, goal, braking || state.Landing.HasValue);
                 return true;
             }

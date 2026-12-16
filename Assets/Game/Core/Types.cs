@@ -60,6 +60,8 @@ namespace Tide
         public float Mass=50, Energy=300, Work=60, Power, Reach=12, MassIn, EnergyIn, Drain, MassStore, EnergyStore;
         public float Vision=35, Radar, Sonar, Omni, Jamming, Veil, Shield, Bubble, Recharge;
         public Gun[] Guns=Array.Empty<Gun>();
+        internal bool FixedWing => Layer == Layer.Air &&
+            Role is Role.Fighter or Role.Scout or Role.Radar or Role.Bomber or Role.TorpedoBomber;
         public bool Builder => Power>0 && (Role==Role.Commander||Role==Role.Engineer||Role==Role.Station);
         public bool Debris => Role==Role.Tree || Role==Role.Rock || Role==Role.Wreck;
     }

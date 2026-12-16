@@ -519,12 +519,14 @@ namespace Tide
                     pivot.y += .047f * Mathf.Sin(cycle * .47f + part.Index * Mathf.PI);
                     break;
                 case Motion.Aileron:
-                    float angle = u?.Role == Role.Fighter ? -(orientation * Vector3.right).y * 18
+                    float angle = u != null && (u.Role == Role.Fighter || world.UsesBankedFlight(u))
+                        ? -(orientation * Vector3.right).y * 18
                         : Mathf.Sin(time * 2.3f + .1f) * (6 + movement * 17);
                     local = Quaternion.AngleAxis(angle, part.Axis);
                     break;
                 case Motion.Flap:
-                    float flap = u?.Role == Role.Fighter ? -gear * movement * 24
+                    float flap = u != null && (u.Role == Role.Fighter || world.UsesBankedFlight(u))
+                        ? -gear * movement * 24
                         : Mathf.Sin(cycle * .5f + part.Index) * (3 + movement * 9);
                     local = Quaternion.Euler(flap, 0, 0);
                     break;
@@ -580,7 +582,8 @@ namespace Tide
                 y = Mathf.Min(y, belowWater);
             }
             float gear = 0;
-            if (u.Role == Role.Fighter || u.Layer == Layer.Air && world.FlightPhase(u) != World.FlightMode.Cruise)
+            if (u.Role == Role.Fighter || u.Layer == Layer.Air &&
+                (world.UsesBankedFlight(u) || world.FlightPhase(u) != World.FlightMode.Cruise))
             {
                 gear = PoseAircraft(u, time, ref movement, out pitch, out roll);
             }

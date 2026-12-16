@@ -76,6 +76,15 @@ namespace Tide
             return false;
         }
 
+        private static float PlaneGlideDistance(Unit u) => Mathf.Max(u.Def.Speed * 1.1f, u.Def.Altitude / .4f);
+
+        // Follow the same slope before and after a final move order leaves the queue.
+        private float PlaneGlideHeight(Unit u, float ground, float distance)
+        {
+            float terrain = Mathf.Max(0, Map.Height(u.Pos));
+            return Mathf.Lerp(Mathf.Max(terrain, ground), terrain + MotionCruiseHeight(u), distance / PlaneGlideDistance(u));
+        }
+
         private void AircraftLand(Unit u, MotionState state)
         {
             var flight = state.Flight;
@@ -106,6 +115,7 @@ namespace Tide
             float distance = Vector2.Distance(u.Pos, flight.Site);
             if (distance < .06f)
             {
+                flight.Bank = 0;
                 u.Pos = flight.Site;
                 u.Velocity = Vector2.zero;
                 state.Landing = flight.GroundY;
@@ -113,13 +123,17 @@ namespace Tide
                 return;
             }
 
-            if (distance > 3 && u.Y < Map.Height(u.Pos) + 1.5f)
+            bool plane = UsesBankedFlight(u);
+            if (distance > 3 && u.Y < Map.Height(u.Pos) + 1.5f &&
+                (!plane || Vector2.Dot(u.Velocity, flight.Site - u.Pos) <= 0))
             {
                 MotionBrake(u);
                 return;
             }
-            MotionAirStep(u, flight.Site, distance <= Cell);
-            if (distance <= Cell)
+            MotionAirStep(u, flight.Site, distance <= (plane ? u.Def.Speed : Cell));
+            if (plane && distance <= PlaneGlideDistance(u))
+                state.Landing = PlaneGlideHeight(u, flight.GroundY, Vector2.Distance(u.Pos, flight.Site));
+            else if (!plane && distance <= Cell)
                 state.Landing = Mathf.Max(flight.GroundY, Map.Height(u.Pos) + Mathf.Min(.6f * distance, u.Def.Altitude));
         }
     }

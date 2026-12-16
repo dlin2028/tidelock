@@ -21,10 +21,20 @@ namespace Tide
             AircraftAttitude pose = attitudes.GetOrCreateValue(u);
             float elapsed = time - pose.Last;
             pose.Last = time;
-            float turn = Mathf.DeltaAngle(u.PrevFacing, u.Facing) / (Mathf.Max(1, u.Def.Turn) * World.Dt);
-            float bank = Mathf.Clamp(-turn, -1, 1) * movement * (landing ? 14 : 49);
+            float bank, airspeed = u.Def.Speed;
+            if (world.UsesBankedFlight(u))
+            {
+                float maxBank = u.Role == Role.Fighter ? 56 : u.Role == Role.Scout ? 47 : 38;
+                bank = -world.PlaneBank(u) * Mathf.Clamp01(movement * 1.5f) * (landing ? 14 : maxBank);
+                airspeed *= Mathf.Max(.35f, movement);
+            }
+            else
+            {
+                float turn = Mathf.DeltaAngle(u.PrevFacing, u.Facing) / (Mathf.Max(1, u.Def.Turn) * World.Dt);
+                bank = Mathf.Clamp(-turn, -1, 1) * movement * (landing ? 14 : 49);
+            }
             float climb = (u.Y - u.PrevHeight) / World.Dt;
-            float tilt = -Mathf.Atan2(climb, u.Def.Speed) * Mathf.Rad2Deg;
+            float tilt = -Mathf.Atan2(climb, airspeed) * Mathf.Rad2Deg;
             tilt = Mathf.Clamp(tilt, -19, landing ? 9 : 15) * Mathf.Clamp01(movement * 2);
             bool reset = grounded || elapsed < 0 || elapsed > .5f;
             float blend = reset ? 1 : 1 - Mathf.Exp(-7 * elapsed);
