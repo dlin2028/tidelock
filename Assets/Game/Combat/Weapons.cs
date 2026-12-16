@@ -187,20 +187,20 @@ namespace Tide
         private static bool CombatInArc(Unit u, Gun gun, float yaw) =>
             gun.Arc >= 360f || Mathf.Abs(Mathf.DeltaAngle(u.Facing, yaw)) <= gun.Arc * .5f;
 
-        private bool CombatInRange(Unit u, Gun gun, Vector2 point)
+        private bool CombatInRange(Unit u, Gun gun, Vector2 point, bool ignoreArc = false)
         {
             Vector2 diff = point - u.Pos;
             float distanceSquared = diff.sqrMagnitude;
             float range = CombatRange(u, gun);
             return distanceSquared <= range * range && distanceSquared >= gun.Min * gun.Min &&
-                (distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
+                (ignoreArc || distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
         }
 
-        private bool CombatCanAttack(Unit u, Gun gun, Unit target)
+        private bool CombatCanAttack(Unit u, Gun gun, Unit target, bool ignoreArc = false)
         {
             if (target == null || target == u || target.Dead || target.Carrier != 0 ||
                 target.Owner < 0 || Allies(u.Owner, target.Owner) || (gun.Hits & CombatCategory(target)) == 0 ||
-                !CombatInRange(u, gun, target.Pos)) return false;
+                !CombatInRange(u, gun, target.Pos, ignoreArc)) return false;
 
             Visibility visible = Seen(u.Owner, target);
             if (visible != Visibility.Visible && !(CombatKnownContact(gun) && visible >= Visibility.Unknown)) return false;
@@ -236,7 +236,7 @@ namespace Tide
             return count;
         }
 
-        private Unit CombatAcquire(Unit u, Gun gun, int priorSlots = 0)
+        private Unit CombatAcquire(Unit u, Gun gun, int priorSlots = 0, bool ignoreArc = false)
         {
             Unit best = null;
             float bestScore = float.PositiveInfinity;
@@ -253,7 +253,7 @@ namespace Tide
                 float range = (candidate.Pos - u.Pos).sqrMagnitude;
                 if (score == bestScore && assigned == bestAssigned && (range > bestRangeSquared ||
                     range == bestRangeSquared && best != null && candidate.Id > best.Id)) continue;
-                if (!CombatCanAttack(u, gun, candidate)) continue;
+                if (!CombatCanAttack(u, gun, candidate, ignoreArc)) continue;
                 best = candidate;
                 bestScore = score;
                 bestAssigned = assigned;

@@ -92,7 +92,12 @@ namespace Tide
                     if (u.Layer == Layer.Air && !state.Landing.HasValue)
                         MotionOrbit(u, state);
                     else
+                    {
                         MotionBrake(u);
+                        if ((u.First == null || u.First.Kind == ActionKind.Guard) && u.Velocity.sqrMagnitude < .0001f &&
+                            MotionTurnTarget(u) is Unit enemy)
+                            MotionTurn(u, enemy.Pos - u.Pos);
+                    }
                 }
             }
 
@@ -243,9 +248,9 @@ namespace Tide
 
         private bool MotionAdvanceEngage(Unit u, MotionState state)
         {
-            if (u.Role == Role.Fighter || UsesBomberRuns(u)) return false;
-            Unit enemy = Get(u.Target);
-            if (u.Stance != 0 || enemy == null || enemy.Owner < 0 || Allies(u.Owner, enemy.Owner)
+            if (u.Stance != 0 || u.Role == Role.Fighter || UsesBomberRuns(u)) return false;
+            Unit enemy = Get(u.Target) ?? MotionTurnTarget(u);
+            if (enemy == null || enemy.Owner < 0 || Allies(u.Owner, enemy.Owner)
                 || !MotionTrackable(u, enemy))
                 return false;
 
@@ -255,6 +260,44 @@ namespace Tide
                 return false;
             MotionEngage(u, state, enemy.Pos, distance, near, far);
             return true;
+        }
+
+        private Unit MotionTurnTarget(Unit u)
+        {
+            if (!turnForGuns || u.Paused || !u.Powered || u.Owner < 0 || u.Stance == 2 ||
+                !CommandMobile(u) || u.Layer == Layer.Air || u.Def.Turn <= 0) return null;
+
+            Unit primary = Get(u.Target);
+            Unit fallback = null;
+            bool holding = false;
+            for (int slot = 0; slot < u.Mounts.Length; slot++)
+            {
+                Gun gun = CombatGunAt(u, slot);
+                if (gun == null || gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
+                    continue;
+
+                // Preserve split assignments and let an unassigned gun join the primary.
+                Unit enemy = Get(u.Mounts[slot].Target) ?? primary;
+                bool engaged = enemy != null && CombatAllowsAuto(u, enemy) && CombatCanAttack(u, gun, enemy, ignoreArc: true);
+                if (!engaged)
+                {
+                    if (holding || fallback != null) continue;
+                    enemy = CombatAcquire(u, gun, ignoreArc: true);
+                }
+                if (enemy == null || (enemy.Pos - u.Pos).sqrMagnitude < .001f) continue;
+
+                bool aligned = CombatInArc(u, gun, MotionHeading(enemy.Pos - u.Pos));
+                if (aligned && enemy.Velocity != Vector2.zero && !CombatRay(gun))
+                {
+                    Vector3 aim = CombatVelocity(gun, CombatMuzzle(u, gun), CombatTargetPoint(gun, enemy), enemy, false);
+                    aligned = CombatInArc(u, gun, Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg);
+                }
+                if (aligned) holding = true;
+                else if (engaged) return enemy;
+                else fallback = enemy;
+            }
+            // Don't alternate between unrelated contacts on opposite sides of the hull.
+            return holding ? null : fallback;
         }
 
         private bool MotionReclaimArea(Unit u, MotionState state, Order order)

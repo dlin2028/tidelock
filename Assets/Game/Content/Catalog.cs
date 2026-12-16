@@ -18,6 +18,8 @@ namespace Tide
 
             if (replayVersion >= 4)
                 foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
+            if (replayVersion >= 10)
+                foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
@@ -32,6 +34,33 @@ namespace Tide
                     Work = 0
                 });
             }
+        }
+
+        // Beyond these bearings the forward barrels have to lift over the superstructure.
+        internal const float BowClearance = 125f, CrawlerClearance = 97f;
+
+        private static void ApplyMountArcs(Spec spec)
+        {
+            if (spec.Guns.Length < 2) return;
+            switch (spec.Role)
+            {
+                case Role.Battleship:
+                    spec.Guns[0].Arc = spec.Guns[1].Arc = 2 * BowClearance;
+                    break;
+                case Role.Destroyer:
+                case Role.Battlecruiser:
+                    spec.Guns[0].Arc = 2 * BowClearance;
+                    break;
+                case Role.Ark:
+                case Role.Behemoth:
+                    spec.Guns[0].Arc = 2 * CrawlerClearance;
+                    break;
+            }
+
+            // These models have fixed forward outlets for their secondary torpedoes.
+            if (spec.Role is Role.Destroyer or Role.Battlecruiser or Role.Ark or Role.Walker)
+                foreach (Gun gun in spec.Guns)
+                    if (gun.Kind == ShotKind.Torpedo) gun.Arc = 180;
         }
 
         private static void ApplyCombatTier(Spec spec)

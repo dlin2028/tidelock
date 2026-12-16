@@ -14,6 +14,7 @@ namespace Tide
         readonly bool bomberRuns;
         readonly bool allTier2Structures;
         readonly bool splitGunTargets;
+        readonly bool turnForGuns;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -39,6 +40,7 @@ namespace Tide
             bomberRuns = replayVersion >= 7;
             allTier2Structures = replayVersion >= 8;
             splitGunTargets = replayVersion >= 9;
+            turnForGuns = replayVersion >= 10;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);

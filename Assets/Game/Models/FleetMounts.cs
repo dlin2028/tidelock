@@ -63,9 +63,9 @@ namespace Tide
             {
                 float low = spec.Layer == Layer.Naval ? -2 : -5;
                 if (spec.Layer == Layer.Naval && part.Pivot.z > 0)
-                    low = Mathf.Lerp(low, 30, Mathf.InverseLerp(125, 168, Mathf.Abs(yaw)));
+                    low = Mathf.Lerp(low, 30, Mathf.InverseLerp(Catalog.BowClearance, 168, Mathf.Abs(yaw)));
                 else if (part.Index == 0 && (spec.Role == Role.Ark || spec.Role == Role.Behemoth))
-                    low = Mathf.Lerp(low, 38, Mathf.InverseLerp(97, 150, Mathf.Abs(yaw)));
+                    low = Mathf.Lerp(low, 38, Mathf.InverseLerp(Catalog.CrawlerClearance, 150, Mathf.Abs(yaw)));
                 pitch = Mathf.Clamp(pitch, low, part.Axis == Vector3.zero ? 18 : 78);
             }
             local *= Quaternion.AngleAxis(-pitch, Vector3.right);
