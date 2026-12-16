@@ -9,6 +9,7 @@ namespace Tide
 
         private sealed class BomberRun
         {
+            public BomberRun Copy() => (BomberRun)MemberwiseClone();
             public int Enemy;
             public Vector2 Course, Crossing;
         }

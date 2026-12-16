@@ -28,7 +28,7 @@ namespace Tide
             public readonly HashSet<int> Delivered = new HashSet<int>();
         }
 
-        private readonly Dictionary<int, MotionState> motionStates = new Dictionary<int, MotionState>();
+        private Dictionary<int, MotionState> motionStates = new Dictionary<int, MotionState>();
         private readonly List<int> motionRetired = new List<int>();
         private readonly List<Unit> motionObstacles = new List<Unit>();
         private readonly List<Unit> motionPadList = new List<Unit>();
@@ -36,6 +36,15 @@ namespace Tide
         private static readonly float[] motionSteeringAngles = { 0, 25, -25, 50, -50, 75, -75, 105, -105, 145, -145 };
 
         public void Movement()
+        {
+            PlanMovement();
+            MotionCommitSteering();
+            FinishMovement();
+            MotionSyncCargo();
+            RetireMovement();
+        }
+
+        void PlanMovement()
         {
             MotionCollectPads();
             motionIntents.Clear();
@@ -109,8 +118,10 @@ namespace Tide
                     }
                 }
             }
+        }
 
-            MotionCommitSteering();
+        void FinishMovement()
+        {
             MotionReturnToStation();
             ResolveContacts();
             foreach (Unit u in Units)
@@ -138,7 +149,10 @@ namespace Tide
                     }
                     MotionHeight(u, state);
                 }
-            MotionSyncCargo();
+        }
+
+        void RetireMovement()
+        {
             if (Tick % 100 == 0)
             {
                 motionRetired.Clear();

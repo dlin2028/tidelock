@@ -209,6 +209,7 @@ namespace Tide
 
         public Unit Add(Spec d, int owner, Vector2 pos, float progress = 1)
         {
+            CancelPreparation();
             if (d == null) throw new ArgumentNullException(nameof(d));
             pos = Map.Clamp(pos);
             Unit u = new Unit
@@ -237,6 +238,7 @@ namespace Tide
 
         public void Refit(Unit u, Spec d)
         {
+            CancelPreparation();
             float fraction = u.HP / u.MaxHP;
             u.Def = d;
             u.MaxHP = d.HP * (1 + u.Level * .1f);
@@ -250,6 +252,7 @@ namespace Tide
 
         public void Remove(Unit u)
         {
+            CancelPreparation();
             if (u == null || u.Dead) return;
             u.Dead = true;
             byId.Remove(u.Id);
@@ -259,6 +262,7 @@ namespace Tide
 
         public void Transfer(Unit u, int owner)
         {
+            CancelPreparation();
             if (u == null || u.Dead || u.Owner == owner || owner < 0 || owner >= Players.Length) return;
             if (u.Owner >= 0) Players[u.Owner].Count--;
             u.Owner = owner;
@@ -271,14 +275,19 @@ namespace Tide
             foreach (var m in u.Mounts) m.Target = 0;
         }
 
+        internal int LastLargeFlash { get; private set; } = -1;
+
         public void Fx(string kind, Vector3 pos, float radius, int owner = -1, Vector3 end = default, int source = 0, int slot = 0, Shot flight = null, Gun gun = null,
-            Spec emitter = null, Ruin ruin = null, Unit[] arcTargets = null, Vector3? terrainImpact = null) =>
+            Spec emitter = null, Ruin ruin = null, Unit[] arcTargets = null, Vector3? terrainImpact = null)
+        {
+            if (kind == "nuke" || kind == "blast" && radius >= 8) LastLargeFlash = Flashes.Count;
             Flashes.Add(new Flash
             {
                 Ruin = ruin, Emitter = flight?.Emitter ?? emitter, Flight = flight, Gun = gun, Tick = Tick,
                 Kind = kind, Pos = pos, End = end, Radius = radius, Owner = owner, Source = source, Slot = slot,
                 ArcTargets = arcTargets, TerrainImpact = terrainImpact
             });
+        }
 
         public void Notify(int player, string text, Vector2 pos, bool ping = false, bool annotation = false)
         {
@@ -288,6 +297,7 @@ namespace Tide
 
         public void Step(Command[] commands)
         {
+            FinishPreparation();
             if (Winner != -1) return;
             // Keep the older, still-visible explosions in tick order without extending every tracer.
             int old = 0, kept = 0;
@@ -297,7 +307,12 @@ namespace Tide
                 if ((Tick - flash.Tick - 1) * Dt <= Spectacle.LargeBlastDuration(flash))
                     Flashes[kept++] = flash;
             }
-            if (old > kept) Flashes.RemoveRange(kept, old - kept);
+            if (old > kept)
+            {
+                Flashes.RemoveRange(kept, old - kept);
+                if (LastLargeFlash >= old) LastLargeFlash -= old - kept;
+                else LastLargeFlash = kept - 1;
+            }
             foreach (Unit u in Units)
             {
                 u.Prev = u.Pos;
@@ -320,8 +335,11 @@ namespace Tide
             if (!Coaching) Think();
             if (commands != null)
                 for (int i = 0; i < commands.Length; i++) Issue(commands[i]);
-            UpdateIntel();
-            Movement();
+            if (!AcceptMovement())
+            {
+                UpdateIntel();
+                Movement();
+            }
             Rebuild();
             Industry();
             Combat();
@@ -332,6 +350,8 @@ namespace Tide
 
         public void Dispose()
         {
+            FinishPreparation();
+            preview?.Dispose();
             if (intelSightTerrain.Heights.IsCreated) intelSightTerrain.Heights.Dispose();
             intelSightTerrain = default;
         }

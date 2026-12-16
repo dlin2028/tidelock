@@ -294,6 +294,8 @@ namespace Tide
             {
                 float rate = Connected && ObserverCatchUp && OnlineBufferedFrames >= 12 ? Mathf.Max(4, Speed) : Speed;
                 debt = Mathf.Min(debt + unscaledDeltaTime * rate, 2);
+                if (debt < World.Dt && rate <= 1 && pending.Count == 0)
+                    W.PrepareMovement();
                 for (int i = 0; i < 18 && debt >= World.Dt; i++)
                 {
                     if (!AdvanceFrame()) { debt = Mathf.Min(debt, World.Dt); break; }

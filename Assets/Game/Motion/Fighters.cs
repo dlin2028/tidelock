@@ -11,6 +11,7 @@ namespace Tide
 
         private sealed class FlightState
         {
+            public FlightState Copy() => (FlightState)MemberwiseClone();
             public FlightMode Mode;
             public int Enemy, Until, NextSearch, Berth, Turning, RememberUntil;
             public int BerthMask => Berth == WholeDeck ? 0b1110 : 1 << Berth;

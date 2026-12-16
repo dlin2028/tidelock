@@ -16,6 +16,7 @@ namespace Tide
 
         public void Issue(Command c)
         {
+            CancelPreparation();
             if (c == null || c.Player < 0 || c.Player >= Players.Length || Players[c.Player].Out ||
                 c.Ids == null || c.Ids.Length > Config.Cap + 256 || c.Text?.Length > 320 ||
                 !IsCoordinate(c.Pos.x) || !IsCoordinate(c.Pos.y) || (uint)c.Kind > (uint)ActionKind.EndLesson) return;

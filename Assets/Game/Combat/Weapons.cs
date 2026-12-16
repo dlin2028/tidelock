@@ -69,11 +69,12 @@ namespace Tide
             gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.AntiTorpedo || CombatManual(gun) ||
             (gun.Hits & Targets.Sub) != 0;
 
-        private void CombatArmament(Unit u)
+        private void CombatArmament(Unit u, int index)
         {
             if (!u.Ready || u.Owner < 0 || u.Def.Debris) return;
             if (u.Def.Guns.Length == 0 && u.Role != Role.Commander) return;
 
+            if (TrackDuringReload(u, index)) return;
             CombatMounts(u);
             u.Target = 0;
             FlightState flight = null;
@@ -165,7 +166,7 @@ namespace Tide
                     mount.Yaw = u.Facing;
                     mount.Pitch = 0;
                 }
-                else aligned = CombatAim(u, mount, gun, CombatVelocity(gun, origin, point, target, false));
+                else aligned = AimAt(u, mount, gun, target, origin, point, slot == 0 ? index : -1);
                 if (!synchronized) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
 
@@ -230,8 +231,18 @@ namespace Tide
 
         private bool CombatAim(Unit u, Mount mount, Gun gun, Vector3 direction)
         {
-            float pitch = CombatPitch(direction, out float flat);
-            float yaw = flat > .001f ? Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg : mount.Yaw;
+            SolveAngles(direction, mount.Yaw, out float yaw, out float pitch);
+            return AimAngles(u, mount, gun, yaw, pitch);
+        }
+
+        static void SolveAngles(Vector3 direction, float initialYaw, out float yaw, out float pitch)
+        {
+            pitch = CombatPitch(direction, out float flat);
+            yaw = flat > .001f ? Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg : initialYaw;
+        }
+
+        static bool AimAngles(Unit u, Mount mount, Gun gun, float yaw, float pitch)
+        {
             CombatTraverse(mount, gun, yaw, pitch);
             return Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, yaw)) <= 4f &&
                 Mathf.Abs(mount.Pitch - pitch) <= 4f && Mathf.Abs(pitch) <= gun.Elevation + .01f &&

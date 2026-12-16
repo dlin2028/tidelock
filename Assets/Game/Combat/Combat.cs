@@ -81,7 +81,8 @@ namespace Tide
             }
 
             CombatResolveExplosions();
-            for (int i = 0; i < count; i++) CombatArmament(Units[i]);
+            for (int i = 0; i < count; i++) CombatArmament(Units[i], i);
+            combatAim = null;
             CombatAdvanceShots();
             CombatResolveExplosions();
         }

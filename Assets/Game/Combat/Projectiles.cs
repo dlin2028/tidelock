@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -269,12 +270,19 @@ namespace Tide
                 if (!shot.Dead && CombatIntercepts(shot.Gun)) CombatAdvanceInterceptor(shot, flights[i], flights);
             }
             combatThreatFlights.Clear();
+            // After interception, only damage and shield absorption can change the
+            // trace. Resolve both in shot order, rechecking a victim killed earlier.
+            // Legacy replays can introduce solid wrecks and always trace serially.
+            bool batch = wrecksTakeSplashOnly && count >= 512;
+            if (batch) FindContacts(flights, count);
             for (int i = 0; i < count; i++)
             {
                 Shot shot = Shots[i];
-                if (!shot.Dead && !CombatIntercepts(shot.Gun)) CombatAdvanceProjectile(shot, flights[i]);
+                if (!shot.Dead && !CombatIntercepts(shot.Gun))
+                    CombatAdvanceProjectile(shot, flights[i], batch ? contacts[i] : default);
             }
 
+            if (batch) Array.Clear(contacts, 0, count);
             int write = 0;
             for (int i = 0; i < count; i++)
             {
@@ -331,7 +339,40 @@ namespace Tide
         private static float3 CombatFloat(Vector3 vector) => new float3(vector.x, vector.y, vector.z);
         private static Vector3 CombatVector(float3 vector) => new Vector3(vector.x, vector.y, vector.z);
 
-        private void CombatAdvanceProjectile(Shot shot, CombatFlight flight)
+        struct ContactTrace
+        {
+            public Unit Victim;
+            public Vector3 End;
+            public float Fraction;
+            public bool Ready;
+        }
+
+        ContactTrace[] contacts;
+
+        void FindContacts(NativeArray<CombatFlight> flights, int count)
+        {
+            if (contacts == null || contacts.Length < count) contacts = new ContactTrace[Mathf.NextPowerOfTwo(count)];
+            for (int i = 0; i < count; i++) contacts[i].End = CombatVector(flights[i].Position);
+
+            // Keep the same managed float operations on every peer. Burst float
+            // reductions can round sphere intersections differently from Mono.
+            const int batch = 128;
+            Parallel.For(0, (count + batch - 1) / batch, slice =>
+            {
+                int end = Math.Min(count, (slice + 1) * batch);
+                for (int i = slice * batch; i < end; i++)
+                {
+                    Shot s = Shots[i];
+                    if (s.Dead || CombatIntercepts(s.Gun)) continue;
+                    ref ContactTrace trace = ref contacts[i];
+                    trace.Fraction = CombatFirstContact(s.Pos, trace.End, s.Gun,
+                        s.Source, s.Owner, out trace.Victim);
+                    trace.Ready = true;
+                }
+            });
+        }
+
+        private void CombatAdvanceProjectile(Shot shot, CombatFlight flight, ContactTrace contact)
         {
             if (flight.Seconds <= 0f)
             {
@@ -344,7 +385,7 @@ namespace Tide
             Vector3 end = CombatVector(flight.Position);
             shot.Velocity = CombatVector(flight.Velocity);
             shot.Age += flight.Seconds;
-            shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage, out Unit victim);
+            shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage, out Unit victim, contact);
             bool impacted = (shot.Pos - end).sqrMagnitude > .000001f || victim != null || shot.Damage <= 0f;
             bool expired = shot.Age >= shot.Life - .00001f;
             bool beyondMap = !CombatOnMap(new Vector2(shot.Pos.x, shot.Pos.z));
@@ -507,9 +548,11 @@ namespace Tide
             return nearest;
         }
 
-        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim)
+        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim, ContactTrace trace = default)
         {
-            float nearest = CombatFirstContact(start, end, gun, source, owner, out victim);
+            victim = trace.Victim;
+            float nearest = !trace.Ready || victim?.Dead == true
+                ? CombatFirstContact(start, end, gun, source, owner, out victim) : trace.Fraction;
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             float traced = -1f;
             while (damage > 0f)

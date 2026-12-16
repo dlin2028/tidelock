@@ -85,7 +85,15 @@ namespace Tide
             return body;
         }
 
+        int[] motionMasks;
+
         private void MotionCommitSteering()
+        {
+            MotionProbeSteering();
+            MotionApplyMasks();
+        }
+
+        private void MotionProbeSteering()
         {
             int count = motionIntents.Count;
             if (count == 0)
@@ -132,8 +140,14 @@ namespace Tide
                 LargestBody = largestBody
             }.Schedule(count, 32).Complete();
 
-            for (int i = 0; i < count; i++)
-                MotionApplySteering(motionIntents[i], masks[i]);
+            if (motionMasks == null || motionMasks.Length < count) motionMasks = new int[count];
+            NativeArray<int>.Copy(masks, motionMasks, count);
+        }
+
+        private void MotionApplyMasks()
+        {
+            for (int i = 0; i < motionIntents.Count; i++)
+                MotionApplySteering(motionIntents[i], motionMasks[i]);
         }
 
         [BurstCompile(FloatMode = FloatMode.Strict)]

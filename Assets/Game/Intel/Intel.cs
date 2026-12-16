@@ -28,11 +28,11 @@ namespace Tide
         }
 
         readonly Dictionary<int, uint[]> intelExplored = new Dictionary<int, uint[]>();
-        readonly Dictionary<int, uint[]> intelCoverage = new Dictionary<int, uint[]>();
+        Dictionary<int, uint[]> intelCoverage = new Dictionary<int, uint[]>();
         readonly Stack<uint[]> intelCoveragePool = new Stack<uint[]>();
         readonly HashSet<(int cell, uint side, float radius, int lift)> intelVision = new HashSet<(int, uint, float, int)>();
         readonly List<IntelSource> intelVisionSources = new List<IntelSource>();
-        readonly Dictionary<int, IntelObservation> intelObservations = new Dictionary<int, IntelObservation>();
+        Dictionary<int, IntelObservation> intelObservations = new Dictionary<int, IntelObservation>();
         readonly List<int> intelForgotten = new List<int>();
         readonly List<Unit> intelJammers = new List<Unit>();
         IntelSide[] intelSides;
@@ -43,6 +43,13 @@ namespace Tide
         public void UpdateIntel()
         {
             if (!Config.Fog) return;
+            IntelCollect();
+            IntelPaintVision();
+            IntelObserveAll();
+        }
+
+        void IntelCollect()
+        {
             if (intelSides == null) IntelInitialize();
 
             foreach (uint[] chunk in intelCoverage.Values) intelCoveragePool.Push(chunk);
@@ -55,8 +62,10 @@ namespace Tide
 
             foreach (Unit u in Units)
                 if (!u.Dead && u.Carrier == 0 && u.Owner >= 0) IntelEmit(u);
-            IntelPaintVision();
+        }
 
+        void IntelObserveAll()
+        {
             foreach (Unit u in Units)
                 if (!u.Dead && u.Carrier == 0) IntelObserve(u);
 
@@ -254,6 +263,8 @@ namespace Tide
 
         uint[] IntelGetExplored(int key)
         {
+            // A discarded preview must never reveal a cell on a later tick.
+            exploredThisTick?.Add(key);
             if (intelExplored.TryGetValue(key, out uint[] chunk)) return chunk;
             chunk = new uint[IntelChunkArea];
             intelExplored.Add(key, chunk);

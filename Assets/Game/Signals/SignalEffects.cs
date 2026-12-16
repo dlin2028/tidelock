@@ -38,6 +38,13 @@ namespace Tide
             }
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
+                // Past the ordinary-effects budget only lingering blasts and
+                // nukes can draw. Skip the run of newer ordinary impacts.
+                if (ordinaryFlashes >= 180 && i > world.LastLargeFlash)
+                {
+                    i = world.LastLargeFlash;
+                    if (i < 0) break;
+                }
                 Flash flash = world.Flashes[i];
                 if (flash.Kind == "fire" || flash.Kind == "launch") continue;
                 float linger = Spectacle.LargeBlastDuration(flash);
