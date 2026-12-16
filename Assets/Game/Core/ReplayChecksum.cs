@@ -30,7 +30,7 @@ namespace Tide
                     hash.Add(bomber.Run.Course);
                     hash.Add(bomber.Run.Crossing);
                 }
-                if (unit.Role != Role.Fighter || !motionStates.TryGetValue(unit.Id, out var state) || state.Flight == null) continue;
+                if (!UsesFlightState(unit) || !motionStates.TryGetValue(unit.Id, out var state) || state.Flight == null) continue;
                 var flight = state.Flight;
                 hash.Add((int)flight.Mode); hash.Add(flight.Enemy); hash.Add(flight.Turning);
                 hash.Add(flight.LastContact); hash.Add(flight.RememberUntil);

@@ -156,16 +156,16 @@ namespace Tide
             if (u.Enhancing != Enhancement.None) return "Enhancement  " + Mathf.RoundToInt(u.Project * 100) + "%";
             if (!string.IsNullOrEmpty(u.Upgrade)) return "Refit  " + Mathf.RoundToInt(u.Project * 100) + "%";
             if (u.Queue.Count > 0) return "Producing  " + Mathf.RoundToInt(u.Project * 100) + "%";
-            if (u.Role == Role.Fighter)
+            if (u.Layer == Layer.Air)
             {
-                switch (W.FighterPhase(u))
+                switch (W.FlightPhase(u))
                 {
-                    case World.FighterMode.Parked: return "Landed";
-                    case World.FighterMode.Approach: return "Landing";
-                    case World.FighterMode.Launch: return "Taking off";
-                    case World.FighterMode.Search: return "Searching";
-                    case World.FighterMode.Pursue:
-                    case World.FighterMode.Extend: return "Intercepting";
+                    case World.FlightMode.Parked: return "Landed";
+                    case World.FlightMode.Approach: return "Landing";
+                    case World.FlightMode.Launch: return "Taking off";
+                    case World.FlightMode.Search: return "Searching";
+                    case World.FlightMode.Pursue:
+                    case World.FlightMode.Extend: return "Intercepting";
                 }
             }
             if (u.First != null) return HudName(u.First.Kind.ToString());

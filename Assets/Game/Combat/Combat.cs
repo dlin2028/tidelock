@@ -280,7 +280,7 @@ namespace Tide
             u.Cargo.Clear();
             if (debris || wasCarried) return;
 
-            var ruin = new Ruin(u, Tick, Map, FighterGrounded(u));
+            var ruin = new Ruin(u, Tick, Map, AircraftGrounded(u));
             Fx(aircraft ? "crash" : "blast", position, u.Def.Radius * 1.5f, u.Owner, ruin.Impact, ruin: ruin);
 
             Unit wreckage = null;

@@ -4,7 +4,7 @@ namespace Tide
 {
     public sealed partial class Field
     {
-        internal bool FighterFooting(Vector2 point, float radius, out float height)
+        internal bool AircraftFooting(Vector2 point, float radius, out float height)
         {
             height = 0;
             float footprint = radius * 1.5f;
@@ -18,7 +18,7 @@ namespace Tide
 
     public partial class World
     {
-        private bool FighterSiteClear(Unit u, Vector2 site, bool parked = false)
+        private bool AircraftSiteClear(Unit u, Vector2 site, bool parked = false)
         {
             float radius = MotionRadius(u) + .2f;
             float range = Cell + radius + 4;
@@ -33,12 +33,13 @@ namespace Tide
                 {
                     if (other == u || other.Dead || other.Carrier != 0) continue;
                     Vector2 obstacle = other.Pos;
-                    if (other.Layer == Layer.Air)
+                    if (other.Layer == Layer.Air &&
+                        !(landIdleAircraft && other.Progress < 1 && Map.BuildsAircraftOnGround(other.Def)))
                     {
-                        if (other.Role != Role.Fighter || !motionStates.TryGetValue(other.Id, out var state)
-                            || state.Dock != 0 || state.Flight == null) continue;
+                        if (!motionStates.TryGetValue(other.Id, out var state) || state.Dock != 0 || state.Flight == null)
+                            continue;
                         var flight = state.Flight;
-                        if (flight.Mode != FighterMode.Parked && (parked || flight.Mode != FighterMode.Approach)) continue;
+                        if (flight.Mode != FlightMode.Parked && (parked || flight.Mode != FlightMode.Approach)) continue;
                         if ((flight.Site - other.Pos).sqrMagnitude > Cell * Cell) continue;
                         obstacle = flight.Site;
                     }
@@ -49,7 +50,7 @@ namespace Tide
             return true;
         }
 
-        private bool FighterFindGround(Unit u, FighterState flight)
+        private bool AircraftFindGround(Unit u, FlightState flight)
         {
             if (Map.PeakHeight < .1f) return false;
             float brake = Mathf.Max(0, u.Velocity.magnitude / Mathf.Max(1, u.Def.Accel) - Dt);
@@ -63,8 +64,8 @@ namespace Tide
                 for (int i = 0; i < count; i++)
                 {
                     Vector2 site = stop + MotionDirection(phase + i * 45) * distance;
-                    if (!Map.FighterFooting(site, u.Def.Radius, out float ground)) continue;
-                    if ((site - u.Pos).sqrMagnitude <= Cell * Cell && !FighterSiteClear(u, site)) continue;
+                    if (!Map.AircraftFooting(site, u.Def.Radius, out float ground)) continue;
+                    if ((site - u.Pos).sqrMagnitude <= Cell * Cell && !AircraftSiteClear(u, site)) continue;
                     flight.Site = site;
                     flight.GroundY = ground;
                     return true;
@@ -75,29 +76,29 @@ namespace Tide
             return false;
         }
 
-        private void FighterLand(Unit u, MotionState state)
+        private void AircraftLand(Unit u, MotionState state)
         {
             var flight = state.Flight;
-            bool parked = flight.Mode == FighterMode.Parked;
-            if ((parked || flight.Mode == FighterMode.Approach) && Tick >= flight.NextSearch
+            bool parked = flight.Mode == FlightMode.Parked;
+            if ((parked || flight.Mode == FlightMode.Approach) && Tick >= flight.NextSearch
                 && (flight.Site - u.Pos).sqrMagnitude <= Cell * Cell)
             {
                 flight.NextSearch = Tick + (parked ? 9 : 4);
-                if (!FighterSiteClear(u, flight.Site, parked))
+                if (!AircraftSiteClear(u, flight.Site, parked))
                 {
-                    flight.Mode = FighterMode.Cruise;
+                    flight.Mode = FlightMode.Cruise;
                     flight.NextSearch = Tick;
                 }
             }
-            if (flight.Mode == FighterMode.Cruise)
+            if (flight.Mode == FlightMode.Cruise)
             {
-                if (Tick < flight.NextSearch || !FighterFindGround(u, flight))
+                if (Tick < flight.NextSearch || !AircraftFindGround(u, flight))
                 {
                     if (Tick >= flight.NextSearch) flight.NextSearch = Tick + 11 + u.Id % 7;
                     MotionBrake(u);
                     return;
                 }
-                flight.Mode = FighterMode.Approach;
+                flight.Mode = FlightMode.Approach;
                 flight.NextSearch = Tick + 1 + u.Id % 4;
             }
 
@@ -108,7 +109,7 @@ namespace Tide
                 u.Pos = flight.Site;
                 u.Velocity = Vector2.zero;
                 state.Landing = flight.GroundY;
-                if (Mathf.Abs(u.Y - flight.GroundY) < .04f) flight.Mode = FighterMode.Parked;
+                if (Mathf.Abs(u.Y - flight.GroundY) < .04f) flight.Mode = FlightMode.Parked;
                 return;
             }
 

@@ -22,7 +22,7 @@ namespace Tide
             public int FiringTarget, NextFiringSearch;
             public bool Returning, HasGoal, Docked;
             public float? Landing;
-            public FighterState Flight;
+            public FlightState Flight;
             public BomberRun Run;
             public FerryLeg Ferry;
             public readonly HashSet<int> Delivered = new HashSet<int>();
@@ -76,13 +76,16 @@ namespace Tide
                     MotionResetRoute(u, state);
 
                 state.Landing = null;
+                if (UsesFlightState(u))
+                    state.Flight ??= new FlightState();
                 if (u.Role == Role.Fighter)
                 {
-                    state.Flight ??= new FighterState();
                     FighterStep(u, state);
                     continue;
                 }
-                bool moving = u.Layer == Layer.Air && MotionServiceAir(u, state);
+                bool moving = u.Layer == Layer.Air && (state.Flight == null
+                    ? MotionServiceAir(u, state)
+                    : PrepareFlight(u, state, AircraftIdle(u, state)));
                 if (UsesBomberRuns(u))
                 {
                     if (moving || u.Paused) state.Run = null;
@@ -94,7 +97,8 @@ namespace Tide
                     moving = MotionMeetPassenger(u, state, passenger);
                 if (!moving)
                 {
-                    if (u.Layer == Layer.Air && !state.Landing.HasValue)
+                    if (u.Layer == Layer.Air && !state.Landing.HasValue &&
+                        (state.Flight == null || !AircraftIdle(u, state)))
                         MotionOrbit(u, state);
                     else
                     {
@@ -127,9 +131,9 @@ namespace Tide
                     if (state?.Docked == true && state.Flight != null && state.Flight.Berth != 0)
                     {
                         Unit dock = Get(state.Dock);
-                        u.Pos = u.Goal = FighterDeckPoint(dock, state.Flight.Berth);
+                        u.Pos = u.Goal = AircraftDeckPoint(dock, state.Flight.Berth);
                         u.Velocity = dock.Velocity;
-                        state.Landing = FighterDeckHeight(u, dock);
+                        state.Landing = AircraftDeckHeight(u, dock);
                         if (u.First == null) state.Origin = u.Pos;
                     }
                     MotionHeight(u, state);
@@ -145,6 +149,11 @@ namespace Tide
                     motionStates.Remove(id);
             }
         }
+
+        // A bomber can still be completing a pass and a passenger can request a pickup
+        // without adding anything to the aircraft's own order queue.
+        private bool AircraftIdle(Unit u, MotionState state) => u.First == null &&
+            (u.Paused || u.Target == 0 && state.Run == null && u.Queue.Count == 0 && !motionLoadRequests.ContainsKey(u.Id));
 
         private bool MotionOrder(Unit u, MotionState state, Order order)
         {
@@ -204,10 +213,10 @@ namespace Tide
         {
             if (MotionTravel(u, state, goal, MotionArrival(u), true))
                 return true;
-            if (state.Flight != null && u.Orders.Count == 1 && Map.FighterFooting(goal, u.Def.Radius, out float height)
-                && FighterSiteClear(u, goal))
+            if (state.Flight != null && u.Orders.Count == 1 && Map.AircraftFooting(goal, u.Def.Radius, out float height)
+                && AircraftSiteClear(u, goal))
             {
-                state.Flight.Mode = FighterMode.Approach;
+                state.Flight.Mode = FlightMode.Approach;
                 state.Flight.Site = goal;
                 state.Flight.GroundY = height;
             }
@@ -483,7 +492,7 @@ namespace Tide
             {
                 state.Orbit = u.Pos;
                 u.Goal = goal;
-                bool braking = u.Role == Role.Fighter && u.First?.Kind == ActionKind.Move &&
+                bool braking = state.Flight != null && u.First?.Kind == ActionKind.Move &&
                     u.Orders.Count == 1 && toGoal.sqrMagnitude < u.Def.Speed * u.Def.Speed;
                 MotionAirStep(u, goal, braking || state.Landing.HasValue);
                 return true;
@@ -632,7 +641,7 @@ namespace Tide
             !u.Dead && u.Carrier == 0 && (!u.Def.Debris || u.Role == Role.Rock);
 
         private bool MotionCanShift(Unit u) => u.Ready && CommandMobile(u) &&
-            !(u.Layer == Layer.Air && motionStates.TryGetValue(u.Id, out var state) && (state.Docked || state.Flight?.Mode == FighterMode.Parked));
+            !(u.Layer == Layer.Air && motionStates.TryGetValue(u.Id, out var state) && (state.Docked || state.Flight?.Mode == FlightMode.Parked));
 
         private void ResolveContacts()
         {
@@ -669,6 +678,10 @@ namespace Tide
                         if (distanceSquared >= required * required ||
                             Mathf.Abs(other.Y - u.Y) > Mathf.Max(1.6f, Mathf.Min(u.Def.Radius, other.Def.Radius)))
                             continue;
+                        // A flying carrier and an aircraft using its deck share the air layer.
+                        if (landIdleAircraft && u.Layer == Layer.Air &&
+                            (motionStates.TryGetValue(u.Id, out var own) && own.Dock == other.Id ||
+                             motionStates.TryGetValue(other.Id, out var guest) && guest.Dock == u.Id)) continue;
                         bool shared = MotionCanShift(other);
                         if (shared && other.Id < u.Id) continue;
                         required = MotionClearance(MotionReadBody(u), MotionReadBody(other), MotionXY(delta));

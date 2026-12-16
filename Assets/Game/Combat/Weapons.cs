@@ -70,8 +70,8 @@ namespace Tide
 
             CombatMounts(u);
             u.Target = 0;
-            FighterState flight = null;
-            if (u.Role == Role.Fighter && motionStates.TryGetValue(u.Id, out var state)) flight = state.Flight;
+            FlightState flight = null;
+            if (UsesFlightState(u) && motionStates.TryGetValue(u.Id, out var state)) flight = state.Flight;
             bool bomber = UsesBomberRuns(u);
             BomberRun run = bomber && motionStates.TryGetValue(u.Id, out var aircraft) ? aircraft.Run : null;
             Order order = u.First;
@@ -84,10 +84,15 @@ namespace Tide
                 Gun gun = CombatGunAt(u, slot);
                 Mount mount = u.Mounts[slot];
                 mount.Cooldown = Mathf.Max(0f, mount.Cooldown - Dt);
-                if (flight != null && (flight.Mode == FighterMode.Parked || flight.Mode == FighterMode.Launch ||
-                    flight.Mode == FighterMode.Approach))
+                if (flight != null && (flight.Mode == FlightMode.Parked || flight.Mode == FlightMode.Launch ||
+                    flight.Mode == FlightMode.Approach))
                 {
                     mount.Target = mount.Burst = 0;
+                    // Fighters scan in FighterStep. Other aircraft still need a contact to
+                    // launch automatically, but cannot fire before clearing the ground.
+                    if (u.Role != Role.Fighter && u.Target == 0 && u.First == null && u.Powered && !u.Paused &&
+                        u.Stance != 2 && gun != null && !CombatManual(gun) && !CombatIntercepts(gun))
+                        u.Target = CombatAcquire(u, gun, ignoreArc: bomber)?.Id ?? 0;
                     continue;
                 }
                 if (gun == null || !u.Powered || CombatManual(gun) || !CombatCanUseGun(u, gun)) continue;

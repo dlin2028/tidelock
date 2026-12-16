@@ -5,20 +5,20 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        sealed class FighterAttitude
+        sealed class AircraftAttitude
         {
-            public FighterAttitude() { }
+            public AircraftAttitude() { }
             public float Last = float.NegativeInfinity, Pitch, Roll, Gear;
         }
 
-        readonly ConditionalWeakTable<Unit, FighterAttitude> attitudes = new ConditionalWeakTable<Unit, FighterAttitude>();
+        readonly ConditionalWeakTable<Unit, AircraftAttitude> attitudes = new ConditionalWeakTable<Unit, AircraftAttitude>();
 
-        float PoseFighter(Unit u, float time, ref float movement, out float pitch, out float roll)
+        float PoseAircraft(Unit u, float time, ref float movement, out float pitch, out float roll)
         {
-            bool grounded = world.FighterGrounded(u);
-            bool landing = grounded || world.FighterLanding(u);
+            bool grounded = world.AircraftGrounded(u);
+            bool landing = grounded || world.AircraftLanding(u);
             if (grounded) movement = 0;
-            FighterAttitude pose = attitudes.GetOrCreateValue(u);
+            AircraftAttitude pose = attitudes.GetOrCreateValue(u);
             float elapsed = time - pose.Last;
             pose.Last = time;
             float turn = Mathf.DeltaAngle(u.PrevFacing, u.Facing) / (Mathf.Max(1, u.Def.Turn) * World.Dt);
@@ -47,7 +47,7 @@ namespace Tide
                 Vector3 center = V(0, -.25f, 0);
                 leg.Tube(center + Vector3.left * .026f, center + Vector3.right * .026f, .05f, .05f, Dark, 12);
                 leg.Tube(center + Vector3.left * .029f, center + Vector3.right * .029f, .027f, .027f, Steel, 10);
-                landingGear = Register(leg, "Fighter gear");
+                landingGear = Register(leg, "Aircraft gear");
             }
             Quaternion tilt = orientation * Quaternion.AngleAxis(-90 * (1 - extension), Vector3.right);
             for (int i = -1; i <= 1; i++)

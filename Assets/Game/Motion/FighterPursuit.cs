@@ -64,7 +64,7 @@ namespace Tide
             return best;
         }
 
-        private bool FighterSearch(Unit u, FighterState flight)
+        private bool FighterSearch(Unit u, FlightState flight)
         {
             if (flight.Enemy == 0 || Tick >= flight.RememberUntil || u.Paused || !u.Powered ||
                 (flight.LastContact - u.Pos).sqrMagnitude < 9) return false;
@@ -77,8 +77,8 @@ namespace Tide
         {
             var flight = state.Flight;
             if (flight.Enemy != target.Id) flight.Turning = 0;
-            if (flight.Enemy != target.Id || flight.Mode != FighterMode.Extend || Tick >= flight.Until)
-                flight.Mode = FighterMode.Pursue;
+            if (flight.Enemy != target.Id || flight.Mode != FlightMode.Extend || Tick >= flight.Until)
+                flight.Mode = FlightMode.Pursue;
             flight.Enemy = target.Id;
             flight.LastContact = target.Prev;
             flight.RememberUntil = Tick + Mathf.CeilToInt(270 / (Mathf.Max(1, u.Def.Turn) * Dt));
@@ -90,13 +90,13 @@ namespace Tide
             bool high = u.Id < target.Id;
 
             bool closing = distance < speed * .42f && alignment > -.28f;
-            if (flight.Mode == FighterMode.Pursue && alignment < .42f && distance < speed * 1.5f)
+            if (flight.Mode == FlightMode.Pursue && alignment < .42f && distance < speed * 1.5f)
                 flight.Turning++;
             else flight.Turning = 0;
             bool circling = flight.Turning * World.Dt * u.Def.Turn > (high ? 205 : 255);
-            if (flight.Mode == FighterMode.Pursue && (closing || circling))
+            if (flight.Mode == FlightMode.Pursue && (closing || circling))
             {
-                flight.Mode = FighterMode.Extend;
+                flight.Mode = FlightMode.Extend;
                 int ticks = circling ? 11 : 7;
                 flight.Until = Tick + ticks;
                 Vector2 right = new Vector2(forward.y, -forward.x);
@@ -104,7 +104,7 @@ namespace Tide
             }
 
             float throttle;
-            if (flight.Mode == FighterMode.Extend)
+            if (flight.Mode == FlightMode.Extend)
             {
                 u.Goal = Map.Clamp(flight.Exit);
                 throttle = .72f;

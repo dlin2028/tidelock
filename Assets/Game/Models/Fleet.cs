@@ -482,6 +482,7 @@ namespace Tide
             pivot = part.Pivot;
             local = Quaternion.identity;
             if (u != null && !u.Powered) return;
+            if (gear >= 1 && movement == 0 && part.Motion is Motion.Aileron or Motion.Flap or Motion.Rotor) return;
             float cycle = time * 7.5f;
             bool upper = (d.Role == Role.Commander || d.Role == Role.Walker)
                 && part.Motion != Motion.Stride && part.Motion != Motion.Shin && part.Motion != Motion.Foot;
@@ -579,9 +580,9 @@ namespace Tide
                 y = Mathf.Min(y, belowWater);
             }
             float gear = 0;
-            if (u.Role == Role.Fighter)
+            if (u.Role == Role.Fighter || u.Layer == Layer.Air && world.FlightPhase(u) != World.FlightMode.Cruise)
             {
-                gear = PoseFighter(u, time, ref movement, out pitch, out roll);
+                gear = PoseAircraft(u, time, ref movement, out pitch, out roll);
             }
             else if (u.Def.Layer == Layer.Air && (u.Ready || !world.Map.BuildsAircraftOnGround(u.Def)))
             {

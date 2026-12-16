@@ -5,61 +5,73 @@ namespace Tide
 {
     public partial class World
     {
-        internal enum FighterMode { Cruise, Pursue, Extend, Search, Approach, Parked, Launch }
+        internal enum FlightMode { Cruise, Pursue, Extend, Search, Approach, Parked, Launch }
 
-        private sealed class FighterState
+        private const int WholeDeck = 4;
+
+        private sealed class FlightState
         {
-            public FighterMode Mode;
+            public FlightMode Mode;
             public int Enemy, Until, NextSearch, Berth, Turning, RememberUntil;
+            public int BerthMask => Berth == WholeDeck ? 0b1110 : 1 << Berth;
             public Vector2 Exit, Site, LastContact;
             public float GroundY;
         }
 
-        private readonly Dictionary<int, int> fighterBerths = new Dictionary<int, int>();
+        private readonly Dictionary<int, int> aircraftBerths = new Dictionary<int, int>();
 
-        internal FighterMode FighterPhase(Unit u) => u.Role == Role.Fighter &&
-            motionStates.TryGetValue(u.Id, out var state) && state.Flight != null ? state.Flight.Mode : FighterMode.Cruise;
+        private bool UsesFlightState(Unit u) => u.Role == Role.Fighter || landIdleAircraft && u.Layer == Layer.Air;
 
-        internal bool FighterGrounded(Unit u) => FighterPhase(u) == FighterMode.Parked;
+        internal FlightMode FlightPhase(Unit u) => UsesFlightState(u) &&
+            motionStates.TryGetValue(u.Id, out var state) && state.Flight != null ? state.Flight.Mode : FlightMode.Cruise;
 
-        internal bool FighterLanding(Unit u) => motionStates.TryGetValue(u.Id, out var state) &&
-            state.Flight?.Mode == FighterMode.Approach && state.Landing.HasValue;
+        internal bool AircraftGrounded(Unit u) => FlightPhase(u) == FlightMode.Parked;
+
+        internal bool AircraftLanding(Unit u) => motionStates.TryGetValue(u.Id, out var state) &&
+            state.Flight?.Mode == FlightMode.Approach && state.Landing.HasValue;
+
+        // Service, landing and takeoff take precedence over navigation for every aircraft.
+        private bool PrepareFlight(Unit u, MotionState state, bool idle)
+        {
+            var flight = state.Flight;
+            if (MotionServiceAir(u, state, idle))
+            {
+                flight.Enemy = 0;
+                if (idle) state.Origin = u.Pos;
+                return true;
+            }
+
+            if (idle)
+            {
+                if (flight.Mode != FlightMode.Approach && flight.Mode != FlightMode.Parked)
+                    flight.Mode = FlightMode.Cruise;
+                flight.Enemy = 0;
+                AircraftLand(u, state);
+                if (flight.Mode == FlightMode.Parked) state.Origin = u.Pos;
+                return true;
+            }
+
+            flight.NextSearch = 0;
+            if (flight.Mode == FlightMode.Parked || flight.Mode == FlightMode.Approach)
+                flight.Mode = FlightMode.Launch;
+            if (flight.Mode == FlightMode.Launch)
+            {
+                if (u.Y < Mathf.Max(0, Map.Height(u.Pos)) + 2)
+                {
+                    MotionBrake(u);
+                    return true;
+                }
+                flight.Mode = FlightMode.Cruise;
+            }
+            return false;
+        }
 
         private void FighterStep(Unit u, MotionState state)
         {
             var flight = state.Flight;
             Unit enemy = FighterEnemy(u, state);
             bool search = enemy == null && FighterSearch(u, flight);
-            bool idle = enemy == null && !search && u.First == null;
-            if (MotionServiceAir(u, state, idle))
-            {
-                flight.Enemy = 0;
-                if (idle) state.Origin = u.Pos;
-                return;
-            }
-
-            if (idle)
-            {
-                if (flight.Mode != FighterMode.Approach && flight.Mode != FighterMode.Parked)
-                    flight.Mode = FighterMode.Cruise;
-                flight.Enemy = 0;
-                FighterLand(u, state);
-                if (flight.Mode == FighterMode.Parked) state.Origin = u.Pos;
-                return;
-            }
-
-            flight.NextSearch = 0;
-            if (flight.Mode == FighterMode.Parked || flight.Mode == FighterMode.Approach)
-                flight.Mode = FighterMode.Launch;
-            if (flight.Mode == FighterMode.Launch)
-            {
-                if (u.Y < Mathf.Max(0, Map.Height(u.Pos)) + 2)
-                {
-                    MotionBrake(u);
-                    return;
-                }
-                flight.Mode = FighterMode.Cruise;
-            }
+            if (PrepareFlight(u, state, enemy == null && !search && u.First == null)) return;
             if (enemy != null)
             {
                 if (u.First?.Target == enemy.Id) u.First.Pos = enemy.Pos;
@@ -69,29 +81,36 @@ namespace Tide
 
             if (search)
             {
-                flight.Mode = FighterMode.Search;
+                flight.Mode = FlightMode.Search;
                 u.Goal = flight.LastContact;
                 MotionAirStep(u, u.Goal, false, .56f);
                 return;
             }
 
-            flight.Mode = FighterMode.Cruise;
+            flight.Mode = FlightMode.Cruise;
             flight.Enemy = 0;
             if (!u.Paused && MotionOrder(u, state, u.First)) return;
             if (u.First == null) MotionBrake(u);
             else MotionOrbit(u, state);
         }
 
-        private int FighterBerth(Unit dock)
+        private int AircraftBerth(Unit u, Unit dock)
         {
-            fighterBerths.TryGetValue(dock.Id, out int occupied);
+            aircraftBerths.TryGetValue(dock.Id, out int occupied);
             int slots = dock.Role == Role.Carrier || dock.Role == Role.FlyingCarrier ? 3 : 1;
+            if (landIdleAircraft)
+            {
+                if (u.Def.Radius > dock.Def.Radius) return 0;
+                // Large airframes need the center berth and both adjacent spaces.
+                if (slots == 3 && MotionRadius(u) * 2 > dock.Def.Radius * .94f)
+                    return occupied == 0 ? WholeDeck : 0;
+            }
             for (int slot = 1; slot <= slots; ++slot)
                 if ((occupied & (1 << slot)) == 0) return slot;
             return 0;
         }
 
-        private static float FighterDeckHeight(Unit u, Unit dock)
+        private static float AircraftDeckHeight(Unit u, Unit dock)
         {
             float deck = dock.Role switch
             {
@@ -102,7 +121,7 @@ namespace Tide
             return dock.Y + dock.Def.Radius * deck + u.Def.Radius * .32f;
         }
 
-        private Vector2 FighterDeckPoint(Unit dock, int berth)
+        private Vector2 AircraftDeckPoint(Unit dock, int berth)
         {
             if (dock.Role == Role.Staging) return dock.Pos;
             float along = berth == 2 ? -.94f : berth == 3 ? .94f : 0;

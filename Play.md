@@ -89,13 +89,13 @@ Clear your selection and use **Find units** to select all your T1 or T3 scout pl
 
 T1 planes have a 580 m vision radius and 125 seconds of fuel. T3 planes see up to 820 m and carry 300 seconds of fuel. Night Braid and Needleglass evade ordinary radar while powered. Night Braid also carries radar. All scout planes are unarmed, so route patrols around air defenses.
 
-## Fighter orders
+## Aircraft orders
 
 Select a fighter and right-click an enemy aircraft to engage. Fighters bank into pursuit and turn back for another pass. If the enemy slips out of sight, they briefly search its last known position. Use **Guard** on a bomber to escort it or **Patrol** to keep fighters in the air.
 
-Right-click clear ground to move there and land when idle. Fighters can also settle on a nearby staging pad or return to a carrier over water. With no safe spot available, they stay aloft and try again. **Landed** means the engines are off and fuel use has stopped.
+All aircraft land when idle. Right-click clear ground to choose a landing spot. Aircraft can also use a nearby staging pad or return to a carrier over water if there's room. With no safe spot available, they hold position aloft and try again. **Landed** means the engines are off and fuel use has stopped.
 
-Issue a new order to take off. With **Fire at will**, parked fighters can also launch to intercept nearby enemy aircraft. Use **Hold fire** to prevent automatic launches against enemies.
+Issue a new order to take off. With **Fire at will**, armed aircraft can also launch to engage nearby enemies. Use **Hold fire** to prevent automatic launches against enemies.
 
 ## Move around and plan
 

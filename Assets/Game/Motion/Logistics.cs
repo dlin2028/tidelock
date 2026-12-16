@@ -10,7 +10,7 @@ namespace Tide
 
         private void MotionCollectPads()
         {
-            fighterBerths.Clear();
+            aircraftBerths.Clear();
             motionPadList.Clear();
             motionPadUse.Clear();
             motionLoadRequests.Clear();
@@ -25,8 +25,8 @@ namespace Tide
                     motionPadUse[state.Dock] = count + 1;
                     if (state.Flight != null && state.Flight.Berth != 0)
                     {
-                        fighterBerths.TryGetValue(state.Dock, out int occupied);
-                        fighterBerths[state.Dock] = occupied | (1 << state.Flight.Berth);
+                        aircraftBerths.TryGetValue(state.Dock, out int occupied);
+                        aircraftBerths[state.Dock] = occupied | state.Flight.BerthMask;
                     }
                 }
                 if (u.Def.Capacity > 0 || u.First?.Kind != ActionKind.Load || u.Paused)
@@ -41,11 +41,11 @@ namespace Tide
             }
         }
 
-        private bool MotionServiceAir(Unit u, MotionState state, bool idleFighter = false)
+        private bool MotionServiceAir(Unit u, MotionState state, bool idleAircraft = false)
         {
             var flight = state.Flight;
             bool needsFuel = u.Def.Fuel > 0 && u.Fuel < u.Def.Fuel * .24f;
-            bool needsRepair = u.First == null && (flight == null || idleFighter) && u.HP < u.MaxHP * .65f;
+            bool needsRepair = u.First == null && (flight == null || idleAircraft) && u.HP < u.MaxHP * .65f;
             Unit dock = Get(state.Dock);
             if (dock == null || !dock.Powered || dock.Def.Staging <= 0 || dock.Layer == Layer.Sub
                 || !Allies(u.Owner, dock.Owner) || u.Cargo.Count > 0)
@@ -53,8 +53,8 @@ namespace Tide
                 MotionReleasePad(state);
                 dock = null;
             }
-            bool parked = idleFighter && flight.Berth != 0;
-            bool scramble = flight != null && !idleFighter && u.First == null && !needsFuel;
+            bool parked = idleAircraft && flight.Berth != 0;
+            bool scramble = flight != null && !idleAircraft && u.First == null && !needsFuel;
             if (dock != null && !parked && (scramble || MotionFuelFull(u) && u.HP >= u.MaxHP - .1f))
             {
                 MotionReleasePad(state);
@@ -63,7 +63,7 @@ namespace Tide
             }
 
             bool requestService = (needsFuel || needsRepair) && Tick % 13 == u.Id % 13;
-            bool seekDeck = idleFighter && flight.Mode == FighterMode.Cruise && Tick >= flight.NextSearch;
+            bool seekDeck = idleAircraft && flight.Mode == FlightMode.Cruise && Tick >= flight.NextSearch;
             if (dock == null && (requestService || seekDeck) && u.Cargo.Count == 0)
             {
                 bool overWater = seekDeck && Map.Height(u.Pos) < .1f;
@@ -71,10 +71,11 @@ namespace Tide
                 foreach (Unit pad in motionPadList)
                 {
                     motionPadUse.TryGetValue(pad.Id, out int used);
-                    if (pad == u || used >= pad.Def.Staging || !Allies(u.Owner, pad.Owner))
+                    if (pad == u || used >= pad.Def.Staging || !Allies(u.Owner, pad.Owner) ||
+                        landIdleAircraft && u.Def.Staging > 0 && pad.Layer == Layer.Air)
                         continue;
                     float distance = (pad.Pos - u.Pos).sqrMagnitude;
-                    if (!requestService && (FighterBerth(pad) == 0 ||
+                    if (!requestService && (AircraftBerth(u, pad) == 0 ||
                         distance > u.Def.Speed * u.Def.Speed && !(overWater && pad.Role == Role.Carrier))) continue;
                     if (distance < nearest)
                     {
@@ -87,14 +88,14 @@ namespace Tide
                     state.Dock = dock.Id;
                     if (flight != null)
                     {
-                        flight.Berth = FighterBerth(dock);
+                        flight.Berth = AircraftBerth(u, dock);
                         if (flight.Berth != 0)
                         {
-                            fighterBerths.TryGetValue(dock.Id, out int occupied);
-                            fighterBerths[dock.Id] = occupied | (1 << flight.Berth);
+                            aircraftBerths.TryGetValue(dock.Id, out int occupied);
+                            aircraftBerths[dock.Id] = occupied | flight.BerthMask;
                         }
                         flight.Enemy = 0;
-                        flight.Mode = FighterMode.Approach;
+                        flight.Mode = FlightMode.Approach;
                         flight.NextSearch = 0;
                     }
                     motionPadUse.TryGetValue(dock.Id, out int used);
@@ -105,12 +106,12 @@ namespace Tide
 
             if (dock == null)
             {
-                if (flight?.Mode != FighterMode.Parked || !idleFighter) MotionBurnFuel(u);
+                if (flight?.Mode != FlightMode.Parked || !idleAircraft) MotionBurnFuel(u);
                 return false;
             }
 
-            float deck = flight == null ? dock.Y + .8f : FighterDeckHeight(u, dock);
-            Vector2 parking = flight != null && flight.Berth != 0 ? FighterDeckPoint(dock, flight.Berth) :
+            float deck = flight == null ? dock.Y + .8f : AircraftDeckHeight(u, dock);
+            Vector2 parking = flight != null && flight.Berth != 0 ? AircraftDeckPoint(dock, flight.Berth) :
                 Map.Clamp(dock.Pos + MotionDirection(u.Id * 137.508f) * dock.Def.Radius * .46f);
             float distanceToPad = Vector2.Distance(u.Pos, parking);
             if (distanceToPad <= Mathf.Max(8, u.Def.Speed * .9f))
@@ -132,7 +133,7 @@ namespace Tide
             {
                 u.Goal = parking;
                 MotionTurn(u, MotionDirection(dock.Facing));
-                if (Mathf.Abs(u.Y - deck) <= .1f) flight.Mode = FighterMode.Parked;
+                if (Mathf.Abs(u.Y - deck) <= .1f) flight.Mode = FlightMode.Parked;
             }
             if (Mathf.Abs(u.Y - deck) < 1.1f)
             {
@@ -159,10 +160,10 @@ namespace Tide
             if (state.Flight != null)
             {
                 var flight = state.Flight;
-                if (flight.Berth != 0 && fighterBerths.TryGetValue(state.Dock, out int occupied))
-                    fighterBerths[state.Dock] = occupied & ~(1 << flight.Berth);
+                if (flight.Berth != 0 && aircraftBerths.TryGetValue(state.Dock, out int occupied))
+                    aircraftBerths[state.Dock] = occupied & ~flight.BerthMask;
                 flight.Berth = 0;
-                flight.Mode = FighterMode.Launch;
+                flight.Mode = FlightMode.Launch;
                 flight.NextSearch = 0;
             }
             state.Dock = 0;
@@ -253,7 +254,9 @@ namespace Tide
                     if (u.Def.Fuel > 0 && u.Fuel <= 0)
                         cruise = Mathf.Max(0, terrain) + Mathf.Max(2.5f, u.Def.Altitude * .42f);
                     float altitude = state?.Landing ?? cruise;
-                    u.Y = Mathf.Max(terrain + .3f, Mathf.MoveTowards(u.Y, altitude, Mathf.Max(4, u.Def.Speed * .36f) * Dt));
+                    // Scout landing gear is shorter than the normal flight clearance.
+                    float clearance = landIdleAircraft && state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;
+                    u.Y = Mathf.Max(terrain + clearance, Mathf.MoveTowards(u.Y, altitude, Mathf.Max(4, u.Def.Speed * .36f) * Dt));
                     break;
                 case Layer.Naval:
                     u.Y = Mathf.MoveTowards(u.Y, .4f, 1.7f * Dt);

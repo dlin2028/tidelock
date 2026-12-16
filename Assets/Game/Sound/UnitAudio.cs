@@ -92,7 +92,7 @@ namespace Tide
             float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
             if (edge >= 1 || screen.z < camera.nearClipPlane || screen.z > camera.farClipPlane) return;
 
-            if (world.FighterGrounded(u)) return;
+            if (world.AircraftGrounded(u)) return;
             Spec unit = u.Def;
             float speed = Mathf.Clamp01(u.Velocity.magnitude / Mathf.Max(.1f, unit.Speed));
             bool operating = u.Power > .001f;
