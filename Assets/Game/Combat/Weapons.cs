@@ -78,6 +78,7 @@ namespace Tide
                     continue;
                 }
 
+                bool runWeapon = bomber && (gun.Kind == ShotKind.Bomb || gun.Kind == ShotKind.Torpedo);
                 Unit target = null;
                 bool ground = directed && order.Target == 0 && (order.Kind == ActionKind.Ground || coordinate);
                 if (directed && order.Target > 0)
@@ -88,9 +89,14 @@ namespace Tide
 
                 if (target == null && !ground && synchronized && u.Stance != 2)
                 {
-                    Unit previous = Get(flight != null && flight.Enemy != 0 ? flight.Enemy : run?.Enemy ?? mount.Target);
-                    target = CombatCanAttack(u, gun, previous) && CombatAllowsAuto(u, previous)
-                        ? previous : CombatAcquire(u, gun);
+                    int priorSlots = splitGunTargets && !runWeapon && u.Target != 0 ? slot : 0;
+                    Unit previous = Get(priorSlots > 0 ? mount.Target :
+                        flight != null && flight.Enemy != 0 ? flight.Enemy : run?.Enemy ?? mount.Target);
+                    // Check for new arrivals while reloading and before firing, never midway through a salvo.
+                    bool reconsider = priorSlots > 0 && previous != null && mount.Burst == 0 &&
+                        (mount.Cooldown <= .001f || Tick % 6 == u.Id % 6) && CombatAssignedGuns(u, priorSlots, previous.Id) > 0;
+                    target = !reconsider && CombatCanAttack(u, gun, previous) && CombatAllowsAuto(u, previous)
+                        ? previous : CombatAcquire(u, gun, priorSlots);
                 }
                 if (target == null && !ground)
                 {
@@ -122,8 +128,7 @@ namespace Tide
                 else if (!CombatAim(u, mount, gun, CombatVelocity(gun, origin, point, target, false))) continue;
                 if (!synchronized || mount.Cooldown > .001f) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
-                if (bomber && (gun.Kind == ShotKind.Bomb || gun.Kind == ShotKind.Torpedo) &&
-                    !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
+                if (runWeapon && !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
 
                 int volley = Mathf.Max(1, gun.Salvo);
                 if (mount.Burst <= 0) mount.Burst = volley;
@@ -219,21 +224,39 @@ namespace Tide
         private static bool CombatAllowsAuto(Unit u, Unit target) => u.Stance == 0 ||
             u.Stance == 1 && u.DamageBy.ContainsKey(target.Id);
 
-        private Unit CombatAcquire(Unit u, Gun gun)
+        private int CombatAssignedGuns(Unit u, int priorSlots, int target)
+        {
+            int count = 0;
+            for (int i = 0; i < priorSlots; i++)
+            {
+                if (u.Mounts[i].Target != target) continue;
+                Gun gun = CombatGunAt(u, i);
+                if (gun != null && CombatCanUseGun(u, gun)) count++;
+            }
+            return count;
+        }
+
+        private Unit CombatAcquire(Unit u, Gun gun, int priorSlots = 0)
         {
             Unit best = null;
             float bestScore = float.PositiveInfinity;
+            int bestAssigned = int.MaxValue;
             float bestRangeSquared = float.PositiveInfinity;
             foreach (Unit candidate in Near(u.Pos, CombatRange(u, gun) + 2f))
             {
                 if (candidate == u || !CombatAllowsAuto(u, candidate)) continue;
                 float score = CombatPriority(u, candidate);
+                if (score > bestScore) continue;
+                // Within the chosen priority, spread fire before breaking ties by distance and ID.
+                int assigned = priorSlots == 0 ? 0 : CombatAssignedGuns(u, priorSlots, candidate.Id);
+                if (score == bestScore && assigned > bestAssigned) continue;
                 float range = (candidate.Pos - u.Pos).sqrMagnitude;
-                if (score > bestScore || score == bestScore && range > bestRangeSquared ||
-                    score == bestScore && range == bestRangeSquared && best != null && candidate.Id > best.Id) continue;
+                if (score == bestScore && assigned == bestAssigned && (range > bestRangeSquared ||
+                    range == bestRangeSquared && best != null && candidate.Id > best.Id)) continue;
                 if (!CombatCanAttack(u, gun, candidate)) continue;
                 best = candidate;
                 bestScore = score;
+                bestAssigned = assigned;
                 bestRangeSquared = range;
             }
             return best;

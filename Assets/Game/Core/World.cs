@@ -13,6 +13,7 @@ namespace Tide
         readonly bool directTier2HQsAndExtractors;
         readonly bool bomberRuns;
         readonly bool allTier2Structures;
+        readonly bool splitGunTargets;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -37,6 +38,7 @@ namespace Tide
             directTier2HQsAndExtractors = replayVersion >= 5;
             bomberRuns = replayVersion >= 7;
             allTier2Structures = replayVersion >= 8;
+            splitGunTargets = replayVersion >= 9;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);
