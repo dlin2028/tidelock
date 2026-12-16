@@ -99,6 +99,7 @@ namespace Tide
             foreach (var u in Units)
             {
                 u.Power = 0;
+                u.PowerStarved = false;
                 u.Active = u.Ready && !u.Off;
                 if (!u.Ready || u.Owner < 0 || Players[u.Owner].Out)
                     continue;
@@ -130,7 +131,9 @@ namespace Tide
                     continue;
                 p.MassDemand += mass;
                 p.EnergyDemand += energy;
-                u.Active = p.Energy >= energy * Dt && p.Mass >= mass * Dt;
+                bool hasEnergy = p.Energy >= energy * Dt;
+                u.PowerStarved = !hasEnergy;
+                u.Active = hasEnergy && p.Mass >= mass * Dt;
                 if (!u.Active)
                     continue;
                 IndustryPay(p, mass * Dt, energy * Dt);

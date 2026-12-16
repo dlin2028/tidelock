@@ -361,7 +361,8 @@ namespace Tide
             }
             bool construction = unit.Def.Building && (unit.Progress < 1 || unit.Project > .001f) &&
                 game.ViewerOwns(unit) && game.ShowAllOrders;
-            if (detail <= .35f && !commander && !selected && !construction) return;
+            bool powerWarning = game.ShowPowerWarning(unit);
+            if (detail <= .35f && !commander && !selected && !construction && !powerWarning) return;
 
             float top = 0, bottom = 0;
             if (selected)
@@ -373,7 +374,8 @@ namespace Tide
             bool shield = unit.Shield > .01f && (selected || remaining < .99f);
             bool canShowStatus = (selected && selectedIds.Count == 1) || commander || detail > .35f;
             bool showHealth = canShowStatus && game.Health && (selected || remaining < .995f || shield);
-            if (construction || (canShowStatus && work) || showHealth)
+            bool showWork = construction || (canShowStatus && work);
+            if (showWork || showHealth || powerWarning)
             {
                 float height = commander ? 2.2f : unit.Def.Building ? 1.52f : unit.Layer == Layer.Air ? .6f : 1.08f;
                 Vector2 above = canvas.Project(position + Vector3.up * (height * unit.Def.Radius));
@@ -392,11 +394,17 @@ namespace Tide
                     status.y -= shield ? 9 : 5.1f;
                 }
 
-                if (work)
+                if (showWork)
+                {
                     DrawBar(canvas, status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, construction ? 3 : 2);
-                if (work) status.y -= 3;
+                    status.y -= 3;
+                }
                 if (game.Health && selected && friendly && unit.Level > 0)
+                {
                     DrawVeterancy(canvas, status, unit.Level);
+                    status.y -= 6;
+                }
+                if (powerWarning) DrawPowerWarning(canvas, status, detail);
             }
 
             if (!selected) return;
@@ -424,6 +432,16 @@ namespace Tide
                 canvas.Fill(p - Vector2.one * 2.25f, 4.5f, 4.5f, Opacity(NearBlack, .83f * transition));
                 canvas.Fill(p - Vector2.one * 1.3f, 2.6f, 2.6f, Opacity(team, transition));
             }
+        }
+
+        static void DrawPowerWarning(SignalCanvas canvas, Vector2 bottom, float detail)
+        {
+            float scale = Mathf.Lerp(.75f, 1.1f, detail);
+            Vector2 Point(float x, float y) => bottom + new Vector2(x, -y) * scale;
+            canvas.SolidTriangle(Point(0, 18), Point(-10, 0), Point(10, 0), NearBlack);
+            canvas.SolidTriangle(Point(0, 15.5f), Point(-8, 1.25f), Point(8, 1.25f), Gold);
+            canvas.SolidTriangle(Point(1, 12), Point(-3, 6), Point(1, 6), NearBlack);
+            canvas.SolidTriangle(Point(-1, 2), Point(3, 8), Point(-1, 8), NearBlack);
         }
 
         static void DrawVeterancy(SignalCanvas canvas, Vector2 status, int level)

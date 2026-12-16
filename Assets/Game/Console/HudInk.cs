@@ -142,10 +142,13 @@ namespace Tide
             }
         }
 
+        internal bool ShowPowerWarning(Unit unit) => unit.PowerStarved && (Viewer < 0 || W.Allies(Viewer, unit.Owner));
+
         string HudUnitStatus(Unit u)
         {
             if (u.Progress < 1) return "Construction  " + Mathf.RoundToInt(u.Progress * 100) + "%";
             if (u.Carrier > 0) return "Embarked";
+            if (ShowPowerWarning(u)) return "No power";
             if (u.Paused) return "Work paused";
             if (u.Off) return "Powered down";
             if (u.Diving) return "Submerged";
