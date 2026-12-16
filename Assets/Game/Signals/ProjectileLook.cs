@@ -35,6 +35,9 @@ namespace Tide
         public ProjectileLook WithTint(Color tint) =>
             new ProjectileLook(Form, Trail, Scale, Length, Radius, Spin, Reach, Width, tint);
 
+        internal static bool Heavy(Spec emitter, Gun gun) =>
+            emitter?.Tier >= 3 && gun != null && gun.Hits != Targets.None && gun.Kind != ShotKind.Nuke;
+
         public static ProjectileLook For(Spec emitter, Gun gun, int slot)
         {
             ShotKind kind = gun?.Kind ?? ShotKind.Bolt;
@@ -62,6 +65,11 @@ namespace Tide
                 _ => new Color(1, .78f, .51f)
             };
             Color tint = Color.Lerp(heat, trim, kind == ShotKind.Bomb ? .32f : .49f);
+            if (Heavy(emitter, gun))
+            {
+                scale *= tier == 4 ? 1.55f : 1.28f;
+                tint = Color.Lerp(tint, Fleet.PowerColor(faction), tier == 4 ? .63f : .46f);
+            }
             ProjectileLook Round(ProjectileForm form, TrailStyle trail, float length, float radius,
                 float spin, float reach, float width) =>
                 new ProjectileLook(form, trail, scale, length * stretch * scale, radius * girth * scale,

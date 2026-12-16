@@ -195,6 +195,7 @@ namespace Tide
                     }
                 }
                 float pulse = age / (bolt ? .071f : rocket ? .065f : .092f + .027f * force);
+                if (launch.Heavy) pulse *= .68f;
                 if (pulse >= 1) continue;
                 if (launch.Fired == world.Tick - 1 && fleet.TryOutlet(launch.Source, launch.Port.Slot, out var current))
                 {
@@ -205,6 +206,20 @@ namespace Tide
                 Color tint = bolt ? launch.Tint : Color.Lerp(new Color(1, .593f, .25f), launch.Tint, .37f);
                 float extent = scale * (.46f + .68f * heat) * (.94f + .12f * Hash01(launch.Seed, 7));
                 frame.Flight.Flame(origin, origin + axis * extent, scale * .39f, Opacity(tint, .77f * heat), launch.Seed, pulse);
+                if (launch.Heavy && detail > .2f)
+                {
+                    Vector3 flare = origin + axis * (.20f * scale);
+                    frame.Flight.Glow(flare, scale * 1.24f, Opacity(launch.Tint, heat * .86f));
+                    frame.Flight.Flame(origin, origin + axis * (extent * 1.63f), scale * .26f,
+                        Opacity(Ivory, heat), launch.Seed + 1, pulse);
+                    if (close && count <= 48)
+                    {
+                        Vector3 side = WakeNormal(axis) * extent * (.62f + .68f * pulse);
+                        for (int sign = -1; sign <= 1; sign += 2)
+                            frame.Flight.Flame(flare, flare + side * sign + axis * (extent * .32f),
+                                scale * .23f, Opacity(launch.Tint, heat * .84f), launch.Seed + sign, pulse);
+                    }
+                }
                 if (close)
                 {
                     Vector3 flare = origin + axis * (.163f * scale);

@@ -462,6 +462,10 @@ namespace Tide
                         pivot.y, crest, f.Plate, f.Stripe);
                     pod.Box(cheek, pivot.z - size * .287f, size * .094f, size * .372f,
                         crest - size * .062f, crest + size * .031f, Joint);
+                    float ridge = cheek + side * size * .53f;
+                    StriderArch(pod, V(cheek, h, pivot.z + size * .56f), V(cheek, h, pivot.z - size * .72f),
+                        V(ridge, crest + size * .84f, pivot.z - size * .34f),
+                        V(ridge, crest + size * .58f, pivot.z - size * 1.46f), size * .196f, f);
                     if (tier == 4)
                         for (int i = -1; i <= 1; i++)
                             pod.Box(cheek, pivot.z + size * (.23f * i - .287f), size * .111f, size * .048f,
@@ -559,7 +563,7 @@ namespace Tide
                 float x = twin ? 0 : width * .621f;
                 float z = twin ? .72f : .481f;
                 b.Hull(Circle8, x, z, .095f, .095f, floor - .026f, floor + .028f, Steel, f.Plate, .09f);
-                ShipPod(design, V(x, floor + .042f, z), i, .084f, f, tier);
+                ShipPod(design, V(x, floor + .042f, z), i, twin ? .157f : tier == 3 ? .119f : .084f, f, tier);
             }
         }
 
@@ -652,6 +656,9 @@ namespace Tide
                 }
                 if (strategic)
                 {
+                    if (tier >= 3)
+                        FlightRail(b, V(edge * .77f, h * .65f, -.64f), V(edge * 1.11f, h, .147f),
+                            V(edge * .78f, h * .64f, 1.221f), beam * .39f, h * .45f, faction, f);
                     for (int j = 0; j < 6; j++)
                     {
                         float z = -.174f + j * .173f;

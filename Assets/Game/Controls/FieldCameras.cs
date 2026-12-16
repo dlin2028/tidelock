@@ -91,13 +91,24 @@ namespace Tide
             if (chart == null || chart.Camera != camera) return;
             chart.FireOffset = Vector2.zero;
             chart.FireFrame = Time.frameCount;
-            if (camera.orthographic || chart.Zoom >= 38 || fleet.Responses.Count == 0 || Menu || panel >= 0 ||
+            if (camera.orthographic || chart.Zoom >= 38 || Menu || panel >= 0 ||
+                (fleet.Responses.Count == 0 && signals.Impacts.Count == 0) ||
                 chartPan == chart || chart.ZoomPinned || fieldGesture != null || Blueprint != null || Tool.HasValue ||
                 Mathf.Abs(chart.Zoom - chart.DesiredZoom) > .04f || (chart.Center - chart.Destination).sqrMagnitude > .01f ||
                 Input.GetMouseButton(0) || Input.GetMouseButton(1)) return;
 
             float bottom = camera.targetDisplay == 0 ? 1 - FieldBottom / Height : 0;
             float top = camera.targetDisplay == 0 ? 1 - FieldTop / Height : 1;
+            float Proximity(Vector3 point, out float u)
+            {
+                Vector3 projected = camera.WorldToViewportPoint(point);
+                u = 2 * projected.x - 1;
+                if (projected.z < camera.nearClipPlane || projected.z > camera.farClipPlane ||
+                    projected.x <= 0 || projected.x >= 1 || projected.y <= bottom || projected.y >= top) return 0;
+                float v = 2 * (projected.y - bottom) / (top - bottom) - 1;
+                return Mathf.Clamp01(1 - Mathf.Max(u * u, v * v));
+            }
+
             Vector3 right = camera.transform.right;
             Vector3 up = camera.transform.up;
             float energy = 0;
@@ -106,12 +117,8 @@ namespace Tide
             {
                 if (pose.Age >= .26f || pose.Force < .08f || unit.Cloaked ||
                     pose.Kind == ShotKind.Bomb || pose.Kind == ShotKind.Torpedo || pose.Kind == ShotKind.AntiTorpedo) continue;
-                Vector3 projected = camera.WorldToViewportPoint(port.Point);
-                if (projected.z < camera.nearClipPlane || projected.z > camera.farClipPlane ||
-                    projected.x <= 0 || projected.x >= 1 || projected.y <= bottom || projected.y >= top) continue;
-                float u = 2 * projected.x - 1;
-                float v = 2 * (projected.y - bottom) / (top - bottom) - 1;
-                float proximity = Mathf.Clamp01(1 - Mathf.Max(u * u, v * v));
+                float proximity = Proximity(port.Point, out _);
+                if (proximity <= 0) continue;
                 float force = pose.Force * (.38f + .62f * pose.Force) * proximity;
                 if (pose.Kind != ShotKind.Shell && pose.Kind != ShotKind.Bolt) force *= .52f;
                 float envelope = Mathf.Exp(-15 * pose.Age) * (1 - Mathf.SmoothStep(0, 1, (pose.Age - .16f) * 10));
@@ -119,8 +126,17 @@ namespace Tide
                 impulse += (direction * .77f + Vector2.up * .43f) * (force * envelope * Mathf.Sin(41 * pose.Age));
                 energy += force * envelope;
             }
+            // Keep massed salvos bounded and let a distant gun's impact move only the view that saw it.
+            Vector2 shock = Vector2.zero;
+            if (!Paused)
+                foreach (var (point, age, strength) in signals.Impacts)
+                {
+                    float falloff = strength * Proximity(point, out float side) * Mathf.Exp(-12 * age);
+                    Vector2 offset = new Vector2(-side * Mathf.Sin(52 * age), Mathf.Sin(37 * age)) * (5.5f * falloff);
+                    if (offset.sqrMagnitude > shock.sqrMagnitude) shock = offset;
+                }
             float zoom = Mathf.InverseLerp(38, 12, chart.Zoom);
-            chart.FireOffset = Vector2.ClampMagnitude(impulse * (7 / Mathf.Max(1, energy)), 4) * zoom;
+            chart.FireOffset = Vector2.ClampMagnitude(impulse * (7 / Mathf.Max(1, energy)) + shock, 4) * zoom;
         }
 
         Camera offsetCamera;

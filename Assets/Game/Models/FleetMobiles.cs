@@ -704,6 +704,12 @@ namespace Tide
                     top * 1.015f, top * 1.067f, i == 2 ? Warning : Steel);
             b.Hull(Chamfer, x, depth * .071f, w * .787f, depth * .171f,
                 top * .793f, top * .962f, f.Plate, f.Stripe, .11f);
+            // Swept, open shoulder armor rides the turret, leaving the center clear for elevation.
+            float crest = x + side * w * (giant ? 1.63f : 1.28f);
+            StriderArch(b, V(x + side * w * .66f, top * .77f, depth * .22f),
+                V(x + side * w * .53f, top * .71f, -depth * .83f),
+                V(crest, top * (giant ? 1.72f : 1.48f), -depth * .97f),
+                V(crest, top * 1.38f, -depth * (giant ? 1.73f : 1.46f)), w * .46f, f);
             if (!giant) return;
             float outside = x + side * w * .88f;
             b.Loft(outside, f.Carbon, f.Edge, .371f,
@@ -903,6 +909,18 @@ namespace Tide
                     EmitterCollar(barrels, tips[barrel], span * (tier >= 3 ? .223f : .123f), cap,
                         cap * (tier == 4 ? 1.209f : 1), f.Plate, plasma ? f.Conduit : Dark);
                 }
+                if (tier >= 3)
+                {
+                    // Keep the inner gap of a twin mount clear as each side recoils separately.
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        if (twin && x * side < 0) continue;
+                        float rail = side * r;
+                        FlightRail(barrels, At(.28f) + V(rail, r * .69f, 0),
+                            Forward(.26f) + V(rail * (tier == 4 ? 2.33f : 1.94f), r * .84f, 0),
+                            Forward(.97f) + V(rail * 1.52f, r * .11f, 0), r * .63f, r * 1.03f, faction, f);
+                    }
+                }
                 Articulate(design, barrels, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips,
                     barrel: twin ? barrel : -1);
             }
@@ -967,6 +985,14 @@ namespace Tide
                             topPlate + .005f, topPlate + .021f, Steel);
                 }
                 else pods.Hull(Pierced, x, half * .402f, width * .257f, half * .395f, .074f, .104f, f.Carbon, f.Core, .073f);
+                if (tier >= 3 || experimental)
+                {
+                    float edge = x + side * width;
+                    FlightRail(pods, V(edge, .045f, .026f), V(edge + side * .113f, .124f, half * .48f),
+                        V(edge + side * .055f, .062f, half * 1.28f), .097f, .129f, faction, f);
+                    StriderVane(pods, V(edge, .119f, half * .43f), V(x, .074f, .041f),
+                        V(edge + side * .22f, experimental ? .48f : .38f, -.28f), .064f, f.Plate, f.Conduit);
+                }
                 for (int i = 0; i <= tier; i++)
                 {
                     float offset = (i - .5f * tier) * .122f;

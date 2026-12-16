@@ -270,6 +270,16 @@ namespace Tide
                 FlightRail(b, tail + V(s * (faction == 1 ? .141f : 0), .032f, -back),
                     Vector3.Lerp(tail, end, .49f), end + V(s * hook, faction == 2 ? .074f : -.015f, fore),
                     faction == 3 ? .105f : .069f, faction == 3 ? .093f : .063f, faction, f);
+                if (tier >= 3 && (wide || fighter))
+                {
+                    // Project the wing shoulders ahead of the leading edge without touching the flaps.
+                    float bulk = giant ? .147f : wide ? .113f : .084f;
+                    Vector3 ridge = m + V(0, bulk * .44f, -.099f);
+                    Vector3 prow = m + V(s * bulk * .8f, -.036f, bulk * (fighter ? 6.8f : 5.1f));
+                    FlightRail(b, Vector3.Lerp(corner, m, .12f), ridge, prow, bulk, bulk * 1.07f, faction, f);
+                    StriderVane(b, ridge, prow, ridge + V(s * bulk * 1.82f, bulk * 1.96f, -bulk * 2.72f),
+                        bulk * .47f, f.Plate, f.Conduit);
+                }
                 var axis = V(0, bend, trailing);
                 Vector3 tab = Vector3.Lerp(aft, corner, .96f);
                 Vector3 inner = Vector3.Lerp(aft, corner, .19f);
@@ -494,6 +504,12 @@ namespace Tide
                     FlightRail(b, V(x, .157f, -.374f), V(x, .19f, -.064f), V(x, .082f, forward * .88f),
                         .094f, .072f, faction, f);
                 FlightFin(b, s, .39f, .108f, -.685f, carrier ? .427f : cargo ? .279f : .349f, faction, f);
+                if (tier == 4 && !cargo)
+                {
+                    float edge = carrier ? .544f : .416f;
+                    FlightRail(b, V(s * edge, .133f, .287f), V(s * edge, .208f, forward * .72f),
+                        V(s * (edge + .094f), .087f, forward + .486f), .116f, .145f, faction, f);
+                }
                 FlightPod(b, x, .015f, -1.03f, .116f, .546f, faction, f);
                 for (int j = 0; j < (paired ? 2 : 1); j++)
                 {
@@ -549,7 +565,7 @@ namespace Tide
                 Articulate(design, dish, V(-.444f, .662f, -.129f), Motion.Sweep);
                 b.Hull(Circle12, .499f, .255f, .097f, .097f, .21f, .271f, Steel, Joint);
                 Cannon(design, V(.499f, .277f, .255f), 1, .112f, .26f, .021f, f, tier);
-                VentralMount(design, V(0, -.213f, .583f), .189f, false, f, tier);
+                VentralMount(design, V(0, -.213f, .583f), .189f, false, f, tier, faction);
             }
             else if (cargo)
             {
@@ -562,7 +578,7 @@ namespace Tide
             else
             {
                 b.Shell(0, Steel, Joint, .84f, (-.209f, .831f, .102f, .138f), (-.073f, .77f, .139f, .18f));
-                VentralMount(design, V(0, -.201f, .831f), .143f, true, f, tier);
+                VentralMount(design, V(0, -.201f, .831f), .143f, true, f, tier, faction);
                 if (tier == 4)
                 {
                     b.Hull(Circle12, 0, -.28f, .143f, .143f, .183f, .227f, Steel, Joint);
@@ -571,7 +587,7 @@ namespace Tide
             }
         }
 
-        void VentralMount(Design design, Vector3 pivot, float size, bool twin, Finish f, int tier)
+        void VentralMount(Design design, Vector3 pivot, float size, bool twin, Finish f, int tier, int faction)
         {
             var plate = new Forge();
             plate.Hull(Circle12, 0, 0, size, size, -.28f * size, .36f * size, Joint, Steel);
@@ -587,6 +603,10 @@ namespace Tide
             var cradle = new Forge();
             cradle.Tube(-Vector3.right * size * .575f, Vector3.right * size * .575f,
                 size * .436f, size * .436f, Steel, 12);
+            if (tier == 4)
+                for (int side = -1; side <= 1; side += 2)
+                    FlightRail(cradle, V(side * .39f, 0, .35f) * size, V(side * .87f, -.25f, 2.28f) * size,
+                        V(side * .7f, 0, 4.11f) * size, size * .29f, size * .52f, faction, f);
             var tips = new Vector3[twin ? 2 : 1];
             for (int i = 0; i < tips.Length; i++)
             {

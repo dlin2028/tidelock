@@ -20,6 +20,8 @@ namespace Tide
                 foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
             if (replayVersion >= 10)
                 foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
+            if (replayVersion >= 13)
+                foreach (Spec spec in specs.Values) WidenBlasts(spec);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
@@ -111,6 +113,15 @@ namespace Tide
                 float area = gun.Hits == Targets.Air ? radius * .55f : radius;
                 gun.Splash = MathF.Max(gun.Splash, area);
             }
+        }
+
+        private static void WidenBlasts(Spec spec)
+        {
+            if (spec.Tier < 3) return;
+            // Scale the final radius, including weapons already above their tier's minimum.
+            foreach (Gun gun in spec.Guns)
+                if (gun.Hits != Targets.None && gun.Kind is not (ShotKind.Nuke or ShotKind.Tractor))
+                    gun.Splash *= spec.Tier == 4 ? 1.35f : 1.25f;
         }
 
         internal const float MobileScale = .72f;

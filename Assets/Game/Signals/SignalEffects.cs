@@ -13,6 +13,7 @@ namespace Tide
             SignalMesh mesh = frame.Effects;
             int ordinaryFlashes = 0;
             int largeBursts = 0;
+            int heavyBursts = 0;
             int projectiles = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
@@ -85,6 +86,8 @@ namespace Tide
                     else if (contact)
                     {
                         DrawImpact(frame, origin, flash, age, age / duration, detail, force);
+                        if (flash.Kind == "blast" && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24)
+                            DrawHeavyBlast(frame, camera, origin, flash, age, force);
                     }
                     else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 }

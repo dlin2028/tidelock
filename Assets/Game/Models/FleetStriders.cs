@@ -685,14 +685,17 @@ namespace Tide
                     b.Tube(V(pod, 2.55f, -.632f), V(pod, 2.786f, -.681f), .009f, .004f, Joint, 5);
                     break;
                 case 1:
-                    float sweep = walker ? .488f : .317f;
-                    float span = walker ? -.958f : -.773f;
+                    float sweep = walker ? .698f : .317f;
+                    float span = walker ? -1.247f : -.773f;
                     float tip = x + side * sweep;
                     StriderArch(b, V(x + side * .067f, 2.098f, .177f), V(x + side * .12f, 2.027f, -.263f),
                         V(tip, 2.254f + rise, span + .103f), V(tip, 2.17f + rise, span), r * .368f, f);
                     StriderArch(b, V(x - side * .083f, 2.158f, .118f), V(x - side * .104f, 2.089f, -.341f),
                         V(tip - side * .247f, 2.487f + rise, span + .117f),
                         V(tip - side * .247f, 2.397f + rise, span - .061f), r * .279f, f);
+                    if (walker)
+                        StriderVane(b, V(x, 2.24f, -.12f), V(tip - side * .247f, 2.48f, span),
+                            V(tip - side * .31f, 2.971f, -.988f), .085f, f.Plate, f.Conduit);
                     StriderChannel(b, V(x, 2.161f + rise, .151f), V(x, 2.039f, .339f), Vector3.forward, .073f, f);
                     break;
                 case 2:
@@ -717,6 +720,11 @@ namespace Tide
                         b.Hull(Chamfer, x, z - .132f, .621f * r, .055f, end - .008f, end + .013f,
                             f.Carbon, f.Carbon, .105f);
                         b.Box(x, z - .131f, .468f * r, .028f, end + .011f, end + .017f, i == 1 ? f.Core : f.Conduit);
+                        if (walker)
+                            StriderVane(b, V(x + side * .186f, end - .024f, z - .115f),
+                                V(x + side * .198f, end - .208f, z),
+                                V(x + side * (.39f + i * .061f), end + .169f + i * .074f, z - .386f),
+                                .085f, f.Plate, f.Conduit);
                     }
                     break;
             }
@@ -748,6 +756,10 @@ namespace Tide
                     arm.Loft(edge, Steel, f.Plate, .395f,
                         (.081f, .008f, .039f, .044f), (.28f, .013f, .053f, .145f),
                         (.609f, .011f, .058f, .124f), (.818f, 0, .041f, .065f));
+                    FlightRail(arm, V(edge, .086f, .397f), V(edge * 1.48f, .132f, .894f),
+                        V(edge * 1.17f, .034f, 1.604f), .087f, .125f, faction, f);
+                    StriderVane(arm, V(edge, .117f, .424f), V(edge, .049f, .927f),
+                        V(edge * 1.75f, .335f, .17f), .084f, f.Plate, f.Conduit);
                     for (int layer = 0; layer < 3; layer++)
                         arm.Box(edge + s * .047f, .321f + layer * .103f, .019f, .031f,
                             -.056f, .093f, layer == 2 ? Warning : Joint);
@@ -1089,7 +1101,10 @@ namespace Tide
                 coil.Loft(side * .266f, f.Carbon, f.Plate, .514f,
                     (-.19f, .086f, .086f, .126f), (.093f, .091f, .113f, .199f),
                     (.408f, .084f, .088f, .172f), (.661f, .071f, .053f, .063f));
-                coil.Tube(V(side * .261f, .072f, .507f), V(side * .249f, .061f, 1.039f), .079f, .017f, f.Edge);
+                FlightRail(coil, V(side * .264f, .075f, .238f), V(side * .396f, .116f, .71f),
+                    V(side * .235f, .057f, 1.217f), .111f, .158f, 3, f);
+                StriderVane(coil, V(side * .266f, .184f, .457f), V(side * .324f, .076f, .63f),
+                    V(side * .487f, .44f, .047f), .108f, f.Plate, f.Conduit);
                 StriderChannel(coil, V(side * .267f, .286f, .092f),
                     V(side * .266f, .253f, .417f), Vector3.up, .051f, f);
             }

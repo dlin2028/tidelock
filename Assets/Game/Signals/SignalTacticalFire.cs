@@ -4,6 +4,53 @@ namespace Tide
 {
     public sealed partial class Signals
     {
+        void DrawHeavyBlast(CameraFrame frame, Camera camera, Vector3 pos, Flash hit, float age, float force)
+        {
+            bool giant = hit.Emitter.Tier == 4;
+            float radius = Mathf.Min(24, hit.Radius);
+            int seed = (hit.Tick * 31 + Mathf.RoundToInt(pos.x * 12 + pos.z * 7)) & 65535;
+            Color tint = ShotTint(hit.Emitter, hit.Gun, hit.Flight?.Slot ?? hit.Slot);
+            float ground = world.Map.Height(Xz(pos));
+            bool surface = pos.y - Mathf.Max(ground, 0) < radius * .65f + .75f;
+            bool water = surface && ground < -.05f;
+            Color rim = water ? Spindrift : Color.Lerp(tint, Ivory, .43f);
+            if (age < .32f)
+            {
+                float heat = 1 - Mathf.SmoothStep(0, 1, age / .32f);
+                frame.Flight.Glow(pos, radius * 1.24f, Opacity(tint, heat * .91f));
+                frame.Flight.Glow(pos, radius * .55f, Opacity(Ivory, heat));
+                frame.Lights.Add(pos + Vector3.up * (radius * .19f), tint, radius * 1.95f, heat * 1.6f);
+                float strength = force * Mathf.InverseLerp(2, 9, radius);
+                if (strength > .05f) Impacts.Add((pos, age, strength));
+            }
+
+            float wave = age / (giant ? .59f : .43f);
+            if (surface && wave < 1)
+                GroundWave(frame.Effects, camera, Xz(pos), radius * (1 - .91f * (1 - wave) * (1 - wave)),
+                    .09f + radius * .036f, Opacity(rim, .81f * (1 - wave)), giant ? 36 : 24);
+            if (camera.orthographicSize > 76 || radius * camera.pixelHeight < 30 * camera.orthographicSize) return;
+            if (!water && wave < 1)
+                BurstFragments(frame, pos, radius * .47f, wave, seed, tint, giant ? 12 : 7);
+
+            // Secondary bursts follow the expanding front. Only the original impact deals damage.
+            int count = giant ? 5 : 3;
+            for (int i = 0; i < count; i++)
+            {
+                float progress = (i + Hash01(seed, i)) / count;
+                float delay = .055f + progress * (giant ? .42f : .27f);
+                float t = (age - delay) / (giant ? .51f : .39f);
+                if (t < 0 || t >= 1) continue;
+                Vector3 direction = Radial(seed + i * 2.4f);
+                Vector3 point = pos + direction * (radius * (.31f + .48f * progress));
+                if (surface) point = Surface(Xz(point), .18f);
+                else point.y += radius * (Hash01(seed + 21, i) - .5f) * .64f;
+                float size = radius * (.125f + .073f * Hash01(seed + 63, i));
+                Color flame = water ? Spindrift : Color.Lerp(Fire, tint, .38f);
+                BurstCloud(frame.Flight, point, size, t, seed + 37 * i, flame, water, 3);
+                frame.Flight.Glow(point, size * 2.2f, Opacity(rim, (1 - t) * (1 - t)));
+            }
+        }
+
         void DrawImpact(CameraFrame frame, Vector3 pos, Flash hit, float age, float t, float detail, float force)
         {
             bool blast = hit.Kind == "blast";

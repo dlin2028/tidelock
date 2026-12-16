@@ -8,16 +8,18 @@ namespace Tide
 
         public readonly Color Tint;
         public readonly float Width;
+        public readonly bool Heavy;
         internal readonly Shape Profile;
         internal readonly float Rate, Spread;
 
-        RayLook(Shape profile, float width, float rate, float spread, Color tint)
+        RayLook(Shape profile, float width, float rate, float spread, Color tint, bool heavy)
         {
             Profile = profile;
             Width = width;
             Rate = rate;
             Spread = spread;
             Tint = tint;
+            Heavy = heavy;
         }
 
         public static RayLook For(Spec emitter, Gun gun, int slot)
@@ -25,8 +27,10 @@ namespace Tide
             Role role = emitter?.Role ?? Role.Turret;
             int tier = emitter?.Tier ?? 1;
             int faction = emitter?.Faction ?? 0;
+            float scale = tier >= 4 ? 1.85f : tier == 3 ? 1.5f : 1;
             RayLook Style(Shape profile, float width, float rate, Color tint, float spread = 0) =>
-                new RayLook(profile, width * (slot > 0 ? .91f : 1), rate + Mathf.Clamp(slot, 0, 4) * .17f, spread, tint);
+                new RayLook(profile, width * scale * (slot > 0 ? .91f : 1), rate + Mathf.Clamp(slot, 0, 4) * .17f,
+                    spread, tier >= 3 ? Color.Lerp(tint, Fleet.PowerColor(faction), .42f) : tint, tier >= 3);
 
             if (gun?.Kind == ShotKind.Tractor)
                 return Style(Shape.Tractor, .093f, 2.1f, new Color(.59f, .86f, .71f), 5.3f);
@@ -93,6 +97,13 @@ namespace Tide
             var fx = frame.Flight;
             fx.Streak(start, end, width * source, width * target,
                 Opacity(energy, opacity * (focus ? .55f : 1)), Opacity(energy, opacity * (fan ? .43f : .86f)));
+            if (look.Heavy)
+            {
+                fx.Streak(start, end, width * 2.6f, width * 2, Opacity(energy, power * .29f), Opacity(energy, power * .18f));
+                fx.Streak(start, end, width * .39f, width * .48f, Opacity(Ivory, power * .86f), Opacity(Ivory, power * .61f));
+                if (sourceVisible) fx.Glow(start, width * 6, Opacity(energy, power * (.83f + beat * .14f)));
+                if (targetVisible) fx.Glow(end, width * 8, Opacity(energy, power * .8f));
+            }
             if (sourceVisible)
             {
                 frame.Lights.Add(start, energy, 1.43f + look.Width * 9, power * .46f);

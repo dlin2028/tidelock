@@ -32,6 +32,7 @@ namespace Tide
             public readonly Fleet.Outlet Port;
             public readonly ShotKind Kind;
             public readonly Color Tint;
+            public readonly bool Heavy;
             public readonly int Seed, Owner, Source, Fired;
             public float NextPuff;
             readonly bool instant;
@@ -46,6 +47,7 @@ namespace Tide
                 Port = port;
                 Kind = shot.Gun.Kind;
                 Tint = tint;
+                Heavy = ProjectileLook.Heavy(shot.Emitter, shot.Gun);
                 Owner = shot.Owner;
                 Source = shot.Source;
                 Fired = tick - 1;
@@ -231,6 +233,20 @@ namespace Tide
                 DrawJet(fx, look, rear, direction, age, pixel, clearance, path.Seed);
             else if (!drop && clearance > 0)
                 DrawTracer(fx, look, rear, direction, pixel, clearance, speed, close);
+            if (detail > .2f && clearance > 0 && ProjectileLook.Heavy(shot.Emitter, shot.Gun))
+            {
+                // Follow the actual path through the bend of a launch or an arcing shell.
+                Vector3 hot = rocket ? rear : point;
+                float width = Mathf.Max(radius, pixel);
+                float pulse = .86f + .14f * Mathf.Sin(age * 37);
+                fx.Glow(hot, width * 4.5f, Opacity(look.Tint, .71f * pulse));
+                fx.Glow(hot, width * 1.8f, Opacity(Ivory, .86f));
+                if (close) frame.Lights.Add(hot, look.Tint, scale * 2, .57f * pulse);
+                float trail = Mathf.Min(age, scale * (drop ? .10f : .046f));
+                Vector3 tail = At(age - trail);
+                if (friendly || world.Lit(viewer, Xz(tail)))
+                    fx.Streak(tail, hot, width * .17f, width * 2.1f, Opacity(look.Tint, 0), Opacity(look.Tint, .55f));
+            }
             if (strategic)
             {
                 Vector2 p = frame.Canvas.Project(point);

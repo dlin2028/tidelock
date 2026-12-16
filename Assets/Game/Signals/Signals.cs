@@ -13,6 +13,7 @@ namespace Tide
         readonly HashSet<int> selectedIds = new HashSet<int>();
         readonly Dictionary<(Spec, Gun, int), ProjectileLook> projectiles = new();
         readonly Dictionary<(Spec, Gun, int), (RayLook look, Color tint)> rays = new();
+        internal readonly List<(Vector3 point, float age, float strength)> Impacts = new(24);
         readonly Material worldInk, flightInk;
         readonly Material screenInk;
         readonly SignalCanvas glyph;
@@ -147,6 +148,7 @@ namespace Tide
 
         public void Draw(Game game, Camera cam, float detail)
         {
+            Impacts.Clear();
             if (cam == null) return;
             if (lastFrame != Time.frameCount)
             {
