@@ -21,15 +21,15 @@ namespace Tide
         {
             Define(field, "beamStart", .32f, .46f, 2.5f, .05f, b =>
             {
-                b.Tone(0, .22, 66, 220, .54, .009, 7, .41);
-                b.Tone(.024, .24, 275, 660, .33, .013, 9, .37);
-                b.Noise(0, .11, 760, 5900, .48, .004, 25);
+                b.Strike(0, 133, .98, 24);
+                b.Noise(0, .19, 730, 7000, .91, .001, 22);
+                b.Noise(.007, .28, 64, 1260, 1.47, .008, 8);
             });
             Define(field, "beamEnd", .46f, .40f, 2.2f, .05f, b =>
             {
-                b.Tone(0, .34, 220, 55, .57, .007, 8, .48);
-                b.Tone(0, .18, 660, 115, .26, .004, 14, .33);
-                b.Noise(.01, .28, 120, 3100, .45, .019, 11);
+                b.Strike(0, 236, .67, 32);
+                b.Strike(.032, 109, .79, 17);
+                b.Noise(.003, .41, 230, 4100, .86, .013, 7);
             });
             beamLoop = Clip("Iskur beam", SoundSynthesis.BeamLoop(), 1);
             for (int i = 0; i < beams.Length; i++)

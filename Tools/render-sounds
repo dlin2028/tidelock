@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Rebuild the original stereo effects in Assets/Game/Sound with Python 3 and NumPy."""
+
+from pathlib import Path
+import wave
+from zlib import crc32
+
+import numpy as np
+
+RATE = 48000
+BANK = Path(__file__).resolve().parents[1] / 'Assets/Game/Sound/Resources'
+# Seconds and target level over the loudest 100 ms, before soft limiting.
+COMBAT = {
+    'bolt': (.45, .155), 'heavybolt': (.75, .175), 'shell': (1.04, .18),
+    'siege': (1.72, .19), 'colossus': (1.96, .21), 'antimissile': (.48, .17),
+    'rocket': (.83, .19), 'tactical': (1.15, .20), 'strategic': (1.95, .20),
+    'antinuke': (1, .18), 'cascade': (1.49, .21), 'bomb': (.94, .175),
+    'beam': (.60, .16), 'heavybeam': (.88, .18), 'lance': (1.4, .20),
+    'disruptor': (.78, .17), 'overcharge': (1.16, .20), 'tractor': (.90, .18),
+    'shield': (.65, .15), 'scorch': (.45, .14), 'hit': (.45, .145),
+    'blast': (.96, .18), 'eruption': (2.16, .21), 'detonation': (2.9, .215),
+    'collapse': (2.24, .21), 'fall': (2.24, .21), 'splash': (1.1, .18),
+    'torpedo': (.97, .17), 'antitorpedo': (.58, .17),
+}
+# Drive, selection and order lengths, pulse rate, housing resonance.
+SYSTEMS = {
+    'command': (3.811, .485, .262, 39, 179), 'armor': (3.136, .395, .219, 54, 257),
+    'scout': (2.788, .309, .164, 114, 622), 'engineer': (3.587, .386, .227, 77, 395),
+    'support': (3.417, .466, .223, 88, 528), 'wing': (2.943, .368, .177, 151, 742),
+    'lift': (3.382, .408, .233, 17, 308), 'hull': (3.970, .465, .264, 26, 153),
+    'deep': (3.754, .469, .259, 11, 216), 'factory': (3.533, .446, .253, 46, 343),
+    'grid': (3.217, .424, .188, 60, 466), 'bastion': (3.290, .384, .197, 65, 282),
+}
+
+
+def band(signal, low, high):
+    freq = np.fft.rfftfreq(len(signal), 1 / RATE)
+    response = ((1 + (low / (freq + .01))**6) * (1 + (freq / high)**6))**-.5
+    return np.fft.irfft(np.fft.rfft(signal) * response, n=len(signal))
+
+
+def envelope(t, attack, decay, hold=0):
+    return -np.expm1(-t / attack) * np.exp(-np.maximum(t - hold, 0) / decay)
+
+
+class Take:
+    def __init__(self, name, seconds):
+        self.name = name
+        self.seconds = seconds
+        self.t = np.arange(round(RATE * seconds)) / RATE
+        self.dry = np.zeros_like(self.t)
+        self.random = np.random.default_rng(crc32(name.encode()))
+        self.vary = self.random.uniform
+        self.loop = name.endswith('Drive')
+
+    def noise(self, low, high, frames=None):
+        x = band(self.random.standard_normal(frames or len(self.t)), low, high)
+        return x / np.sqrt(np.mean(x * x))
+
+    def add(self, at, x):
+        start = round(at * RATE)
+        count = min(len(self.dry) - start, len(x))
+        if count > 0:
+            self.dry[start:start + count] += x[:count]
+        if self.loop and count < len(x):
+            self.dry[:len(x) - count] += x[count:]
+
+    def burst(self, at, gain, low, high, decay, attack=.0004, hold=0):
+        t = self.t[:round((hold + 6 * decay) * RATE)]
+        noise = self.noise(low, high, len(t))
+        if decay > .03:
+            noise *= np.clip(1 + .21 * self.noise(6, 39, len(t)), .2, 2)
+        self.add(at, gain * noise * envelope(t, attack, decay, hold))
+
+    def strike(self, at, gain, body, decay):
+        # A short contact excites unevenly spaced, independently damped modes.
+        self.burst(at, gain, body * .6, body * 4, .009)
+        self.burst(at, gain * .8, 1100, 7600, .003, .0001)
+        t = self.t[:round(6 * decay * RATE)]
+        modes = np.zeros_like(t)
+        for ratio in (1, 1.58, 2.61, 3.72, 5.4, 8.46, 12.7):
+            hz = body * ratio * self.vary(.94, 1.06)
+            if hz > 11500:
+                break
+            life = decay * self.vary(.73, 1.19) / ratio**.45
+            modes += np.sin(2 * np.pi * hz * t) * envelope(t, .00018, life) / ratio**.45
+        self.add(at, .58 * gain * modes)
+
+    def report(self, at, gain, size):
+        # Asymmetric front, short broadband crack, then progressively darker air.
+        t = self.t[:round(.05 * RATE)]
+        u = t / (.00165 * size)
+        self.add(at, gain * 3 * (1 - u) * np.exp(-u))
+        self.burst(at, gain, 1170, 10400, .004 * size, .0001)
+        self.burst(at + .001, gain, 320, 2700, .023 * size)
+        self.burst(at + .002, gain * .94, 132 / size, 640 / size, .051 * size, .001)
+        self.burst(at + .004, gain * 1.07, max(36, 59 / size), 183 / size, .105 * size, .004)
+
+    def scatter(self, at, gain, span, count, low=420, high=7200):
+        for age in self.random.power(.69, count):
+            hz = self.vary(low, high)
+            self.burst(at + age * span, gain * (1 - age) * self.vary(.2, 1),
+                       hz * .41, hz, self.vary(.0015, .012), .0001)
+
+    def combat(self, cue):
+        size = self.vary(.92, 1.08)
+        if cue in ('bolt', 'heavybolt', 'shell', 'siege', 'colossus', 'antimissile'):
+            size *= dict(bolt=.50, heavybolt=.78, shell=1, siege=1.37,
+                         colossus=1.66, antimissile=.37)[cue]
+            self.report(0, 1, size)
+            self.strike(.002, .47, 258 / size, .042 * size)
+            latch = self.vary(.094, .14) * size
+            self.strike(latch, .39, 455 / size, .024 * size)
+            self.strike(latch + .017 * size, .27, 296 / size, .036 * size)
+            if cue in ('siege', 'colossus'):
+                self.report(self.vary(.036, .067), .65, size)
+                self.burst(.082, .44, 38, 320, .28 * size, .038)
+            if cue == 'antimissile':
+                self.report(.061, .74, size)
+        elif cue in ('rocket', 'tactical', 'strategic', 'antinuke', 'cascade'):
+            start = dict(rocket=.029, tactical=.14, strategic=.09, antinuke=.01, cascade=.053)[cue]
+            self.report(0, .93, size * self.seconds * .67)
+            self.strike(.011, .39, 325 / size, .055)
+            for i in range(5 if cue == 'cascade' else 1):
+                self.report(start + i * .073, .61, .52 * size)
+            self.burst(start, .59, 118, 1220, .16 * self.seconds, .018, .145 * self.seconds)
+            self.burst(start, .37, 870, 6700, .12 * self.seconds, .012, .08 * self.seconds)
+            self.burst(start, .67, 52, 217, .21 * self.seconds, .04, .14 * self.seconds)
+        elif cue == 'bomb':
+            self.strike(0, 1, 414 * size, .041)
+            self.strike(.038, .67, 195 * size, .044)
+            self.burst(.016, .53, 83, 650, .175, .021)
+            self.burst(.018, .25, 650, 3470, .118, .031)
+        elif cue in ('beam', 'heavybeam', 'lance', 'overcharge', 'disruptor', 'tractor', 'scorch'):
+            # Irregular arc strikes and hot gas, with a separate low body for each emitter.
+            body = dict(beam=212, heavybeam=128, lance=94, overcharge=78,
+                        disruptor=290, tractor=108, scorch=467)[cue] * size
+            duration = self.seconds * .31
+            self.strike(0, .83, body, .057)
+            for at in np.arange(0, duration, .052 if cue == 'disruptor' else .013):
+                self.burst(at, self.vary(.35, .83), body, body * 4, .013)
+                self.burst(at, self.vary(.14, .50), 1820, 7940, .006)
+            self.scatter(0, .56, duration * 1.26, 75)
+            self.burst(.003, .52, body * .58, body * 1.3, duration * .32, .008, duration * .64)
+            if cue in ('lance', 'overcharge'):
+                self.report(.064, .85, size)
+            if cue == 'tractor':
+                self.strike(duration, 1, 124, .08)
+        elif cue in ('hit', 'shield'):
+            self.strike(0, 1, self.vary(285, 518), .052 if cue == 'hit' else .123)
+            self.strike(.004, .54, self.vary(880, 1620), .03)
+            self.burst(.002, .58, 106, 341, .041)
+            self.scatter(.017, .41, .25, 18)
+        elif cue in ('blast', 'eruption', 'detonation', 'collapse', 'fall'):
+            # Soundscape starts aircraft contact playback at exactly 640 ms.
+            at = .64 if cue == 'fall' else .33 if cue == 'collapse' else 0
+            if at:
+                self.burst(0, .36, 115, 2020, .1, .018, at * .76)
+                for _ in range(11):
+                    self.strike(self.vary(0, at), .23, self.vary(130, 476), .062)
+            size *= dict(blast=.84, eruption=1.31, detonation=1.75, collapse=1.19, fall=1.06)[cue]
+            self.report(at, 1, size)
+            self.burst(at + .022, .62, 38, 206, .21 * size, .019)
+            self.burst(at + .009, .53, 210, 1460, .113 * size, .012)
+            self.scatter(at + .024, .41, .63 * size, 109, 207, 4900)
+            for i in range(1 if cue == 'blast' else 5):
+                delay = self.vary(.076, .13) * (i + 1) * size
+                self.report(at + delay, .41 / (i + 1)**.6, self.vary(.41, .91))
+            if at:
+                for _ in range(15):
+                    delay = self.vary(.02, .63)
+                    self.strike(at + delay, .45 * (1 - delay), self.vary(104, 651), .084)
+        elif cue in ('torpedo', 'antitorpedo', 'splash'):
+            self.burst(0, 1, 53, 218, .104, .002)
+            self.burst(.01, .53, 285, 1850, .17, .022)
+            self.scatter(.04, .44, .56, 112, 310, 4300)
+            if cue == 'splash':
+                self.burst(0, .65, 580, 9200, .089)
+                self.burst(.18, .3, 217, 2380, .118, .044)
+            else:
+                self.strike(0, .82, 215, .058)
+                if cue == 'antitorpedo':
+                    self.strike(.093, .66, 271, .041)
+        else:
+            raise ValueError(cue)
+
+    def drive(self, family, rate, body):
+        # Whole cycles, circular filtering and wrapped impacts keep the loop continuous.
+        phase = 2 * np.pi * round(rate * self.seconds) * self.t / self.seconds
+        phase += .42 * self.noise(.3, 3)
+        pulses = (.5 + .5 * np.cos(phase))**4
+        air = self.noise(265, 1480)
+        breath = 1 + .13 * self.noise(.45, 3.4)
+        rumble = self.noise(39, 142) + .52 * self.noise(146, 405)
+        self.dry += rumble * (.72 + pulses) * breath
+        self.dry += .31 * self.noise(body * .83, body * 1.16) * (1 + pulses)
+        if family in ('wing', 'scout', 'lift'):
+            self.dry += (.81 * air + .33 * self.noise(1510, 7900)) * breath
+            self.dry += pulses * (1.42 if family == 'lift' else .45) * (air + .7 * rumble)
+        elif family in ('hull', 'deep'):
+            self.dry += .21 * air + .81 * self.noise(49, 88) * pulses
+            if family == 'hull':
+                self.dry += .37 * self.noise(630, 5300) * breath**3
+        elif family in ('grid', 'support'):
+            self.dry += .34 * air + .33 * np.sin(phase) + .21 * np.sin(phase * 2)
+            self.dry += .15 * self.noise(1320, 4800) * breath
+        else:
+            self.dry += .26 * air + .46 * np.sin(phase) + .16 * np.sin(phase * 3)
+            links = dict(command=7, armor=32, engineer=11, factory=4, bastion=3)[family]
+            for i in range(links):
+                at = (i + self.vary(.01, .17)) * self.seconds / links
+                self.strike(at, self.vary(.86, 1.62), body, .037)
+                self.strike(at + .025, .63, body * 2.78, .018)
+                if family != 'armor':
+                    self.burst(at + .067, .72, 530, 4100, .079, .023)
+        mid = band(self.dry, 32, 1060 if family == 'deep' else 9200)
+        side = .17 * self.noise(210, 1120 if family == 'deep' else 4290)
+        stereo = np.column_stack((mid + side, mid - side))
+        return .48 * np.tanh(stereo * .237 / stereo.std())
+
+    def response(self, body, order):
+        # Relay contact, narrow-band radio noise, then release of the switch.
+        release = self.seconds * (.45 if order else .33)
+        self.strike(0, .83 if order else 1, body, .027)
+        self.strike(.012, .41, body * 2.2, .015)
+        self.burst(.003, .32, 404, 2770, .012, .005, release)
+        self.burst(.006, .22, body * 1.3, body * 2.1, .028, .01, release * .7)
+        self.strike(release, 1 if order else .57, body * .8, .032)
+        if not order:
+            self.burst(release, .24, 173, 1080, .061)
+            self.strike(release + .027, .34, body * 1.69, .025)
+
+    def reflections(self, level):
+        # Keep the attack centered. Only the early reflections and diffuse tail spread.
+        close = self.name.endswith(('Select', 'Order'))
+        life = self.seconds * (.064 if close else .113)
+        dry = band(self.dry, 77 if close else 35, 12400)
+        size = 1 << (2 * len(dry) - 1).bit_length()
+        source = np.fft.rfft(band(dry, 94, 4460), size)
+        stereo = np.empty((len(dry), 2))
+        for channel in range(2):
+            impulse = self.random.standard_normal(len(dry)) * envelope(self.t, life * .38, life)
+            impulse *= (.12 if close else .36) / np.linalg.norm(impulse)
+            for delay, gain in ((.27, .21), (.51, -.17), (.86, .13), (1.37, .09)):
+                frame = round(delay * life * RATE * self.vary(.86, 1.15))
+                impulse[frame] += gain * (.48 if close else 1)
+            wet = np.fft.irfft(source * np.fft.rfft(impulse, size), size)
+            stereo[:, channel] = dry + wet[:len(dry)]
+        fade = np.minimum(1, self.t / .00023) * np.minimum(1, self.t[::-1] / (life * .79))
+        # The aircraft impact is also played on its own, starting inside the file.
+        if self.name.startswith('fall'):
+            fade *= np.minimum(1, abs(self.t - .64) / .00023)
+        stereo *= fade[:, None]
+        window = RATE // 10
+        energy = np.cumsum(np.mean(stereo**2, axis=1))
+        loudest = np.sqrt(np.max(energy[window:] - energy[:-window]) / window)
+        return .84 * np.tanh(stereo * (level / .84) / loudest)
+
+    def save(self, folder, stereo):
+        with wave.open(str(BANK / folder / (self.name + '.wav')), 'wb') as wav:
+            wav.setparams((2, 2, RATE, len(stereo), 'NONE', 'PCM'))
+            wav.writeframes(np.rint(stereo * 32767).astype('<i2').tobytes())
+
+
+def render():
+    for cue, (duration, level) in COMBAT.items():
+        for number in range(3):
+            take = Take(cue + str(number), duration)
+            take.combat(cue)
+            take.save('Combat', take.reflections(level))
+    for family, (drive, select, order, rate, body) in SYSTEMS.items():
+        motor = Take(family + 'Drive', drive)
+        motor.save('UnitSystems', motor.drive(family, rate, body))
+        for action, duration in [('Order', order), ('Select', select)]:
+            take = Take(family + action, duration)
+            take.response(body, action == 'Order')
+            take.save('UnitSystems', take.reflections(.158))
+
+
+if __name__ == '__main__':
+    render()

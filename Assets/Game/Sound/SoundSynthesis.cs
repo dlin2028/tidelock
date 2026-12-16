@@ -55,6 +55,16 @@ namespace Tide
                 }
             }
 
+            public void Strike(double start, double body, double gain, double decay)
+            {
+                // A hard contact followed by a few unevenly spaced housing resonances.
+                Noise(start, .023, 1150, 8700, gain, .0002, 245);
+                Noise(start, .072, body * .6, body * 4, gain * 1.5, .0005, 76);
+                Tone(start, 5 / decay, body, body, gain * .39, .0007, decay);
+                Tone(start, 4 / decay, body * 1.67, body * 1.67, gain * .24, .0005, decay * 1.4);
+                Tone(start, 3 / decay, body * 3.82, body * 3.82, gain * .15, .0003, decay * 2);
+            }
+
             public float[] Finish()
             {
                 float[] dry = (float[])samples.Clone();
@@ -73,16 +83,24 @@ namespace Tide
 
         public static float[] BeamLoop()
         {
-            // Each oscillator completes whole cycles in two seconds, including the phase modulation.
+            // Filter a repeating noise bed twice so the filters settle across the loop seam.
             var pcm = new float[2 * Rate];
-            for (int i = 0; i < pcm.Length; i++)
+            double slow = 0, low = 0, mid = 0, high = 0, crackle = 0;
+            for (int pass = 0; pass < 2; pass++)
             {
-                double t = Turn * i / Rate;
-                double phase = 110 * t;
-                double drift = .65 * Math.Sin(1.5 * t) + .16 * Math.Sin(8 * t);
-                double core = Math.Sin(2 * phase + .74 * Math.Sin(3 * phase + drift));
-                double shimmer = Math.Sin(6 * phase + 1.16 * Math.Sin(4 * phase - drift));
-                pcm[i] = (float)Limit(.29 * Math.Sin(phase) + .38 * core + .14 * shimmer);
+                uint seed = 0x56387AF1u;
+                for (int i = 0; i < pcm.Length; i++)
+                {
+                    double sample = WhiteNoise(ref seed);
+                    slow += .014 * (sample - slow);
+                    low += .073 * (sample - low);
+                    mid += .29 * (sample - mid);
+                    high += .83 * (sample - high);
+                    crackle = sample > .992 ? 1 : crackle * .986;
+                    double current = .84 + .16 * Math.Sin(Turn * 97 * i / Rate);
+                    double arc = (low - slow) * 2.1 + (mid - low) * .6 + (high - mid) * (.1 + .53 * crackle);
+                    pcm[i] = (float)Limit(current * arc);
+                }
             }
             return pcm;
         }

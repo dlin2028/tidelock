@@ -159,6 +159,8 @@ namespace Tide
             source.volume = 0;
             source.panStereo = sound.Pan;
             source.pitch = sound.Pitch;
+            // A motor is already running when it comes into earshot.
+            source.timeSamples = (int)(AudioSettings.dspTime * source.clip.frequency % source.clip.samples);
             source.Play();
         }
 
@@ -189,7 +191,8 @@ namespace Tide
                 }
                 source.volume = Mathf.Clamp01(Volume) * motor.Level;
                 source.panStereo = Mathf.MoveTowards(source.panStereo, sound.Pan, delta * 3);
-                source.pitch = Mathf.MoveTowards(source.pitch, sound.Pitch, delta * .75f);
+                float response = source.pitch < sound.Pitch ? .58f : .34f;
+                source.pitch = Mathf.MoveTowards(source.pitch, sound.Pitch, delta * response);
             }
         }
 
