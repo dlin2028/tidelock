@@ -12,6 +12,7 @@ namespace Tide
             public float Damage, Radius;
             public int Source, Owner, DueTick;
             public Ruin Ruin;
+            public Unit Wreckage;
         }
 
         private readonly List<CombatExplosion> combatExplosions = new List<CombatExplosion>();
@@ -278,6 +279,16 @@ namespace Tide
             var ruin = new Ruin(u, Tick, Map, FighterGrounded(u));
             Fx(aircraft ? "crash" : "blast", position, u.Def.Radius * 1.5f, u.Owner, ruin.Impact, ruin: ruin);
 
+            Unit wreckage = null;
+            Spec wreck = Find(-1, Role.Wreck);
+            if (wreck != null && u.Def.Mass > 0f && u.Progress > .1f)
+            {
+                wreckage = Add(wreck, -1, new Vector2(ruin.Land.x, ruin.Land.z));
+                wreckage.Ruin = ruin;
+                wreckage.Salvage = u.Def.Mass * u.Progress * .55f;
+                wreckage.SalvageEnergy = u.Def.Energy * u.Progress * .06f;
+            }
+
             float damage = u.Def.DeathBlast > 0f ? u.Def.HP * .22f : 0f;
             if (u.Role == Role.Commander) damage = Mathf.Max(850f, damage);
             if (aircraft) damage = Mathf.Max(damage, Mathf.Clamp(u.Def.Mass * .48f, 15f, 360f));
@@ -290,20 +301,8 @@ namespace Tide
                 {
                     Emitter = u.Def, Pos = aircraft ? ruin.Impact : position, Radius = radius, Damage = damage,
                     DueTick = ruin.ImpactTick, Ruin = aircraft ? ruin : null,
-                    Source = attacker, Owner = owner
+                    Source = attacker, Owner = owner, Wreckage = wreckage
                 });
-            }
-
-            Spec wreck = Find(-1, Role.Wreck);
-            if (wreck != null && u.Def.Mass > 0f && u.Progress > .1f)
-            {
-                Unit wreckage = Add(wreck, -1, new Vector2(ruin.Land.x, ruin.Land.z));
-                if (wreckage != null)
-                {
-                    wreckage.Ruin = ruin;
-                    wreckage.Salvage = u.Def.Mass * u.Progress * .55f;
-                    wreckage.SalvageEnergy = u.Def.Energy * u.Progress * .06f;
-                }
             }
         }
 
@@ -320,7 +319,7 @@ namespace Tide
                 }
                 Fx("blast", explosion.Pos, explosion.Radius, explosion.Owner, emitter: explosion.Emitter, ruin: explosion.Ruin);
                 CombatArea(explosion.Pos, explosion.Radius, explosion.Damage, explosion.Source,
-                    explosion.Owner, Targets.All, true, null, 1f);
+                    explosion.Owner, Targets.All, true, explosion.Wreckage, 1f);
             }
             combatExplosions.RemoveRange(waiting, combatExplosions.Count - waiting);
         }

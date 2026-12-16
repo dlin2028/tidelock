@@ -435,6 +435,7 @@ namespace Tide
                 float search = new Vector2(end.x - start.x, end.z - start.z).magnitude * .5f;
                 foreach (Unit candidate in Near(center, search + combatLargestRadius + 2.6f))
                 {
+                    if (wrecksTakeSplashOnly && candidate.Role == Role.Wreck) continue;
                     if (candidate.Id == source || candidate.Dead || candidate.Carrier != 0 ||
                         !CombatDamageEligible(owner, candidate, gun.Hits, gun.FriendlyFire)) continue;
                     float radius = Mathf.Max(.35f, candidate.Def.Radius);
@@ -603,12 +604,15 @@ namespace Tide
         }
 
         private void CombatArea(Vector3 point, float radius, float damage, int source, int owner,
-            Targets hits, bool friendlyFire, Unit primary, float shieldMultiplier)
+            Targets hits, bool friendlyFire, Unit excluded, float shieldMultiplier)
         {
             Vector2 center = new Vector2(point.x, point.z);
+            // A moving victim can leave a wreck in a cell this blast hasn't visited yet.
+            int firstNewId = nextId;
             foreach (Unit victim in Near(center, radius + combatLargestRadius + 2.5f))
             {
-                if (victim == primary || victim.Dead || victim.Carrier != 0 || victim.Role == Role.Wreck ||
+                if (victim.Role == Role.Wreck && (!wrecksTakeSplashOnly || victim.Id >= firstNewId)) continue;
+                if (victim == excluded || victim.Dead || victim.Carrier != 0 ||
                     !CombatDamageEligible(owner, victim, hits, friendlyFire)) continue;
                 Vector3 body = CombatCenter(victim);
                 float distance = Mathf.Max(0f, (body - point).magnitude - victim.Def.Radius * .7f);
