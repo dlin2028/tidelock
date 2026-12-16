@@ -6,12 +6,6 @@ namespace Tide
     internal sealed class LobbyChart : IDisposable
     {
         const int Pixels = 360;
-        static readonly Color Deep = new Color32(8, 33, 54, 255);
-        static readonly Color Shelf = new Color32(28, 100, 108, 255);
-        static readonly Color Beach = new Color32(163, 163, 124, 255);
-        static readonly Color Lowland = new Color32(88, 121, 94, 255);
-        static readonly Color Highland = new Color32(135, 132, 107, 255);
-        static readonly Color Summit = new Color32(206, 202, 178, 255);
         static readonly Color[] Heraldry =
         {
             new Color32(98, 246, 239, 255), new Color32(255, 124, 118, 255),
@@ -22,11 +16,13 @@ namespace Tide
 
         Texture2D relief;
         MapKind kind;
+        StartFormation formation;
         int seed, km, occupiedSpawns;
         ulong spawnTeams;
         bool ranked;
         string custom;
         public Field Field { get; private set; }
+        public int WaterPercent { get; private set; }
 
         public void Refresh(Setup setup)
         {
@@ -36,17 +32,18 @@ namespace Tide
             {
                 int spawn = Mathf.Clamp(seat.Spawn, 0, 15);
                 newSpawns |= 1 << spawn;
-                if (setup.Map == MapKind.Team)
+                if (setup.Map == MapKind.Team || setup.Map >= MapKind.Ares)
                     newTeams |= (ulong)(seat.Team & 15) << (spawn * 4);
             }
 
             string newCustom = setup.Map == MapKind.Custom ? setup.Custom : "";
-            bool changed = Field == null || kind != setup.Map || seed != setup.Seed || km != setup.Km
+            bool changed = Field == null || kind != setup.Map || formation != setup.Formation || seed != setup.Seed || km != setup.Km
                 || ranked != setup.Ranked || custom != newCustom || occupiedSpawns != newSpawns || spawnTeams != newTeams;
             if (!changed || Event.current.type != EventType.Repaint) return;
 
             Field = new Field(setup);
             kind = setup.Map;
+            formation = setup.Formation;
             seed = setup.Seed;
             km = setup.Km;
             ranked = setup.Ranked;
@@ -66,6 +63,8 @@ namespace Tide
             }
 
             float spacing = Field.Size / (Pixels - 1);
+            var palette = TerrainPalette.For(Field.Kind);
+            int water = 0;
             var heights = new float[Pixels * Pixels];
             var pixels = new Color32[heights.Length];
             for (int y = 0; y < Pixels; y++)
@@ -87,23 +86,25 @@ namespace Tide
                 Color c;
                 if (h < 0)
                 {
-                    c = Color.Lerp(Deep, Shelf, Mathf.Exp(h * .19f));
+                    water++;
+                    c = Color.Lerp(palette.Deep, palette.Shelf, Mathf.Exp(h * .19f));
                     float gradient = Mathf.Max(Mathf.Abs(west - east), Mathf.Abs(south - north));
                     float band = 1 - Mathf.Clamp01(Mathf.Abs(h / 5f - Mathf.Round(h / 5f)) * 12);
                     c *= 1 + band * .14f + Mathf.Clamp(shade * .10f, -.16f, .18f) + grain;
-                    if (h + gradient * .54f > 0) c = Color.Lerp(c, Beach, .45f);
+                    if (h + gradient * .54f > 0) c = Color.Lerp(c, palette.Beach, .45f);
                 }
                 else
                 {
-                    c = h < 2f ? Color.Lerp(Beach, Lowland, Mathf.Clamp01(h * .5f))
-                        : Color.Lerp(Lowland, Highland, Mathf.Clamp01((h - 2f) / 19f));
-                    c = Color.Lerp(c, Summit, Mathf.Clamp01((h - 23) / 39f));
+                    c = h < 2f ? Color.Lerp(palette.Beach, palette.Lowland, Mathf.Clamp01(h * .5f))
+                        : Color.Lerp(palette.Lowland, palette.Highland, Mathf.Clamp01((h - 2f) / 19f));
+                    c = Color.Lerp(c, palette.Summit, Mathf.Clamp01((h - 23) / 39f));
                     float line = 1 - Mathf.Clamp01(Mathf.Abs(h / 4f - Mathf.Round(h / 4f)) * 16);
                     c *= 1 - line * .12f + Mathf.Clamp(shade * .22f, -.34f, .37f) + grain;
                 }
                 pixels[i] = new Color(c.r, c.g, c.b, 1);
             }
 
+            WaterPercent = Mathf.RoundToInt(100f * water / pixels.Length);
             relief.SetPixels32(pixels);
             relief.Apply(false);
         }

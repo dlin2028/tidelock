@@ -6,6 +6,8 @@ Shader "Tide/Estuary Water"
         [HideInInspector] _Grain("Sediment grain", 2D) = "gray" {}
         [HideInInspector] _MapSize("Map size", Float) = 500
         [HideInInspector] _Alpine("Alpine", Float) = 0
+        [HideInInspector] _Deep("Deep", Color) = (0,0,0,0)
+        [HideInInspector] _Shelf("Shelf", Color) = (0,0,0,0)
     }
 
     SubShader
@@ -27,6 +29,7 @@ Shader "Tide/Estuary Water"
             CBUFFER_START(UnityPerMaterial)
                 float _MapSize;
                 float _Alpine;
+                float4 _Deep, _Shelf;
             CBUFFER_END
             #include_with_pragmas "EstuaryCommon.hlsl"
 
@@ -97,6 +100,12 @@ Shader "Tide/Estuary Water"
                     deep = half3(.042, .114, .177);
                     shelf = lerp(half3(.082, .285, .332), half3(.231, .41, .42), silt);
                     sediment = lerp(half3(.235, .367, .338), half3(.423, .473, .417), silt);
+                }
+                if (_Deep.a > .5)
+                {
+                    deep = _Deep.rgb;
+                    shelf = _Shelf.rgb * (.84 + .23 * silt);
+                    sediment = lerp(sediment, _Shelf.rgb, .56);
                 }
                 half3 color = lerp(lerp(deep, shelf, estuary), sediment, shallows);
                 color *= 1 + (basin.r - .5) * .24 + ((swell.a - .5) * .18 + .061 * crest) * waves;

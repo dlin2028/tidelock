@@ -9,7 +9,7 @@ namespace Tide
 {
     [Serializable] public class Tape
     {
-        public const int CurrentVersion = 21;
+        public const int CurrentVersion = 22;
         public int Version = CurrentVersion;
         public string Title;
         public Setup Setup;

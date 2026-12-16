@@ -8,6 +8,35 @@ using UnityEngine.Rendering;
 
 namespace Tide
 {
+    // The relief chart and playable surface use the same elevation bands.
+    internal readonly struct TerrainPalette
+    {
+        internal readonly Color Deep, Shelf, Beach, Lowland, Highland, Summit;
+
+        TerrainPalette(int deep, int shelf, int beach, int low, int high, int summit)
+        {
+            Deep = Rgb(deep);
+            Shelf = Rgb(shelf);
+            Beach = Rgb(beach);
+            Lowland = Rgb(low);
+            Highland = Rgb(high);
+            Summit = Rgb(summit);
+        }
+
+        static Color Rgb(int hex) => new Color32((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex, 255);
+
+        internal static TerrainPalette For(MapKind kind) => kind switch
+        {
+            MapKind.Ares    => new TerrainPalette(0x261d38, 0x766085, 0xe9b783, 0xb85939, 0x73382d, 0xf2a965),
+            MapKind.Nix     => new TerrainPalette(0x0a2a53, 0x40b0cf, 0xc2eeed, 0xa9c5d9, 0x70869d, 0xf5f9ff),
+            MapKind.Pelagos => new TerrainPalette(0x042951, 0x17bfae, 0xf4d796, 0x6d964a, 0x28644c, 0xd1c4a0),
+            MapKind.Umbra   => new TerrainPalette(0x121327, 0x465579, 0x706984, 0x625f77, 0xb9afc5, 0xe5dbe7),
+            MapKind.Viridia => new TerrainPalette(0x0f3442, 0x398f76, 0xceaa6a, 0x39774f, 0x8b9b56, 0xd3d5c0),
+            MapKind.Desert  => new TerrainPalette(0x143851, 0x367e80, 0xd9ae74, 0xc89662, 0x915e41, 0xf0d397),
+            _ => new TerrainPalette(0x082136, 0x1c646c, 0xa3a37c, 0x58795e, 0x87846b, 0xcecab2)
+        };
+    }
+
     public sealed class Landscape : IDisposable
     {
         const int ChunkCells = 40;
@@ -72,12 +101,22 @@ namespace Tide
             grain = MakeGrain(w.Config.Seed);
             groundMaterial = Surface("EstuaryGround");
             groundMaterial.SetTexture("_Scars", scars);
-            groundMaterial.SetFloat("_Aridity", world.Config.Map == MapKind.Desert ? 1 : 0);
+            groundMaterial.SetFloat("_Aridity", world.Map.Kind is MapKind.Desert or MapKind.Ares ? 1 : 0);
             BindLayer("_Meadow", "rocky_terrain_02", "2k");
             BindLayer("_Soil", "grass_path_2");
             BindLayer("_Cliff", "aerial_rocks_02");
             BindLayer("_Beach", "coast_sand_03");
             waterMaterial = Surface("EstuaryWater");
+            if (world.Map.Planet)
+            {
+                var colors = TerrainPalette.For(world.Map.Kind);
+                groundMaterial.SetColor("_Strand", colors.Beach);
+                groundMaterial.SetColor("_Lowland", colors.Lowland);
+                groundMaterial.SetColor("_Highland", colors.Highland);
+                groundMaterial.SetColor("_Summit", colors.Summit);
+                waterMaterial.SetColor("_Deep", colors.Deep);
+                waterMaterial.SetColor("_Shelf", colors.Shelf);
+            }
             groundHeights = MakeMeshes();
         }
 

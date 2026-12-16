@@ -16,6 +16,10 @@ Shader "Tide/Estuary Ground"
         [HideInInspector] _Beach("Beach", 2D) = "gray" {}
         [HideInInspector] _BeachNormal("BeachNormal", 2D) = "gray" {}
         [HideInInspector] _Aridity("Aridity", Range(0, 1)) = 0
+        [HideInInspector] _Strand("Strand", Color) = (0,0,0,0)
+        [HideInInspector] _Lowland("Lowland", Color) = (0,0,0,0)
+        [HideInInspector] _Highland("Highland", Color) = (0,0,0,0)
+        [HideInInspector] _Summit("Summit", Color) = (0,0,0,0)
     }
 
     SubShader
@@ -29,6 +33,7 @@ Shader "Tide/Estuary Ground"
             float _MapSize;
             float _Alpine;
             float _Aridity;
+            float4 _Strand, _Lowland, _Highland, _Summit;
             float4 _Scars_TexelSize;
         CBUFFER_END
         ENDHLSL
@@ -221,6 +226,16 @@ Shader "Tide/Estuary Ground"
                     half3 frost = lerp(half3(.59,.73,.84), half3(.96,.98,1), saturate(.35+cover.g*.82-hollow*.22));
                     ground = lerp(lerp(ground,gneiss,cliff),frost,ice);
                     relief *= 1 - .68*ice;
+                }
+                if (_Lowland.a > .5)
+                {
+                    float elevation = world.y + (basin.g - .5) * 5 + (grit.a - .5) * 1.4;
+                    half upland = smoothstep(3, 21, elevation) + slope * .44;
+                    half3 rockTint = lerp(_Lowland.rgb, _Highland.rgb, saturate(upland));
+                    rockTint = lerp(rockTint, _Summit.rgb, smoothstep(23, 62, elevation));
+                    half3 tint = lerp(rockTint, _Strand.rgb, coast);
+                    half detail = dot(ground, half3(.28,.58,.14));
+                    ground = lerp(ground, tint * (.53 + detail * .95), .89);
                 }
                 half damage = EstuaryScar(xz) * smoothstep(.016, .14, world.y);
                 if (damage > 0)

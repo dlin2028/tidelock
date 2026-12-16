@@ -19,6 +19,7 @@ namespace Tide
     {
         public float Size { get; }
         public bool Alpine { get; }
+        internal MapKind Kind => kind;
         public float PeakHeight => highest;
         public float HeightSampleSpacing => spacing;
         public List<Deposit> Deposits { get; } = new List<Deposit>();
@@ -46,11 +47,14 @@ namespace Tide
                 ? Mathf.Clamp(custom.Size, 100, 8100) : Mathf.Clamp(config.Km, 1, 81) * 100;
             seed = config.Seed;
             bool authored = ValidHeights(custom);
-            Alpine = custom != null && custom.Alpine;
-            symmetric = !authored && (config.Ranked || config.Map == MapKind.Team);
             kind = config.Map == MapKind.Custom ? MapKind.Estuary : config.Map;
             if (kind == MapKind.Procedural)
                 kind = ProceduralKinds[(int)(Hash(seed, 314, 87) % ProceduralKinds.Length)];
+            if (kind == MapKind.RandomPlanet)
+                kind = Planets[Hash(seed, 773, 89) % Planets.Length];
+            Alpine = custom != null && custom.Alpine || kind == MapKind.Viridia;
+            symmetric = !authored && (config.Ranked || kind == MapKind.Team || Planet);
+            rotatePlanet = Planet && (Hash(seed, 316, 72) & 1) != 0;
 
             samples = authored ? custom.Resolution : Mathf.Clamp(Mathf.CeilToInt(Size / 1.9f) + 1, 129, 513);
             spacing = Size / (samples - 1);
@@ -72,11 +76,20 @@ namespace Tide
             }
 
             occupiedStarts = new bool[16];
+            int teams = 0;
+            bool allies = false;
             foreach (Seat seat in config.Seats ?? Array.Empty<Seat>())
-                if (seat != null && (uint)seat.Spawn < 16u) occupiedStarts[seat.Spawn] = true;
+            {
+                if (seat == null || (uint)seat.Spawn >= 16u) continue;
+                occupiedStarts[seat.Spawn] = true;
+                allies |= (teams & (1 << seat.Team)) != 0;
+                teams |= 1 << seat.Team;
+            }
+            Clustered = Planet && allies && (config.Formation == StartFormation.Clustered ||
+                config.Formation == StartFormation.Automatic && kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia);
             if (Array.IndexOf(occupiedStarts, true) < 0) occupiedStarts[0] = occupiedStarts[1] = true;
             int[] spawnOrder = ArrangeSpawns(config.Seats);
-            Starts = MakeStarts(custom?.Starts, spawnOrder);
+            Starts = Planet ? PlanetStarts(spawnOrder) : MakeStarts(custom?.Starts, spawnOrder);
             if (!authored) GradeStartingAreas();
             float max = 0;
             foreach (float h in heights) max = Mathf.Max(max, h);

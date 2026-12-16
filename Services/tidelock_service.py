@@ -45,7 +45,7 @@ SETUP_DEFAULTS = {
     "Difficulty": 1, "Mission": 0, "Army": 1,
     "Fog": True, "Share": True, "Ranked": False, "Guided": False,
     "StartMass": 600, "StartEnergy": 3000, "Income": 1,
-    "Map": 0, "Mode": 0, "Inherit": 0, "Custom": "", "Mods": "", "Scenario": "",
+    "Map": 0, "Formation": 0, "Mode": 0, "Inherit": 0, "Custom": "", "Mods": "", "Scenario": "",
 }
 
 
@@ -121,7 +121,8 @@ def setup_for_room(setup):
         "Difficulty": (0, 12),
         "Mission": (0, 100_000),
         "Army": (0, 3),
-        "Map": (0, 14),
+        "Map": (0, 20),
+        "Formation": (0, 2),
         "Mode": (0, 6),
         "Inherit": (0, 2),
     }.items():

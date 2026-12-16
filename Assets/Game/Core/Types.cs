@@ -14,7 +14,14 @@ namespace Tide
     public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
     public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Campaign, Scenario }
     public enum Inheritance { FullShare, UntilDeath, Destroy }
-    public enum MapKind { Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta, Archipelago, Team, Survival, Asymmetric, Procedural, Custom }
+    // Map IDs are stored in replays and multiplayer setups. Append new charts.
+    public enum MapKind
+    {
+        Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta,
+        Archipelago, Team, Survival, Asymmetric, Procedural, Custom,
+        Ares, Nix, Pelagos, Umbra, Viridia, RandomPlanet
+    }
+    public enum StartFormation { Automatic, Clustered, Spread }
     public enum DepositKind { Mass, Hydro }
     internal enum PlacementIssue
     {
@@ -30,6 +37,7 @@ namespace Tide
         public bool Guided, Fog=true, Share=true, Ranked=false;
         public float StartMass=600, StartEnergy=3000, Income=1;
         public MapKind Map=MapKind.Estuary;
+        public StartFormation Formation;
         public Rule Mode=Rule.Assassination;
         public Inheritance Inherit=Inheritance.FullShare;
         public string[] Banned=Array.Empty<string>(), BannedFactions=Array.Empty<string>();

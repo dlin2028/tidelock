@@ -41,7 +41,7 @@ namespace Tide
         readonly Landscape landscape;
         readonly float size, peak;
         readonly int seed;
-        readonly bool desert, alpine;
+        readonly bool desert, alpine, barren;
         readonly Material material;
         readonly Dictionary<Vector2Int, Patch> patches = new Dictionary<Vector2Int, Patch>(CacheSize);
         readonly Plane[] planes = new Plane[6];
@@ -54,7 +54,8 @@ namespace Tide
             size = world.Size;
             peak = world.Map.PeakHeight;
             seed = world.Config.Seed;
-            desert = world.Config.Map == MapKind.Desert;
+            desert = world.Map.Kind is MapKind.Desert or MapKind.Ares;
+            barren = world.Map.Kind is MapKind.Nix or MapKind.Umbra or MapKind.Ares;
             alpine = world.Map.Alpine;
             material = new Material(Resources.Load<Shader>("TidelockLandscape/Understory"))
             {
@@ -169,7 +170,9 @@ namespace Tide
                 if (up.y < .68f) continue;
                 float roll = Next();
                 Cover species;
-                if (alpine && h > .035f && h < .83f && patchiness > .50f && cover > .42f && roll < .68f)
+                if (barren)
+                    species = roll < .84f ? Cover.Gravel : Cover.Stone;
+                else if (alpine && h > .035f && h < .83f && patchiness > .50f && cover > .42f && roll < .68f)
                     species = Cover.Reeds;
                 else if (beach || up.y < .88f || desert)
                     species = roll < .58f ? Cover.Gravel : roll < .85f || h < .12f ? Cover.Stone : Cover.Sedge;

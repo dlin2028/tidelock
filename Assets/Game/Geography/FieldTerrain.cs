@@ -48,6 +48,7 @@ namespace Tide
 
         float Terrain(float x, float z)
         {
+            if (Planet) return PlanetTerrain(x, z);
             float a = (x - z) * Diagonal, b = (x + z - 1) * Diagonal;
             float n = Fractal(x, z);
             float edge = Noise(x * 17 + 4.2f, z * 17 + 1.4f, 960) - .5f;
@@ -179,7 +180,7 @@ namespace Tide
         {
             var order = new int[occupiedStarts.Length];
             for (int i = 0; i < order.Length; i++) order[i] = i;
-            if (kind != MapKind.Team || seats == null || seats.Length < 2) return order;
+            if ((!Clustered && kind != MapKind.Team) || seats == null || seats.Length < 2) return order;
 
             var teams = new SortedDictionary<int, List<int>>();
             var assigned = new bool[order.Length];
@@ -190,6 +191,8 @@ namespace Tide
                 group.Add(seat.Spawn);
                 assigned[seat.Spawn] = true;
             }
+
+            if (Clustered) return ClusterSpawns(teams, assigned);
 
             var banks = new[] { new List<int>(8), new List<int>(8) };
             foreach (List<int> group in teams.Values)
@@ -288,8 +291,9 @@ namespace Tide
 
         void GradeStartingAreas()
         {
-            float inner = Mathf.Min(Size * .175f, 34) + spacing * 1.43f;
-            float outer = inner + Mathf.Min(Size * .105f, 22);
+            // Keep small planetary landing pads clear of channels and mountain paths.
+            float inner = Mathf.Min(Size * (Planet ? .082f : .175f), 34) + spacing * 1.43f;
+            float outer = inner + Mathf.Min(Size * (Planet ? .036f : .105f), 22);
             for (int i = 0; i < Starts.Length; i++)
             {
                 if (!occupiedStarts[i]) continue;
@@ -312,7 +316,7 @@ namespace Tide
         {
             var extractor = new Spec { Building = true, Radius = 2, Role = Role.Extractor };
             var plant = new Spec { Building = true, Radius = 3, Role = Role.Hydro };
-            float local = Mathf.Min(1, Size / 265f);
+            float local = Planet ? Mathf.Clamp(Size / 395f, .38f, 1) : Mathf.Min(1, Size / 265f);
             for (int i = 0; i < Starts.Length; i++)
             {
                 int spawn = spawnOrder[i];
@@ -391,8 +395,10 @@ namespace Tide
         void MakeScenery(CustomMap custom, int[] spawnOrder)
         {
             int density = Mathf.Clamp(Mathf.RoundToInt(Size * .81f), 110, 1500);
-            MakeProps(custom?.Trees, Trees, kind == MapKind.Desert ? density / 12 : density, 438, 1, 2.8f, true);
-            if (custom?.Trees == null && kind != MapKind.Desert)
+            bool barren = kind is MapKind.Ares or MapKind.Nix or MapKind.Umbra;
+            int trees = barren ? 0 : kind == MapKind.Desert ? density / 12 : kind == MapKind.Viridia ? density * 2 : density;
+            MakeProps(custom?.Trees, Trees, trees, 438, 1, 2.8f, true);
+            if (custom?.Trees == null && kind != MapKind.Desert && !barren)
             {
                 for (int seat = 0; seat < Starts.Length; seat++)
                 {
@@ -411,7 +417,7 @@ namespace Tide
                     }
                 }
             }
-            MakeProps(custom?.Rocks, Rocks, density / 3, 613, .3f, 3.8f, false);
+            MakeProps(custom?.Rocks, Rocks, barren ? density / 2 : density / 3, 613, .3f, 3.8f, false);
             int ruins = kind == MapKind.Frontier ? density / 7 : kind == MapKind.Survival ? density / 13 : density / 24;
             MakeProps(custom?.Ruins, Ruins, ruins, 189, -1, 6, false);
         }
