@@ -48,7 +48,11 @@ Shader "Tidelock/SignalInk"
                 o.color = v.color;
                 #if defined(UNITY_INSTANCING_ENABLED)
                 if (_GlyphStyle.z > 0)
-                    v.vertex.xy += v.glyph * (_GlyphStyle.z / length(GetObjectToWorldMatrix()._m00_m10_m20));
+                {
+                    // Projected corner strokes are sized at the unit's depth (w = 1 in orthographic views).
+                    float depth = TransformObjectToHClip(float3(0, 0, 0)).w;
+                    v.vertex.xy += v.glyph * (_GlyphStyle.z * depth / length(GetObjectToWorldMatrix()._m00_m10_m20));
+                }
                 else
                     v.vertex.xy = lerp(v.glyph, v.vertex.xy, _GlyphStyle.x);
                 o.color.a *= _GlyphStyle.y;

@@ -365,7 +365,7 @@ namespace Tide
 
             float top = 0, bottom = 0;
             if (selected)
-                DrawSelection(frame, unit, position, p, full ? radius + 6.5f : 8, transition, team, out top, out bottom);
+                DrawSelection(frame, unit, game.Alpha, position, p, full ? radius + 6.5f : 8, transition, team, out top, out bottom);
 
             float remaining = Mathf.Clamp01(unit.HP / Mathf.Max(1, unit.MaxHP));
             bool friendly = Friendly(game.Viewer, unit.Owner);
@@ -436,48 +436,72 @@ namespace Tide
             }
         }
 
-        void DrawSelection(CameraFrame frame, Unit unit, Vector3 position, Vector2 point, float iconExtent,
+        // The corner mesh is authored in XY. Lay it on the hull's local right/forward plane.
+        static readonly Quaternion CornerPlane = Quaternion.Euler(90, 0, 0);
+
+        void DrawSelection(CameraFrame frame, Unit unit, float alpha, Vector3 position, Vector2 point, float iconExtent,
             float transition, Color team, out float top, out float bottom)
         {
             SignalCanvas canvas = frame.Canvas;
-            Vector2 center = point;
-            float extent = iconExtent;
-            if (transition < 1)
+            // Strategic icons outlive their models. Keep turning with the unit through the fade.
+            Quaternion rotation = Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0);
+            Vector3 center = position;
+            if (fleet?.SelectionPose(unit.Id) is UnityEngine.Pose model)
             {
-                bool ship = unit.Layer == Layer.Naval || unit.Layer == Layer.Sub;
-                (float lift, float scale) = unit.Role switch
-                {
-                    Role.Walker => (1.36f, 1.62f),
-                    Role.Commander => (.95f, 1.4f),
-                    Role.Heavy => (.32f, 1.9f),
-                    Role.Tank => (.32f, 1.56f),
-                    _ => (unit.Def.Building ? .55f : unit.Layer == Layer.Air ? 0 : ship ? .14f : .32f, ship ? 1.75f : 1.15f)
-                };
-                Vector3 model = position + Vector3.up * (lift * unit.Def.Radius);
-                Vector2 body = canvas.Project(model);
-                float projected = (canvas.Project(model + canvas.Right * (unit.Def.Radius * scale)) - body).magnitude;
-                center = Vector2.Lerp(body, point, transition);
-                extent = Mathf.Lerp(Mathf.Max(13, projected + 5), iconExtent, transition);
+                center = Vector3.Lerp(model.position, position, transition);
+                rotation = Quaternion.Slerp(model.rotation, rotation, transition);
             }
-            top = center.y - extent;
-            bottom = center.y + extent;
+            float scale = unit.Role switch
+            {
+                Role.Walker => 1.62f,
+                Role.Commander => 1.4f,
+                Role.Heavy => 1.9f,
+                Role.Tank => 1.56f,
+                _ => unit.Layer == Layer.Naval || unit.Layer == Layer.Sub ? 1.75f : 1.15f
+            };
+            float pixel = canvas.UnitsPerPixel(center);
+            top = point.y - iconExtent * transition;
+            bottom = point.y + iconExtent * transition;
+            if (pixel <= 0) return;
+            float extent = Mathf.Lerp(Mathf.Max(13 * pixel, unit.Def.Radius * scale + 5 * pixel), iconExtent * pixel, transition);
+
+            Matrix4x4 plane = Matrix4x4.TRS(center, rotation * CornerPlane, Vector3.one * extent);
+            for (int x = -1; x <= 1; x += 2)
+            for (int y = -1; y <= 1; y += 2)
+            {
+                float edge = canvas.Project(plane.MultiplyPoint3x4(new Vector3(x, y, 0))).y;
+                top = Mathf.Min(top, edge);
+                bottom = Mathf.Max(bottom, edge);
+            }
             if (frame.GlyphInk != null)
             {
                 if (!frame.Corners.TryGetValue(team, out var corners))
                 {
-                    DrawCorners(glyph, Vector2.zero, 0, 1, team);
+                    DrawCorners(glyph, 0, 1, team);
                     Vector2[] offsets = glyph.OverviewPositions();
-                    DrawCorners(glyph, Vector2.zero, 1, 0, team);
+                    DrawCorners(glyph, 1, 0, team);
                     corners = new GlyphBatch(glyph.Bake(offsets), frame.CornerInk);
                     frame.Corners.Add(team, corners);
                 }
-                canvas.Stamp(corners, center, extent);
+                canvas.Stamp(corners, plane);
             }
-            else DrawCorners(canvas, center, extent, frame.CornerWeight, team);
+            else DrawCorners(canvas, 1, pixel * frame.CornerWeight / extent, team, plane);
         }
 
-        static void DrawCorners(SignalCanvas canvas, Vector2 center, float extent, float pixel, Color team)
+        static void DrawCorners(SignalCanvas canvas, float extent, float pixel, Color team, Matrix4x4? plane = null)
         {
+            void Stroke(Vector2 p, float width, float height, Color color)
+            {
+                if (!plane.HasValue)
+                {
+                    canvas.Fill(p, width, height, color);
+                    return;
+                }
+                Matrix4x4 world = plane.Value;
+                Vector2 Vertex(float x, float y) => canvas.Project(world.MultiplyPoint3x4(new Vector3(p.x + x, p.y + y, 0)));
+                canvas.Quad(Vertex(0, 0), Vertex(width, 0), Vertex(width, height), Vertex(0, height), color);
+            }
+
             Color accent = Color.Lerp(team, Ivory, .46f);
             for (int layer = 0; layer < 2; layer++)
             {
@@ -488,9 +512,9 @@ namespace Tide
                 for (int x = -1; x <= 1; x += 2)
                 for (int y = -1; y <= 1; y += 2)
                 {
-                    Vector2 tip = center + new Vector2(x, y) * (extent - inset);
-                    canvas.Fill(tip, -x * length, -y * width, color);
-                    canvas.Fill(tip - new Vector2(0, y * width), -x * width, -y * (length - width), color);
+                    Vector2 tip = new Vector2(x, y) * (extent - inset);
+                    Stroke(tip, -x * length, -y * width, color);
+                    Stroke(tip - new Vector2(0, y * width), -x * width, -y * (length - width), color);
                 }
             }
         }

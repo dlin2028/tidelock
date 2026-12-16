@@ -72,7 +72,7 @@ namespace Tide
                 var style = new Vector4(detail, transition, 0, 0);
                 GlyphInk.SetVector(GlyphStyle, style);
                 SelectedInk.SetVector(GlyphStyle, style);
-                CornerInk.SetVector(GlyphStyle, new Vector4(0, 1, Canvas.UnitsPerPixel * CornerWeight, 0));
+                CornerInk.SetVector(GlyphStyle, new Vector4(0, 1, Canvas.UnitsPerPixelAtUnitDepth * CornerWeight, 0));
             }
 
             public void Begin(Camera camera, Rect view)

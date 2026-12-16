@@ -161,6 +161,7 @@ namespace Tide
         private readonly Batch groundShadow;
         private readonly Plane[] view = new Plane[6];
         private readonly Dictionary<(Spec, int), Design> designs = new Dictionary<(Spec, int), Design>();
+        private readonly Dictionary<int, UnityEngine.Pose?> selectionPoses = new();
         private readonly Texture2D weather;
         private readonly List<Batch> batches = new List<Batch>(192);
         private bool disposed;
@@ -288,6 +289,9 @@ namespace Tide
             return new Material(shader) { name = name, enableInstancing = true, hideFlags = HideFlags.DontSave };
         }
 
+        internal UnityEngine.Pose? SelectionPose(int id) =>
+            selectionPoses.TryGetValue(id, out var pose) ? pose : null;
+
         public void Draw(Game game, Camera cam, float detail)
         {
             if (disposed || cam == null) return;
@@ -300,6 +304,10 @@ namespace Tide
             float radiusThreshold = cam.orthographic ? Mathf.Clamp(cam.orthographicSize * .0019f, .12f, .68f) : .12f;
             float visualTime = (world.Tick - 1 + game.Alpha) * World.Dt;
             float unitAlpha = 1 - Mathf.Clamp01((1 - detail) * 1.45f);
+            // Signals draws immediately after this camera. Only retain poses for its selected models.
+            selectionPoses.Clear();
+            if (unitAlpha > .015f)
+                foreach (int id in game.Selected) selectionPoses[id] = null;
             foreach (Unit u in world.Units)
             {
                 if (u.Dead || u.Carrier != 0 || u.Def == null || u.Def.Radius < radiusThreshold) continue;
@@ -621,6 +629,7 @@ namespace Tide
             }
             if (!neutral) ReactToFire(u, scale, ref position, ref orientation);
             if (stride != null) stride.Solve(game, u, facing, phase, scale, orientation, ref position);
+            if (selectionPoses.ContainsKey(u.Id)) selectionPoses[u.Id] = new UnityEngine.Pose(position, orientation);
             Vector3 size = Vector3.one * scale;
             Color livery = neutral ? Color.white : game.Team(u.Owner);
             if (!neutral)

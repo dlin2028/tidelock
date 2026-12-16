@@ -144,14 +144,15 @@ namespace Tide
         float marginX, marginY;
         Camera camera;
         public Rect View { get; private set; }
-        public float UnitsPerPixel => cameraPlane.GetColumn(0).magnitude;
-        public Vector3 Right { get; private set; }
+        public float UnitsPerPixelAtUnitDepth { get; private set; }
 
         public void Begin(Camera cam, Rect logicalView)
         {
             camera = cam;
             View = logicalView;
-            projection = cam.projectionMatrix * cam.worldToCameraMatrix;
+            Matrix4x4 lens = cam.projectionMatrix;
+            projection = lens * cam.worldToCameraMatrix;
+            UnitsPerPixelAtUnitDepth = 2 / (lens.m11 * View.height);
             marginY = 1 / Mathf.Max(.1f, cam.orthographicSize);
             marginX = marginY / cam.aspect;
             mesh.Clear();
@@ -160,7 +161,6 @@ namespace Tide
             Vector3 origin = cam.ViewportToWorldPoint(new Vector3(0, 1, z));
             Vector3 horizontal = cam.ViewportToWorldPoint(new Vector3(1, 1, z)) - origin;
             Vector3 vertical = cam.ViewportToWorldPoint(new Vector3(0, 0, z)) - origin;
-            Right = horizontal.normalized;
             cameraPlane = Matrix4x4.identity;
             cameraPlane.SetColumn(0, horizontal / View.width);
             cameraPlane.SetColumn(1, vertical / View.height);
@@ -175,6 +175,9 @@ namespace Tide
             return new Vector2((.5f + clip.x * scale) * View.width, (.5f - clip.y * scale) * View.height);
         }
 
+        public float UnitsPerPixel(Vector3 p) =>
+            UnitsPerPixelAtUnitDepth * (projection * new Vector4(p.x, p.y, p.z, 1)).w;
+
         public bool InView(Vector3 p, float padding)
         {
             Vector4 clip = projection * new Vector4(p.x, p.y, p.z, 1);
@@ -185,20 +188,17 @@ namespace Tide
         public Vector2[] OverviewPositions() => mesh.OverviewPositions();
         public Mesh Bake(Vector2[] offsets) => mesh.Bake(offsets);
 
-        public void Stamp(GlyphBatch batch, Vector2 p, float scale = 1)
+        public void Stamp(GlyphBatch batch, Vector2 p)
         {
             Matrix4x4 matrix = cameraPlane;
             Vector3 center = matrix.MultiplyPoint3x4(p);
-            if (scale != 1)
-            {
-                matrix.SetColumn(0, matrix.GetColumn(0) * scale);
-                matrix.SetColumn(1, matrix.GetColumn(1) * scale);
-            }
             matrix.m03 = center.x;
             matrix.m13 = center.y;
             matrix.m23 = center.z;
             batch.Add(camera, matrix);
         }
+
+        public void Stamp(GlyphBatch batch, Matrix4x4 world) => batch.Add(camera, world);
 
         public bool Contains(Vector2 p, float padding = 0)
         {
@@ -212,6 +212,8 @@ namespace Tide
         {
             mesh.Quad(p, p + new Vector2(width, 0), p + new Vector2(width, height), p + new Vector2(0, height), color);
         }
+
+        public void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color color) => mesh.Quad(a, b, c, d, color);
 
         public void SolidTriangle(Vector2 a, Vector2 b, Vector2 c, Color color) => mesh.Triangle(a, b, c, color);
 
