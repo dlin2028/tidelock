@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Launch independent copies of the local Unity player against ephemeral rooms."""
+import re, socket, time, sys, tempfile, subprocess
+from pathlib import Path
+game=Path(__file__).resolve().parents[1]
+logs=game/'.audit'/'multiplayer'
+logs.mkdir(parents=True,exist_ok=True)
+app=Path(sys.argv[1]).resolve() if len(sys.argv)>1 and sys.argv[1].endswith('.app') else game/'Build'/'Tidelock.app'
+bin=app/'Contents'/'MacOS'/'Tidelock'
+relay=app.parent/'Services'/'tidelock_service.py'
+def wait_until(fn, timeout, error):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        result=fn()
+        if result: return result
+        time.sleep(.1)
+    raise RuntimeError(error)
+def run(mode,n):
+    assert mode in ('wide','team','campaign','scenario')
+    active=[]
+    files=[]
+    def launch(cmd,stdout=subprocess.DEVNULL):
+        p=subprocess.Popen(cmd,stdout=stdout,stderr=subprocess.STDOUT,cwd=game)
+        active.append(p)
+        return p
+    with tempfile.TemporaryDirectory() as scratch, (logs/(mode+'.relay')).open('w') as out:
+        try:
+            with socket.socket() as s:
+                s.bind(('127.0.0.1',0))
+                port=s.getsockname()[1]
+            server=launch([sys.executable,'-u',str(relay),'--port',str(port),'--data-dir',scratch],out)
+            def ready():
+                with socket.socket() as s:
+                    return s.connect_ex(('127.0.0.1',port))==0
+            wait_until(ready,8,'Relay did not start')
+            def spawn(index,code):
+                f=logs/(mode+str(index)+'.log')
+                f.write_text('')
+                files.append(f)
+                return launch([str(bin),'-batchmode','-nographics','-job-worker-count','2','-logFile',str(f),'-tidelockNetwork',mode,str(index),str(port),code])
+            host=spawn(0,'-')
+            def get(pattern):
+                m=re.search(pattern,files[0].read_text(errors='replace'),re.M)
+                if host.poll() is not None and not m: raise RuntimeError('Host exited. See '+str(files[0]))
+                return m
+            code='-' if mode=='team' else wait_until(lambda:get(r'^TIDE CODE (\w+)'),24,'host timed out').group(1)
+            for i in range(1,n): spawn(i,code)
+            if mode=='wide':
+                wait_until(lambda:get(r'^TIDE LINK '),38,'Room never began')
+                spawn(-1,code)
+            wait_until(lambda: all(p.poll()!=None for p in active[1:]),100,'players did not exit')
+            digests=set()
+            seats=set()
+            for f,p in zip(files,active[1:]):
+                text=f.read_text(errors='replace')
+                m=re.search(r'^TIDE FINAL seat=(-?\d+) (.+)$',text,re.M)
+                if p.returncode or not m or 'TIDE OK Session' not in text or 'Exception:' in text:
+                    print('\n'.join(l for l in text.splitlines() if l.startswith('TIDE') or 'Exception:' in l))
+                    raise RuntimeError('Client failed. See '+str(f))
+                seats.add(int(m.group(1)))
+                digests.add(m.group(2))
+            assert seats==set(range(-1 if mode=='wide' else 0,n)),seats
+            assert len(digests)==1,digests
+            if mode=='scenario':
+                for line in files[0].read_text().splitlines():
+                    if line.startswith('TIDE VAULT'): print(line,flush=True)
+            print(f'TIDE OK {mode} players={n} observers={len(files)-n} '+digests.pop(),flush=True)
+        finally:
+            for p in active:
+                if p.poll() is None: p.terminate()
+            for p in active:
+                try: p.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
+
+if __name__=='__main__':
+    scenarios={'scenario':2,'campaign':2,'team':4,'wide':16}
+    for entry in [m for m in sys.argv[1:] if m in scenarios] or scenarios:
+        run(entry,scenarios[entry])

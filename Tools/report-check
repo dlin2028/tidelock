@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Exercise the evidence gate with isolated copies. Never write into a real run."""
+from pathlib import Path
+import subprocess
+import tempfile
+import shutil
+import os
+
+os.chdir(Path(__file__).resolve().parents[1])
+
+with tempfile.TemporaryDirectory() as root:
+    folder=Path(root)
+    for path in Path('.audit').iterdir():
+        if path.name == 'unpacked.log':
+            shutil.copyfile(path,folder/path.name)
+        elif path.is_file() or path.name in {'unpacked','displays'}:
+            (folder/path.name).symlink_to(path.resolve())
+    for directory in ['accept','multiplayer']:
+        shutil.copytree(Path('.audit')/directory,folder/directory)
+    def run():
+        return subprocess.run(['Tools/report','--check-only','--evidence',root], text=True, capture_output=True)
+    def reject(name, old, new, expected, count=1):
+        target=folder/name
+        original=target.read_text()
+        if old not in original:
+            raise SystemExit('Fixture did not match '+name)
+        target.write_text(original.replace(old,new,count))
+        output=run()
+        if not output.returncode or expected not in output.stderr:
+            raise SystemExit('Failed rejection '+name+output.stderr)
+        print(output.stderr.strip())
+        target.write_text(original)
+    if run().returncode:
+        raise SystemExit('Start with a complete run')
+    reject('unpacked.log','TIDE PASS URP','TIDE FAIL URP','URP')
+    reject('accept/Interface.tsv','PASS\t23.27\t','FAIL\t23.27\t','FAIL')
+    reject('accept/Interface.tsv','PASS\t23.27\t','PASS\t23.26\t','23.27', count=-1)
+    reject('multiplayer/scenario0.log','verified=True','verified=False','VAULT')
+    reject('multiplayer/wide-1.log','TIDE FINAL seat=-1 frame=', 'TIDE FINAL seat=-1 frame=99','frame=')
+    if run().returncode:
+        raise SystemExit('Evidence check did not recover')
+    print('All five bad runs were rejected. Restored evidence passed.')

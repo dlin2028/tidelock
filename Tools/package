@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage/Tidelock"
+codesign --verify --deep --strict Build/Tidelock.app
+ditto Build/Tidelock.app "$stage/Tidelock/Tidelock.app"
+mkdir -p Build/Services "$stage/Tidelock/Services"
+for file in tidelock_service.py test_service.py README.md protocol.md; do
+    cp "Services/$file" Build/Services/
+    cp "Build/Services/$file" "$stage/Tidelock/Services/"
+done
+cp Play.md Build/
+cp Assets/Game/WorldArt/TerrainCredits.md Build/
+cp Assets/Game/Controls/Resources/Tide/ControlsGuide.txt Build/Controls.txt
+cp Assets/Game/Library/Resources/TidelockLibrary/Modding.txt Build/Modding.md
+cp Build/{Play.md,Controls.txt,Modding.md,TerrainCredits.md} "$stage/Tidelock/"
+ditto -c -k --sequesterRsrc --keepParent "$stage/Tidelock" "$stage/Tidelock-macOS.zip"
+unzip -tq "$stage/Tidelock-macOS.zip"
+mv "$stage/Tidelock-macOS.zip" "$PWD/Tidelock-macOS.zip"
+shasum -a 256 Tidelock-macOS.zip

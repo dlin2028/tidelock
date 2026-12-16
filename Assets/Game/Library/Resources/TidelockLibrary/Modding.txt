@@ -1,0 +1,80 @@
+# Tidelock mod packs
+
+Install and enable **Harbor Foundry** in **Community → Examples** to add Deltaworks to the faction selector. Start a new skirmish as Deltaworks and look for Violet Bank and Sliprunner in the land factory. Harbor Foundry replaces the faction's first tank and gives its AI a land-production preference.
+
+Export the examples and guide from the same tab to get editable files. **Installed mods → Import** accepts the full path to a JSON pack. Give a modified pack a new `Id` or a newer `Version`. Select the pack and choose **Enable with dependencies**. Start a new match to apply it.
+
+## Pack fields
+
+Use UTF-8 JSON. Field names are case-sensitive. `Format` is 1. Use a stable lowercase `Id`, a visible `Name`, and a numeric `Version` such as `1.2.0`. `Author` and `Description` appear in the library. A pack may contain the following arrays:
+
+| Field | Fields of an entry |
+|---|---|
+| `Requires` | `Id`, `AtLeast`. The library chooses the highest installed version for each ID, checks minimum versions and loads dependencies first. |
+| `Factions` | `Id`, `Name`, `CopyFrom`, `Armor`, `Speed`, `Income`, `BuildPower`. Clone faction 0, 1, 2, or 3, or a faction from an earlier pack. Stat multipliers default to 1. |
+| `Units` | `Id`, `From`, `Faction`, `Override`. `From` refers to an earlier blueprint. Omit it to patch an existing `Id`. `Faction` accepts the new faction ID or a numeric faction index written as a string. |
+| `AI` | `Faction`, `Harvest`, `Expand`, `Aggression`, `Tech`, `Defense`, `AssaultAt`, `Focus`. Factors default to 1. Set `AssaultAt` to the opening attack time in seconds. Select `Focus` 0 for automatic, 1 for land, 2 for air, or 3 for naval. |
+| `Enhancements` | `Faction`, `Slot`, `Work`, `Mass`, `Energy`, `Hull`, `Disabled`. Leave `Faction` empty for all factions. Set a cost to -1 to retain the built-in value. Set `Hull` to multiply the commander’s maximum hull while the enhancement is installed. |
+| `Effects` | `Id`, `Color` in hex RGB or RGBA. Set a gun's `Effect` to `mod:` followed by this ID. Namespace effect IDs with the pack ID. |
+| `Economy` | `Faction`, `Blueprint`, `StartSecond`, `EveryTicks`, `MinUnits`, `PerUnit`, `Mass`, `Energy`. Adds scheduled income. See below. |
+| `Victory` | `Name`, `Team`, `StartSecond`, `HoldSeconds`, `When`. The first completed rule wins. See below. |
+| `Presets` | `Name`, `Summary`, `Map`, `Scenario`, `Km`. Store the map and scenario definitions as JSON strings. Select a preset in the installed pack to stage it for the next match. |
+
+`Override` contains a JSON object encoded as a string. Supply any serialized `Spec` fields you want to replace. For example, `"Override":"{\"HP\":260,\"Speed\":5.5}"` sets health and speed while retaining the source blueprint's remaining stats. Supply full gun objects when replacing `Guns`. Movement uses the existing Land, Air, Naval, Sub, Amphibious, and Hover layers. Economy rates and build power live in the blueprint fields. Use the numeric values of enum members in `Assets/Game/Core/Types.cs`.
+
+A cloned blueprint gains the new faction ID as its prefix. For example, cloning Murican to Deltaworks produces `deltaworks.tank1`. Clone before patching and declare patches in the order they should take effect. If two active packs edit the same blueprint, the later patch wins for fields it sets.
+
+## Interface preferences
+
+The optional `UI` object sets the HUD wordmark with `Label` and its accent color with `Accent` in hex RGB or RGBA. Add `Show` and `Hide` arrays to choose visible overlays. Supported overlays are `Ranges`, `Sensors`, `Salvage`, `Paths`, `Health`, `Economy`, and `Labels`. The optional `Keys` array accepts `Action` and `Key`. Use the action name from Controls and a Unity `KeyCode` name such as `G`.
+
+The game applies interface preferences from your enabled packs. Custom online matches and replays carry their simulation blueprints and rules. Ranked play uses the standard simulation.
+
+## Economy and victory rules
+
+Use `Economy` to credit stockpiles at regular intervals. A tick lasts one tenth of a second. Set a `StartSecond` of 15 and `EveryTicks` of 100 to grant resources at 15, 25, and 35 seconds and every 10 seconds after that. Match a faction and blueprint by ID. Leave a field empty to include any faction or blueprint. Require a minimum number of ready, enabled buildings or units with `MinUnits`. Set `PerUnit` to multiply the grant by the number of matching units. Harbor Foundry grants Deltaworks a port bonus once it operates two tier-one generators.
+
+Use `Victory` to define custom win conditions in simulation packs. `Team` is a zero-based team number. `When` is an array of conditions, and all must be met. Conditions begin counting at `StartSecond` and reset if any condition fails within `HoldSeconds`. Set the duration to zero for an immediate victory. Each condition compares `Amount` to a metric.
+
+| Metric | Definition |
+|---|---|
+| 0 Units | Ready units on the team. Set `Blueprint` to require a specific unit type. |
+| 1 Zone | Ready units within `Radius` of world `Position`. Set `Blueprint` to require a specific unit type. |
+| 2 Mass | Total mass stored by the team. |
+| 3 Energy | Total energy stored by the team. |
+
+For example, require one `0.tank1` within 12 units of the center and at least 250 team mass for three seconds:
+
+```json
+{
+  "Name": "Bank secured",
+  "Team": 0,
+  "StartSecond": 15,
+  "HoldSeconds": 3,
+  "When": [
+    {"Metric": 1, "Amount": 1, "Blueprint": "0.tank1", "Position": {"x": 250, "y": 250}, "Radius": 12},
+    {"Metric": 2, "Amount": 250}
+  ]
+}
+```
+
+## Maps and scenarios
+
+Import a map or scenario from match setup, or select **Use in match setup** under **Community → Examples**. Choose a seat layout compatible with the example. Hold at Oxhead sets its own two seats. To publish a map pool, add multiple named `Presets` to a pack and publish it from the Mod vault. Players pick each preset from that installed pack in the library.
+
+A map can declare `Size`, `Resolution`, `Heights`, `Starts`, `Deposits`, `Rocks`, `Trees`, and `Ruins`. Heights run west to east in rows ordered from south to north. Heights below zero describe the seabed. Points use `x` and `y` world coordinates. One world unit equals 10 m. A deposit uses `Pos` and `Kind`, where 0 is mass and 1 is hydro.
+
+A scenario uses `Title`, `Brief`, `Team`, `Goal`, optional initial `Units`, and optional `Waves`. Each unit entry uses `Seat`, `Count`, `Spec`, and `Position`. A wave uses `Second` and `Units`.
+
+| Goal | Required definition |
+|---|---|
+| 0 Eliminate | Select the standard victory rule with `Elimination`. |
+| 1 Hold | Set the survival time with `Seconds`. |
+| 2 Destroy | Set `TargetSeat` and the target unit's `ObjectiveSpec`. |
+| 3 Escort | Set `TargetSeat`, `ObjectiveSpec`, `Destination`, and `Radius`. |
+
+An empty `ObjectiveSpec` selects the target seat's commander. `ScenarioDefinition` in `Assets/Game/Strategy/Campaign.cs` lists the fields and defaults.
+
+## Source extension
+
+Community rules that need C# can build a source fork. Add a partial `Tide.Mods` class and implement `static partial void ConfigureSource(World world)` to alter the catalog before players, terrain, and units spawn. Implement `static partial void EvaluateSource(World world)` for deterministic victory rules. Set `world.Winner` to a team number or -2 for a draw. Use the simulation tick and world state as inputs. Distribute the source build to all players and use the same build for replay playback. Vault downloads contain JSON packs or replay data.

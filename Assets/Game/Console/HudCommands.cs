@@ -1,0 +1,592 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Tide
+{
+    public partial class Game
+    {
+        readonly struct HudAbility
+        {
+            public readonly ActionKind Kind;
+            public readonly HudIcon Icon;
+            public readonly string Label, Tip, Text;
+            public readonly int Value;
+            public readonly bool Active, Ready, LeadOnly;
+
+            public HudAbility(ActionKind kind, HudIcon icon, string label, string tip, bool ready = true,
+                bool active = false, int value = 0, string text = "", bool leadOnly = false)
+            {
+                Kind = kind;
+                Icon = icon;
+                Label = label;
+                Tip = tip;
+                Ready = ready;
+                Active = active;
+                Value = value;
+                Text = text;
+                LeadOnly = leadOnly;
+            }
+        }
+
+        readonly List<HudAbility> hudAbilities = new List<HudAbility>();
+        readonly List<Unit> hudBuilders = new List<Unit>();
+        readonly HashSet<(Spec, bool)> hudBuilderTypes = new HashSet<(Spec, bool)>();
+
+        void HudEquipment(Rect r, Unit lead, bool owned)
+        {
+            bool sandbox = W.Config.Mode == Rule.Sandbox && (!owned || !lead.Def.Builder && lead.Def.Factory == Branch.None);
+            bool training = owned && lead.Def.Factory != Branch.None;
+            for (int i = 0; i < hudTiers.Length; i++)
+            {
+                float w = i == 0 ? 35 : 27;
+                if (HudPill(new Rect(r.x + (i == 0 ? 0 : 40 + (i - 1) * 29), r.y, w, 25),
+                    hudTiers[i], hudTier == i, true, "Filter by technology tier"))
+                {
+                    hudTier = i;
+                    hudPage = 0;
+                }
+            }
+            if (!training)
+            {
+                float start = r.x + 172;
+                for (int i = 0; i < hudCats.Length; i++)
+                {
+                    float w = i == 0 ? 37 : 76;
+                    if (HudPill(new Rect(start, r.y, w, 25), hudCats[i], hudCategory == i, true, "Filter construction catalog"))
+                    {
+                        hudCategory = i;
+                        hudPage = 0;
+                    }
+                    start += w + 4;
+                }
+            }
+            int pages = CollectDeckSpecs(lead, true);
+            HudPager(new Rect(r.xMax - 87, r.y, 87, 24), ref hudPage, pages);
+            HudWheel(r, ref hudPage, pages);
+            BuildGrid(new Rect(r.x, r.y + 31, r.width, r.height - 31), lead, training, sandbox, hudPage * DeckSize);
+            if (hudSpecs.Count == 0)
+                Ink.Label(new Rect(r.x + 13, r.y + 38, r.width - 26, 43), "No plans match these filters. Try All.", 15, hudMute);
+            if (training)
+            {
+                UtilityButton(new Rect(r.x + 178, r.y, 127, 25), lead, ActionKind.Repeat);
+                UtilityButton(new Rect(r.x + 310, r.y, 131, 25), lead, ActionKind.Pause);
+                HudUpgradeButtons(new Rect(r.x, r.y, r.width - 95, 25), lead, r.x + 446, r.y);
+            }
+        }
+
+        void CollectCatalog(Unit lead)
+        {
+            bool training = lead != null && lead.Def.Factory != Branch.None;
+            bool sandbox = W.Config.Mode == Rule.Sandbox && !training && (lead == null || !lead.Def.Builder) && !Observing && !Replay;
+
+            hudBuilders.Clear();
+            hudBuilderTypes.Clear();
+            if (!sandbox)
+            {
+                foreach (Unit u in hudSelected)
+                {
+                    if (u.Owner != Local || !u.Ready || (training ? u.Def.Factory == Branch.None : !u.Def.Builder)) continue;
+                    if (hudBuilderTypes.Add((u.Def, u.Has(Enhancement.Engineering)))) hudBuilders.Add(u);
+                }
+            }
+            foreach (Spec d in W.Specs.Values)
+            {
+                if (d.Debris || (hudTier != 0 && d.Tier != hudTier)) continue;
+                if (sandbox)
+                {
+                    if ((hudCategory == 0 || HudCategory(d) == hudCategory) && d.Faction == W.Players[Local].Seat.Faction && W.Allowed(d)) hudSpecs.Add(d);
+                    continue;
+                }
+                if (training ? d.MadeAt == Branch.None : d.MadeAt != Branch.None ||
+                    (hudCategory != 0 && HudCategory(d) != hudCategory)) continue;
+                foreach (Unit candidate in hudBuilders)
+                {
+                    if (!W.CanMake(candidate, d)) continue;
+                    hudSpecs.Add(d);
+                    break;
+                }
+            }
+            hudSpecs.Sort(HudCompareSpecs);
+        }
+
+        void HudUpgradeButtons(Rect region, Unit u, float x, float y)
+        {
+            if (!string.IsNullOrEmpty(u.Def.Upgrade) && W.Specs.TryGetValue(u.Def.Upgrade, out Spec main))
+            {
+                float w = Mathf.Min(126, region.xMax - x - 107);
+                if (w >= 48 && HudPill(new Rect(x, y, w, region.height), "Upgrade " + HudTier(main.Tier), false,
+                    W.CanUpgrade(u, main.Id), "Refit to " + main.Name + "\n" + HudRefitCost(u, main)))
+                    HudSend(ActionKind.Upgrade, text: main.Id, unit: u);
+                x += w + 5;
+            }
+            if (!string.IsNullOrEmpty(u.Def.SupportUpgrade) && W.Specs.TryGetValue(u.Def.SupportUpgrade, out Spec support) &&
+                HudPill(new Rect(x, y, 104, region.height), "Support " + HudTier(support.Tier), false,
+                    W.CanUpgrade(u, support.Id), "Refit to " + support.Name + "\n" + HudRefitCost(u, support)))
+                HudSend(ActionKind.Upgrade, text: support.Id, unit: u);
+        }
+
+        void HudTemplates(Rect r, Unit lead)
+        {
+            Ink.Label(new Rect(r.x, r.y, r.width, 22), "Save selected structures or queued plans. Select a builder to place a saved layout.", 12, hudMute);
+            float w = (r.width - 5 * 5) / 6;
+            for (int slot = 0; slot < 6; slot++)
+            {
+                Rect card = new Rect(r.x + slot * (w + 5), r.y + 29, w, 55);
+                bool has = HasTemplate(slot);
+                Ink.Box(card, Ink.Fade(hudDeep, .85f));
+                Ink.Border(card, hudRule);
+                Ink.Label(new Rect(card.x + 6, card.y + 3, card.width - 12, 19), "SLOT " + (slot + 1), 10, has ? hudTeal : hudMute, TextAnchor.MiddleLeft, true);
+                float buttonW = (card.width - 15) * .5f;
+                if (HudPill(new Rect(card.x + 5, card.y + 26, buttonW, 23), "Save", false, true,
+                    has ? "Replace this template with selected structures or queued plans" : "Save a layout from selected structures or queued plans"))
+                    SaveTemplate(slot);
+                if (HudPill(new Rect(card.x + buttonW + 10, card.y + 26, buttonW, 23), "Place", false, has,
+                    "Arm this template for placement"))
+                    ChooseTemplate(slot);
+            }
+            if (HudPill(new Rect(r.x, r.y + 97, 93, 24), "Rotate layout", false, Tool == ActionKind.Build && Blueprint == null,
+                "Rotate the active template clockwise" + HudShortcut("Rotate template", KeyCode.R))) RotateTemplate();
+            if (HudPill(new Rect(r.x + 99, r.y + 97, 111, 24), "Distribute work", false, lead.Def.Builder || hudSelected.Exists(u => u.Def.Builder),
+                "Spread placements across selected builders or assign them to nearby active projects" + HudShortcut("Distribute engineers", KeyCode.Semicolon))) Distribute();
+        }
+
+        string HudRefitCost(Unit u, Spec d)
+        {
+            W.UpgradeCost(u, d, out float mass, out float energy, out float work);
+            return HudWorkCost(mass, energy, work) + (d.Support ? "\n" + Purpose(d) : "");
+        }
+
+        static string HudWorkCost(float mass, float energy, float work) =>
+            HudNumber(mass) + " mass  •  " + HudNumber(energy) + " energy  •  " + HudNumber(work) + " work";
+
+        static int HudCategory(Spec d)
+        {
+            if (d.Factory != Branch.None) return 2;
+            if (d.MassIn > 0 || d.EnergyIn > 0 || d.MassStore > 0 || d.EnergyStore > 0 || d.Role == Role.Station) return 1;
+            if (d.Radar > 0 || d.Sonar > 0 || d.Omni > 0 || d.Jamming > 0 || d.Veil > 0) return 4;
+            if (d.Building && (d.Guns.Length > 0 || d.Shield > 0 || d.Role == Role.Wall)) return 3;
+            return 5;
+        }
+
+        static int HudCompareSpecs(Spec a, Spec b)
+        {
+            int tier = a.Tier.CompareTo(b.Tier);
+            if (tier != 0) return tier;
+            int group = HudCategory(a).CompareTo(HudCategory(b));
+            if (group != 0) return group;
+            int role = a.Role.CompareTo(b.Role);
+            if (role != 0) return role;
+            int branch = a.Factory.CompareTo(b.Factory);
+            return branch != 0 ? branch : string.CompareOrdinal(a.Id, b.Id);
+        }
+
+        bool CommandButton(Rect r, ActionKind kind, HudIcon icon, string label, bool active, bool ready, string tip)
+        {
+            string key = ActionKey(kind);
+            float badge = string.IsNullOrEmpty(key) ? 0 : key.Length == 1 ? 20 : 44;
+            bool click = HudPress(r, active, ready, tip);
+            Color color = !ready ? Ink.Fade(hudMute, .5f) : active ? hudTeal : hudText;
+            bool compact = r.width < 117;
+            if (!compact)
+                HudMark(new Rect(r.x + 8, r.center.y - 7, 14, 14), icon, kind == ActionKind.Stop ? hudGold : hudTeal);
+            float inset = compact ? 6 : 27;
+            float width = r.width - badge - inset - 9;
+            if (width < 92 && kind == ActionKind.Ground) label = "Ground fire";
+            int size = compact ? 12 : 14;
+            Ink.Label(new Rect(r.x + inset, r.y, width, r.height), HudFit(label, width, size), size, color, TextAnchor.MiddleLeft, true);
+            if (badge > 0) KeyBadge(new Rect(r.xMax - badge - 5, r.center.y - 9, badge, 18), key, active);
+            if (!ready) Ink.Box(r, Ink.Fade(hudDeep, .37f));
+            return click;
+        }
+
+        void OrderButton(Rect rect, HudOrder order, bool ready = true)
+        {
+            if (!CommandButton(rect, order.Kind, order.Icon, order.Label, Tool == order.Kind, ready,
+                ready ? order.Hint : "Unavailable for this selection")) return;
+            if (order.Kind == ActionKind.Stop) { CancelTool(); HudSend(ActionKind.Stop); }
+            else if (Tool == order.Kind) CancelTool();
+            else Arm(order.Kind);
+        }
+
+        HudAbility DeckUtility(Unit u, ActionKind kind) => kind switch
+        {
+            ActionKind.Pause => new HudAbility(kind, HudIcon.Pause, u.Paused ? "Resume" : "Pause", "Suspend work without clearing orders",
+                u.Def.Power > 0 || AmmoForHud(u) > 0, u.Paused),
+            ActionKind.Repeat => new HudAbility(kind, HudIcon.Repeat, "Repeat", "Continue cycling the production queue",
+                u.Def.Factory != Branch.None || AmmoForHud(u) > 0, u.Repeat),
+            ActionKind.Rally => new HudAbility(kind, HudIcon.Rally, "Rally", "Set a factory rally point", u.Def.Factory != Branch.None, Tool == kind),
+            ActionKind.Stance => new HudAbility(kind, HudIcon.Guard, hudStances[u.Stance], "Cycle engagement stance",
+                active: u.Stance != 0, value: (u.Stance + 1) % hudStances.Length),
+            ActionKind.Priority => new HudAbility(kind, HudIcon.Capture, "Priority · " + hudPriorities[u.Priority],
+                "Choose which targets your weapons prefer", active: hudDrawer == HudDrawer.Priorities),
+            ActionKind.Dive => new HudAbility(kind, HudIcon.Dive, u.Diving ? "Surface" : "Dive", "Change between surface and submerged operation",
+                u.Def.CanDive, u.Diving),
+            ActionKind.Cloak => new HudAbility(kind, HudIcon.Cloak, u.Cloaked ? "Decloak" : "Cloak", "Toggle active cloaking",
+                u.Def.Cloak || u.Has(Enhancement.Cloak), u.Cloaked),
+            _ => default
+        };
+
+        void UtilityButton(Rect rect, Unit lead, ActionKind kind)
+        {
+            var option = DeckUtility(lead, kind);
+            if (CommandButton(rect, kind, option.Icon, option.Label, option.Active, lead.Ready && option.Ready, option.Tip))
+                ActivateUtility(lead, kind);
+        }
+
+        void ActivateUtility(Unit lead, ActionKind kind)
+        {
+            if (!FieldHasAuthority || lead == null || lead.Owner != Local || !lead.Ready) return;
+            var option = DeckUtility(lead, kind);
+            if (!option.Ready) { Toast("Unavailable for this selection"); return; }
+            if (kind == ActionKind.Priority) HudToggleDrawer(HudDrawer.Priorities);
+            else if (kind == ActionKind.Rally)
+            {
+                if (Tool == kind) CancelTool(); else ArmRally(ActionKind.Move);
+            }
+            else HudSend(kind, value: option.Value);
+        }
+
+        void CombatUtilities(Rect r, Unit u)
+        {
+            UtilityButton(new Rect(r.x, r.y, 181, r.height), u, ActionKind.Stance);
+            UtilityButton(new Rect(r.x + 186, r.y, 252, r.height), u, ActionKind.Priority);
+            float x = r.x + 443;
+            if (u.Def.CanDive)
+            {
+                UtilityButton(new Rect(x, r.y, 141, r.height), u, ActionKind.Dive);
+                x += 146;
+            }
+            if (u.Def.Cloak || u.Has(Enhancement.Cloak))
+            {
+                UtilityButton(new Rect(x, r.y, 141, r.height), u, ActionKind.Cloak);
+                x += 146;
+            }
+            if (r.xMax - x >= 280)
+                Ink.Label(new Rect(x, r.y, r.xMax - x, r.height), "Shift queues orders    /    Right-click acts", 14, hudMute, TextAnchor.MiddleRight);
+        }
+
+        static readonly ActionKind[] directOrderGrid =
+        {
+            ActionKind.Move, ActionKind.Patrol, ActionKind.Guard, ActionKind.Ground, ActionKind.Coordinate,
+            ActionKind.Advance, ActionKind.Stop, ActionKind.Attack, ActionKind.Formation, ActionKind.Ping
+        };
+
+        readonly struct OrderOptions
+        {
+            public readonly bool Builder, Transport, Mobile, Armed;
+            public readonly Unit Factory;
+
+            public OrderOptions(List<Unit> selected, int player)
+            {
+                Builder = Transport = Mobile = Armed = false;
+                Factory = null;
+                foreach (Unit u in selected)
+                {
+                    if (u.Owner != player || !u.Ready) continue;
+                    Builder |= u.Def.Builder || u.Def.Factory != Branch.None;
+                    Transport |= u.Def.Capacity > 0;
+                    Mobile |= !u.Def.Building;
+                    Armed |= u.Def.Guns.Length > 0;
+                    if (Factory == null && u.Def.Factory != Branch.None) Factory = u;
+                }
+            }
+
+            public bool Allows(ActionKind kind) => kind switch
+            {
+                ActionKind.Repair or ActionKind.Capture or ActionKind.Reclaim or ActionKind.AreaReclaim or ActionKind.Assist => Builder,
+                ActionKind.Unload or ActionKind.Ferry => Transport,
+                ActionKind.Load => Mobile || Transport,
+                ActionKind.Attack or ActionKind.Ground or ActionKind.Coordinate => Armed,
+                ActionKind.Stop or ActionKind.Ping => true,
+                _ => Mobile || Factory != null
+            };
+        }
+
+        void HudOrderGrid(Rect r, Unit lead)
+        {
+            var options = new OrderOptions(hudSelected, Local);
+            bool builder = options.Builder, transport = options.Transport, mobile = options.Mobile, armed = options.Armed;
+            Unit factory = options.Factory;
+            bool thirdRow = DirectKeys ? builder || transport : builder || transport && armed;
+            bool loadAtEnd = DirectKeys && mobile && !thirdRow;
+            int cols = DirectKeys ? 5 : builder || armed ? 6 : 5;
+            float w = (r.width + 4) / cols - 4;
+            float height = thirdRow ? 31 : 48;
+            int supportCount = (builder ? 5 : 0) + (mobile || transport ? 1 : 0) + (transport ? 2 : 0);
+            float supportWidth = (r.width + 4) / Mathf.Max(5, supportCount) - 4;
+            Rect foot = new Rect(r.x, r.yMax - 30, r.width, 30);
+            if (loadAtEnd) foot.width -= 114;
+            int index = 0;
+            for (int i = 0; i < hudOrders.Length; i++)
+            {
+                HudOrder action = hudOrders[i];
+                bool ready = options.Allows(action.Kind);
+                if (DirectKeys)
+                {
+                    int slot = Array.IndexOf(directOrderGrid, action.Kind);
+                    if (slot >= 0)
+                        OrderButton(new Rect(r.x + slot % cols * (w + 4), r.y + slot / cols * (height + 4), w, height), action, ready);
+                    else if (ready && loadAtEnd)
+                        OrderButton(new Rect(foot.xMax + 4, foot.y, 110, 30), action);
+                    else if (ready)
+                        OrderButton(new Rect(r.x + index++ * (supportWidth + 4), r.y + 2 * (height + 4), supportWidth, height), action);
+                }
+                else if (ready)
+                {
+                    OrderButton(new Rect(r.x + index % cols * (w + 4), r.y + index / cols * (height + 4), w, height), action);
+                    index++;
+                }
+            }
+            if (factory != null)
+            {
+                UtilityButton(new Rect(foot.x, foot.y, 128, 30), factory, ActionKind.Rally);
+                if (HudPill(new Rect(foot.x + 133, foot.y, 126, 30), "Patrol rally", false, true, "Send reinforcements on patrol")) ArmRally(ActionKind.Patrol);
+                if (HudPill(new Rect(foot.x + 264, foot.y, 156, 30), "Attack-move rally", false, true, "Set an attack-move rally route")) ArmRally(ActionKind.Advance);
+            }
+            else CombatUtilities(foot, lead);
+        }
+
+        void HudSystems(Rect r, Unit u)
+        {
+            UtilityButton(new Rect(r.x, r.y, 181, 25), u, ActionKind.Stance);
+            UtilityButton(new Rect(r.x + 186, r.y, 252, 25), u, ActionKind.Priority);
+            Ink.Label(new Rect(r.x + 454, r.y, r.width - 558, 24),
+                u.Role == Role.Commander ? "ENHANCEMENTS  " + u.Enhancements.Count + " / " + u.Def.Slots :
+                "UNIT SYSTEMS", 10, hudMute, TextAnchor.MiddleLeft, true);
+
+            hudAbilities.Clear();
+            void AddUtility(ActionKind kind)
+            {
+                HudAbility option = DeckUtility(u, kind);
+                if (option.Ready) hudAbilities.Add(option);
+            }
+            AddUtility(ActionKind.Pause);
+            if (u.Def.Drain > 0 || u.Def.Building || u.Def.Radar > 0 || u.Def.Shield > 0 || u.Def.Omni > 0 || u.Def.Sonar > 0)
+                hudAbilities.Add(new HudAbility(ActionKind.Toggle, HudIcon.Power, u.Off ? "Power off" : "Power on", "Toggle this unit's powered systems", active: !u.Off));
+            AddUtility(ActionKind.Repeat);
+            AddUtility(ActionKind.Dive);
+            AddUtility(ActionKind.Cloak);
+            int ammoCap = AmmoForHud(u);
+            if (ammoCap > 0)
+            {
+                int queued = 0;
+                foreach (string id in u.Queue) if (id == "@ordnance") queued++;
+                hudAbilities.Add(new HudAbility(ActionKind.Ammo, HudIcon.Missile, "Build ordnance", u.Ammo + " loaded, " + queued + " queued",
+                    u.Repeat || u.Ammo + queued < ammoCap));
+                bool manual = u.Has(Enhancement.Missile);
+                foreach (Gun gun in u.Def.Guns)
+                    manual |= gun.Kind == ShotKind.Nuke || gun.Kind == ShotKind.Tactical;
+                if (manual)
+                    hudAbilities.Add(new HudAbility(ActionKind.Missile, HudIcon.Ground, "Launch  " + u.Ammo,
+                        "Launch at a chosen target location", u.Ammo > 0));
+            }
+            if (u.Has(Enhancement.Teleport))
+                hudAbilities.Add(new HudAbility(ActionKind.Teleport, HudIcon.Teleport, "Teleport", "Choose a destination for teleportation", u.Cooldown <= 0));
+            if (u.Role == Role.Commander)
+            {
+                hudAbilities.Add(new HudAbility(ActionKind.Overcharge, HudIcon.Energy, "Overcharge", "Spend stored energy on a high-damage shot", u.Cooldown <= 0));
+                hudAbilities.Add(new HudAbility(ActionKind.AutoCharge, HudIcon.Repeat, "Auto-charge", "Fire overcharge when a target and energy are available", active: u.AutoCharge));
+            }
+            HudAddRefit(u, u.Def.Upgrade, "Upgrade");
+            HudAddRefit(u, u.Def.SupportUpgrade, "Support refit");
+            hudAbilities.Add(new HudAbility(ActionKind.SelfDestruct, HudIcon.X, "Self-destruct", "Destroy the selected units. Requires confirmation.", u.Ready));
+
+            if (u.Role == Role.Commander)
+            {
+                foreach (Enhancement e in hudEnhancements)
+                {
+                    if (e == Enhancement.None) continue;
+                    string name = HudName(e.ToString());
+                    HudIcon enhancementIcon = e == Enhancement.Shield ? HudIcon.Shield : HudIcon.Plus;
+                    if (u.Has(e))
+                    {
+                        hudAbilities.Add(new HudAbility(ActionKind.RemoveEnhancement, HudIcon.X, name, "Installed. Click to remove this enhancement.",
+                            active: true, value: (int)e, leadOnly: true));
+                    }
+                    else
+                    {
+                        bool active = u.Enhancing == e;
+                        W.EnhancementCost(u, e, out float mass, out float energy, out float work);
+                        string tip = EnhancementHelp(u, e) + "\n" + HudWorkCost(mass, energy, work);
+                        if (!W.CanEnhance(u, e) && !active)
+                        {
+                            var installed = u.Enhancements.Find(t => World.IndustryEnhancementSlot(t) == World.IndustryEnhancementSlot(e));
+                            tip += installed != Enhancement.None ? "\nRemove " + HudName(installed.ToString()) + " to free this slot." :
+                                u.Enhancing != Enhancement.None ? "\nFinish the current upgrade first." : "\nUnavailable for this commander or ruleset.";
+                        }
+                        if (active) tip = name + " in progress. Open Queue to see progress or cancel.";
+                        hudAbilities.Add(new HudAbility(ActionKind.Enhance, enhancementIcon, name, tip, W.CanEnhance(u, e), active,
+                            value: (int)e, leadOnly: true));
+                    }
+                }
+            }
+
+            int cols = Mathf.Min(hudAbilities.Count, Mathf.Clamp(Mathf.FloorToInt(r.width / 139), 5, 10));
+            cols = Mathf.Max(1, cols);
+            int pageSize = cols * 3;
+            int pages = Mathf.Max(1, Mathf.CeilToInt(hudAbilities.Count / (float)pageSize));
+            HudPager(new Rect(r.xMax - 87, r.y, 87, 23), ref hudPage, pages);
+            HudWheel(r, ref hudPage, pages);
+            float w = Mathf.Min(192, (r.width - (cols - 1) * 4) / cols);
+            for (int i = 0; i < pageSize && hudPage * pageSize + i < hudAbilities.Count; i++)
+            {
+                HudAbility ability = hudAbilities[hudPage * pageSize + i];
+                Rect cell = new Rect(r.x + i % cols * (w + 4), r.y + 31 + i / cols * 31, w, 28);
+                if (ability.Kind == ActionKind.Pause || ability.Kind == ActionKind.Repeat || ability.Kind == ActionKind.Dive || ability.Kind == ActionKind.Cloak)
+                {
+                    UtilityButton(cell, u, ability.Kind);
+                    continue;
+                }
+                if (!HudActionButton(cell, ability.Icon, ability.Label, ability.Active || Tool == ability.Kind, ability.Ready, ability.Tip)) continue;
+                switch (ability.Kind)
+                {
+                    case ActionKind.Missile:
+                    case ActionKind.Teleport:
+                    case ActionKind.Overcharge:
+                        if (Tool == ability.Kind) CancelTool(); else Arm(ability.Kind);
+                        break;
+                    case ActionKind.SelfDestruct:
+                        CancelTool();
+                        HudToggleDrawer(HudDrawer.Demolish);
+                        break;
+                    default:
+                        HudSend(ability.Kind, text: ability.Text, value: ability.Value, unit: ability.LeadOnly ? u : null);
+                        break;
+                }
+            }
+        }
+
+        static string EnhancementHelp(Unit u, Enhancement e) => e switch
+        {
+            Enhancement.Engineering => "Unlock advanced structures and experimental projects. Adds 75% build power.",
+            Enhancement.Industry => "Multiply build power by 2.4. Faster construction also spends resources faster.",
+            Enhancement.Resource => "Generates 7 more mass and 55 more energy per second before income modifiers.",
+            Enhancement.Range => "Extend commander range by 25%.",
+            Enhancement.Damage => "Increase commander damage by 35%.",
+            Enhancement.Regen => "Restore 13 extra health per second.",
+            Enhancement.Shield => "Absorb 650 damage. Uses 14 energy per second before discounts.",
+            Enhancement.Stealth => "Hide from ordinary sensors. Uses 7 energy per second before discounts.",
+            Enhancement.Cloak => "Unlock a toggle to disappear from normal sight. Uses 24 energy per second while on.",
+            Enhancement.Teleport => "Unlock teleportation. Choose Teleport and click a destination.",
+            Enhancement.Missile => "Unlock missile production. Queue ammunition before launch.",
+            Enhancement.Torpedo => "Engage surface ships and submarines.",
+            _ => u.Def.Faction switch
+            {
+                0 => "Add a 450-point personal shield with faster recharge.",
+                1 => "Gain stealth and restore extra health while powered.",
+                2 => "Reduce overcharge cost to 330 energy and recharge in 3.1 seconds.",
+                _ => "Add a weapon that disrupts shields."
+            }
+        };
+
+        void HudAddRefit(Unit u, string id, string type)
+        {
+            if (string.IsNullOrEmpty(id) || !W.Specs.TryGetValue(id, out Spec d)) return;
+            hudAbilities.Add(new HudAbility(ActionKind.Upgrade, HudIcon.Advance, type + " " + HudTier(d.Tier),
+                d.Name + "\n" + HudRefitCost(u, d), W.CanUpgrade(u, id), text: id, leadOnly: true));
+        }
+
+        void HudQueues(Rect r, Unit u, bool owned)
+        {
+            Rect orderHead = new Rect(r.x, r.y, 91, 22);
+            HudHeader(orderHead, "OPERATIONS");
+            if (HudPill(new Rect(r.x + 94, r.y, 91, 21), "Orders  " + u.Orders.Count, !hudRallyQueue, true, "Unit orders"))
+            {
+                hudRallyQueue = false;
+                hudOrderPage = 0;
+            }
+            if (u.Def.Factory != Branch.None && HudPill(new Rect(r.x + 190, r.y, 86, 21), "Rally  " + u.Rally.Count,
+                hudRallyQueue, true, "Production rally route"))
+            {
+                hudRallyQueue = true;
+                hudOrderPage = 0;
+            }
+            List<Order> orders = hudRallyQueue ? u.Rally : u.Orders;
+            int cols = Mathf.Clamp(Mathf.FloorToInt(r.width / 114), 5, 12);
+            int orderPages = Mathf.Max(1, Mathf.CeilToInt(orders.Count / (float)cols));
+            float w = (r.width - (cols - 1) * 4) / cols;
+            HudPager(new Rect(r.xMax - 87, r.y, 87, 21), ref hudOrderPage, orderPages);
+            HudWheel(new Rect(r.x, r.y, r.width, 58), ref hudOrderPage, orderPages);
+            if (orders.Count == 0)
+                Ink.Label(new Rect(r.x + 4, r.y + 23, r.width, 31), hudRallyQueue ? "No rally points set." : "No orders queued.", 12, hudMute);
+            for (int i = 0; i < cols && hudOrderPage * cols + i < orders.Count; i++)
+            {
+                int index = hudOrderPage * cols + i;
+                Order order = orders[index];
+                Rect card = new Rect(r.x + i * (w + 4), r.y + 24, w, 31);
+                string title = HudName(order.Kind.ToString());
+                if (order.Kind == ActionKind.Build && W.Specs.TryGetValue(order.Text, out Spec d)) title = RoleTitle(d);
+                Unit target = W.Get(order.Target);
+                float progress = order.Kind == ActionKind.Build && target != null ? target.Progress : -1;
+                if (HudQueueCard(card, index + 1, title, progress, owned, index == 0, "Focus waypoint. Drag it on the map to edit.", out bool focusOrder))
+                    HudSend(ActionKind.Delete, value: hudRallyQueue ? -1 - index : index, target: order.Stamp, unit: u);
+                else if (focusOrder) Focus(order.Pos);
+            }
+
+            Ink.Box(new Rect(r.x, r.y + 62, r.width, 1), hudRule);
+            HudHeader(new Rect(r.x, r.y + 67, 142, 21), "INDUSTRY  /  " + u.Queue.Count);
+            bool hasProject = !string.IsNullOrEmpty(u.Upgrade) || u.Enhancing != Enhancement.None;
+            int jobs = u.Queue.Count + (hasProject ? 1 : 0);
+            if (u.Repeat) Ink.Label(new Rect(r.x + 149, r.y + 67, 122, 21), "REPEAT ENABLED", 10, hudTeal, TextAnchor.MiddleLeft, true);
+            if (u.Paused) Ink.Label(new Rect(r.x + 275, r.y + 67, 156, 21), "WORK PAUSED", 10, hudGold, TextAnchor.MiddleLeft, true);
+            int productionPages = Mathf.Max(1, Mathf.CeilToInt(jobs / (float)cols));
+            HudPager(new Rect(r.xMax - 87, r.y + 66, 87, 21), ref hudProductionPage, productionPages);
+            HudWheel(new Rect(r.x, r.y + 63, r.width, 66), ref hudProductionPage, productionPages);
+            if (jobs == 0)
+                Ink.Label(new Rect(r.x + 4, r.y + 90, r.width, 31), "No projects in progress.", 12, hudMute);
+            for (int i = 0; i < cols && hudProductionPage * cols + i < jobs; i++)
+            {
+                int slot = hudProductionPage * cols + i;
+                int index = hasProject ? slot - 1 : slot;
+                string title;
+                if (index < 0)
+                    title = u.Enhancing != Enhancement.None ? HudName(u.Enhancing.ToString()) :
+                        W.Specs.TryGetValue(u.Upgrade, out Spec d) ? d.Name : "Upgrade";
+                else
+                    title = W.Specs.TryGetValue(u.Queue[index], out Spec queued) ? RoleTitle(queued) :
+                        u.Queue[index] == "@ordnance" ? "Ordnance" : u.Queue[index];
+                Rect card = new Rect(r.x + i * (w + 4), r.y + 91, w, 31);
+                float progress = slot == 0 ? u.Project : -1;
+                if (HudQueueCard(card, slot + 1, title, progress, owned, slot == 0, "Current production or refit", out _))
+                    HudSend(ActionKind.RemoveProduction, value: index, unit: u);
+            }
+        }
+
+        bool HudQueueCard(Rect card, int number, string title, float progress, bool editable, bool first, string tip, out bool focus)
+        {
+            Rect main = new Rect(card.x, card.y, card.width - (editable ? 22 : 0), card.height);
+            focus = HudPress(main, first, true, title + (progress >= 0 ? "  " + Mathf.RoundToInt(progress * 100) + "%" : "") + "\n" + tip);
+            Ink.Label(new Rect(main.x + 5, main.y + 1, 15, 25), number.ToString("00"), 9, hudTeal, TextAnchor.MiddleLeft, true);
+            Ink.Label(new Rect(main.x + 23, main.y + 1, main.width - 26, 25), HudFit(title, main.width - 25, 11),
+                11, hudText, TextAnchor.MiddleLeft, true);
+            if (progress >= 0) HudBar(new Rect(main.x + 5, main.yMax - 5, main.width - 10, 2), progress, hudTeal);
+            return editable && HudIconButton(new Rect(main.xMax + 2, card.y, 20, card.height), HudIcon.X, false, "Remove " + title);
+        }
+
+        void HudSend(ActionKind kind, string text = "", int value = 0, int target = 0, Unit unit = null)
+        {
+            if (Local < 0 || Observing || Replay) return;
+            int[] ids;
+            if (unit != null)
+            {
+                if (unit.Owner != Local) return;
+                ids = new[] { unit.Id };
+            }
+            else
+            {
+                var list = new List<int>();
+                foreach (Unit u in hudSelected)
+                {
+                    if (u.Owner != Local) continue;
+                    if ((kind == ActionKind.Pause || kind == ActionKind.Repeat) && (!u.Ready || !DeckUtility(u, kind).Ready)) continue;
+                    list.Add(u.Id);
+                }
+                ids = list.ToArray();
+            }
+            Send(new Command { Kind = kind, Ids = ids, Text = text, Value = value, Target = target });
+        }
+
+        int AmmoForHud(Unit u) => W.AmmoCapacity(u);
+    }
+}

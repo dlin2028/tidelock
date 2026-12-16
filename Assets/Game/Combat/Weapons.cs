@@ -1,0 +1,305 @@
+using UnityEngine;
+
+namespace Tide
+{
+    public partial class World
+    {
+        private Gun CombatGunAt(Unit u, int slot)
+        {
+            if (slot < u.Def.Guns.Length) return u.Def.Guns[slot];
+            switch (slot - u.Def.Guns.Length)
+            {
+                case 0: return u.Has(Enhancement.Torpedo) ? combatCommanderTorpedo : null;
+                case 1: return u.Has(Enhancement.Missile) ? combatCommanderMissile : null;
+                case 2: return u.Def.Faction == 3 && u.Has(Enhancement.Special) ? combatCommanderDisruptor : null;
+                default: return null;
+            }
+        }
+
+        private void CombatMounts(Unit u)
+        {
+            int count = u.Def.Guns.Length + (u.Role == Role.Commander ? 3 : 0);
+            if (u.Mounts != null && u.Mounts.Length == count) return;
+            Mount[] mounts = new Mount[count];
+            for (int i = 0; i < count; i++)
+                mounts[i] = u.Mounts != null && i < u.Mounts.Length && u.Mounts[i] != null
+                    ? u.Mounts[i] : new Mount { Yaw = u.Facing, PrevYaw = u.Facing };
+            u.Mounts = mounts;
+        }
+
+        private static bool CombatManual(Gun gun) => gun.Kind == ShotKind.Tactical || gun.Kind == ShotKind.Nuke;
+
+        private static bool CombatIntercepts(Gun gun) => gun.Kind == ShotKind.AntiMissile ||
+            gun.Kind == ShotKind.AntiTorpedo || gun.Kind == ShotKind.AntiNuke;
+
+        private static bool CombatBallistic(Gun gun) => gun.Kind == ShotKind.Shell || gun.Kind == ShotKind.Bomb || CombatManual(gun);
+
+        private static bool CombatRay(Gun gun) => gun.Kind == ShotKind.Beam || gun.Kind == ShotKind.Disruptor ||
+            gun.Kind == ShotKind.Tractor;
+
+        private static bool CombatKnownContact(Gun gun) => CombatBallistic(gun) || gun.Kind == ShotKind.Torpedo ||
+            gun.Kind == ShotKind.Rocket && gun.Turn > 0f;
+
+        private static bool CombatCanUseGun(Unit u, Gun gun) => CombatCategory(u) != Targets.Sub ||
+            gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.AntiTorpedo || CombatManual(gun) ||
+            (gun.Hits & Targets.Sub) != 0;
+
+        private void CombatArmament(Unit u)
+        {
+            if (!u.Ready || u.Owner < 0 || u.Def.Debris) return;
+            if (u.Def.Guns.Length == 0 && u.Role != Role.Commander) return;
+
+            CombatMounts(u);
+            u.Target = 0;
+            FighterState flight = null;
+            if (u.Role == Role.Fighter && motionStates.TryGetValue(u.Id, out var state)) flight = state.Flight;
+            Order order = u.First;
+            bool coordinate = order != null && order.Kind == ActionKind.Coordinate;
+            bool directed = order != null && (order.Kind == ActionKind.Attack || order.Kind == ActionKind.Ground || coordinate);
+            bool synchronized = !coordinate || Tick >= order.Started;
+
+            for (int slot = 0; slot < u.Mounts.Length; slot++)
+            {
+                Gun gun = CombatGunAt(u, slot);
+                Mount mount = u.Mounts[slot];
+                mount.Cooldown = Mathf.Max(0f, mount.Cooldown - Dt);
+                if (flight != null && (flight.Mode == FighterMode.Parked || flight.Mode == FighterMode.Launch ||
+                    flight.Mode == FighterMode.Approach))
+                {
+                    mount.Target = mount.Burst = 0;
+                    continue;
+                }
+                if (gun == null || !u.Powered || CombatManual(gun) || !CombatCanUseGun(u, gun)) continue;
+                if (CombatIntercepts(gun))
+                {
+                    if (u.Stance != 2 && mount.Cooldown <= 0f) CombatIntercept(u, mount, gun, slot);
+                    continue;
+                }
+
+                Unit target = null;
+                bool ground = directed && order.Target == 0 && (order.Kind == ActionKind.Ground || coordinate);
+                if (directed && order.Target > 0)
+                {
+                    Unit commanded = Get(order.Target);
+                    if (CombatCanAttack(u, gun, commanded)) target = commanded;
+                }
+
+                if (target == null && !ground && synchronized && u.Stance != 2)
+                {
+                    Unit previous = Get(flight != null && flight.Enemy != 0 ? flight.Enemy : mount.Target);
+                    target = CombatCanAttack(u, gun, previous) && CombatAllowsAuto(u, previous)
+                        ? previous : CombatAcquire(u, gun);
+                }
+                if (target == null && !ground)
+                {
+                    mount.Target = 0;
+                    mount.Burst = 0;
+                    continue;
+                }
+
+                Vector3 origin = CombatMuzzle(u, gun);
+                Vector3 point;
+                if (target == null)
+                {
+                    if (!CombatGroundPoint(u, gun, order.Pos, out point)) continue;
+                }
+                else
+                {
+                    point = CombatTargetPoint(gun, target);
+                    if (u.Target == 0) u.Target = target.Id;
+                }
+
+                mount.Target = target == null ? 0 : target.Id;
+                Vector3 velocity = CombatVelocity(gun, origin, point, target, false);
+                if (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f)
+                    FiringPose.Prime(mount, gun, Tick, synchronized ? 0 : (order.Started - Tick) * Dt);
+                if (!CombatAim(u, mount, gun, velocity) || !synchronized || mount.Cooldown > .001f) continue;
+                if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
+
+                int volley = Mathf.Max(1, gun.Salvo);
+                if (mount.Burst <= 0) mount.Burst = volley;
+                mount.Burst--;
+                mount.Cooldown = mount.Burst > 0 ? Mathf.Max(Dt, gun.SalvoDelay) : CombatReload(u, gun);
+                float damage = gun.Damage * (u.Has(Enhancement.Damage) ? 1.35f : 1f);
+                CombatFire(u, gun, target, origin, point, damage, slot);
+            }
+
+            if (coordinate && synchronized && CombatLaunchMissile(u, order.Target, order.Pos))
+                u.Orders.RemoveAt(0);
+
+            if (synchronized && u.AutoCharge && u.Role == Role.Commander && u.Stance != 2)
+            {
+                Unit target = Get(u.Target);
+                if (target == null && u.Powered && u.Cooldown <= 0f) target = CombatAcquire(u, combatOvercharge);
+                if (target != null && target.HP >= 100f) CombatCharge(u, target, target.Pos);
+            }
+        }
+
+        private float CombatReload(Unit u, Gun gun)
+        {
+            if (u.Layer == Layer.Air && u.Def.Fuel > 0f && u.Fuel <= 0f) return Mathf.Max(Dt, gun.Reload * 1.7f);
+            if (u.Def.Building && (u.Role == Role.Artillery || u.Role == Role.Supergun))
+                return Mathf.Max(Dt, gun.Reload * (1f - .45f * u.DiscountEnergy));
+            return Mathf.Max(Dt, gun.Reload);
+        }
+
+        private bool CombatAim(Unit u, Mount mount, Gun gun, Vector3 direction)
+        {
+            float flat = Mathf.Sqrt(direction.x * direction.x + direction.z * direction.z);
+            float yaw = flat > .001f ? Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg : mount.Yaw;
+            float pitch = Mathf.Atan2(direction.y, Mathf.Max(.001f, flat)) * Mathf.Rad2Deg;
+            float step = gun.Traverse > 0f ? gun.Traverse * Dt : 360f;
+            mount.Yaw = Mathf.Repeat(Mathf.MoveTowardsAngle(mount.Yaw, yaw, step), 360f);
+            mount.Pitch = Mathf.MoveTowards(mount.Pitch, pitch, step);
+            return Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, yaw)) <= 4f &&
+                Mathf.Abs(mount.Pitch - pitch) <= 4f && Mathf.Abs(pitch) <= gun.Elevation + .01f &&
+                CombatInArc(u, gun, yaw);
+        }
+
+        private static bool CombatInArc(Unit u, Gun gun, float yaw) =>
+            gun.Arc >= 360f || Mathf.Abs(Mathf.DeltaAngle(u.Facing, yaw)) <= gun.Arc * .5f;
+
+        private bool CombatInRange(Unit u, Gun gun, Vector2 point)
+        {
+            Vector2 diff = point - u.Pos;
+            float distanceSquared = diff.sqrMagnitude;
+            float range = CombatRange(u, gun);
+            return distanceSquared <= range * range && distanceSquared >= gun.Min * gun.Min &&
+                (distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
+        }
+
+        private bool CombatCanAttack(Unit u, Gun gun, Unit target)
+        {
+            if (target == null || target == u || target.Dead || target.Carrier != 0 ||
+                target.Owner < 0 || Allies(u.Owner, target.Owner) || (gun.Hits & CombatCategory(target)) == 0 ||
+                !CombatInRange(u, gun, target.Pos)) return false;
+
+            Visibility visible = Seen(u.Owner, target);
+            if (visible != Visibility.Visible && !(CombatKnownContact(gun) && visible >= Visibility.Unknown)) return false;
+            if (CombatBallistic(gun) || gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.Rocket && gun.Turn > 0f) return true;
+            return CombatTerrainFraction(CombatMuzzle(u, gun), CombatTargetPoint(gun, target), gun, 3f) >= 1f;
+        }
+
+        private bool CombatGroundPoint(Unit u, Gun gun, Vector2 pos, out Vector3 point)
+        {
+            point = default;
+            if (!CombatOnMap(pos) || !CombatInRange(u, gun, pos)) return false;
+            float height = Map.Height(pos);
+            Targets category = height < 0f ? Targets.Sea : Targets.Ground;
+            if ((gun.Hits & category) == 0 && !(height < -.65f && (gun.Hits & Targets.Sub) != 0)) return false;
+            if (gun.Kind == ShotKind.Torpedo && height >= -.35f) return false;
+            float y = gun.Kind == ShotKind.Torpedo ? Mathf.Max(height + .25f, -.8f) : Mathf.Max(0f, height) + .08f;
+            point = new Vector3(pos.x, y, pos.y);
+            return true;
+        }
+
+        private static bool CombatAllowsAuto(Unit u, Unit target) => u.Stance == 0 ||
+            u.Stance == 1 && u.DamageBy.ContainsKey(target.Id);
+
+        private Unit CombatAcquire(Unit u, Gun gun)
+        {
+            Unit best = null;
+            float bestScore = float.PositiveInfinity;
+            float bestRangeSquared = float.PositiveInfinity;
+            foreach (Unit candidate in Near(u.Pos, CombatRange(u, gun) + 2f))
+            {
+                if (candidate == u || !CombatAllowsAuto(u, candidate)) continue;
+                float score = CombatPriority(u, candidate);
+                float range = (candidate.Pos - u.Pos).sqrMagnitude;
+                if (score > bestScore || score == bestScore && range > bestRangeSquared ||
+                    score == bestScore && range == bestRangeSquared && best != null && candidate.Id > best.Id) continue;
+                if (!CombatCanAttack(u, gun, candidate)) continue;
+                best = candidate;
+                bestScore = score;
+                bestRangeSquared = range;
+            }
+            return best;
+        }
+
+        private static float CombatPriority(Unit u, Unit candidate)
+        {
+            switch (u.Priority)
+            {
+                case 1: return candidate.HP;
+                case 2: return -candidate.Def.Mass;
+                case 3: return candidate.Layer == Layer.Air ? 0f : 1f;
+                case 4: return candidate.Def.Building ? 0f : 1f;
+                case 5: return candidate.Role == Role.Commander ? 0f : 1f;
+                default: return 0f;
+            }
+        }
+
+        private void CombatCharge(Unit u, Unit target, Vector2 pos)
+        {
+            bool enhanced = u.Def.Faction == 2 && u.Has(Enhancement.Special);
+            float cost = enhanced ? 330f : 650f;
+            if (!u.Powered || u.Cooldown > .001f || Players[u.Owner].Energy < cost || !CombatCanUseGun(u, combatOvercharge)) return;
+
+            Vector3 point;
+            if (target != null)
+            {
+                if (!CombatCanAttack(u, combatOvercharge, target)) return;
+                point = CombatTargetPoint(combatOvercharge, target);
+            }
+            else if (!CombatGroundPoint(u, combatOvercharge, pos, out point)) return;
+
+            Players[u.Owner].Energy -= cost;
+            u.Cooldown = enhanced ? 3.1f : 4.5f;
+            Vector3 origin = CombatMuzzle(u, combatOvercharge);
+            CombatFire(u, combatOvercharge, target, origin, point, combatOvercharge.Damage * (enhanced ? 1.28f : 1f), 0);
+        }
+
+        private void CombatLaunchMissile(Unit u, Command command) => CombatLaunchMissile(u, command.Target, command.Pos);
+
+        private bool CombatLaunchMissile(Unit u, int targetId, Vector2 position)
+        {
+            if (!u.Powered || u.Ammo <= 0) return false;
+
+            CombatMounts(u);
+            Unit target = Get(targetId);
+            if (targetId > 0 && (target == null || target.Owner < 0 || Allies(u.Owner, target.Owner) ||
+                Seen(u.Owner, target) < Visibility.Unknown)) return false;
+
+            for (int i = 0; i < u.Mounts.Length; i++)
+            {
+                Gun gun = CombatGunAt(u, i);
+                Mount mount = u.Mounts[i];
+                if (gun == null || !CombatManual(gun) || mount.Cooldown > .001f) continue;
+                Vector3 point;
+                if (target != null)
+                {
+                    if ((gun.Hits & CombatCategory(target)) == 0 || !CombatInRange(u, gun, target.Pos)) continue;
+                    point = CombatTargetPoint(gun, target);
+                }
+                else if (!CombatGroundPoint(u, gun, position, out point)) continue;
+
+                Vector3 origin = CombatMuzzle(u, gun);
+                Vector3 direction = CombatVelocity(gun, origin, point, target, false);
+                mount.Yaw = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360f);
+                mount.Pitch = Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
+                mount.Cooldown = CombatReload(u, gun);
+                u.Ammo--;
+                CombatFire(u, gun, target, origin, point, gun.Damage, i);
+                return true;
+            }
+            return false;
+        }
+
+        internal static Vector3 CombatMuzzle(Unit u, Gun gun)
+        {
+            Vector3 point = CombatCenter(u);
+            if (u.Layer != Layer.Air && u.Layer != Layer.Sub && !(u.Def.Building && u.Y < -.65f))
+                point.y += Mathf.Clamp(u.Def.Radius * .24f, .25f, 2.5f);
+            if (gun.Kind == ShotKind.Torpedo && CombatCategory(u) == Targets.Sea) point.y = -.3f;
+            if (CombatManual(gun)) point.y = Mathf.Max(point.y, .25f);
+            return point;
+        }
+
+        private static Vector3 CombatTargetPoint(Gun gun, Unit u)
+        {
+            Vector3 point = CombatCenter(u);
+            if (gun.Kind == ShotKind.Torpedo && CombatCategory(u) == Targets.Sea) point.y = -.28f;
+            return point;
+        }
+    }
+}

@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scratch="$(mktemp -d)"
+relay=''
+cleanup(){
+    if [ -n "$relay" ]; then kill "$relay" 2>/dev/null || true; wait "$relay" || true; fi
+    rm -rf "$scratch"
+}
+trap cleanup EXIT
+mkdir -p .audit/unpacked
+ditto -x -k Tidelock-macOS.zip "$scratch"
+app="$scratch/Tidelock/Tidelock.app"
+codesign --verify --deep --strict "$app"
+cmp "$scratch/Tidelock/Services/tidelock_service.py" Services/tidelock_service.py
+cmp "$scratch/Tidelock/Play.md" Play.md
+cmp "$scratch/Tidelock/TerrainCredits.md" Assets/Game/WorldArt/TerrainCredits.md
+if ! lsof -iTCP:8741 -sTCP:LISTEN >/dev/null; then
+    python3 "$scratch/Tidelock/Services/tidelock_service.py" --port 8741 --data-dir "$scratch/records" > .audit/unpacked-relay.log 2>&1 &
+    relay=$!
+fi
+"$app/Contents/MacOS/Tidelock" -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile "$PWD/.audit/unpacked.log" -tidelockCheck "$PWD/.audit/unpacked"
+grep '^TIDE' .audit/unpacked.log
+grep -q '^TIDE PASS URP ' .audit/unpacked.log
+grep -q '^TIDE OK Player' .audit/unpacked.log
+if grep -Ei 'Exception:|Shader error|Shader is not supported|JobTempAlloc has allocations|Curl error' .audit/unpacked.log ; then exit 1; fi

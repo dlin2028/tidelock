@@ -1,0 +1,73 @@
+Tech,Faction,Unit,Opponent count,Opponent faction,Tech 1 unit,Result,Simulated seconds,Opponents defeated,Opponents left,Opponents that fired,Incoming shots,Shots fired by lone unit,Starting hull,Ending hull,Max hull after promotions,Ending shield,Final checksum
+2,Murican,Lockplate,5,Murican,Hearth,win,11.6,5,0,5,32,15,1460.0,906.2,1606.0,0.0,614807399
+2,Murican,Lockplate,5,Cybraig,Needleback,win,6.7,5,0,5,30,10,1460.0,1290.6,1606.0,0.0,-995768021
+2,Murican,Lockplate,5,Iskur,Vane,win,6.7,5,0,5,21,10,1460.0,1359.6,1606.0,0.0,1192221906
+2,Murican,Lockplate,5,Xebyll,Cindermaw,win,11.6,5,0,5,26,15,1460.0,762.2,1606.0,0.0,1142470749
+2,Cybraig,Ghost Ram,5,Murican,Hearth,win,14.3,5,0,5,39,20,1138.0,342.0,1251.8,0.0,154453635
+2,Cybraig,Ghost Ram,5,Cybraig,Needleback,win,6.8,5,0,5,30,10,1138.0,893.9,1251.8,0.0,-2014748598
+2,Cybraig,Ghost Ram,5,Iskur,Vane,win,6.8,5,0,5,21,10,1138.0,962.9,1251.8,0.0,397897843
+2,Cybraig,Ghost Ram,5,Xebyll,Cindermaw,win,14.3,5,0,5,31,20,1138.0,206.0,1251.8,0.0,2134140747
+2,Iskur,Truss Lancer,5,Murican,Hearth,win,6.9,5,0,5,19,5,1163.0,902.9,1279.3,0.0,768760584
+2,Iskur,Truss Lancer,5,Cybraig,Needleback,win,6.8,5,0,5,30,5,1163.0,924.8,1279.3,0.0,1096983323
+2,Iskur,Truss Lancer,5,Iskur,Vane,win,6.8,5,0,5,20,5,1163.0,1014.8,1279.3,0.0,-80132363
+2,Iskur,Truss Lancer,5,Xebyll,Cindermaw,loss,11.5,3,2,5,30,7,1163.0,0.0,1163.0,0.0,1317523661
+2,Xebyll,Mire Ox,5,Murican,Hearth,win,8.3,5,0,5,23,10,1666.0,1484.1,1832.6,0.0,-439357007
+2,Xebyll,Mire Ox,5,Cybraig,Needleback,win,8.3,5,0,5,36,10,1666.0,1504.5,1832.6,0.0,-441984165
+2,Xebyll,Mire Ox,5,Iskur,Vane,win,8.3,5,0,5,25,10,1666.0,1576.2,1832.6,0.0,-2145140925
+2,Xebyll,Mire Ox,5,Xebyll,Cindermaw,win,8.3,5,0,5,18,10,1666.0,1380.1,1832.6,0.0,125993413
+3,Murican,Stone Regiment,20,Murican,Hearth,win,16.3,20,0,20,160,20,6561.0,3637.5,7217.1,0.0,-602683123
+3,Murican,Stone Regiment,20,Cybraig,Needleback,win,16.3,20,0,20,253,20,6561.0,3822.5,7217.1,0.0,411533883
+3,Murican,Stone Regiment,20,Iskur,Vane,win,16.3,20,0,20,176,20,6561.0,4393.5,7217.1,0.0,-1194491101
+3,Murican,Stone Regiment,20,Xebyll,Cindermaw,win,16.3,20,0,20,128,20,6561.0,3011.5,7217.1,0.0,-211795329
+3,Cybraig,Raker,20,Murican,Hearth,win,14.8,20,0,20,138,20,5312.0,2714.6,5843.2,0.0,892065628
+3,Cybraig,Raker,20,Cybraig,Needleback,win,14.8,20,0,20,217,20,5312.0,2895.6,5843.2,0.0,-1060371484
+3,Cybraig,Raker,20,Iskur,Vane,win,14.8,20,0,20,152,20,5312.0,3358.6,5843.2,0.0,-1023688617
+3,Cybraig,Raker,20,Xebyll,Cindermaw,loss,11.5,9,11,20,140,18,5312.0,0.0,5312.0,0.0,-532680516
+3,Iskur,Clockwork,20,Murican,Hearth,win,22.9,20,0,19,217,20,5720.0,980.0,6292.0,0.0,-713419079
+3,Iskur,Clockwork,20,Cybraig,Needleback,win,23.0,20,0,19,340,20,5720.0,1276.2,6292.0,0.0,-936066169
+3,Iskur,Clockwork,20,Iskur,Vane,win,22.9,20,0,19,236,20,5720.0,2100.0,6292.0,0.0,-1002427610
+3,Iskur,Clockwork,20,Xebyll,Cindermaw,win,22.9,20,0,19,171,20,5720.0,219.0,6292.0,0.0,714391098
+3,Xebyll,Red Caldera,20,Murican,Hearth,win,32.5,20,0,20,306,20,7533.0,1547.1,8286.3,0.0,491040029
+3,Xebyll,Red Caldera,20,Cybraig,Needleback,win,32.6,20,0,20,483,20,7533.0,1927.2,8286.3,0.0,-1200644626
+3,Xebyll,Red Caldera,20,Iskur,Vane,win,32.5,20,0,20,336,20,7533.0,3036.0,8286.3,0.0,282732479
+3,Xebyll,Red Caldera,20,Xebyll,Cindermaw,win,32.5,20,0,20,243,20,7533.0,411.3,8286.3,0.0,642875231
+4,Murican,Marching Foundry,300,Murican,Hearth,win,35.2,300,0,289,1955,64,23100.0,10061.3,27720.0,0.0,-1228829550
+4,Murican,Marching Foundry,300,Cybraig,Needleback,win,32.5,300,0,230,2197,58,23100.0,22886.4,27720.0,0.0,887336849
+4,Murican,Marching Foundry,300,Iskur,Vane,win,37.1,300,0,300,3193,76,23100.0,6670.9,27720.0,1173.2,1865486701
+4,Murican,Marching Foundry,300,Xebyll,Cindermaw,win,29.8,300,0,159,844,56,23100.0,23565.3,27720.0,0.0,-2089139076
+4,Murican,Breakwater Forge,300,Murican,Hearth,win,42.0,300,0,292,2261,50,32190.0,11644.1,38628.0,0.0,563210081
+4,Murican,Breakwater Forge,300,Cybraig,Needleback,win,37.2,300,0,230,2558,43,32190.0,25397.1,38628.0,0.0,2026091822
+4,Murican,Breakwater Forge,300,Iskur,Vane,win,46.9,300,0,300,3934,61,32190.0,5776.3,38628.0,0.0,-1449183847
+4,Murican,Breakwater Forge,300,Xebyll,Cindermaw,win,34.5,300,0,160,935,43,32190.0,30100.8,38628.0,0.0,663697384
+4,Cybraig,Night Estuary,300,Murican,Hearth,win,29.1,300,0,284,1761,57,25838.0,5995.6,31005.6,0.0,461570292
+4,Cybraig,Night Estuary,300,Cybraig,Needleback,win,26.6,300,0,221,2036,50,25838.0,18264.4,31005.6,0.0,-317762607
+4,Cybraig,Night Estuary,300,Iskur,Vane,loss,8.2,171,129,300,1836,15,25838.0,0.0,28421.8,0.0,1779099439
+4,Cybraig,Night Estuary,300,Xebyll,Cindermaw,win,27.6,300,0,162,725,51,25838.0,31008.9,33589.4,0.0,897433684
+4,Iskur,Floating Meridian,300,Murican,Hearth,win,32.9,300,0,288,1701,51,15070.0,3697.6,18084.0,0.0,-74795699
+4,Iskur,Floating Meridian,300,Cybraig,Needleback,win,27.2,300,0,232,1984,41,15070.0,13184.3,18084.0,0.0,-1483019888
+4,Iskur,Floating Meridian,300,Iskur,Vane,loss,6.1,140,160,300,1486,9,15070.0,0.0,16577.0,0.0,-1171431308
+4,Iskur,Floating Meridian,300,Xebyll,Cindermaw,win,25.0,300,0,156,714,39,15070.0,15284.8,18084.0,0.0,146267696
+4,Xebyll,Walking Caldera,300,Murican,Hearth,win,49.6,300,0,294,2653,50,40920.0,21648.8,49104.0,0.0,1305370640
+4,Xebyll,Walking Caldera,300,Cybraig,Needleback,win,47.8,300,0,238,3346,45,40920.0,35637.8,49104.0,0.0,-1198150299
+4,Xebyll,Walking Caldera,300,Iskur,Vane,win,56.5,300,0,300,4419,62,40920.0,17227.6,49104.0,0.0,-2084175401
+4,Xebyll,Walking Caldera,300,Xebyll,Cindermaw,win,43.5,300,0,161,1183,39,40920.0,39672.0,49104.0,0.0,1480171014
+4,Xebyll,Furnace Coil,300,Murican,Hearth,win,54.3,300,0,273,3821,104,57460.0,22716.4,68952.0,0.0,-1349243881
+4,Xebyll,Furnace Coil,300,Cybraig,Needleback,win,54.5,300,0,255,3908,108,57460.0,57937.5,68952.0,0.0,1038130884
+4,Xebyll,Furnace Coil,300,Iskur,Vane,win,41.2,300,0,300,5002,79,57460.0,23488.2,68952.0,0.0,801605868
+4,Xebyll,Furnace Coil,300,Xebyll,Cindermaw,win,56.9,300,0,196,1516,113,57460.0,62751.1,68952.0,0.0,-2095182560
+4,Iskur,Sunline,300,Murican,Clearspan,win,10.0,300,0,250,656,24,18460.0,11600.0,20306.0,0.0,-1471837341
+4,Iskur,Sunline,300,Cybraig,Wispnet,win,10.7,300,0,244,655,26,18460.0,7032.8,20306.0,0.0,802515361
+4,Iskur,Sunline,300,Iskur,Reflex,win,10.8,300,0,251,768,26,18460.0,8929.0,20306.0,0.0,-1441732713
+4,Iskur,Sunline,300,Xebyll,Sporewind,win,10.6,300,0,244,483,26,18460.0,9711.7,20306.0,0.0,1941900378
+4,Xebyll,Scoriac Crown,300,Murican,Clearspan,win,18.2,300,0,258,1999,34,31540.0,13536.5,37848.0,0.0,883219516
+4,Xebyll,Scoriac Crown,300,Cybraig,Wispnet,win,16.6,300,0,257,1543,33,31540.0,10401.6,37848.0,0.0,-524497599
+4,Xebyll,Scoriac Crown,300,Iskur,Reflex,win,16.2,300,0,256,1621,33,31540.0,18240.5,37848.0,0.0,1797897284
+4,Xebyll,Scoriac Crown,300,Xebyll,Sporewind,win,17.0,300,0,260,1304,34,31540.0,12246.1,37848.0,0.0,1919983870
+4,Murican,Kingspan,300,Murican,Clearspan,win,19.5,300,0,288,1596,14,30732.0,18264.4,36878.4,0.0,1862735952
+4,Murican,Kingspan,300,Cybraig,Wispnet,win,19.4,300,0,289,1438,16,30732.0,10884.7,36878.4,0.0,-408295076
+4,Murican,Kingspan,300,Iskur,Reflex,win,17.7,300,0,288,1618,14,30732.0,16268.1,36878.4,0.0,1705616372
+4,Murican,Kingspan,300,Xebyll,Sporewind,win,22.0,300,0,289,1417,18,30732.0,7144.2,36878.4,0.0,1897303530
+4,Cybraig,Below the Wake,300,Murican,Crossing Guard,win,22.1,300,0,300,1103,28,72800.0,47841.7,94640.0,0.0,-459270051
+4,Cybraig,Below the Wake,300,Cybraig,Wakehook,win,23.6,300,0,300,1042,30,72800.0,68852.2,94640.0,0.0,717752311
+4,Cybraig,Below the Wake,300,Iskur,Rill Knife,win,20.6,300,0,300,1051,26,72800.0,58885.1,94640.0,0.0,1332928383
+4,Cybraig,Below the Wake,300,Xebyll,Siltfin,win,25.1,300,0,300,1119,32,72800.0,26575.0,94640.0,0.0,-621960092

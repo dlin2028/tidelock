@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Build the local feature index from the attachment, Unity checks and native client logs."""
+from collections import defaultdict
+from html import escape
+from pathlib import Path
+from hashlib import sha256
+from subprocess import check_output
+import argparse
+import re
+import os
+
+base = Path(__file__).resolve().parents[1]
+os.chdir(base)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--evidence', type=Path, default=Path('.audit'))
+parser.add_argument('--check-only', action='store_true')
+args = parser.parse_args()
+root = args.evidence
+
+def require(ok, why):
+    if not ok:
+        raise SystemExit('Evidence check failed. ' + str(why))
+
+def read(name):
+    return (root/name).read_text(errors='replace')
+
+def match(name, regex):
+    hit = re.search('^'+regex+'$', read(name), re.M)
+    require(hit, f'{name} lacks {regex}')
+    return hit.groups()
+
+original = Path('Checks/Original.md').read_bytes()
+require(sha256(original).hexdigest()=='5f7115e43c500677d1cce8233d9708d7fb24df83b586f22ce075064d2cb86b0f','Original list changed')
+index = Path('Checks/Requirements.tsv').read_bytes()
+require(check_output(['Tools/requirements'])==index,'Stale requirements index')
+items = {}
+for entry in index.decode().splitlines():
+    key, line, label = entry.split('\t')
+    require(key not in items, 'Duplicate '+key)
+    items[key] = (line,label)
+numbered = {key for key in items if key[0].isdigit()}
+require(len(numbered)==645 and len(items)==680,'Wrong number of entries')
+sections = {num.zfill(2): title for num,title in re.findall(r'^# (\d+)\. (.+)$',original.decode(),re.M)}
+sections.update(S='S tier priorities', A='A tier priorities')
+checks = defaultdict(list)
+pending = set()
+def add(ids, info, source, method='Player'):
+    for key in ids.split():
+        require(key in numbered and info.strip(), 'Invalid observation for '+key)
+        checks[key].append((method, info, source))
+
+match('accept/Checklist.log', 'TIDE OK Checklist')
+runtime = max(p.stat().st_mtime for p in Path('Assets/Game').rglob('*.cs'))
+dll = Path('Build/Tidelock.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll')
+require(dll.stat().st_mtime >= runtime,'The player predates the game code')
+for file in ['accept/Checklist.log','Duel.log','Combined.log','Verify.log']:
+    require((root/file).stat().st_mtime>=runtime, 'Stale Unity log '+file)
+for file in ['unpacked.log','Indigo.log','Ochre.log','displays/player.log']:
+    require((root/file).stat().st_mtime>=dll.stat().st_mtime, 'Stale player log '+file)
+require((root/'service-current.log').stat().st_mtime>=max(p.stat().st_mtime for p in Path('Services').glob('*.py')),'Rerun service tests')
+require((root/'unpacked.log').stat().st_mtime>=Path('Tidelock-macOS.zip').stat().st_mtime,'Test the current archive')
+suites = sorted(p.stem for p in Path('Checks').glob('*.cs') if p.stem!='Test')
+for suite in suites:
+    source = Path('Checks',suite+'.cs')
+    data = read('accept/'+suite+'.tsv').splitlines()
+    lines = source.read_text().splitlines()
+    require(data and (root/'accept'/(suite+'.tsv')).stat().st_mtime >= source.stat().st_mtime,'Missing or stale suite '+suite)
+    match('accept/Checklist.log',f'TIDE feature {suite} results={len(data)} failures=0')
+    for row in data:
+        status,key,at,info = row.split('\t')
+        require(0 < int(at) <= len(lines), row)
+        if status=='PARTIAL':
+            require(key in ('01.11','29.14'),row)
+            pending.add(key)
+        else:
+            require(status=='PASS', row)
+            add(key,info,f'{source}#L{at}','Unity')
+
+match('Verify.log','TIDE OK Verify 13/13')
+match('service-current.log',r'Ran 21 tests in [0-9.]+s')
+match('service-current.log','OK')
+match('unpacked.log','TIDE OK Player .*')
+match('unpacked.log','TIDE PASS Guide 412 entries and tank producer')
+match('unpacked.log','TIDE PASS First orders')
+match('unpacked.log',r'TIDE PASS URP Tidelock shaders=8 MSAA=4 device=Metal')
+captures = re.findall(r'^TIDE capture (\w+)$',read('unpacked.log'),re.M)
+match('unpacked.log', 'TIDE PASS Grid placement, factory batch and undo')
+require(set(captures) == set('opening shortcuts guide search catalog placement layers factory production formation selection priorities salvage split strategic setup online community contact broadcast perspective'.split()), 'Missing player captures')
+for frame in captures:
+    require((root/'unpacked'/(frame+'.png')).stat().st_size>10000,'Missing '+frame)
+match('Combined.log','TIDE OK Combined 3200 initial actors, 600 ticks, 16 seats, 81 km')
+actors, shots, active = map(int, match('Combined.log',r'TIDE tick 600, actors (\d+), min moving shots (\d+), all factories active for (\d+) ticks'))
+created,wall = match('Combined.log',rf'TIDE concurrent 256 factories producing and at least {shots} projectiles in flight, net (\d+) units, ([0-9.]+)s wall time')
+require(actors>=3200 and shots>=2500 and active>=540 and int(created)>=256,'Scale threshold missed')
+add('02.01', f'3,200 starting actors on an 81 km map with 16 seats. Ended with {actors:,} actors after 600 simulation ticks in {wall} seconds without rendering.', '.audit/Combined.log','Load')
+add('02.06',f'All 256 factories simultaneously advanced repeat queues on {active} of 600 ticks. The high-income scenario added {int(created):,} units.','.audit/Combined.log','Load')
+add('02.07', f'At least {shots:,} projectiles changed position per tick for 600 ticks under sustained synthetic load.', '.audit/Combined.log','Load')
+tick, winner = match('Duel.log',r'TIDE OK Duel tick (\d+), winner (\d+), peak \d+ shots')
+add('28.13 28.14', f'Two AI players finished unassisted. Team {winner} won at tick {tick}, after {int(tick)/10:g} simulated seconds.', '.audit/Duel.log','Match')
+
+duel=[]
+for f in ['Indigo.log','Ochre.log']:
+    seat,moving = match(f,r'TIDE PEER (\d) moved both commanders at tick 35 hash=(-?\d+)')
+    result = match(f,rf'TIDE RESULT seat={seat} tick=(\d+) winner=(\d+) reported=True hash=(-?\d+)')
+    duel.append((seat,moving,result))
+require({d[0] for d in duel}=={'0','1'} and duel[0][1:]==duel[1][1:], 'Duel clients disagreed')
+end,win,digest=duel[0][2]
+add('28.07',f'Two ranked clients both moved, agreed at tick 35 and reported the same result after a scripted defeat. Team {win} won at tick {end}, checksum {digest}.','.audit/Indigo.log','Network')
+
+rooms=[
+    ('wide',16,1,'02.02 25.01 25.14 28.09 29.13','Custom 8v8 with one late observer'),
+    ('team',4,0,'28.08','Ranked 2v2'),
+    ('campaign',2,0,'28.10','Cooperative campaign'),
+    ('scenario',2,0,'28.11','Custom cooperative mission')]
+for mode,n,observers,ids,label in rooms:
+    seats=set()
+    results=set()
+    for index in range(-observers,n):
+        name=f'multiplayer/{mode}{index}.log'
+        require((root/name).stat().st_mtime>=dll.stat().st_mtime,'Stale session '+name)
+        match(name, 'TIDE OK Session')
+        seat,frame = match(name,rf'TIDE FRAME seat=(-?\d+) tick=32 hash=(-?\d+) senders={n} pings={n} mode=\w+')
+        seats.add(int(seat))
+        final = match(name,rf'TIDE FINAL seat={seat} frame={frame} hash=(-?\d+) tick=(\d+) winner=(\d+) confirmed=True')
+        if mode=='campaign':
+            distance, = match(name,rf'TIDE DELIVERY mission=1 seat={seat} distance=([0-9.]+) tick={final[1]}')
+            require(float(distance)<=16 and final[2]=='0','Co-op mission did not reach the beacon')
+        results.add((frame,)+final)
+    require(seats==set(range(-observers,n)) and len(results)==1,'Missing seats or divergent state in '+mode)
+    frame,digest,end,win=results.pop()
+    event={'scenario':'Timed objective','campaign':'Convoy delivered to the beacon'}.get(mode,'Scripted resignation')
+    add(ids,f'{label}. All {len(seats)} local clients agreed after commands and pings from {n} players. {event} at tick {end}, winner {win}, final checksum {digest}.', f'.audit/multiplayer/{mode}{-observers}.log','Network')
+
+for kind,ids in [('replays','29.14 29.15 29.17'),('mods','30.18')]:
+    length, = match('multiplayer/scenario0.log',rf'TIDE VAULT kind={kind} published=1 found=1 downloaded=1 exact=(\d+) verified=True')
+    require(int(length)>0,kind)
+    add(ids, f'The Mac client published, searched and downloaded through the local HTTP {kind} vault. All {length} bytes matched and the client verified the content.', '.audit/multiplayer/scenario0.log','Network')
+pending.discard('29.14')
+match('displays/player.log','TIDE OK Displays')
+a,b,dimensions,colors = match('displays/player.log',r'TIDE screens primary=(\d+) secondary=(\d+) target=1 size=\(([^)]+)\) colors=(\d+) center=.+')
+require(min(int(a),int(b))>0 and int(colors)>1 and (root/'displays/second.png').stat().st_size>10000,'No second output')
+virtual='extended virtual display' if (root/'displays/extended-layout.txt').exists() and 'temporary test screen' in read('displays/extended-layout.txt') else 'extended display'
+add('01.11',f'Captured the operations map on an {virtual} at {dimensions} pixels. Main view rendered {a} frames and the second rendered {b}. Physical monitor input remains untested.', '.audit/displays/player.log')
+pending.discard('01.11')
+require(not pending and set(checks)==numbered, 'Missing evidence '+str(sorted(pending | (numbered-set(checks)))))
+for mission in range(1,5):
+    require((root/'accept'/f'Campaign-{mission}.tide').stat().st_size>0, 'Missing campaign replay')
+
+# Summary rows reference concrete checks. These are never counted as new runs.
+refs = {
+'S.01':'01.01 01.02 01.03 01.08', 'S.02':'03.02 03.03 03.05 03.10 03.11',
+'S.03':'06.04 06.07 06.09 06.16', 'S.04':'09.01 09.02 09.04 09.10 09.13 09.18 09.24',
+'S.05':'02.01', 'S.06':'05.01 05.11 05.18', 'S.07':'08.01 08.09 08.10',
+'S.08':'21.19 21.20 21.22 21.24 21.26','S.09':'21.27 21.30 21.31 21.34',
+'S.10':'02.08 12.09 12.10 12.12','S.11':'15.02 15.03 15.18 15.23 15.27',
+'S.12':'02.04 02.05 02.14','S.13':'20.01 20.02 20.12 18.01 18.15',
+'S.14':'19.01 19.02 19.03 19.04','S.15':'27.06 27.17 27.25 27.26 27.32',
+'A.01':'07.01 07.02 07.03 07.07','A.02':'03.17 03.18 03.19','A.03':'16.04 16.09',
+'A.04':'17.04 17.05 17.06 17.07 17.08','A.05':'11.02 11.03',
+'A.06':'08.11 08.14 08.19 08.24 08.25','A.07':'21.09 27.26','A.08':'24.02 24.03 24.04',
+'A.09':'20.05 20.06 20.07','A.10':'14.15 14.16 14.17','A.11':'14.18 21.34',
+'A.12':'25.05 27.28','A.13':'25.03 25.04','A.14':'25.18','A.15':'06.04 06.11',
+'A.16':'22.01 22.02 22.03','A.17':'23.01 23.02 23.05 23.09 23.13',
+'A.18':'01.14 01.15 01.16 01.17','A.19':'02.11 05.01','A.20':'13.22 17.10 17.12'}
+require(set(refs)==items.keys()-numbered and all(ids and set(ids.split())<=numbered for ids in refs.values()),'Bad summary link')
+print(f'{len(checks)} numbered features with evidence, {len(refs)} linked priorities, {len(items)} total. {len(suites)} Unity suites and {len(captures)} packaged player captures.')
+if args.check_only:
+    raise SystemExit(0)
+
+pictures={
+'01.01':'strategic','01.03':'strategic','01.04':'strategic','01.09':'split','01.10':'split','01.11':'second',
+'01.14':'layers','01.16':'formation','03.04':'opening','05.01':'salvage','21.16':'formation',
+'22.07':'placement','22.16':'production','22.18':'opening','22.20':'catalog','23.25':'shortcuts','23.02':'selection','23.09':'selection','23.12':'selection','23.22':'salvage',
+'23.23':'layers','23.24':'layers','23.27':'priorities','28.01':'setup','28.09':'online',
+'29.08':'perspective','29.09':'perspective','29.18':'broadcast','29.19':'broadcast','30.18':'community'}
+def link(href,text):
+    return f'<a href="{escape(href)}">{escape(text)}</a>'
+
+def photo(name):
+    return '.audit/'+('displays/' if name=='second' else 'unpacked/')+name+'.png'
+
+def row(key):
+    line,label = items[key]
+    section=key.split('.')[0]
+    details=[]
+    if key in refs:
+        kinds='Priority'
+        ids=refs[key].split()
+        details.append('<div class="refs">'+' '.join(link('#r'+i, i+' '+items[i][1]) for i in ids)+'</div>')
+        result='Linked'
+        observed='Covered by '+refs[key]
+        paths=' '.join('#r'+i for i in ids)
+    else:
+        kinds=' '.join(sorted({m for m,_,_ in checks[key]}))
+        result='Tested'
+        for method,info,path in checks[key]:
+            fname,_,num=path.partition('#L')
+            caption=Path(fname).name+(f' · line {num}' if num else '')
+            details.append(f'<p>{escape(info)} <small>{escape(method)} · {link(path,caption)}</small></p>')
+        observed=' / '.join(info for _,info,_ in checks[key])
+        paths=' '.join(path for _,_,path in checks[key])
+    picture=''
+    if key in pictures:
+        shot=photo(pictures[key])
+        picture='<details><summary>View capture</summary><a href="'+shot+'"><img loading="lazy" alt="'+escape(label)+'" src="'+shot+'"></a></details>'
+        paths+=' '+shot
+    if key == '28.10':
+        recordings=[f'.audit/accept/Campaign-{n}.tide' for n in range(1,5)]
+        picture+='<small>Recordings · '+' · '.join(link(path,'Mission '+str(n)) for n,path in enumerate(recordings,1))+'</small>'
+        paths+=' '+' '.join(recordings)
+    exported.append('\t'.join((key,line,label,result,kinds,observed,paths)))
+    return (f'<article id="r{key}" data-kind="{kinds}"><div><a class="id" href="#r{key}">{key}</a>'
+            f'<span class="{result}">{result}</span></div><h3>{escape(label)}<small>Original line {line}</small></h3>'
+            f'<div>{"".join(details)}{picture}</div></article>')
+
+exported=['ID\tOriginal line\tFeature\tResult\tMethod\tObservation or linked IDs\tEvidence']
+blocks=[]
+options=[]
+for group,title in sections.items():
+    keys=[k for k in items if k.startswith(group+'.')]
+    require(keys, 'Empty section '+group)
+    title=escape(title)
+    options.append(f'<option value="{group}">{group} · {title}</option>')
+    blocks.append(f'<section data-group="{group}"><h2><b>{group}</b> {title} <output>{len(keys)}</output></h2>'
+                  +''.join(row(key) for key in keys)+'</section>')
+require(len(exported)==681,'Incomplete export')
+html=Path('Tools/report.html').read_text().replace('<!--options-->', ''.join(options)).replace('<!--results-->', '\n'.join(blocks))
+Path('Checks/Results.tsv').write_text('\n'.join(exported)+'\n')
+Path('FeatureReport.html').write_text(html)

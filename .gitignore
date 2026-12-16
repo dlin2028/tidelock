@@ -1,0 +1,13 @@
+/Library/
+/Temp/
+/Logs/
+/obj/
+/Build/
+/UserSettings/
+/.audit/
+/todo.md
+/Tidelock-macOS.zip
+*.csproj
+*.sln
+.DS_Store
+__pycache__/

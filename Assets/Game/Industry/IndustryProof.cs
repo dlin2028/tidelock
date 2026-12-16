@@ -1,0 +1,223 @@
+using System;
+using UnityEngine;
+
+namespace Tide
+{
+    public static class IndustryProof
+    {
+        public static void Run()
+        {
+            StreamingConstruction();
+            ProductionAndTech();
+            LayoutAndPower();
+            SalvageAndCapture();
+            EnhancementsAndOrdnance();
+        }
+
+        static void StreamingConstruction()
+        {
+            using var w = TestWorld();
+            w.Config.Income = 0;
+            var p = w.Players[0];
+            p.Mass = 8;
+            p.Energy = 500;
+            var engineer = w.Find(0, Role.Engineer);
+            var builder = w.Add(engineer, 0, new Vector2(62, 65));
+            var assistant = w.Add(engineer, 1, new Vector2(65, 72));
+            var generator = w.Find(0, Role.Generator);
+            var site = new Vector2(70, 65);
+            Issue(w, builder, ActionKind.Build, text: generator.Id, pos: site);
+            Step(w, 16);
+            var foundation = w.Get(builder.First?.Target ?? 0);
+            Check(foundation != null && foundation.Progress > 0 && foundation.Progress < .25f,
+                "construction starts below total price and advances only while budget lasts");
+            Check(p.Mass < .001f && p.Efficiency < .01f, "the streaming shortfall is visible in efficiency");
+            float paid = foundation.Progress;
+
+            Issue(w, foundation, ActionKind.Pause);
+            p.Mass = 500;
+            Step(w, 5);
+            Check(Mathf.Abs(foundation.Progress - paid) < .001f, "pausing preserves invested work");
+            Issue(w, foundation, ActionKind.Pause);
+            Issue(w, assistant, ActionKind.Assist, target: foundation.Id);
+            w.Remove(builder);
+            Step(w, 150);
+            Check(foundation.Ready && p.Built == 1 && assistant.First?.Kind == ActionKind.Assist,
+                "an allied assistant completes an orphaned project using the owner's resources");
+        }
+
+        static void ProductionAndTech()
+        {
+            using var w = TestWorld();
+            var p = w.Players[0];
+            p.Mass = 1200;
+            p.Energy = 6000;
+            var yard = w.Add(w.Find(0, Role.Factory, 1, Branch.Land), 0, new Vector2(72, 75));
+            var tank = w.Find(0, Role.Tank, 1, Branch.Land);
+            var point = new Vector2(96, 92);
+            Issue(w, yard, ActionKind.Rally, pos: point);
+            Issue(w, yard, ActionKind.Train, text: tank.Id);
+            Issue(w, yard, ActionKind.Repeat);
+            Step(w, 8);
+            float paid = yard.Project;
+            Check(paid > 0 && paid < 1, "a factory accumulates normalized production work");
+            Issue(w, yard, ActionKind.Upgrade);
+            Check(yard.Upgrade == yard.Def.Upgrade && yard.Project == 0, "an upgrade suspends the production slot");
+            Step(w, 3);
+            Issue(w, yard, ActionKind.RemoveProduction, value: -1);
+            Check(yard.Upgrade.Length == 0 && yard.Project == paid, "cancelling upgrade restores paid production work");
+            Unit rallying = null;
+            for (int i = 0; i < 120 && rallying == null; i++)
+            {
+                w.Step(null);
+                foreach (var unit in w.Units)
+                    if (unit.Def == tank && unit.Owner == 0)
+                    {
+                        rallying = unit;
+                        break;
+                    }
+            }
+            Check(rallying != null && rallying.First?.Kind == ActionKind.Move && rallying.First.Pos == point
+                && yard.Queue.Count == 1 && yard.Queue[0] == tank.Id, "production inherits rally and repeats input");
+            Check(!w.CanUpgrade(yard, yard.Def.SupportUpgrade), "support conversion requires branch HQ");
+            var supportSpec = w.Specs[yard.Def.SupportUpgrade];
+            var hq = w.Add(w.Specs[yard.Def.Upgrade], 1, new Vector2(122, 77));
+            Check(w.CanUpgrade(yard, supportSpec.Id), "an allied matching branch HQ unlocks support conversion");
+            var support = w.Add(supportSpec, 0, new Vector2(100, 65));
+            var engineer = w.Find(0, Role.Engineer, 2, Branch.Land);
+            Check(w.CanMake(support, engineer), "an operating HQ unlocks higher-tier output");
+            Issue(w, support, ActionKind.Train, text: engineer.Id);
+            Step(w, 2);
+            paid = support.Project;
+            w.Remove(hq);
+            Step(w, 4);
+            Check(!w.CanMake(support, engineer) && w.CanMake(support, tank)
+                && support.Project == paid && support.Queue.Count == 1, "HQ destruction stalls high-tier queue and preserves work");
+        }
+
+        static void LayoutAndPower()
+        {
+            using var w = TestWorld();
+            var extractor = w.Find(0, Role.Extractor);
+            var deposit = w.Map.Deposits[0].Pos;
+            Check(w.Snap(extractor, deposit + Vector2.right * 4) == deposit
+                && w.CanPlace(extractor, deposit) && !w.CanPlace(extractor, deposit + Vector2.right * 6),
+                "mass construction snaps to and requires a fixed deposit");
+            var mex = w.Add(extractor, 0, deposit);
+            var stockpile = w.Find(0, Role.MassStorage);
+            var storePosition = w.Snap(stockpile, deposit + new Vector2(extractor.Radius + stockpile.Radius + .16f, .11f));
+            Check(w.CanPlace(stockpile, storePosition), "a storage building snaps to an off-grid deposit's edge");
+            var store = w.Add(stockpile, 1, storePosition);
+            var generator = w.Find(0, Role.Generator);
+            var plant = w.Add(generator, 0, new Vector2(70, 65));
+            var yard = w.Add(w.Find(0, Role.Factory, 1, Branch.Land), 0,
+                plant.Pos + Vector2.up * (plant.Def.Radius + 5));
+            var radar = w.Add(w.Find(0, Role.Radar), 2, new Vector2(202, 201));
+            var p = w.Players[0];
+            p.Mass = 9000;
+            w.Step(null);
+            Check(w.AdjacencyEdge(mex, store) > 0 && mex.MassBonus > 0 && yard.DiscountEnergy > 0,
+                "shared edges raise extractor income and lower adjacent industrial energy cost");
+            Check(w.Players[1].Mass > 0 && w.Players[2].Mass == 0 && p.Mass == p.MassCap,
+                "automatic resource overflow fills eligible ally storage");
+            Check(!radar.Powered, "energy shortage turns off active intelligence");
+            w.Add(generator, 2, new Vector2(194, 201));
+            w.Step(null);
+            Check(radar.Powered, "intelligence recovers when power returns");
+            Issue(w, radar, ActionKind.Toggle);
+            w.Step(null);
+            Check(!radar.Powered && w.Players[2].EnergySpend == 0, "turning off a consumer stops its upkeep");
+        }
+
+        static void SalvageAndCapture()
+        {
+            using var w = TestWorld();
+            var engineer = w.Add(w.Find(0, Role.Engineer), 0, new Vector2(65, 65));
+            var wreck = w.Add(w.Find(-1, Role.Wreck), -1, new Vector2(71, 65));
+            wreck.Salvage = 18;
+            wreck.SalvageEnergy = 10;
+            Issue(w, engineer, ActionKind.AreaReclaim, value: 8, pos: wreck.Pos);
+            Step(w, 65);
+            Check(wreck.Dead && Mathf.Abs(w.Players[0].Reclaimed - 18) < .02f
+                && Mathf.Abs(w.Players[0].Energy - 10) < .02f, "area reclaim recovers mass and energy without creating another wreck");
+            var store = w.Add(w.Find(1, Role.MassStorage), 2, new Vector2(73, 65));
+            Issue(w, engineer, ActionKind.Capture, target: store.Id);
+            Step(w, 170);
+            Check(store.Owner == 0 && store.Def.Faction == 1 && store.Capture == 0,
+                "capture transfers the original faction blueprint and clears capture progress");
+        }
+
+        static void EnhancementsAndOrdnance()
+        {
+            using var w = TestWorld();
+            var p = w.Players[0];
+            p.Mass = 1200;
+            p.Energy = 7000;
+            var commander = w.Add(w.Find(0, Role.Commander), 0, new Vector2(60, 65));
+            var higher = w.Find(0, Role.Generator, 3);
+            Check(!w.CanMake(commander, higher) && w.CanEnhance(commander, Enhancement.Engineering),
+                "engineering is initially available and higher-tier structures are gated");
+            Issue(w, commander, ActionKind.Enhance, value: (int)Enhancement.Engineering);
+            Step(w, 450);
+            Check(commander.Has(Enhancement.Engineering) && w.CanMake(commander, higher)
+                && !w.CanEnhance(commander, Enhancement.Industry), "engineering unlocks construction and excludes its sibling slot");
+            Issue(w, commander, ActionKind.RemoveEnhancement, value: (int)Enhancement.Engineering);
+            Check(!commander.Has(Enhancement.Engineering) && !w.CanMake(commander, higher)
+                && w.CanEnhance(commander, Enhancement.Industry), "enhancement removal returns the occupied slot");
+
+            commander.Enhancements.Add(Enhancement.Missile);
+            p.Mass = 450;
+            p.Energy = 5000;
+            Issue(w, commander, ActionKind.Ammo);
+            Check(commander.Queue.Count == 1 && w.AmmoCapacity(commander) == 4,
+                "a tactical enhancement exposes ammunition production");
+            Step(w, 220);
+            Check(commander.Ammo == 1 && commander.Queue.Count == 0, "ammunition takes work and enters ordnance inventory");
+        }
+
+        static World TestWorld()
+        {
+            const int resolution = 21;
+            var map = new CustomMap
+            {
+                Size = 250, Resolution = resolution, Heights = new float[resolution * resolution],
+                Starts = new[] { new Vector2(38, 42), new Vector2(42, 205), new Vector2(205, 42) },
+                Deposits = new[] { new Deposit { Pos = new Vector2(80.37f, 88.21f), Kind = DepositKind.Mass } },
+                Rocks = Array.Empty<Vector2>(), Trees = Array.Empty<Vector2>(), Ruins = Array.Empty<Vector2>()
+            };
+            for (int i = 0; i < map.Heights.Length; i++)
+                map.Heights[i] = 2;
+            var w = new World(new Setup
+            {
+                Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Army = 0, Mode = Rule.Sandbox,
+                Fog = false, StartMass = 0, StartEnergy = 0,
+                Seats = new[] { new Seat(), new Seat { Spawn = 1 }, new Seat { Spawn = 2, Team = 1, Faction = 1 } }
+            });
+            foreach (var unit in w.Units)
+                w.Remove(unit);
+            return w;
+        }
+
+        static void Issue(World world, Unit actor, ActionKind kind, int value = 0, int target = 0,
+            string text = "", Vector2 pos = default)
+        {
+            world.Issue(new Command
+            {
+                Player = actor.Owner, Kind = kind, Ids = new[] { actor.Id }, Value = value,
+                Target = target, Text = text, Pos = pos
+            });
+        }
+
+        static void Step(World world, int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+                world.Step(null);
+        }
+
+        static void Check(bool condition, string requirement)
+        {
+            if (!condition)
+                throw new InvalidOperationException("Industry proof failed: " + requirement);
+        }
+    }
+}

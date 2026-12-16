@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Tide
+{
+    public partial class World : IDisposable
+    {
+        public const float Dt = .1f;
+        public int Tick, Winner = -1;
+        public bool Coaching { get; private set; }
+        internal bool UseCenterAim { get; }
+        readonly bool directTier2Construction;
+        public float Size => Map.Size;
+        public readonly Setup Config;
+        public readonly Player[] Players;
+        public readonly Field Map;
+        public readonly List<Unit> Units = new List<Unit>();
+        public readonly List<Shot> Shots = new List<Shot>();
+        public readonly List<Flash> Flashes = new List<Flash>();
+        public readonly List<Notice> Notices = new List<Notice>();
+        public readonly Dictionary<string, Spec> Specs = new Dictionary<string, Spec>();
+        public readonly List<string> Factions = new List<string>();
+        readonly Dictionary<int, Unit> byId = new Dictionary<int, Unit>();
+        const float Cell = 32;
+        int nextId = 1;
+        uint randomState;
+        readonly List<Unit>[] cells;
+        readonly List<int> occupied = new List<int>();
+        readonly int across;
+
+        public World(Setup config, int replayVersion = Tape.CurrentVersion)
+        {
+            UseCenterAim = replayVersion < 3;
+            directTier2Construction = replayVersion >= 5;
+            Config = config;
+            Coaching = config.Guided;
+            ValidateSetup(config);
+            randomState = ((uint)config.Seed ^ 0x9e3779b9u) | 1;
+            Catalog.Fill(Specs, Factions, replayVersion);
+            Mods.Apply(this);
+            Map = new Field(config);
+            across = Mathf.CeilToInt(Size / Cell) + 1;
+            cells = new List<Unit>[across * across];
+            Players = new Player[config.Seats.Length];
+            for (int i = 0; i < Players.Length; i++)
+            {
+                Seat s = config.Seats[i];
+                if (s.Faction < 0 || s.Faction >= Factions.Count) throw new ArgumentException("Unknown faction.");
+                if (Array.IndexOf(config.BannedFactions, Factions[s.Faction]) >= 0) throw new ArgumentException("Faction restricted by match settings.");
+                Players[i] = new Player { Id = i, Seat = s, Mass = config.StartMass, Energy = config.StartEnergy };
+            }
+            AddScenery(Map.Trees, Role.Tree, 3, 45);
+            AddScenery(Map.Rocks, Role.Rock, 24, 0);
+            AddScenery(Map.Ruins, Role.Wreck, 180, 60);
+            Deploy();
+            Rebuild();
+            UpdateIntel();
+        }
+
+        public static void ValidateSetup(Setup config)
+        {
+            if (config == null || config.Seats == null || config.Seats.Length < 1 || config.Seats.Length > 16 ||
+                config.Km < 1 || config.Km > 81 || config.Cap < 1 || config.Cap > 50000 ||
+                config.MaxTier < 1 || config.MaxTier > 4 || !(config.Income >= 0 && config.Income <= 100) ||
+                !(config.StartMass >= 0 && config.StartMass <= 1e9f && config.StartEnergy >= 0 && config.StartEnergy <= 1e9f))
+                throw new ArgumentException("Invalid match settings.");
+            foreach (var s in config.Seats)
+                if (s == null || s.Team < 0 || s.Team > 15 || s.Spawn < 0 || s.Spawn >= 16)
+                    throw new ArgumentException("Invalid player seat.");
+            config.Banned ??= Array.Empty<string>();
+            config.BannedFactions ??= Array.Empty<string>();
+        }
+
+        void AddScenery(List<Vector2> sites, Role role, float mass, float energy)
+        {
+            Spec spec = Find(-1, role);
+            if (spec == null) throw new InvalidOperationException("Missing " + role);
+            foreach (Vector2 p in sites)
+            {
+                Unit u = Add(spec, -1, p);
+                u.Salvage = mass;
+                u.SalvageEnergy = energy;
+            }
+        }
+
+        public float Rand()
+        {
+            randomState ^= randomState << 13;
+            randomState ^= randomState >> 17;
+            randomState ^= randomState << 5;
+            return (randomState >> 8) / 16777216f;
+        }
+
+        public Unit Get(int id) => byId.TryGetValue(id, out var u) && !u.Dead ? u : null;
+        public bool Allies(int a, int b) => a >= 0 && b >= 0 && a < Players.Length && b < Players.Length && Players[a].Seat.Team == Players[b].Seat.Team;
+        public bool Allowed(Spec d) => d != null && d.Tier <= Config.MaxTier && Array.IndexOf(Config.Banned, d.Id) < 0 &&
+            (d.Faction < 0 || d.Faction < Factions.Count && Array.IndexOf(Config.BannedFactions, Factions[d.Faction]) < 0);
+
+        public Spec Find(int faction, Role role, int tier = 1, Branch branch = Branch.None)
+        {
+            foreach (var d in Specs.Values)
+                if (d.Faction == faction && d.Role == role && (d.Tier == tier || d.Debris) &&
+                    (branch == Branch.None || d.Factory == branch || d.MadeAt == branch)) return d;
+            return null;
+        }
+
+        int Bin(float x) => Mathf.Clamp((int)(x / Cell), 0, across - 1);
+        void Insert(Unit u)
+        {
+            int index = Bin(u.Pos.y) * across + Bin(u.Pos.x);
+            var cell = cells[index] ??= new List<Unit>(8);
+            if (cell.Count == 0) occupied.Add(index);
+            cell.Add(u);
+        }
+
+        void Rebuild()
+        {
+            for (int i = 0; i < occupied.Count; i++) cells[occupied[i]].Clear();
+            occupied.Clear();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                Unit u = Units[i];
+                if (!u.Dead && u.Carrier == 0) Insert(u);
+            }
+        }
+
+        public IEnumerable<Unit> Near(Vector2 p, float radius)
+        {
+            float r2 = radius * radius;
+            int x0 = Bin(p.x - radius), x1 = Bin(p.x + radius);
+            int y0 = Bin(p.y - radius), y1 = Bin(p.y + radius);
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                var cell = cells[y * across + x];
+                if (cell == null) continue;
+                for (int i = 0, n = cell.Count; i < n; i++)
+                {
+                    Unit u = cell[i];
+                    if (!u.Dead && u.Carrier == 0 && (u.Pos - p).sqrMagnitude <= r2 &&
+                        !(u.Ruin?.ImpactTick > Tick)) yield return u;
+                }
+            }
+        }
+
+        public Unit Add(Spec d, int owner, Vector2 pos, float progress = 1)
+        {
+            if (d == null) throw new ArgumentNullException(nameof(d));
+            pos = Map.Clamp(pos);
+            Unit u = new Unit
+            {
+                Id = nextId++, Owner = owner, OriginalOwner = owner, Birth = Tick,
+                Pos = pos, Prev = pos, Goal = pos, Progress = progress, Active = true,
+                MaxHP = 1, HP = Mathf.Clamp(progress, .01f, 1), Cloaked = d.Cloak, Diving = d.Layer == Layer.Sub
+            };
+            Refit(u, d);
+            float h = Map.Height(pos);
+            u.Y = d.Layer == Layer.Air ? Mathf.Max(h, 0) + d.Altitude :
+                d.Layer == Layer.Sub ? Mathf.Max(h + .25f, -2f) :
+                d.Layer == Layer.Naval || d.Layer == Layer.Hover ? Mathf.Max(h, 0) : h;
+            u.PrevHeight = u.Y;
+            Units.Add(u);
+            byId.Add(u.Id, u);
+            Insert(u);
+            if (owner >= 0)
+            {
+                Players[owner].Count++;
+                if (u.Role == Role.Commander) Players[owner].Commander = u.Id;
+            }
+            return u;
+        }
+
+        public void Refit(Unit u, Spec d)
+        {
+            float fraction = u.HP / u.MaxHP;
+            u.Def = d;
+            u.MaxHP = d.HP * (1 + u.Level * .1f);
+            u.HP = Mathf.Max(.01f, fraction * u.MaxHP);
+            if (u.Enhancements.Count > 0) Mods.RecalculateHull(this, u);
+            u.Shield = d.Shield;
+            u.Fuel = d.Fuel;
+            u.Mounts = new Mount[d.Guns.Length];
+            for (int i = 0; i < u.Mounts.Length; i++) u.Mounts[i] = new Mount { Yaw = u.Facing, PrevYaw = u.Facing };
+        }
+
+        public void Remove(Unit u)
+        {
+            if (u == null || u.Dead) return;
+            u.Dead = true;
+            byId.Remove(u.Id);
+            if (u.Owner >= 0) Players[u.Owner].Count--;
+            Get(u.Carrier)?.Cargo.Remove(u.Id);
+        }
+
+        public void Transfer(Unit u, int owner)
+        {
+            if (u == null || u.Dead || u.Owner == owner || owner < 0 || owner >= Players.Length) return;
+            if (u.Owner >= 0) Players[u.Owner].Count--;
+            u.Owner = owner;
+            Players[owner].Count++;
+            u.Orders.Clear();
+            u.Route.Clear();
+            u.Rally.Clear();
+            u.Target = 0;
+            u.Capture = 0;
+            foreach (var m in u.Mounts) m.Target = 0;
+        }
+
+        public void Fx(string kind, Vector3 pos, float radius, int owner = -1, Vector3 end = default, int source = 0, int slot = 0, Shot flight = null, Gun gun = null,
+            Spec emitter = null, Ruin ruin = null) =>
+            Flashes.Add(new Flash { Ruin = ruin, Emitter = flight?.Emitter ?? emitter, Flight = flight, Gun = gun, Tick = Tick, Kind = kind, Pos = pos, End = end, Radius = radius, Owner = owner, Source = source, Slot = slot });
+
+        public void Notify(int player, string text, Vector2 pos, bool ping = false, bool annotation = false)
+        {
+            if (Notices.Count >= 80) Notices.RemoveAt(0);
+            Notices.Add(new Notice { Owner = player, Text = text, Pos = pos, Ping = ping, Annotation = annotation, Tick = Tick });
+        }
+
+        public void Step(Command[] commands)
+        {
+            if (Winner != -1) return;
+            int old = 0;
+            while (old < Flashes.Count && Flashes[old].Tick + 20 < Tick) old++;
+            if (old > 0) Flashes.RemoveRange(0, old);
+            foreach (Unit u in Units)
+            {
+                u.Prev = u.Pos;
+                if (u.Def.Debris) continue;
+                u.PrevHeight = u.Y;
+                u.PrevFacing = u.Facing;
+                u.PrevVelocity = u.Velocity;
+                foreach (Mount m in u.Mounts)
+                {
+                    m.PrevYaw = m.Yaw;
+                    m.PrevPitch = m.Pitch;
+                }
+            }
+            if (!Coaching) Think();
+            if (commands != null)
+                for (int i = 0; i < commands.Length; i++) Issue(commands[i]);
+            UpdateIntel();
+            Movement();
+            Rebuild();
+            Industry();
+            Combat();
+            Victory();
+            Units.RemoveAll(u => u.Dead);
+            Tick++;
+        }
+
+        public void Dispose()
+        {
+            if (intelSightTerrain.Heights.IsCreated) intelSightTerrain.Heights.Dispose();
+            intelSightTerrain = default;
+        }
+
+        public int Checksum() => ReplayChecksum();
+
+        internal int LegacyReplayChecksum()
+        {
+            unchecked
+            {
+                int h = Tick ^ (int)randomState;
+                foreach (Player p in Players)
+                    h = ((h * 31 + (int)(p.Mass * 100)) * 31 + (int)(p.Energy * 100)) * 31 + p.Count;
+                foreach (Unit u in Units)
+                {
+                    h = (h * 31 + u.Id) * 31 + u.Owner;
+                    h = (h * 31 + (int)(u.Pos.x * 100)) * 31 + (int)(u.Pos.y * 100);
+                    h = ((h * 31 + (int)(u.HP * 10)) * 31 + (int)(u.Progress * 1000)) * 31 + u.Orders.Count;
+                    h = (h * 31 + u.Queue.Count) * 31 + u.Ammo;
+                    foreach (char c in u.Def.Id) h = h * 31 + c;
+                }
+                return h * 31 + Shots.Count;
+            }
+        }
+    }
+}

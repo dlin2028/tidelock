@@ -1,0 +1,576 @@
+using UnityEngine;
+
+namespace Tide
+{
+    public sealed partial class Signals
+    {
+        void DrawTactical(Game game, Camera camera, float detail, CameraFrame frame)
+        {
+            DrawSelectedCues(game, frame);
+            if (game.Sensors) DrawSensorNetwork(game, frame);
+            DrawDeposits(game, detail, frame);
+            if (game.Economy) DrawAdjacency(game, detail, frame);
+            DrawContacts(game, detail, frame);
+            DrawUnits(game, detail, frame);
+            DrawPings(game, frame);
+        }
+
+        void DrawSelectedCues(Game game, CameraFrame frame)
+        {
+            int rings = 0;
+            int paths = 0;
+            for (int i = 0; i < game.Selected.Count; i++)
+            {
+                Unit unit = world.Get(game.Selected[i]);
+                if (unit == null || unit.Carrier != 0 || world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
+                bool friendly = Friendly(game.Viewer, unit.Owner);
+
+                if (rings < 6)
+                {
+                    Vector2 origin = Xz(GroundPose(unit, game.Alpha));
+                    if (friendly && unit.Def.Builder && (game.Tool == ActionKind.Build || game.Blueprint != null))
+                    {
+                        float footprint = game.Blueprint != null ? game.Blueprint.Radius : 0;
+                        DrawCoverage(frame.Canvas, origin, unit.Def.Reach + footprint + .1f, Opacity(Teal, .77f), 1.35f, true);
+                    }
+                    if (game.Ranges)
+                    {
+                        float strength = i == 0 ? 1 : .58f;
+                        DrawWeaponRanges(unit, origin, frame.Canvas, strength);
+                        if (unit.Shield > 0)
+                            DrawCoverage(frame.Canvas, origin, unit.Def.Bubble, Opacity(Teal, .48f * strength), 1.2f, true);
+                    }
+                    rings++;
+                }
+
+                if (friendly && game.Paths && paths < 24 && (unit.Orders.Count > 0 || unit.Rally.Count > 0))
+                {
+                    Vector2 origin = Xz(Pose(unit, game.Alpha));
+                    DrawPath(game, frame.Canvas, origin, unit, false, i == 0 ? 1 : .60f);
+                    DrawPath(game, frame.Canvas, origin, unit, true, i == 0 ? .9f : .48f);
+                    paths++;
+                }
+            }
+        }
+
+        void DrawWeaponRanges(Unit unit, Vector2 origin, SignalCanvas canvas, float opacity)
+        {
+            Gun[] guns = unit.Def.Guns;
+            for (int i = 0; i < guns.Length; i++)
+            {
+                Gun gun = guns[i];
+                float reach = gun.Range * (unit.Has(Enhancement.Range) ? 1.25f : 1);
+                bool duplicate = false;
+                for (int j = 0; j < i; j++)
+                    if (Mathf.Abs(guns[j].Range - gun.Range) < .7f && Mathf.Abs(guns[j].Min - gun.Min) < .7f)
+                        duplicate = true;
+                if (duplicate) continue;
+
+                Color color = gun.Hits == Targets.Air ? Blue : (gun.Hits == Targets.Sub ? Violet : Coral);
+                DrawCoverage(canvas, origin, reach, Opacity(color, .43f * opacity), 1.15f, false);
+                if (gun.Min > 1) DrawCoverage(canvas, origin, gun.Min, Opacity(color, .48f * opacity), 1, true);
+            }
+        }
+
+        void DrawSensorNetwork(Game game, CameraFrame frame)
+        {
+            int systems = 0;
+            foreach (Unit unit in world.Units)
+            {
+                if (!unit.Powered || !Friendly(game.Viewer, unit.Owner) || unit.Def.Debris) continue;
+                bool selected = selectedIds.Contains(unit.Id);
+                if (!selected && unit.Def.Radar <= 0 && unit.Def.Sonar <= 0 && unit.Def.Omni <= 0 &&
+                    unit.Def.Jamming <= 0 && unit.Def.Veil <= 0) continue;
+                if (world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
+                Vector2 origin = Xz(GroundPose(unit, game.Alpha));
+                if (!frame.Canvas.Contains(frame.Canvas.Project(Surface(origin)), 280)) continue;
+                float alpha = selected ? .73f : .31f;
+                if (selected) DrawCoverage(frame.Canvas, origin, unit.Def.Vision, Opacity(Ivory, .38f), 1.05f, true);
+                DrawCoverage(frame.Canvas, origin, unit.Def.Radar, Opacity(Blue, alpha), 1.2f, false);
+                DrawCoverage(frame.Canvas, origin, unit.Def.Sonar, Opacity(Teal, alpha), 1.15f, true);
+                DrawCoverage(frame.Canvas, origin, unit.Def.Omni, Opacity(Ivory, alpha), 1.25f, false);
+                DrawCoverage(frame.Canvas, origin, unit.Def.Jamming, Opacity(Violet, alpha), 1.1f, true);
+                DrawCoverage(frame.Canvas, origin, unit.Def.Veil, Opacity(Green, alpha), 1, true);
+                if (++systems == 40) break;
+            }
+        }
+
+        void DrawCoverage(SignalCanvas canvas, Vector2 center, float radius, Color color, float width, bool dashed)
+        {
+            if (radius <= .5f) return;
+            int segments = 64;
+            Vector2 a = canvas.Project(Surface(center + Vector2.right * radius, .35f));
+            for (int i = 1; i <= segments; i++)
+            {
+                float theta = i * (Mathf.PI * 2 / segments);
+                Vector2 offset = new Vector2(Mathf.Cos(theta), Mathf.Sin(theta)) * radius;
+                Vector2 b = canvas.Project(Surface(center + offset, .35f));
+                if (!dashed || (i & 1) == 0) canvas.Line(a, b, color, width);
+                a = b;
+            }
+        }
+
+        void DrawPath(Game game, SignalCanvas canvas, Vector2 at, Unit unit, bool rally, float alpha)
+        {
+            var orders = rally ? unit.Rally : unit.Orders;
+            int count = Mathf.Min(orders.Count, 32);
+            Vector2 previous = canvas.Project(Surface(at, .55f));
+            for (int i = 0; i < count; i++)
+            {
+                Order order = orders[i];
+                Unit target = order.Target > 0 && order.Kind != ActionKind.AreaReclaim ? world.Get(order.Target) : null;
+                Vector2 ground = target != null && world.Seen(game.Viewer, target) == Visibility.Visible ? target.Pos : order.Pos;
+                if (target == null && order.Kind == ActionKind.SelfDestruct) continue;
+                Vector2 p = canvas.Project(Surface(ground, .55f));
+                Color color = WaypointColor(order.Kind);
+                if (!rally && i == 0 && (order.Kind == ActionKind.Move || order.Kind == ActionKind.Advance ||
+                    order.Kind == ActionKind.Patrol || order.Kind == ActionKind.Build))
+                {
+                    int routeEnd = Mathf.Min(40, unit.Route.Count);
+                    for (int node = 0; node < routeEnd; node++)
+                    {
+                        Vector2 pass = canvas.Project(Surface(unit.Route[node], .45f));
+                        canvas.Stipple(previous, pass, Opacity(color, .40f * alpha), 1.12f);
+                        previous = pass;
+                    }
+                }
+                canvas.Stipple(previous, p, Opacity(color, .68f * alpha), 1.2f);
+                if (canvas.Contains(p, 9))
+                {
+                    canvas.Polygon(p, i == 0 ? 5 : 3.7f, i == 0 ? 5 : 3.7f, rally ? 3 : 4, rally ? -Mathf.PI * .5f : 0,
+                        Opacity(NearBlack, .84f * alpha), Opacity(color, .95f * alpha), 1.35f);
+                    if (i == 0 && !rally) canvas.Fill(p - Vector2.one, 2, 2, Opacity(color, alpha));
+                }
+                if (order.Kind == ActionKind.AreaReclaim)
+                    DrawCoverage(canvas, ground, order.Value > 0 ? order.Value : 25, Opacity(Gold, .58f * alpha), 1.1f, true);
+                previous = p;
+            }
+        }
+
+        static Color WaypointColor(ActionKind kind)
+        {
+            switch (kind)
+            {
+                case ActionKind.Attack:
+                case ActionKind.Coordinate:
+                case ActionKind.Ground:
+                case ActionKind.Missile:
+                case ActionKind.Advance:
+                    return Coral;
+                case ActionKind.Build:
+                case ActionKind.Reclaim:
+                case ActionKind.AreaReclaim:
+                case ActionKind.Capture:
+                    return Gold;
+                case ActionKind.Assist:
+                case ActionKind.Repair:
+                case ActionKind.Guard:
+                    return Green;
+                case ActionKind.Ferry:
+                case ActionKind.Load:
+                case ActionKind.Unload:
+                    return Violet;
+                default:
+                    return Teal;
+            }
+        }
+
+        void DrawDeposits(Game game, float detail, CameraFrame frame)
+        {
+            SignalCanvas canvas = frame.Canvas;
+            float clock = Clock(game);
+            foreach (Deposit deposit in world.Map.Deposits)
+            {
+                Vector3 anchor = Surface(deposit.Pos, .40f);
+                Vector2 p = canvas.Project(anchor);
+                if (!canvas.Contains(p, 25)) continue;
+                bool hydro = deposit.Kind == DepositKind.Hydro;
+                bool planning = game.Blueprint != null && game.Blueprint.Role == (hydro ? Role.Hydro : Role.Extractor);
+                float pulse = .78f + Mathf.Sin(clock * 2.55f + deposit.Pos.x * .105f) * .12f;
+                Color color = hydro ? Blue : Gold;
+                bool occupied = false;
+                foreach (Unit unit in world.Near(deposit.Pos, 2.2f))
+                {
+                    if (unit.Role != (hydro ? Role.Hydro : Role.Extractor) || world.Seen(game.Viewer, unit) != Visibility.Visible)
+                        continue;
+                    occupied = true;
+                    break;
+                }
+
+                if (occupied && !game.Economy && !planning) continue;
+                float radius = Mathf.Lerp(6, 8.4f, detail);
+                float alpha = planning ? 1 : occupied ? .46f : pulse;
+                canvas.Polygon(p, radius * 1.08f, radius * .8f, hydro ? 6 : 4, 0, Opacity(NearBlack, .82f * alpha),
+                    Opacity(color, .95f * alpha), 1.27f);
+                float inner = hydro ? 2.8f : 2.35f;
+                canvas.Polygon(p, inner, inner, hydro ? 6 : 4, 0, Opacity(color, .79f * alpha), Color.clear);
+
+                if (planning || (!occupied && (game.Economy || detail > .72f)))
+                {
+                    canvas.Line(p + new Vector2(-radius - 5, 0), p + new Vector2(-radius - 2, 0), Opacity(color, alpha));
+                    canvas.Line(p + new Vector2(radius + 2, 0), p + new Vector2(radius + 5, 0), Opacity(color, alpha));
+                }
+                if (game.Labels && ((game.Economy && !occupied) || planning))
+                    frame.Labels.Add(new ScreenLabel(p + new Vector2(0, radius + 4), hydro ? "HYDRO" : "MASS", Opacity(color, alpha), 10));
+            }
+        }
+
+        void DrawContacts(Game game, float detail, CameraFrame frame)
+        {
+            foreach (Contact contact in world.Contacts(game.Viewer))
+            {
+                Vector2 p = frame.Canvas.Project(Surface(contact.Pos, .75f));
+                if (!frame.Canvas.Contains(p, 18)) continue;
+                if (contact.Def == null)
+                {
+                    DrawUnidentified(frame.Canvas, p, detail);
+                    continue;
+                }
+                float age = Age(game, contact.Tick);
+                Color tint = Opacity(Gold, Mathf.Lerp(.56f, .37f, age / 70));
+                SignalGlyph.Unit(frame.Canvas, p, contact.Def, 8.5f, tint, Opacity(NearBlack, .55f));
+                frame.Canvas.Line(p + new Vector2(-8, 11), p + new Vector2(-4, 11), tint);
+                frame.Canvas.Line(p + new Vector2(-1, 11), p + new Vector2(1, 11), tint);
+                frame.Canvas.Line(p + new Vector2(4, 11), p + new Vector2(8, 11), tint);
+            }
+        }
+
+        static void DrawUnidentified(SignalCanvas canvas, Vector2 p, float detail)
+        {
+            float radius = Mathf.Lerp(6.5f, 8.7f, detail);
+            Color color = Opacity(Gold, .83f);
+            canvas.Polygon(p, radius, radius * .72f, 4, 0, Opacity(NearBlack, .68f), color, 1.15f);
+            canvas.Fill(p - Vector2.one * .9f, 1.8f, 1.8f, color);
+        }
+
+        void DrawUnits(Game game, float detail, CameraFrame frame)
+        {
+            float transition = Mathf.Clamp01((1 - detail) * 1.45f);
+            if (frame.GlyphInk != null) frame.SetGlyphStyle(detail, transition);
+            bool salvage = game.Salvage || game.Tool == ActionKind.Reclaim || game.Tool == ActionKind.AreaReclaim;
+            bool wrecks = !salvage && !game.Tool.HasValue && detail >= .5f && game.HasSelectedBuilder();
+            int markers = 0;
+            foreach (Unit unit in world.Units)
+            {
+                if (unit.Dead || unit.Carrier != 0) continue;
+                bool selected = selectedIds.Contains(unit.Id);
+                Visibility seen = world.Seen(game.Viewer, unit);
+                if (seen <= Visibility.Memory) continue;
+
+                if (seen == Visibility.Unknown)
+                {
+                    Vector2 track = frame.Canvas.Project(Surface(unit.Pos, .75f));
+                    if (frame.Canvas.Contains(track, 18)) DrawUnidentified(frame.Canvas, track, detail);
+                    continue;
+                }
+                if (seen == Visibility.Tracked)
+                {
+                    Vector2 track = frame.Canvas.Project(Surface(unit.Pos, .75f));
+                    if (!frame.Canvas.Contains(track, 18)) continue;
+                    SignalGlyph.Unit(frame.Canvas, track, unit.Def, 8.8f, Opacity(Gold, .88f), Opacity(NearBlack, .82f));
+                    frame.Canvas.Line(track + new Vector2(-5, -12), track + new Vector2(5, -12), Opacity(Gold, .69f), 1.15f);
+                    continue;
+                }
+
+                if (unit.Def.Debris)
+                {
+                    if (!salvage && (!wrecks || unit.Role != Role.Wreck || markers >= 100 ||
+                        (unit.Ruin != null && Age(game, unit.Ruin.Tick) < unit.Ruin.Settle))) continue;
+                    if (unit.Salvage + unit.SalvageEnergy <= .25f) continue;
+                    Vector3 origin = unit.Ruin == null ? Pose(unit, game.Alpha) : unit.Ruin.Marker;
+                    Vector2 marker = frame.Canvas.Project(origin);
+                    if (!frame.Canvas.Contains(marker, 12)) continue;
+                    DrawSalvage(game.Salvage && game.Labels, detail, frame, unit, marker);
+                    markers++;
+                    continue;
+                }
+
+                Vector3 position = Pose(unit, game.Alpha);
+                Vector2 p = frame.Canvas.Project(position);
+                if (!frame.Canvas.Contains(p, 28)) continue;
+                if (!selected) DrawVisibleUnit(game, detail, transition, frame, unit, position, p, false);
+            }
+
+            for (int i = 0; i < game.Selected.Count; i++)
+            {
+                Unit unit = world.Get(game.Selected[i]);
+                if (unit == null || unit.Carrier != 0 || unit.Def.Debris ||
+                    world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
+                Vector3 position = Pose(unit, game.Alpha);
+                Vector2 p = frame.Canvas.Project(position);
+                if (!frame.Canvas.Contains(p, 38)) continue;
+                DrawVisibleUnit(game, detail, transition, frame, unit, position, p, true);
+            }
+        }
+
+        void DrawVisibleUnit(Game game, float detail, float transition, CameraFrame frame, Unit unit,
+            Vector3 position, Vector2 p, bool selected)
+        {
+            SignalCanvas canvas = frame.Canvas;
+            Color team = game.Team(unit.Owner);
+            bool commander = unit.Role == Role.Commander;
+            float baseRadius = commander ? 12 : unit.Def.Tier >= 4 ? 11 : 9.4f;
+            float radius = baseRadius * Mathf.Lerp(.76f, 1, detail);
+            bool full = true;
+
+            if (transition > .03f)
+            {
+                full = frame.SpaceFor(p) || (selected && selectedIds.Count == 1) || commander || unit.Def.Tier >= 4;
+                if (frame.GlyphInk != null)
+                {
+                    var key = (unit.Def, team, selected, full);
+                    if (!frame.Glyphs.TryGetValue(key, out var marks))
+                    {
+                        DrawIcon(glyph, Vector2.zero, unit.Def, baseRadius * .76f, team, 1, full);
+                        Vector2[] overview = glyph.OverviewPositions();
+                        DrawIcon(glyph, Vector2.zero, unit.Def, baseRadius, team, 1, full);
+                        marks = new GlyphBatch(glyph.Bake(overview), selected ? frame.SelectedInk : frame.GlyphInk);
+                        frame.Glyphs.Add(key, marks);
+                    }
+                    canvas.Stamp(marks, p);
+                }
+                else DrawIcon(canvas, p, unit.Def, radius, team, transition, full);
+            }
+            if (detail <= .35f && !commander && !selected) return;
+
+            float top = 0, bottom = 0;
+            if (selected)
+                DrawSelection(frame, unit, position, p, full ? radius + 6.5f : 8, transition, team, out top, out bottom);
+
+            float remaining = Mathf.Clamp01(unit.HP / Mathf.Max(1, unit.MaxHP));
+            bool friendly = Friendly(game.Viewer, unit.Owner);
+            bool work = unit.Progress < 1 || (friendly && unit.Project > .001f);
+            bool shield = unit.Shield > .01f && (selected || remaining < .99f);
+            bool canShowStatus = (selected && selectedIds.Count == 1) || commander || detail > .35f;
+            if (canShowStatus && (work || (game.Health && (selected || remaining < .995f || shield))))
+            {
+                float height = commander ? 2.2f : unit.Def.Building ? 1.52f : unit.Layer == Layer.Air ? .6f : 1.08f;
+                Vector2 above = canvas.Project(position + Vector3.up * (height * unit.Def.Radius));
+                Vector2 status = Vector2.Lerp(above + new Vector2(0, -6), p + new Vector2(0, -radius - 7), transition);
+                if (selected) status.y = Mathf.Min(status.y, top - 4);
+                float size = commander ? 34f : selected ? 28f : 22f;
+                if (game.Health && (selected || remaining < .995f || shield))
+                {
+                    Color health = remaining > .60f ? Green : remaining > .30f ? Gold : Coral;
+                    DrawBar(canvas, status, size, remaining, health, 2.7f);
+                    if (shield)
+                    {
+                        float maximum = unit.Def.Shield + (unit.Has(Enhancement.Shield) ? 650 : 0);
+                        DrawBar(canvas, status + new Vector2(0, -4), size, unit.Shield / Mathf.Max(maximum, 1), Blue, 1.4f);
+                    }
+                    status.y -= shield ? 9 : 5.1f;
+                }
+
+                if (work)
+                    DrawBar(canvas, status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, 2);
+                if (work) status.y -= 3;
+                if (game.Health && selected && friendly && unit.Level > 0)
+                    DrawVeterancy(canvas, status, unit.Level);
+            }
+
+            if (!selected) return;
+            if (friendly && game.Health && unit.Def.Fuel > 0 && unit.Fuel < unit.Def.Fuel * .995f)
+            {
+                DrawBar(canvas, new Vector2(p.x, bottom + 4), 20, unit.Fuel / unit.Def.Fuel, Teal, 1.6f);
+                bottom += 6;
+            }
+            if (game.Labels && (commander || unit == game.Lead && (detail > .2f || selectedIds.Count == 1)))
+            {
+                float labelGap = Mathf.Max(bottom - p.y + 2, Mathf.Lerp(commander ? 12 : 9, radius + 10, transition));
+                string label = selectedIds.Count == 1 && friendly && unit.Def.AmmoMax > 0
+                    ? game.RoleTitle(unit.Def) + "  " + unit.Ammo + "/" + unit.Def.AmmoMax
+                    : game.RoleTitle(unit.Def);
+                frame.Labels.Add(new ScreenLabel(p + new Vector2(0, labelGap), label, Opacity(Ivory, .92f), commander ? 12 : 11));
+            }
+        }
+
+        static void DrawIcon(SignalCanvas canvas, Vector2 p, Spec def, float radius, Color team, float transition, bool full)
+        {
+            if (full)
+                SignalGlyph.Unit(canvas, p, def, radius, Opacity(team, transition), Opacity(NearBlack, .94f * transition));
+            else
+            {
+                canvas.Fill(p - Vector2.one * 2.25f, 4.5f, 4.5f, Opacity(NearBlack, .83f * transition));
+                canvas.Fill(p - Vector2.one * 1.3f, 2.6f, 2.6f, Opacity(team, transition));
+            }
+        }
+
+        static void DrawVeterancy(SignalCanvas canvas, Vector2 status, int level)
+        {
+            int count = Mathf.Min(5, level);
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 medal = status + new Vector2((i - (count - 1) * .5f) * 5, -4);
+                canvas.Polygon(medal, 1.8f, 1.8f, 4, 0, Gold, Color.clear);
+            }
+        }
+
+        void DrawSelection(CameraFrame frame, Unit unit, Vector3 position, Vector2 point, float iconExtent,
+            float transition, Color team, out float top, out float bottom)
+        {
+            SignalCanvas canvas = frame.Canvas;
+            Vector2 center = point;
+            float extent = iconExtent;
+            if (transition < 1)
+            {
+                bool ship = unit.Layer == Layer.Naval || unit.Layer == Layer.Sub;
+                (float lift, float scale) = unit.Role switch
+                {
+                    Role.Walker => (1.36f, 1.62f),
+                    Role.Commander => (.95f, 1.4f),
+                    Role.Heavy => (.32f, 1.9f),
+                    Role.Tank => (.32f, 1.56f),
+                    _ => (unit.Def.Building ? .55f : unit.Layer == Layer.Air ? 0 : ship ? .14f : .32f, ship ? 1.75f : 1.15f)
+                };
+                Vector3 model = position + Vector3.up * (lift * unit.Def.Radius);
+                Vector2 body = canvas.Project(model);
+                float projected = (canvas.Project(model + canvas.Right * (unit.Def.Radius * scale)) - body).magnitude;
+                center = Vector2.Lerp(body, point, transition);
+                extent = Mathf.Lerp(Mathf.Max(13, projected + 5), iconExtent, transition);
+            }
+            top = center.y - extent;
+            bottom = center.y + extent;
+            if (frame.GlyphInk != null)
+            {
+                if (!frame.Corners.TryGetValue(team, out var corners))
+                {
+                    DrawCorners(glyph, Vector2.zero, 0, 1, team);
+                    Vector2[] offsets = glyph.OverviewPositions();
+                    DrawCorners(glyph, Vector2.zero, 1, 0, team);
+                    corners = new GlyphBatch(glyph.Bake(offsets), frame.CornerInk);
+                    frame.Corners.Add(team, corners);
+                }
+                canvas.Stamp(corners, center, extent);
+            }
+            else DrawCorners(canvas, center, extent, frame.CornerWeight, team);
+        }
+
+        static void DrawCorners(SignalCanvas canvas, Vector2 center, float extent, float pixel, Color team)
+        {
+            Color accent = Color.Lerp(team, Ivory, .46f);
+            for (int layer = 0; layer < 2; layer++)
+            {
+                float inset = layer * pixel;
+                float width = 1.8f * pixel + 2 * (pixel - inset);
+                float length = .3f * extent + 3.8f * pixel - 2 * inset;
+                Color color = layer == 0 ? NearBlack : accent;
+                for (int x = -1; x <= 1; x += 2)
+                for (int y = -1; y <= 1; y += 2)
+                {
+                    Vector2 tip = center + new Vector2(x, y) * (extent - inset);
+                    canvas.Fill(tip, -x * length, -y * width, color);
+                    canvas.Fill(tip - new Vector2(0, y * width), -x * width, -y * (length - width), color);
+                }
+            }
+        }
+
+        static void DrawBar(SignalCanvas canvas, Vector2 center, float width, float progress, Color color, float height)
+        {
+            Vector2 p = center - new Vector2(width * .5f, .5f * height);
+            canvas.Fill(p - Vector2.one, width + 2, height + 2, Opacity(NearBlack, .92f));
+            canvas.Fill(p, width, height, Opacity(color, .20f));
+            canvas.Fill(p, width * Mathf.Clamp01(progress), height, Opacity(color, .92f));
+        }
+
+        void DrawSalvage(bool labels, float detail, CameraFrame frame, Unit unit, Vector2 p)
+        {
+            float value = Mathf.Max(unit.Salvage, unit.SalvageEnergy / 6);
+            if (value < 2f && detail < .28f) return;
+            bool wreck = unit.Role == Role.Wreck;
+            float alpha = wreck ? .96f : .67f;
+            Color color = Opacity(Gold, alpha);
+            frame.Canvas.Polygon(p, 4, 3.2f, 4, 0, Opacity(NearBlack, .82f), color, 1.05f);
+            if (wreck && detail >= .5f)
+            {
+                Vector2 tip = p - new Vector2(0, 6);
+                frame.Canvas.Line(p - new Vector2(4, 9), tip, color, 1.5f);
+                frame.Canvas.Line(p + new Vector2(4, -9), tip, color, 1.5f);
+                if (unit.HP < unit.MaxHP)
+                    DrawBar(frame.Canvas, p - new Vector2(0, 14), 20, unit.HP / unit.MaxHP, Gold, 2);
+            }
+            if (!labels || (detail < .47f && value < 35) || !frame.SpaceFor(p)) return;
+            int mass = Mathf.CeilToInt(unit.Salvage);
+            int energy = Mathf.CeilToInt(unit.SalvageEnergy);
+            string label = mass > 0 && energy > 0 ? $"{mass} M · {energy} E" : mass > 0 ? $"{mass} M" : $"{energy} E";
+            frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 3), label, color, 10));
+        }
+
+        void DrawAdjacency(Game game, float detail, CameraFrame frame)
+        {
+            if (detail < .18f) return;
+            foreach (Unit unit in world.Units)
+            {
+                if (!unit.Ready || !unit.Def.Building || !Friendly(game.Viewer, unit.Owner) ||
+                    world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
+                Vector2 p = frame.Canvas.Project(Surface(unit.Pos, .55f));
+                if (!frame.Canvas.Contains(p, 50)) continue;
+
+                foreach (Unit other in world.Near(unit.Pos, (unit.Def.Radius + largestBuilding) * 1.42f + .25f))
+                {
+                    if (other.Id <= unit.Id || !other.Def.Building || world.AdjacencyEdge(unit, other) <= 0) continue;
+                    bool donor = world.IndustryAdjacency(other, unit);
+                    bool recipient = world.IndustryAdjacency(unit, other);
+                    if (!donor && !recipient) continue;
+
+                    Unit source = donor ? unit : other;
+                    Color color = source.Def.MassIn != 0 || source.Role == Role.MassStorage ? Gold : Teal;
+                    Vector2 q = frame.Canvas.Project(Surface(other.Pos, .55f));
+                    Vector2 direction = (q - p).normalized;
+                    Vector2 start = Vector2.Lerp(p, q, .24f);
+                    Vector2 end = Vector2.Lerp(p, q, .76f);
+                    frame.Canvas.Line(start, end, Opacity(NearBlack, .82f), 3.25f);
+                    frame.Canvas.Line(start, end, Opacity(color, .83f), 1.45f);
+                    Vector2 marker = (start + end) * .5f;
+                    Vector2 arrow = donor ? direction : -direction;
+                    Vector2 perpendicular = new Vector2(-arrow.y, arrow.x);
+                    frame.Canvas.SolidTriangle(marker + arrow * 3.5f,
+                        marker - arrow * 3.5f + perpendicular * 2.6f, marker - arrow * 3.5f - perpendicular * 2.6f, color);
+                }
+
+                if (!game.Labels || detail < .44f || !unit.Powered) continue;
+                if (unit.DiscountMass > .01f || unit.DiscountEnergy > .01f)
+                {
+                    string massCredit = unit.DiscountMass > .01f ? "-" + (100 * unit.DiscountMass).ToString("0") + "% M" : "";
+                    string energyCredit = unit.DiscountEnergy > .01f ? "-" + (100 * unit.DiscountEnergy).ToString("0") + "% E" : "";
+                    string credit = (massCredit + "  " + energyCredit).Trim();
+                    frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 7), credit, Ivory, 10));
+                }
+                else
+                {
+                    float mass = (unit.Def.MassIn + unit.MassBonus) * world.Config.Income;
+                    float energy = (unit.Def.EnergyIn + unit.EnergyBonus) * world.Config.Income;
+                    string value = mass > .05f ? "+" + mass.ToString("0.#") + " M" :
+                        energy > .05f ? "+" + energy.ToString("0.#") + " E" : "";
+                    if (value.Length > 0)
+                        frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 7), value, mass > .05f ? Gold : Teal, 11));
+                }
+            }
+        }
+
+        void DrawPings(Game game, CameraFrame frame)
+        {
+            foreach (Notice notice in world.Notices)
+            {
+                if (!notice.Ping || !world.CanReadNotice(notice, game.Viewer)) continue;
+                float age = Age(game, notice.Tick);
+                float duration = notice.Annotation ? 60 : 6.5f;
+                if (age > duration) continue;
+                float alpha = Mathf.Clamp01((duration - age) * .7f);
+                float wave = Mathf.Repeat(age * .83f, 1);
+                Vector2 p = frame.Canvas.Project(Surface(notice.Pos, .8f));
+                if (!frame.Canvas.Contains(p, 32)) continue;
+
+                Color team = notice.Owner >= 0 ? game.Team(notice.Owner) : Teal;
+                float outer = 15 + wave * 30;
+                if (age < 6.5f) frame.Canvas.Ring(p, outer, outer * .75f, Opacity(team, .69f * alpha * (1 - wave)), 28, 1.45f);
+                frame.Canvas.Polygon(p, 9, 7, 4, 0, Opacity(NearBlack, .85f * alpha), Opacity(team, alpha), 1.55f);
+                frame.Canvas.Fill(p - Vector2.one * 1.4f, 2.8f, 2.8f, Opacity(Ivory, alpha));
+                if (game.Labels)
+                {
+                    string name = string.IsNullOrWhiteSpace(notice.Text) ? "PING" : notice.Text;
+                    frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 12), name, Opacity(Ivory, alpha), 12));
+                }
+            }
+        }
+    }
+}

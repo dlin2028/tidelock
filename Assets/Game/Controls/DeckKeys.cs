@@ -1,0 +1,339 @@
+using UnityEngine;
+
+namespace Tide
+{
+    public partial class Game
+    {
+        readonly struct FieldKeys
+        {
+            public readonly bool Alt, Shift, Control, Camera;
+            readonly Game game;
+            readonly System.Func<KeyCode, bool> down;
+
+            public FieldKeys(Game game, bool alt, bool shift, bool control, System.Func<KeyCode, bool> down, bool camera = false)
+            {
+                this.game = game;
+                Alt = alt;
+                Camera = camera;
+                Shift = shift;
+                Control = control;
+                this.down = down;
+            }
+
+            public bool Pressed(string action, KeyCode fallback)
+            {
+                KeyCode key = game.Binding(action, fallback);
+                return key != KeyCode.None && down(key);
+            }
+        }
+
+        static readonly System.Func<KeyCode, bool> fieldKeyDown = Input.GetKeyDown;
+
+        void HandleFieldKeys(FieldKeys keys)
+        {
+            if (OrdersBlocked || Menu || chatOpen || panel >= 0 || rebind != null || DirectKeys && keys.Camera) return;
+            UpdateSelectionHotkeys(keys);
+            if (!FieldHasAuthority) return;
+            if (DirectKeys) UpdateQuickSelection(keys);
+            UpdateOrderHotkeys(keys);
+        }
+
+        static readonly (string Name, KeyCode Key)[] deckTabs =
+        {
+            ("Main actions", KeyCode.Z),
+            ("Build catalog", KeyCode.B),
+            ("Orders panel", KeyCode.O),
+            ("Systems panel", KeyCode.Comma),
+            ("Queue panel", KeyCode.Period),
+            ("Templates panel", KeyCode.BackQuote)
+        };
+
+        static readonly (string Name, KeyCode Key)[] deckSlots =
+        {
+            ("Grid 1 · Extractor", KeyCode.Q),
+            ("Hotbuild wall", KeyCode.W),
+            ("Grid 3 · Generator", KeyCode.E),
+            ("Grid 4 · Radar", KeyCode.R),
+            ("Hotbuild turret", KeyCode.T),
+            ("Grid 6 · Air factory", KeyCode.A),
+            ("Grid 7 · Naval factory", KeyCode.S),
+            ("Grid 8 · Anti-air", KeyCode.D),
+            ("Hotbuild land factory", KeyCode.F),
+            ("Grid 10 · Hydro", KeyCode.G)
+        };
+
+        static readonly (string Name, KeyCode Key, KeyCode Direct, ActionKind Action)[] deckUtilities =
+        {
+            ("Repeat queue", KeyCode.Z, KeyCode.N, ActionKind.Repeat),
+            ("Pause work", KeyCode.C, KeyCode.M, ActionKind.Pause),
+            ("Set rally", KeyCode.V, KeyCode.V, ActionKind.Rally),
+            ("Cycle stance", KeyCode.H, KeyCode.V, ActionKind.Stance),
+            ("Target priority", KeyCode.J, KeyCode.N, ActionKind.Priority),
+            ("Dive or surface", KeyCode.U, KeyCode.U, ActionKind.Dive),
+            ("Toggle cloak", KeyCode.L, KeyCode.L, ActionKind.Cloak)
+        };
+
+        bool DirectKeys;
+        string KeyPreference(string name) => (DirectKeys ? "direct." : "key.") + name;
+
+        void SetKeyLayout(bool direct)
+        {
+            CancelTool();
+            hudDrawer = HudDrawer.None;
+            rebind = swapWith = null;
+            bindingFeedback = "";
+            bindingPage = bindingSection = 0;
+            DirectKeys = direct;
+            Keys.Clear();
+            RegisterDeckKeys();
+        }
+
+        bool ReturnToMainDeck()
+        {
+            if (!DirectKeys || !FieldHasAuthority || hudTab == HudTab.Basics) return false;
+            var lead = Lead;
+            if (lead != null && lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None && hudTab == HudTab.Systems)
+                return false;
+            OpenDeckTab(HudTab.Basics);
+            return true;
+        }
+
+        void RegisterDeckKeys()
+        {
+            if (DirectKeys)
+            {
+                foreach (var pick in quickPickKeys) Binding(pick.Name, pick.Key);
+                Binding("Main actions", KeyCode.Tab);
+                Binding("Templates panel", KeyCode.Quote);
+            }
+            foreach (var tab in deckTabs) Binding(tab.Name, tab.Key);
+            foreach (var slot in deckSlots) Binding(slot.Name, slot.Key);
+            foreach (var utility in deckUtilities) Binding(utility.Name, DirectKeys ? utility.Direct : utility.Key);
+            foreach (var build in hotBuildTools) Binding(build.Name, build.Key);
+            foreach (var order in fieldTools)
+            {
+                KeyCode key = DirectKeys ? order.Direct : order.Key;
+                if (key != KeyCode.None) Binding(order.Name, key);
+            }
+            Binding("Toggle split view", SplitKey);
+            Binding("Frame battlefield", KeyCode.Home);
+            Binding("Pan west", KeyCode.A);
+            Binding("Pan east", KeyCode.D);
+            Binding("Pan north", KeyCode.W);
+            Binding("Pan south", KeyCode.S);
+            Binding("Orbit left", KeyCode.Q);
+            Binding("Orbit right", KeyCode.E);
+            Binding("Tilt up", KeyCode.RightBracket);
+            Binding("Tilt down", KeyCode.LeftBracket);
+            Binding("Rotate template", KeyCode.R);
+            Binding("Distribute engineers", KeyCode.Semicolon);
+            Binding("Select idle engineers", KeyCode.F2);
+            Binding("Select idle factories", KeyCode.F3);
+            Binding("Select commander", KeyCode.F4);
+            Binding("Select matching blueprint", KeyCode.F5);
+            Binding("Select matching tech tier", KeyCode.F6);
+            Binding("Select matching category", KeyCode.F7);
+            Binding("Cycle selected categories", KeyCode.F8);
+            Binding("Select all mobile units", KeyCode.F9);
+            Binding("Toggle weapon ranges", KeyCode.F10);
+            Binding("Toggle intelligence ranges", KeyCode.F11);
+            Binding("Toggle salvage labels", KeyCode.F12);
+            for (int i = 0; i < fieldGroupNames.Length; i++)
+                Binding(fieldGroupNames[i], i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i);
+            for (int i = 0; i < fieldTemplateNames.Length; i++) Binding(fieldTemplateNames[i], KeyCode.Alpha1 + i);
+            for (int i = 0; i < chartMarks.Length; i++) Binding("Camera bookmark " + (i + 1), KeyCode.Alpha1 + i);
+            Binding("Previous catalog page", KeyCode.PageUp);
+            Binding("Next catalog page", KeyCode.PageDown);
+            Binding("Map layers", KeyCode.M);
+            Binding("Selection filters", KeyCode.N);
+        }
+
+        static string ShortKey(KeyCode key) => key switch
+        {
+            KeyCode.None => "",
+            KeyCode.BackQuote => "`",
+            KeyCode.Quote => "'",
+            KeyCode.Backslash => "\\",
+            KeyCode.Comma => ",",
+            KeyCode.Period => ".",
+            KeyCode.Semicolon => ";",
+            KeyCode.Backspace => "Bksp",
+            KeyCode.PageUp => "PgUp",
+            KeyCode.PageDown => "PgDn",
+            KeyCode.LeftBracket => "[",
+            KeyCode.RightBracket => "]",
+            _ => key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9
+                ? ((int)key - (int)KeyCode.Alpha0).ToString() : key.ToString()
+        };
+
+        string BindingLabel(string name, KeyCode fallback) => ShortKey(Binding(name, fallback));
+
+        string DeckTabKey(HudTab tab)
+        {
+            var binding = deckTabs[(int)tab];
+            return BindingLabel(binding.Name, binding.Key);
+        }
+
+        string SlotKey(int index) => BindingLabel(deckSlots[index].Name, deckSlots[index].Key);
+
+        string SlotLabel(int index) => (DirectKeys ? "" : "Alt+") + SlotKey(index);
+
+        bool GridVisible(Unit lead)
+        {
+            bool producer = lead != null && lead.Owner == Local && (lead.Def.Factory != Branch.None || lead.Def.Builder);
+            return hudTab == HudTab.Equipment && (producer || W.Config.Mode == Rule.Sandbox) ||
+                hudTab == HudTab.Basics && producer && lead.Ready;
+        }
+
+        bool OrderNeedsAlt(ActionKind kind, Unit lead) =>
+            DirectKeys && GridVisible(lead) && System.Array.IndexOf(directOrderGrid, kind) >= 0;
+
+        bool UtilityNeedsAlt(ActionKind kind) => !DirectKeys || kind == ActionKind.Cloak || kind == ActionKind.Dive;
+
+        bool DirectUtility(Unit lead, ActionKind kind)
+        {
+            if (lead == null) return false;
+            bool factory = lead.Def.Factory != Branch.None;
+            return kind switch
+            {
+                ActionKind.Repeat or ActionKind.Rally => factory,
+                ActionKind.Stance => !factory && !lead.Def.Builder,
+                ActionKind.Priority => !factory,
+                _ => true
+            };
+        }
+
+        string ActionKey(ActionKind kind)
+        {
+            foreach (var order in fieldTools)
+                if (order.Action == kind)
+                {
+                    var key = DirectKeys ? order.Direct : order.Key;
+                    if (key == KeyCode.None) return "";
+                    if (DirectKeys && kind == ActionKind.AreaReclaim && Lead?.Def.Builder != true) return "";
+                    return (OrderNeedsAlt(kind, Lead) ? "Alt+" : "") + BindingLabel(order.Name, key);
+                }
+            foreach (var utility in deckUtilities)
+                if (utility.Action == kind)
+                {
+                    if (DirectKeys && !DirectUtility(Lead, kind)) return "";
+                    return (UtilityNeedsAlt(kind) ? "Alt+" : "") + BindingLabel(utility.Name, DirectKeys ? utility.Direct : utility.Key);
+                }
+            return "";
+        }
+
+        static void KeyBadge(Rect rect, string key, bool active = false)
+        {
+            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(key)) return;
+            Color ink = active ? hudGold : hudTeal;
+            Ink.Box(rect, active ? new Color(.22f, .16f, .075f) : new Color(.055f, .139f, .165f));
+            Ink.Border(rect, Ink.Fade(ink, active ? .76f : .33f));
+            int size = key.Length < 4 ? 12 : 11;
+            if (key.Length > 5 || key.Length > 2 && rect.width < 30)
+                while (size > 9 && Ink.ButtonTextWidth(key, size) > rect.width - 2) size--;
+            Ink.Label(rect, key, size, ink, TextAnchor.MiddleCenter, true);
+        }
+
+        void OpenDeckTab(HudTab tab)
+        {
+            hudDrawer = HudDrawer.None;
+            hudTab = tab;
+            hudPage = 0;
+        }
+
+        bool DeckAvailable(HudTab tab, Unit lead)
+        {
+            bool owned = lead != null && lead.Owner == Local && !Observing && !Replay;
+            switch (tab)
+            {
+                case HudTab.Basics: return true;
+                case HudTab.Equipment: return owned && (lead.Def.Builder || lead.Def.Factory != Branch.None)
+                    || !Observing && !Replay && W.Config.Mode == Rule.Sandbox;
+                case HudTab.Templates: return owned && (lead.Def.Builder || lead.Def.Building);
+                case HudTab.Queue: return lead != null;
+                default: return owned;
+            }
+        }
+
+        void BrowseCatalog(Unit lead, int direction)
+        {
+            if (!DeckAvailable(HudTab.Equipment, lead)) return;
+            if (hudTab != HudTab.Equipment) OpenDeckTab(HudTab.Equipment);
+            else
+            {
+                int pages = Mathf.Max(1, CollectDeckSpecs(lead, true));
+                hudPage = (hudPage + direction + pages) % pages;
+            }
+        }
+
+        void UpdateDeckHotkeys(FieldKeys keys)
+        {
+            if (!keys.Alt && !keys.Control)
+            {
+                for (int i = 0; i < deckTabs.Length; i++)
+                {
+                    var binding = deckTabs[i];
+                    if (!keys.Pressed(binding.Name, binding.Key)) continue;
+                    Unit selected = SyncDeckSelection();
+                    var tab = (HudTab)i;
+                    if (tab == HudTab.Equipment) BrowseCatalog(selected, keys.Shift ? -1 : 1);
+                    else if (DeckAvailable(tab, selected)) OpenDeckTab(tab);
+                }
+                if (keys.Pressed("Previous catalog page", KeyCode.PageUp)) BrowseCatalog(SyncDeckSelection(), -1);
+                if (keys.Pressed("Next catalog page", KeyCode.PageDown)) BrowseCatalog(SyncDeckSelection(), 1);
+            }
+            if (keys.Alt && !keys.Control)
+            {
+                if (keys.Pressed("Map layers", KeyCode.M)) HudToggleDrawer(HudDrawer.Layers);
+                if (keys.Pressed("Selection filters", KeyCode.N)) HudToggleDrawer(HudDrawer.Selection);
+            }
+
+            if (DirectKeys ? !keys.Alt : keys.Alt && !keys.Control)
+            {
+                for (int i = 0; i < deckSlots.Length; i++)
+                {
+                    var binding = deckSlots[i];
+                    if (!keys.Pressed(binding.Name, binding.Key)) continue;
+                    Unit lead = SyncDeckSelection();
+                    if (DirectKeys && !GridVisible(lead)) continue;
+                    hudDrawer = HudDrawer.None;
+                    if (keys.Control) RemoveSlot(lead, i, keys.Shift);
+                    else ActivateSlot(lead, i, keys.Shift);
+                }
+            }
+            if (keys.Control) return;
+            foreach (var utility in deckUtilities)
+            {
+                if (keys.Alt != UtilityNeedsAlt(utility.Action) || !keys.Pressed(utility.Name, DirectKeys ? utility.Direct : utility.Key)) continue;
+                Unit lead = SyncDeckSelection();
+                if (DirectKeys && !DirectUtility(lead, utility.Action)) continue;
+                if (lead != null && lead.Ready && lead.Owner == Local) ActivateUtility(lead, utility.Action);
+            }
+        }
+
+        void RemoveSlot(Unit lead, int slot, bool batch)
+        {
+            if (lead == null || !lead.Ready || lead.Owner != Local || lead.Def.Factory == Branch.None) return;
+            bool catalog = hudTab == HudTab.Equipment;
+            CollectDeckSpecs(lead, catalog);
+            int index = (catalog ? hudPage * DeckSize : 0) + slot;
+            if (index >= hudSpecs.Count || hudSpecs[index] == null) return;
+            for (int n = 0; n < (batch ? 5 : 1); n++)
+                HudSend(ActionKind.RemoveProduction, text: hudSpecs[index].Id);
+        }
+
+        bool PickPriority(FieldKeys keys)
+        {
+            if (!DirectKeys || hudDrawer != HudDrawer.Priorities || keys.Control || keys.Alt) return false;
+            if (SyncDeckSelection() == null || hudDrawer != HudDrawer.Priorities) return false;
+            for (int i = 0; i < hudPriorities.Length; i++)
+            {
+                if (!keys.Pressed(deckSlots[i].Name, deckSlots[i].Key)) continue;
+                HudSetPriority(i);
+                hudDrawer = HudDrawer.None;
+                return true;
+            }
+            return false;
+        }
+    }
+}

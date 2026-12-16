@@ -1,0 +1,32 @@
+{
+  "Title": "Hold at Oxhead",
+  "Brief": "Keep your commander alive for three minutes. Reinforce the ford and watch for a bomber wing.",
+  "Goal": 1,
+  "Team": 0,
+  "Seconds": 180,
+  "Units": [
+    {"Seat":0,"Count":2,"Spec":"0.tank1","Position":{"x":143,"y":218}},
+    {"Seat":0,"Count":1,"Spec":"0.aa1","Position":{"x":144,"y":226}}
+  ],
+  "Waves": [
+    {
+      "Second":30,
+      "Units":[{"Seat":1,"Count":4,"Spec":"1.tank1","Position":{"x":284,"y":251}}]
+    },
+    {
+      "Second":76,
+      "Units":[
+        {"Seat":1,"Count":8,"Spec":"1.tank1","Position":{"x":290,"y":249}},
+        {"Seat":1,"Count":2,"Spec":"1.arty1","Position":{"x":306,"y":253}}
+      ]
+    },
+    {
+      "Second":122,
+      "Units":[
+        {"Seat":1,"Count":6,"Spec":"1.tank1","Position":{"x":286,"y":242}},
+        {"Seat":1,"Count":2,"Spec":"1.heavy2","Position":{"x":297,"y":252}},
+        {"Seat":1,"Count":3,"Spec":"1.bomber1","Position":{"x":318,"y":257}}
+      ]
+    }
+  ]
+}

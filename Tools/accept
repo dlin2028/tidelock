@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+project="$PWD/Library/TideAudit"
+mkdir -p "$project/Assets" "$project/ProjectSettings" "$project/Packages" "$PWD/.audit/accept"
+export TIDE_EVIDENCE="$PWD/.audit/accept"
+cp ProjectSettings/{ProjectVersion.txt,GraphicsSettings.asset,QualitySettings.asset,ShaderGraphSettings.asset} "$project/ProjectSettings/"
+cp Packages/{manifest.json,packages-lock.json} "$project/Packages/"
+cp Assets/Settings.meta "$project/Assets/"
+rsync -a --delete Assets/Settings/ "$project/Assets/Settings/"
+rsync -a --delete --exclude '*.meta' Assets/Game/ "$project/Assets/Game/"
+rsync -a --delete --exclude '*.meta' Assets/Editor/ "$project/Assets/Editor/"
+cp Tools/CheckHost/Checklist.cs "$project/Assets/Editor/"
+mkdir -p "$project/Assets/Checks"
+for f in "$project/Assets/Checks/"*.cs; do if [[ -f "$f" ]]; then rm "$f"; fi; done
+cp Checks/Test.cs "$project/Assets/Checks/"
+if [[ "$#" == 0 ]]; then
+    set -- $(find Checks -name '*.cs' ! -name Test.cs | sed -e 's|^Checks/||' -e 's|\.cs$||' | LC_ALL=C sort)
+fi
+export TIDE_SUITES="$*"
+for suite; do
+    [[ "$suite" =~ ^[A-Za-z0-9_]+$ ]] || exit 2
+    cp "Checks/$suite.cs" "$project/Assets/Checks/"
+    if [ -f "$TIDE_EVIDENCE/$suite.tsv" ]; then rm "$TIDE_EVIDENCE/$suite.tsv"; fi
+done
+log="$PWD/.audit/accept/Checklist.log"
+unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Unity}"
+"$unity" -batchmode -nographics -quit -projectPath "$project" -executeMethod Checklist.Run -logFile "$log" || {
+    grep -E 'TIDE feature|error CS|Exception:' "$log" | head -60
+    exit 1
+}
+grep '^TIDE' "$log"
+grep -q '^TIDE OK Checklist' "$log"

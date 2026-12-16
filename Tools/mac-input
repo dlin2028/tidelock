@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p Assets/Plugins/macOS
+xcrun clang -fobjc-arc -fblocks -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -O2 -dynamiclib -framework AppKit Native/TidePointer.m -o Assets/Plugins/macOS/libTidePointer.dylib

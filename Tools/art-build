@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+target="$root/Library/TideArt"
+mkdir -p "$target/.audit" "$root/.audit/art"
+for what in ProjectSettings Packages Assets Services; do
+    rsync -a --delete "${ART_SOURCE:-$root}/$what/" "$target/$what/"
+done
+op="${1:-Player}"
+log="$root/.audit/art/$op.log"
+unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Unity}"
+"$unity" -batchmode -nographics -quit -projectPath "$target" -executeMethod "TideBuild.$op" -logFile "$log" || {
+    grep -Ei 'error CS|Exception|FAIL|error |executeMethod' "$log" | head -60
+    exit 1
+}
+grep '^TIDE' "$log"
+grep -q "^TIDE OK $op" "$log"
+if grep -i 'shader error' "$log" ; then exit 1; fi

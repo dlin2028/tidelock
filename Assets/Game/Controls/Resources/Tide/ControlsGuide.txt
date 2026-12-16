@@ -1,0 +1,114 @@
+TIDELOCK    /    DIRECT KEYS
+
+F1 opens controls. Direct is the default. Choose Classic for the old layout.
+Each layout saves its own bindings. The grid shows your current keys.
+On Mac, Alt means Option and Ctrl means Control.
+F1 → Key bindings groups actions by task. To swap compatible keys,
+press the replacement key again when prompted. Esc cancels.
+
+FIRST ORDERS
+Backtick → Q → click a gold diamond     Build an extractor with the commander.
+X until Land → Shift+Q                  Queue five tanks per land factory.
+C → A → click the map                   Attack-move with your army.
+
+SELECTION
+Backtick    Select and center the commander
+Z           Center the next idle engineer       Shift+Z   Select all idle engineers
+X           Cycle factories by branch           Shift+X   Select all idle factories
+C           Select your army                    Shift+C   Army on screen only
+
+X cycles land, air and naval factories without moving the camera.
+It selects every ready factory in one branch, including busy ones.
+C selects armed mobile units. Builders, commanders and transports stay behind.
+
+COMMAND GRID
+Press a tile's key. The selection determines what each key does.
+In the full catalog, use the same two rows for the tiles on the current page.
+
+Selection       Q             W             E             R             T
+Troops          Move          Patrol        Guard         Ground fire   Coordinate
+Builder         Extractor     Wall          Generator     Radar         Turret
+Land factory    Tank          Engineer      Scout         Artillery     Anti-air
+Air factory     Fighter       Engineer      Bomber        Scout         Transport
+Naval factory   Frigate       Engineer      Submarine     Destroyer     Cruiser
+
+Selection       A             S             D             F             G
+Troops          Attack-move   Stop          Attack        Formation     Team ping
+Builder         Air factory   Naval yard    Anti-air      Land factory  Hydro
+Land factory    Heavy tank    Shield        Radar         T2 tank       Jammer
+Air factory     Gunship       Radar         Torpedo plane T2+ fighter   T2 transport
+Naval factory   Battleship    Battlecruiser Carrier       Missile sub   Sonar
+
+With a build or train grid visible, hold Alt for the troop orders above.
+Press O for Orders to use those commands directly. Tab restores the main grid.
+
+FACTORIES
+Key or click              Queue one at each compatible factory
+Shift+key or Shift+click  Queue five at each compatible factory
+Ctrl+key or right-click   Remove the last matching unit at each factory
+Ctrl+Shift+key            Remove up to five matching units at each factory
+V   Set rally point         N   Repeat queue         M   Pause or resume work
+
+ORDERS
+Right-click gives a context order. Hold Shift while clicking to append a stop.
+Shift+drag edits a waypoint. Shift+right-click removes it.
+Right-click or Esc cancels an armed tool.
+V       Cycle troop stance    N       Target priorities, then Q W E R T or A
+J       Load                  K       Unload                   L   Ferry
+Alt+U   Dive or surface       Alt+L   Toggle cloak
+Shift+G starts a team note at the pointer. Press Return to post it.
+
+BUILDERS
+Y   Assist       U   Repair       I   Reclaim       V   Area reclaim       H   Capture
+Choose a plan, then click a site. Drag for a line. Hold Ctrl to align it to the grid.
+Hold Shift while placing to queue construction. Drag between deposits for extractors.
+Ctrl+right-click a deposit to build an extractor or hydro plant.
+Ctrl+Shift+1 to 6 saves selected structures or queued plans as a template.
+Select a builder and use Alt+Shift+1 to 6 to place a template. R rotates it 90 degrees.
+Semicolon distributes work among builders or assigns them to nearby projects.
+
+PANELS
+Tab         Main grid                      B          Full catalog or next page
+O           Orders                         Shift+B    Previous page
+Comma       Upgrades and abilities         Page Up    Previous page
+Period      Queue                          Page Down  Next page
+Apostrophe  Templates                      /          Unit guide at pointer
+Alt+M       Map layers                     Alt+N      Selection filters
+Esc cancels the current tool, closes a drawer or returns to the main grid.
+Press Esc on the main grid to open the menu.
+
+CAMERA AND MATCH
+Wheel               Zoom around the pointer     Home            Frame the battlefield
+Arrows, Space+WASD  Pan                         Middle drag     Grab the map
+Space+Q or Space+E  Rotate                      [ or ]          Tilt
+Backslash           Split view                  Shift+Backslash  Operations on display 2
+Ctrl+Backslash      Switch which camera the keyboard controls
+Ctrl+Alt+1 to 4     Save camera bookmark        Alt+1 to 4      Recall bookmark
+P                   Pause local match           + or -          Change game speed
+Return              Chat
+
+BOTH LAYOUTS
+Click or drag to select. Shift+click toggles a unit. Shift+drag adds a box.
+Alt+drag includes structures. Double-click selects matching units in view.
+Ctrl+0 to 9 saves a group. Tap its number to recall. Double-tap to center.
+Shift+number adds the group to your selection. The group bar also accepts
+Ctrl-click or Cmd-click to save and Shift-click to add.
+F2   Idle engineers     F3   Idle factories     F4   Focus commander
+F5   Same blueprint     F6   Same tier          F7   Same category
+F8   Cycle categories   F9   All mobile units
+Hold Shift with F2, F3, F5, F6, F7 or F9 to limit selection to the view.
+F10  Weapon ranges      F11  Intelligence ranges   F12  Salvage labels
+
+CLASSIC    /    F1 → Classic
+Hold Alt for build and train tiles. Shift+Alt+key queues five.
+Right-click a tile to remove one matching unit.
+Z   Main grid        Backtick   Templates         Backspace   Stop
+Alt+B   Generator    Alt+X      Extractor         Alt+F       Land factory
+Alt+Z   Repeat       Alt+C      Pause work        Alt+V       Set rally
+Alt+H   Stance       Alt+J      Priorities        Shift+N     Team note
+M   Move             X   Attack          F   Attack-move     P   Patrol
+G   Guard            J   Assist          H   Repair          Y   Reclaim
+U   Area reclaim     C   Capture         L   Load            I   Unload
+T   Ground fire      V   Formation       K   Coordinate      N   Team ping
+WASD pans. Q and E rotate. Space pauses a local match.
+Tab splits the view. Shift+Tab uses display 2. Ctrl+Tab switches camera control.

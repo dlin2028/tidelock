@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+s=/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/Resources/Scripting
+refs=()
+for file in "$s"/Managed/UnityEngine/UnityEngine*.dll "$s"/NetStandard/ref/2.1.0/netstandard.dll; do refs+=("-r:$file"); done
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+"$s"/MonoBleedingEdge/bin/mono "$s"/MonoBleedingEdge/lib/mono/4.5/csc.exe -noconfig -nostdlib -nologo -target:library -langversion:latest -out:"$tmp/game.dll" "${refs[@]}" $(find Assets/Game -name '*.cs' | grep -Ev "${OMIT:-^$}")

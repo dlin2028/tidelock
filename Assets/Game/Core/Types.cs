@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Tide
+{
+    public enum Role { Commander, Engineer, Scout, Tank, Heavy, Artillery, AA, Shield, Radar, Transport, Fighter, Bomber, Gunship, TorpedoBomber, Frigate, Destroyer, Cruiser, Battleship, Battlecruiser, Submarine, MissileSub, Carrier, Extractor, Generator, Hydro, Fabricator, MassStorage, EnergyStorage, Factory, Station, Staging, Sonar, Omni, Jammer, Stealth, Wall, Turret, Torpedo, Interceptor, Silo, AntiNuke, Walker, Behemoth, FlyingCarrier, Ark, Supergun, Reactor, Missile, Rock, Tree, Wreck }
+    public enum Layer { Land, Air, Naval, Sub, Amphibious, Hover }
+    public enum Branch { None, Land, Air, Naval }
+    [Flags] public enum Targets { None=0, Ground=1, Air=2, Sea=4, Sub=8, Surface=5, All=15 }
+    public enum ShotKind { Bolt, Shell, Rocket, Torpedo, Bomb, Beam, Disruptor, Tractor, Tactical, Nuke, AntiMissile, AntiTorpedo, AntiNuke }
+    public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Teleport, Overcharge, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson }
+    public enum Enhancement { None, Engineering, Industry, Range, Damage, Shield, Regen, Stealth, Cloak, Teleport, Resource, Missile, Torpedo, Special }
+    public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
+    public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Campaign, Scenario }
+    public enum Inheritance { FullShare, UntilDeath, Destroy }
+    public enum MapKind { Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta, Archipelago, Team, Survival, Asymmetric, Procedural, Custom }
+    public enum DepositKind { Mass, Hydro }
+    [Serializable] public class Deposit { public Vector2 Pos; public DepositKind Kind; }
+    [Serializable] public class Seat { public int Team, Faction, Spawn; public string Name; public bool AI; }
+    [Serializable] public class Setup
+    {
+        public int Seed=144, Km=5, Cap=1000, MaxTier=4, Difficulty=1, Mission=0, Army=1;
+        public bool Guided, Fog=true, Share=true, Ranked=false;
+        public float StartMass=600, StartEnergy=3000, Income=1;
+        public MapKind Map=MapKind.Estuary;
+        public Rule Mode=Rule.Assassination;
+        public Inheritance Inherit=Inheritance.FullShare;
+        public string[] Banned=Array.Empty<string>(), BannedFactions=Array.Empty<string>();
+        public Seat[] Seats={new Seat{Name="Commander"},new Seat{Name="Kestrel",Team=1,Faction=1,Spawn=1,AI=true}};
+        public string Custom="", Mods="", Scenario="";
+    }
+    [Serializable] public class Gun
+    {
+        public ShotKind Kind;
+        public Targets Hits=Targets.Surface;
+        public float Range=27, Min, Damage=25, Speed=58, Reload=1.2f, Splash, Turn, Spread, Arc=360, Traverse=180, Elevation=90, SalvoDelay=.18f;
+        public int Salvo=1;
+        public bool Stationary, FriendlyFire;
+        public string Effect="";
+    }
+    [Serializable] public class Spec
+    {
+        public string Id, Name, Description="", Upgrade="", SupportUpgrade="";
+        public Role Role;
+        public int Tier=1, Faction, Slots=1, Capacity, AmmoMax, Staging;
+        public Layer Layer;
+        public Branch Factory, MadeAt;
+        internal float FactoryRoof => (Factory == Branch.Air ? .421f : Factory == Branch.Naval ? .36f : .51f)
+            + Mathf.Clamp(Tier, 1, 4) * .082f;
+        public bool Building, HQ, Stealth, Cloak, CanDive, Explosive, Support;
+        public float Radius=1.25f, HP=200, Speed=5, Accel=9, Turn=135, Altitude=9, Fuel, Regen, DeathBlast;
+        public float Mass=50, Energy=300, Work=60, Power, Reach=12, MassIn, EnergyIn, Drain, MassStore, EnergyStore;
+        public float Vision=35, Radar, Sonar, Omni, Jamming, Veil, Shield, Bubble, Recharge;
+        public Gun[] Guns=Array.Empty<Gun>();
+        public bool Builder => Power>0 && (Role==Role.Commander||Role==Role.Engineer||Role==Role.Station);
+        public bool Debris => Role==Role.Tree || Role==Role.Rock || Role==Role.Wreck;
+    }
+    [Serializable] public class Command
+    {
+        public int Player, Target, Value;
+        public ActionKind Kind;
+        public int[] Ids=Array.Empty<int>();
+        public Vector2 Pos;
+        public bool Append;
+        public string Text="";
+    }
+    [Serializable] public class Order
+    {
+        public ActionKind Kind;
+        public Vector2 Pos, Origin;
+        public int Target, Value, Started, Stamp;
+        public string Text="";
+        public Order Copy() => (Order)MemberwiseClone();
+    }
+    public class Mount
+    {
+        public int Target, Burst, Sequence, Fired = -1;
+        internal int PreviousFired = -1, PrimeStart = -1, Primed = -100, Heated = -100;
+        internal float StoredHeat, ResidualHeat, PrimeDuration;
+        internal Gun LastGun, PrimingGun;
+        internal Vector3 FiredDirection;
+        public Vector3? BeamEnd;
+        public float Yaw, Pitch, Cooldown, PrevYaw, PrevPitch;
+    }
+    public class Unit
+    {
+        public int Id, Owner, OriginalOwner, Carrier, Level, Kills, Ammo, Stance, Priority, Target, LastHit=-1000, NextPath, Birth;
+        public Spec Def;
+        public Vector2 Pos, Prev, Velocity, Goal, PrevVelocity;
+        public float PrevFacing, PrevHeight;
+        public float Y, Facing, HP, MaxHP, Shield, Fuel, Experience, Progress=1, Capture, Project, Power, MassBonus, EnergyBonus, DiscountMass, DiscountEnergy, Cooldown;
+        public bool Dead, Paused, Off, Repeat, Diving, AutoCharge, Cloaked, Active=true;
+        public string Upgrade="";
+        public Enhancement Enhancing;
+        public readonly List<Enhancement> Enhancements=new List<Enhancement>();
+        public readonly List<int> Cargo=new List<int>();
+        public readonly List<Order> Orders=new List<Order>(), Rally=new List<Order>();
+        public readonly List<string> Queue=new List<string>();
+        public readonly List<Vector2> Route=new List<Vector2>();
+        public Mount[] Mounts;
+        public readonly Dictionary<int,float> DamageBy=new Dictionary<int,float>();
+        public bool Ready => !Dead && Progress>=1 && Carrier==0;
+        public bool Powered => Ready && Active && !Off;
+        public Role Role => Def.Role;
+        public bool Has(Enhancement e) => Enhancements.Contains(e);
+        public Order First => Orders.Count==0 ? null : Orders[0];
+        public Layer Layer => Diving ? Layer.Sub : Def.CanDive && Def.Layer == Layer.Sub ? Layer.Naval : Def.Layer;
+        public Ruin Ruin;
+        public float Salvage, SalvageEnergy;
+    }
+    public class Player
+    {
+        public Seat Seat;
+        public int Id, Count, Commander, Lost, Kills;
+        public bool Out;
+        public float Mass, Energy, MassCap=1200, EnergyCap=6000, MassRate, EnergyRate, MassSpend, EnergySpend, MassDemand, EnergyDemand, Efficiency=1, OverflowMass, OverflowEnergy, Reclaimed, Built, Damage;
+    }
+    public class Shot
+    {
+        public Spec Emitter;
+        public int Source, Owner, Target, Slot;
+        public Gun Gun;
+        public Vector3 Pos, Prev, Velocity, Goal, Origin, TargetLocalOffset;
+        public float Age, Life, Damage;
+        public bool Dead;
+    }
+    public struct Flash { public Ruin Ruin; public Spec Emitter; public Shot Flight; public Gun Gun; public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot; public string Kind; }
+    public struct Notice { public string Text; public Vector2 Pos; public int Tick, Owner; public bool Ping, Annotation; }
+    public struct Contact { public Vector2 Pos; public Spec Def; public int Tick, Owner, Id; }
+    [Serializable] public class Frame { public int Tick; public Command[] Commands=Array.Empty<Command>(); public int Hash; }
+}

@@ -1,0 +1,32 @@
+{
+  "Format": 1,
+  "Id": "observer-lens",
+  "Name": "Observer Lens",
+  "Version": "1.0.0",
+  "Author": "Tidelock",
+  "Description": "Adds a violet Observer Lens wordmark, shows contact and salvage overlays, and binds weapon ranges to G.",
+  "Requires": [
+    {
+      "Id": "harbor-foundry",
+      "AtLeast": "1.0.0"
+    }
+  ],
+  "UI": {
+    "Show": [
+      "Sensors",
+      "Paths",
+      "Salvage"
+    ],
+    "Hide": [
+      "Ranges"
+    ],
+    "Keys": [
+      {
+        "Action": "Toggle weapon ranges",
+        "Key": "G"
+      }
+    ],
+    "Accent": "#BBABF0",
+    "Label": "OBSERVER LENS"
+  }
+}

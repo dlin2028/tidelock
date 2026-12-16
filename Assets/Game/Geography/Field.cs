@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Tide
+{
+    [Serializable]
+    public sealed class CustomMap
+    {
+        public float Size;
+        public bool Alpine;
+        public int Resolution;
+        public float[] Heights;
+        public Vector2[] Starts, Rocks, Trees, Ruins;
+        public Deposit[] Deposits;
+    }
+
+    public sealed partial class Field
+    {
+        public float Size { get; }
+        public bool Alpine { get; }
+        public float PeakHeight => highest;
+        public float HeightSampleSpacing => spacing;
+        public List<Deposit> Deposits { get; } = new List<Deposit>();
+        public Vector2[] Starts { get; }
+        public List<Vector2> Rocks { get; } = new List<Vector2>();
+        public List<Vector2> Trees { get; } = new List<Vector2>();
+        public List<Vector2> Ruins { get; } = new List<Vector2>();
+
+        readonly int samples;
+        readonly float spacing;
+        readonly float[] heights;
+        readonly MapKind kind;
+        readonly int seed;
+        readonly bool symmetric;
+        readonly bool[] occupiedStarts;
+        readonly float highest;
+
+        public Field(Setup config)
+        {
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            CustomMap custom = ParseCustom(config);
+            Size = custom != null && Finite(custom.Size) && custom.Size > 0
+                ? Mathf.Clamp(custom.Size, 100, 8100) : Mathf.Clamp(config.Km, 1, 81) * 100;
+            seed = config.Seed;
+            bool authored = ValidHeights(custom);
+            Alpine = custom != null && custom.Alpine;
+            symmetric = !authored && (config.Ranked || config.Map == MapKind.Team);
+            kind = config.Map == MapKind.Custom ? MapKind.Estuary : config.Map;
+            if (kind == MapKind.Procedural)
+                kind = ProceduralKinds[(int)(Hash(seed, 314, 87) % ProceduralKinds.Length)];
+
+            samples = authored ? custom.Resolution : Mathf.Clamp(Mathf.CeilToInt(Size / 1.9f) + 1, 129, 513);
+            spacing = Size / (samples - 1);
+            heights = new float[samples * samples];
+            if (authored)
+            {
+                for (int i = 0; i < heights.Length; i++) heights[i] = Mathf.Clamp(custom.Heights[i], -400, 1000);
+            }
+            else
+            {
+                for (int z = 0; z < samples; z++)
+                for (int x = 0; x < samples; x++)
+                {
+                    float u = (float)x / (samples - 1), v = (float)z / (samples - 1);
+                    float h = Terrain(u, v);
+                    if (symmetric) h = (h + Terrain(1 - u, 1 - v)) * .5f;
+                    heights[z * samples + x] = h;
+                }
+            }
+
+            occupiedStarts = new bool[16];
+            foreach (Seat seat in config.Seats ?? Array.Empty<Seat>())
+                if (seat != null && (uint)seat.Spawn < 16u) occupiedStarts[seat.Spawn] = true;
+            if (Array.IndexOf(occupiedStarts, true) < 0) occupiedStarts[0] = occupiedStarts[1] = true;
+            int[] spawnOrder = ArrangeSpawns(config.Seats);
+            Starts = MakeStarts(custom?.Starts, spawnOrder);
+            if (!authored) GradeStartingAreas();
+            float max = 0;
+            foreach (float h in heights) max = Mathf.Max(max, h);
+            highest = max;
+
+            if (custom?.Deposits != null)
+            {
+                foreach (Deposit d in custom.Deposits)
+                    if (d != null && OnMap(d.Pos) && (d.Kind == DepositKind.Mass || d.Kind == DepositKind.Hydro))
+                        Deposits.Add(new Deposit { Pos = d.Pos, Kind = d.Kind });
+            }
+            else GenerateDeposits(spawnOrder);
+
+            MakeScenery(custom, spawnOrder);
+        }
+
+        public Vector2 Clamp(Vector2 p) => new Vector2(ClampAxis(p.x), ClampAxis(p.y));
+
+        public float Height(Vector2 p)
+        {
+            float x = ClampAxis(p.x) / spacing, z = ClampAxis(p.y) / spacing;
+            int ix = Mathf.Min((int)x, samples - 2), iz = Mathf.Min((int)z, samples - 2);
+            int i = iz * samples + ix;
+            float u = x - ix, v = z - iz;
+            float lower = heights[i] + (heights[i + 1] - heights[i]) * u;
+            float upper = heights[i + samples] + (heights[i + samples + 1] - heights[i + samples]) * u;
+            return lower + (upper - lower) * v;
+        }
+
+        public bool Pass(Vector2 p, Layer layer, float radius = 1) => FootprintPass(p, layer, radius, 0);
+
+        bool FootprintPass(Vector2 p, Layer layer, float radius, float clearance)
+        {
+            if (!Fits(p, radius)) return false;
+            if (layer == Layer.Air) return true;
+            if (layer == Layer.Naval || layer == Layer.Sub)
+            {
+                SampleFootprint(p, radius, out _, out float waterBed);
+                float bedLimit = (layer == Layer.Naval ? -.92f : -2.5f) - radius * .10f;
+                return waterBed <= bedLimit - clearance;
+            }
+
+            float probe = Mathf.Max(radius, .75f);
+            SampleFootprint(p, probe, out float low, out float high);
+            if (layer == Layer.Land && low < -.70f + clearance) return false;
+            if (layer == Layer.Amphibious && low < -42 + clearance) return false;
+            if (layer == Layer.Hover) low = Mathf.Max(0, low);
+            float grade = layer == Layer.Hover ? 1.14f : layer == Layer.Amphibious ? 1.05f : .89f;
+            return Mathf.Max(low, high) - low <= 2 * probe * grade + .26f - clearance;
+        }
+
+        public bool Site(Vector2 p, Spec d)
+        {
+            if (d == null || !Fits(p, d.Radius)) return false;
+            if (!d.Building) return Pass(p, d.Layer, d.Radius);
+            if (d.Layer == Layer.Naval || d.Layer == Layer.Sub || d.Factory == Branch.Naval)
+                return Pass(p, d.Layer == Layer.Sub ? Layer.Sub : Layer.Naval, d.Radius);
+
+            SampleFootprint(p, d.Radius, out float lowest, out float highestPoint);
+            bool shoreStructure = d.Role == Role.Sonar || d.Role == Role.Torpedo || d.Layer == Layer.Amphibious;
+            if (shoreStructure && highestPoint < -.9f)
+                return lowest > -22 && highestPoint - lowest <= 1.9f + d.Radius * .14f;
+            return lowest >= (shoreStructure ? -1.25f : .10f) && highestPoint - lowest <= .88f + d.Radius * .11f;
+        }
+
+        public bool Sight(Vector2 a, Vector2 b, float lift = 2) => SightKernel(a, b, lift);
+
+        static readonly Vector2[] Rim =
+        {
+            new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), new Vector2(0, -1),
+            new Vector2(.707107f, .707107f), new Vector2(-.707107f, .707107f),
+            new Vector2(-.707107f, -.707107f), new Vector2(.707107f, -.707107f)
+        };
+
+        void SampleFootprint(Vector2 p, float r, out float low, out float high)
+        {
+            low = high = Height(p);
+            for (int i = 0; i < Rim.Length; i++)
+            {
+                float h = Height(p + Rim[i] * r);
+                low = Mathf.Min(low, h);
+                high = Mathf.Max(high, h);
+            }
+        }
+
+        float ClampAxis(float x) => float.IsNaN(x) ? Size * .5f : Mathf.Clamp(x, 0, Size);
+
+        bool OnMap(Vector2 p) => p.x >= 0 && p.y >= 0 && p.x <= Size && p.y <= Size;
+
+        bool Fits(Vector2 p, float r)
+        {
+            const float tolerance = .0001f;
+            return r >= 0 && p.x >= r - tolerance && p.y >= r - tolerance
+                && p.x <= Size - r + tolerance && p.y <= Size - r + tolerance;
+        }
+
+        static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
+        static CustomMap ParseCustom(Setup config)
+        {
+            if (config.Map != MapKind.Custom || string.IsNullOrWhiteSpace(config.Custom)) return null;
+            try { return JsonUtility.FromJson<CustomMap>(config.Custom); }
+            catch (ArgumentException) { return null; }
+        }
+
+        static bool ValidHeights(CustomMap map)
+        {
+            if (map == null || map.Resolution < 2 || map.Resolution > 1025 || map.Heights == null
+                || map.Heights.Length != map.Resolution * map.Resolution) return false;
+            foreach (float height in map.Heights)
+                if (!Finite(height)) return false;
+            return true;
+        }
+    }
+}

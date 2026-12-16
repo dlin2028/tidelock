@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Tide
+{
+    public static partial class Catalog
+    {
+        private static readonly string[] CoalitionNames = { "Murican", "Cybraig", "Iskur", "Xebyll" };
+
+        public static void Fill(Dictionary<string, Spec> specs, List<string> factions, int replayVersion = Tape.CurrentVersion)
+        {
+            for (int i = 0; i < CoalitionNames.Length; i++)
+            {
+                factions.Add(CoalitionNames[i]);
+                new Roster(i, specs).Fill();
+            }
+
+            if (replayVersion >= 4)
+                foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
+
+            Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
+            Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
+            Debris("wreck", "Wreckage", "Salvage from a destroyed unit or building.", Role.Wreck, 1.3f, 250, 135, 130);
+
+            void Debris(string id, string name, string description, Role role, float radius, float hp, float mass, float energy)
+            {
+                specs.Add(id, new Spec
+                {
+                    Id = id, Name = name, Faction = -1, Role = role, Description = description,
+                    Radius = radius, HP = hp, Mass = mass, Energy = energy, Speed = 0, Vision = 0,
+                    Work = 0
+                });
+            }
+        }
+
+        private static void ApplyCombatTier(Spec spec)
+        {
+            if (spec.Tier < 2 || spec.Guns.Length == 0 ||
+                spec.Role is Role.Interceptor or Role.AntiNuke or Role.Missile or Role.Silo) return;
+
+            var (hull, damage, reload, radius) = spec.Tier switch
+            {
+                2 => (1.65f, 1.95f, .8f, 1.9f),
+                3 when spec.Role == Role.Heavy && spec.Guns[0].Kind == ShotKind.Rocket => (3.2f, 3.4f, .72f, 3.8f),
+                3 when spec.Role == Role.Heavy && spec.Guns[0].Kind == ShotKind.Beam => (3.25f, 2.8f, .7f, 3.5f),
+                3 when spec.Role == Role.Bomber => (2.7f, 2.1f, .75f, 3.5f),
+                3 => (2.7f, 2.8f, .7f, 3.5f),
+                4 when spec.Role == Role.Supergun => (6f, 1.85f, .8f, 10f),
+                4 when spec.Role == Role.Bomber => (7.8f, 4f, .22f, 15f),
+                4 when spec.Role == Role.Carrier => (8f, 6.5f, .45f, 16f),
+                4 when spec.Role == Role.FlyingCarrier => (2.6f, 5f, .6f, 8f),
+                4 when spec.Role == Role.Gunship => (3.8f, 5f, .6f, 9f),
+                4 when spec.Shield > 0 => (2.2f, 4.5f, .6f, 6.25f),
+                4 when spec.Role == Role.Behemoth => (3.4f, 4.5f, .6f, 7.3f),
+                4 when spec.Role == Role.Walker && spec.HP >= 12000 => (3.1f, 4.5f, .6f, 6.4f),
+                4 when spec.Role == Role.Walker => (3.25f, 4.5f, .6f, 6.5f),
+                _ => (3.7f, 4.5f, .6f, 6.5f)
+            };
+            var (mass, energy, work) = spec.Tier switch
+            {
+                2 => (1.2f, 1.2f, 1.15f),
+                3 when spec.Building => (1.2f, 1.2f, 1.2f),
+                3 => (1.4f, 1.25f, 1.3f),
+                4 when spec.Building => (1.7f, 1.7f, 1.55f),
+                4 when spec.Layer is Layer.Air or Layer.Naval => (2.65f, 2.65f, 2.1f),
+                _ => (2.1f, 2.1f, 1.8f)
+            };
+            spec.HP = MathF.Round(spec.HP * hull);
+            spec.Shield *= hull;
+            spec.Recharge *= MathF.Sqrt(hull);
+            spec.Regen *= MathF.Sqrt(hull);
+            spec.Mass = MathF.Round(spec.Mass * mass);
+            spec.Energy = MathF.Round(spec.Energy * energy);
+            spec.Work = MathF.Round(spec.Work * work);
+
+            foreach (Gun gun in spec.Guns)
+            {
+                if (gun.Hits == Targets.None || gun.Kind is ShotKind.Tractor or ShotKind.Nuke or ShotKind.Tactical) continue;
+                gun.Damage = MathF.Min(6500f, MathF.Round(gun.Damage * damage));
+                gun.Reload = MathF.Max(.35f, gun.Reload * reload);
+                float area = gun.Hits == Targets.Air ? radius * .55f : radius;
+                gun.Splash = MathF.Max(gun.Splash, area);
+            }
+        }
+
+        internal const float MobileScale = .72f;
+
+        private static float FlightRate(ShotKind kind) => kind switch
+        {
+            ShotKind.Bolt or ShotKind.Shell => 1.65f,
+            ShotKind.Rocket or ShotKind.Torpedo or ShotKind.AntiMissile or ShotKind.AntiTorpedo => 1.5f,
+            ShotKind.Tactical => 1.35f,
+            ShotKind.Nuke or ShotKind.AntiNuke => 1.2f,
+            _ => 1f
+        };
+
+        internal static float ProjectileSpeed(ShotKind kind, float speed) => speed * FlightRate(kind);
+
+        private sealed partial class Roster
+        {
+            private const Targets Surface = Targets.Surface;
+            private const Targets Water = Targets.Sea | Targets.Sub;
+            private readonly int faction;
+            private readonly string prefix;
+            private readonly Dictionary<string, Spec> specs;
+
+            public Roster(int faction, Dictionary<string, Spec> specs)
+            {
+                this.faction = faction;
+                this.specs = specs;
+                prefix = faction.ToString(CultureInfo.InvariantCulture) + ".";
+            }
+
+            public void Fill()
+            {
+                Command();
+                Production();
+                ShieldInstallations();
+                LandForces();
+                AirForces();
+                Fleets();
+                Economy();
+                Installations();
+                Experimentals();
+            }
+
+            private T F<T>(T murican, T cybraig, T iskur, T xebyll)
+            {
+                return faction switch
+                {
+                    0 => murican,
+                    1 => cybraig,
+                    2 => iskur,
+                    _ => xebyll
+                };
+            }
+
+            private Spec Register(string id, string name, Role role, int tier, float radius, float hp,
+                float mass, float energy, float work, string description)
+            {
+                var d = new Spec
+                {
+                    Id = prefix + id, Name = name, Role = role, Tier = tier, Faction = faction, Radius = radius,
+                    HP = hp, Mass = mass, Energy = energy, Work = work, Description = description
+                };
+                specs.Add(d.Id, d);
+                return d;
+            }
+
+            private Spec Structure(string id, string name, Role role, int tier, float radius, float hp,
+                float mass, float energy, float work, string description, Layer layer = Layer.Land)
+            {
+                Spec d = Register(id, name, role, tier, radius, hp, mass, energy, work, description);
+                d.Building = true;
+                d.Layer = layer;
+                d.Speed = 0;
+                d.Accel = 0;
+                d.Vision = 26;
+                return d;
+            }
+
+            private Spec Mobile(string id, string name, Role role, int tier, Branch madeAt, Layer layer,
+                float radius, float hp, float speed, float mass, float energy, float work, string description, params Gun[] guns)
+            {
+                Spec d = Register(id, name, role, tier, radius * MobileScale, hp, mass, energy, work, description);
+                d.MadeAt = madeAt;
+                d.Layer = layer;
+                d.Speed = speed;
+                d.Accel = speed * (layer == Layer.Naval || layer == Layer.Sub ? .58f : 1.65f);
+                d.Turn = layer == Layer.Naval || layer == Layer.Sub ? 55 : 135;
+                d.Guns = guns;
+                d.Slots = Math.Max(1, (int)Math.Ceiling(radius - .4f));
+                return d;
+            }
+
+            private Spec Airframe(string id, string name, Role role, int tier, float radius, float hp, float speed,
+                float mass, float energy, float work, float fuel, float altitude, string description, params Gun[] guns)
+            {
+                Spec d = Mobile(id, name, role, tier, tier == 4 ? Branch.None : Branch.Air, Layer.Air, radius, hp,
+                    speed, mass, energy, work, description, guns);
+                d.Fuel = fuel;
+                d.Altitude = altitude;
+                d.Accel = speed * .6f;
+                d.Turn = role == Role.Gunship ? 170 : 75;
+                return d;
+            }
+
+            private static Gun Arm(ShotKind kind, Targets hits, float range, float damage, float reload,
+                float speed, float min = 0, float splash = 0, float turn = 0, float spread = 0,
+                int salvo = 1, float arc = 360, float traverse = 180, float elevation = 90,
+                bool stationary = false, bool friendlyFire = false)
+            {
+                if (kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke)
+                    traverse *= FlightRate(kind);
+                return new Gun
+                {
+                    Kind = kind, Hits = hits, Range = range, Damage = damage, Reload = reload,
+                    Speed = ProjectileSpeed(kind, speed),
+                    Min = min, Splash = splash, Turn = turn, Spread = spread, Salvo = salvo, Arc = arc,
+                    Traverse = traverse, Elevation = elevation, Stationary = stationary, FriendlyFire = friendlyFire
+                };
+            }
+
+            private static void Link(Spec source, Spec upgrade) => source.Upgrade = upgrade.Id;
+
+            private void Command()
+            {
+                Gun weapon = F(
+                    Arm(ShotKind.Bolt, Surface, 32, 66, 1.15f, 74),
+                    Arm(ShotKind.Rocket, Surface, 32, 70, 1.35f, 61, turn: 80),
+                    Arm(ShotKind.Beam, Surface, 36, 53, 1.05f, 110),
+                    Arm(ShotKind.Shell, Surface, 31, 80, 1.35f, 57, splash: 1.5f));
+
+                Spec d = Mobile("commander", F("Grant Command Rig", "Veil Marshal", "Lattice Envoy", "Sere Regent"),
+                    Role.Commander, 1, Branch.None, Layer.Amphibious, 2.3f, F(1830, 1520, 1620, 1980),
+                    F(4.1f, 4.8f, 4.4f, 4f), 720, 3000, 800,
+                    F("An armored forward base with a long-lived hull and a heavy repeater.",
+                        "An amphibious command rig built for reconnaissance and rapid redeployment.",
+                        "A precise beam weapon holds targets at the edge of engagement range.",
+                        "A living command chassis with self-repair and a wide-impact plasma shell."), weapon);
+                d.Power = 22;
+                d.Reach = 15;
+                d.MassIn = 4;
+                d.EnergyIn = 35;
+                d.MassStore = 240;
+                d.EnergyStore = 1200;
+                d.Regen = F(3f, 2.5f, 2.5f, 6.5f);
+                d.Vision = 42;
+                d.Radar = F(35, 47, 39, 33);
+                d.CanDive = true;
+                d.Slots = 3;
+                d.DeathBlast = 25;
+                d.Explosive = true;
+            }
+
+            private void Production()
+            {
+                FactoryTrack("land", F("Foundry", "Assembly Den", "Keelworks", "Scoriary"),
+                    Branch.Land, Layer.Land, 1);
+                FactoryTrack("air", F("Flight Works", "Aerie", "Spindle", "Afar Hatch"),
+                    Branch.Air, Layer.Land, 1.12f);
+                FactoryTrack("naval", F("Tidal Wharf", "Deep Berth", "Shoal Yard", "Brine Forge"),
+                    Branch.Naval, Layer.Naval, 1.28f);
+
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    float radius = .83f + .2f * tier;
+                    float hp = 95 + 55 * tier * tier;
+                    float speed = F(4.4f, 5.2f, 4.65f, 4.2f);
+                    float mass = 32 * tier * tier, energy = 160 * tier * tier, work = 44 * tier * tier;
+                    float power = tier == 1 ? 10 : (tier == 2 ? 18 : 30) * F(1.15f, 1f, .98f, .94f);
+                    string name = F("Rivet", "Threader", "Caliper", "Kilnback") + " " + TierMark(tier);
+                    Layer ground = F(Layer.Land, Layer.Amphibious, Layer.Hover, Layer.Amphibious);
+                    Spec engineer = Mobile("engineer" + tier, name, Role.Engineer, tier, Branch.Land, ground,
+                        radius, hp, speed, mass, energy, work, "Builds, assists, repairs and reclaims on the front line.");
+                    Spec airEngineer = Mobile("airengineer" + tier, name + " Airworks", Role.Engineer, tier, Branch.Air,
+                        ground, radius, hp, speed, mass, energy, work,
+                        "An engineering rover supplied by air factories. Deploy it by transport.");
+                    Spec fleetEngineer = Mobile("navalengineer" + tier, name + " Littoral", Role.Engineer, tier,
+                        Branch.Naval, Layer.Amphibious, radius, hp * 1.12f, speed * .94f, mass * 1.1f,
+                        energy * 1.15f, work * 1.1f, "An amphibious engineer for docks and island bases.");
+                    engineer.Power = airEngineer.Power = fleetEngineer.Power = power;
+                    float reach = tier == 1 ? 0 : F(0f, 0f, 2f, 0f);
+                    engineer.Reach = airEngineer.Reach = 13 + tier + reach;
+                    fleetEngineer.Reach = 16 + tier + reach;
+                    engineer.Vision = airEngineer.Vision = fleetEngineer.Vision = 27;
+                }
+            }
+
+            private static string TierMark(int tier) => tier == 1 ? "I" : tier == 2 ? "II" : "III";
+
+            private void FactoryTrack(string id, string name, Branch branch, Layer layer, float cost)
+            {
+                Spec basic = Factory(id + "1", name + " I", 1, 5, 1520, 200 * cost, 900 * cost, 190, 14,
+                    "Produces basic units. Upgrades into the headquarters for this production branch.", false, false);
+                Spec hq2 = Factory(id + "2hq", name + " HQ II", 2, 5, 2540, 780 * cost, 5200 * cost,
+                    880 * F(.86f, .98f, 1.08f, 1.06f), 23,
+                    "Unlocks advanced production for allied support factories of the same faction and branch.", true, false);
+                Spec hq3 = Factory(id + "3hq", name + " HQ III", 3, 5, 4130, 2350 * cost, 17800 * cost,
+                    2450 * F(.98f, 1.02f, .81f, 1.05f), 36,
+                    "Unlocks elite production for allied support factories of the same faction and branch.", true, false);
+                Spec support2 = Factory(id + "2support", name + " Annex II", 2, 5, 2080, 440 * cost, 3100 * cost, 555, 18,
+                    "A cheaper advanced factory. Requires an allied headquarters for advanced production.", false, true);
+                Spec support3 = Factory(id + "3support", name + " Annex III", 3, 5, 3150, 1230 * cost, 11200 * cost, 1460, 30,
+                    "A cheaper elite factory. Requires an allied headquarters for elite production.", false, true);
+
+                Link(basic, hq2);
+                Link(hq2, hq3);
+                Link(support2, support3);
+                basic.SupportUpgrade = support2.Id;
+                hq2.SupportUpgrade = support3.Id;
+
+                Spec Factory(string key, string display, int tier, float radius, float hp, float mass, float energy,
+                    float work, float power, string description, bool hq, bool support)
+                {
+                    Spec d = Structure(key, display, Role.Factory, tier, radius, hp * F(1.12f, .91f, .96f, 1.1f),
+                        mass, energy, work, description, layer);
+                    d.Factory = branch;
+                    d.Power = power * F(1f, 1.04f, 1f, .95f);
+                    d.HQ = hq;
+                    d.Support = support;
+                    return d;
+                }
+            }
+        }
+    }
+}

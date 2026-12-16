@@ -1,0 +1,1 @@
+Assets/Game/Library/Resources/TidelockLibrary/Modding.txt

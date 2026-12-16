@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Tide
+{
+    public sealed class Landscape : IDisposable
+    {
+        const int ChunkCells = 40;
+        const int ApronCells = 12;
+        const float ApronWidth = 64;
+        const float WaterLevel = .016f;
+        const int GrainSize = 128;
+        const string ResourcesPath = "TidelockLandscape/";
+
+        readonly struct Chunk
+        {
+            public readonly Mesh Ground;
+            public readonly Mesh Water;
+
+            public Chunk(Mesh ground, Mesh water)
+            {
+                Ground = ground;
+                Water = water;
+            }
+        }
+
+        readonly World world;
+        readonly List<Chunk> chunks = new List<Chunk>();
+        readonly Material groundMaterial;
+        readonly Material waterMaterial;
+        readonly Texture2D fog;
+        readonly Texture2D grain;
+        readonly byte[] fogPixels;
+        readonly int fogSize;
+        readonly float[,] groundHeights;
+        internal Texture Visibility => fog;
+        int fogViewer = int.MinValue;
+        int fogTick = -1;
+        bool fogEnabled;
+        bool disposed;
+
+        public Landscape(World w)
+        {
+            world = w;
+            fogSize = Mathf.Clamp(Mathf.CeilToInt(w.Size / 3.1f), 64, 384);
+            fogPixels = new byte[fogSize * fogSize];
+            fog = new Texture2D(fogSize, fogSize, TextureFormat.R8, false, true)
+            {
+                name = "Tidelock visibility",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave
+            };
+            grain = MakeGrain(w.Config.Seed);
+            groundMaterial = Surface("EstuaryGround");
+            groundMaterial.SetFloat("_Aridity", world.Config.Map == MapKind.Desert ? 1 : 0);
+            BindLayer("_Meadow", "rocky_terrain_02", "2k");
+            BindLayer("_Soil", "grass_path_2");
+            BindLayer("_Cliff", "aerial_rocks_02");
+            BindLayer("_Beach", "coast_sand_03");
+            waterMaterial = Surface("EstuaryWater");
+            groundHeights = MakeMeshes();
+        }
+
+        void BindLayer(string layer, string name, string resolution = "1k")
+        {
+            string path = ResourcesPath + name;
+            groundMaterial.SetTexture(layer, Resources.Load<Texture2D>(path + "_diff_" + resolution));
+            groundMaterial.SetTexture(layer + "Normal", Resources.Load<Texture2D>(path + "_nor_gl_1k"));
+        }
+
+        Material Surface(string name)
+        {
+            var material = new Material(Resources.Load<Shader>(ResourcesPath + name))
+            {
+                name = name,
+                hideFlags = HideFlags.DontSave
+            };
+            material.SetFloat("_Alpine", world.Map.Alpine ? 1 : 0);
+            material.SetTexture("_Visibility", fog);
+            material.SetTexture("_Grain", grain);
+            material.SetFloat("_MapSize", world.Size);
+            return material;
+        }
+
+        public void Draw(int viewer)
+        {
+            if (disposed) return;
+            UpdateFog(viewer);
+            foreach (Chunk chunk in chunks)
+            {
+                Graphics.DrawMesh(chunk.Ground, Matrix4x4.identity, groundMaterial, 0, null, 0, null,
+                    ShadowCastingMode.On, true, null, LightProbeUsage.Off);
+                if (chunk.Water != null)
+                    Graphics.DrawMesh(chunk.Water, Matrix4x4.identity, waterMaterial, 0, null, 0, null,
+                        ShadowCastingMode.Off, true, null, LightProbeUsage.Off);
+            }
+        }
+
+        void UpdateFog(int viewer)
+        {
+            bool enabled = world.Config.Fog && viewer >= 0;
+            bool changed = viewer != fogViewer || enabled != fogEnabled;
+            if (!changed && (!enabled || world.Tick / 2 == fogTick / 2)) return;
+
+            fogViewer = viewer;
+            fogTick = world.Tick;
+            fogEnabled = enabled;
+            world.FillVisibility(viewer, fogPixels, fogSize);
+
+            fog.LoadRawTextureData(fogPixels);
+            fog.Apply(false, false);
+        }
+
+        internal float SurfaceHeight(Vector2 point)
+        {
+            int cells = groundHeights.GetLength(0) - 1 - 2 * ApronCells;
+            float x = Mathf.Clamp01(point.x / world.Size) * cells;
+            float z = Mathf.Clamp01(point.y / world.Size) * cells;
+            int i = Mathf.Min((int)x, cells - 1), j = Mathf.Min((int)z, cells - 1);
+            float u = x - i, v = z - j;
+            i += ApronCells;
+            j += ApronCells;
+            float b = groundHeights[i + 1, j], c = groundHeights[i, j + 1];
+            return u + v <= 1
+                ? groundHeights[i, j] * (1 - u - v) + b * u + c * v
+                : groundHeights[i + 1, j + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u);
+        }
+
+        float[,] MakeMeshes()
+        {
+            int interior = Mathf.Clamp(Mathf.CeilToInt(world.Size / 1.12f), 32, 600);
+            int cells = interior + ApronCells * 2;
+            var coords = new float[cells + 1];
+            for (int i = 0; i <= cells; i++)
+            {
+                float t = i - ApronCells;
+                if (t < 0) coords[i] = -ApronDistance(-t / ApronCells);
+                else if (t <= interior) coords[i] = t * world.Size / interior;
+                else coords[i] = world.Size + ApronDistance((t - interior) / ApronCells);
+            }
+
+            var heights = new float[cells + 1, cells + 1];
+            for (int z = 0; z <= cells; z++)
+            for (int x = 0; x <= cells; x++)
+            {
+                Vector2 point = new Vector2(coords[x], coords[z]);
+                Vector2 boundary = world.Map.Clamp(point);
+                float offshore = Vector2.Distance(point, boundary);
+                float depthBlend = Mathf.SmoothStep(0, 1, offshore / 48);
+                heights[x, z] = Mathf.Lerp(world.Map.Height(boundary), -21, depthBlend);
+            }
+
+            for (int z = 0; z < cells; z += ChunkCells)
+            for (int x = 0; x < cells; x += ChunkCells)
+                chunks.Add(BuildChunk(x, z, Mathf.Min(ChunkCells, cells - x),
+                    Mathf.Min(ChunkCells, cells - z), coords, heights));
+            return heights;
+        }
+
+        float ApronDistance(float t) => t * ApronWidth + Mathf.Pow(t, 9) * world.Size;
+
+        Chunk BuildChunk(int startX, int startZ, int width, int height, float[] coords, float[,] heights)
+        {
+            int row = width + 1;
+            int count = row * (height + 1);
+            var vertices = new Vector3[count];
+            var normals = new Vector3[count];
+            var relief = new Vector2[count];
+            var groundIndices = new List<int>(width * height * 6);
+            var waterIndices = new List<int>();
+            int last = coords.Length - 1;
+            int reach = Mathf.Clamp(Mathf.RoundToInt(8 / (coords[ApronCells + 1] - coords[ApronCells])), 1, ApronCells);
+            for (int z = 0; z <= height; z++)
+            for (int x = 0; x <= width; x++)
+            {
+                int sx = startX + x;
+                int sz = startZ + z;
+                int id = z * row + x;
+                float h = heights[sx, sz];
+                int loX = Mathf.Max(0, sx - 1), hiX = Mathf.Min(last, sx + 1);
+                int loZ = Mathf.Max(0, sz - 1), hiZ = Mathf.Min(last, sz + 1);
+                float west = heights[loX, sz], east = heights[hiX, sz];
+                float south = heights[sx, loZ], north = heights[sx, hiZ];
+                float slopeX = (east - west) / (coords[hiX] - coords[loX]);
+                float slopeZ = (north - south) / (coords[hiZ] - coords[loZ]);
+                float hollow = (west + east + south + north) * .25f - h;
+                if (sx >= reach && sz >= reach && sx + reach <= last && sz + reach <= last)
+                {
+                    float rim = (heights[sx - reach, sz] + heights[sx + reach, sz]
+                        + heights[sx, sz - reach] + heights[sx, sz + reach]) * .25f;
+                    hollow += (rim - h) * .43f;
+                }
+
+                vertices[id] = new Vector3(coords[sx], h, coords[sz]);
+                normals[id] = new Vector3(-slopeX, 1, -slopeZ).normalized;
+                relief[id] = new Vector2(WaterLevel - h, Mathf.Clamp(hollow, -1.25f, 1.25f));
+
+                if (x == width || z == height) continue;
+                int a = id, b = id + 1, c = id + row, d = c + 1;
+                AddTriangle(groundIndices, a, c, b);
+                AddTriangle(groundIndices, b, c, d);
+                float hB = heights[sx + 1, sz];
+                float hC = heights[sx, sz + 1];
+                if (Mathf.Min(h, hB, hC) < WaterLevel)
+                    AddTriangle(waterIndices, a, c, b);
+                if (Mathf.Min(hB, hC, heights[sx + 1, sz + 1]) < WaterLevel)
+                    AddTriangle(waterIndices, b, c, d);
+            }
+
+            Mesh ground = MakeMesh("Estuary ground", vertices, relief, groundIndices, normals);
+            if (waterIndices.Count == 0) return new Chunk(ground, null);
+            for (int i = 0; i < count; i++) vertices[i].y = WaterLevel;
+            return new Chunk(ground, MakeMesh("Estuary water", vertices, relief, waterIndices));
+        }
+
+        static void AddTriangle(List<int> indices, int a, int b, int c)
+        {
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(c);
+        }
+
+        static Mesh MakeMesh(string name, Vector3[] vertices, Vector2[] relief, List<int> indices, Vector3[] normals = null)
+        {
+            var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave, vertices = vertices, uv = relief };
+            if (normals != null) mesh.normals = normals;
+            mesh.SetTriangles(indices, 0, true);
+            mesh.UploadMeshData(true);
+            return mesh;
+        }
+
+        static Texture2D MakeGrain(int seed)
+        {
+            var texture = new Texture2D(GrainSize, GrainSize, TextureFormat.RGBA32, true, true)
+            {
+                name = "Tidelock sediment grain",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 4,
+                hideFlags = HideFlags.DontSave
+            };
+            var pixels = new Color32[GrainSize * GrainSize];
+            for (int z = 0; z < GrainSize; z++)
+            for (int x = 0; x < GrainSize; x++)
+            {
+                float u = (float)x / GrainSize, v = (float)z / GrainSize;
+                float warp = GrainNoise(u, v, 5, seed + 71);
+                float clouds = GrainNoise(u, v, 7, seed + 1) * .66f
+                    + GrainNoise(u, v, 18, seed + 2) * .34f;
+                float sediment = GrainNoise(u + warp * .095f, v, 16, seed + 3) * .61f
+                    + GrainNoise(u, v, 39, seed + 4) * .39f;
+                float grit = GrainNoise(u, v, 49, seed + 5) * .55f
+                    + Hash(x, z, seed + 6) * .45f;
+                pixels[z * GrainSize + x] = new Color32(
+                    (byte)(clouds * 255), (byte)(sediment * 255), (byte)(grit * 255), (byte)(warp * 255));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(true, true);
+            return texture;
+        }
+
+        static float GrainNoise(float u, float v, int frequency, int seed)
+        {
+            float x = u * frequency, z = v * frequency;
+            int ix = Mathf.FloorToInt(x), iz = Mathf.FloorToInt(z);
+            float tx = x - ix, tz = z - iz;
+            tx = tx * tx * (3 - 2 * tx);
+            tz = tz * tz * (3 - 2 * tz);
+            int x0 = ix % frequency, x1 = (ix + 1) % frequency;
+            int z0 = iz % frequency, z1 = (iz + 1) % frequency;
+            return Mathf.Lerp(
+                Mathf.Lerp(Hash(x0, z0, seed), Hash(x1, z0, seed), tx),
+                Mathf.Lerp(Hash(x0, z1, seed), Hash(x1, z1, seed), tx), tz);
+        }
+
+        static float Hash(int x, int z, int seed)
+        {
+            unchecked
+            {
+                uint bits = (uint)x * 0x9e3779b9u ^ (uint)z * 0x85ebca77u ^ (uint)seed * 0xc2b2ae3du;
+                bits ^= bits >> 16;
+                bits *= 0x7feb352du;
+                bits ^= bits >> 15;
+                bits *= 0x846ca68bu;
+                return ((bits ^ (bits >> 16)) & 0xffff) / 65535f;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            foreach (Chunk chunk in chunks)
+            {
+                UnityEngine.Object.Destroy(chunk.Ground);
+                if (chunk.Water != null) UnityEngine.Object.Destroy(chunk.Water);
+            }
+            chunks.Clear();
+            UnityEngine.Object.Destroy(groundMaterial);
+            UnityEngine.Object.Destroy(waterMaterial);
+            UnityEngine.Object.Destroy(grain);
+            UnityEngine.Object.Destroy(fog);
+        }
+    }
+}

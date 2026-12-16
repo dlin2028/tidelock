@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+here="$PWD/.audit"
+scratch="$(mktemp -d)"
+port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
+python3 Services/tidelock_service.py --port "$port" --data-dir "$scratch" >"$here/relay.log" 2>&1 &
+relay=$!
+trap 'kill "$relay" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+bin="$PWD/Build/Tidelock.app/Contents/MacOS/Tidelock"
+for name in Indigo Ochre; do
+    "$bin" -batchmode -nographics -logFile "$here/$name.log" -tidelockPeer "$name" "$port" >"$here/$name.boot" 2>&1 &
+    client=$!
+    if [ "$name" = Indigo ]; then first="$client"; fi
+done
+wait "$first" || { tail -20 "$here/Indigo.log"; exit 1; }
+wait "$client" || { tail -20 "$here/Ochre.log"; exit 1; }
+grep '^TIDE PEER' "$here/Indigo.log" "$here/Ochre.log"
+a=$(grep '^TIDE PEER' "$here/Indigo.log" | cut -d= -f2)
+b=$(grep '^TIDE PEER' "$here/Ochre.log" | cut -d= -f2)
+test -n "$a" && test "$a" = "$b"
+grep '^TIDE RESULT' "$here/Indigo.log" "$here/Ochre.log"
+a=$(grep '^TIDE RESULT' "$here/Indigo.log" | cut -d' ' -f4-)
+b=$(grep '^TIDE RESULT' "$here/Ochre.log" | cut -d' ' -f4-)
+test -n "$a" && test "$a" = "$b"

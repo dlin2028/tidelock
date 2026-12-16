@@ -1,0 +1,127 @@
+Shader "Tidelock/Flight"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+41" "RenderType"="Transparent" "IgnoreProjector"="True" }
+        Pass
+        {
+            Tags { "LightMode"="SRPDefaultUnlit" }
+            Blend One OneMinusSrcAlpha
+            Cull Off
+            ZWrite Off
+            ZTest LEqual
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex FlightVert
+            #pragma fragment FlightFrag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            struct Input
+            {
+                float3 position : POSITION;
+                float4 particle : TEXCOORD0;
+                half4 color : COLOR;
+            };
+
+            struct Fragment
+            {
+                float4 position : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                nointerpolation float2 style : TEXCOORD1;
+                half4 color : COLOR;
+                float2 surface : TEXCOORD2;
+            };
+
+            Fragment FlightVert(Input v)
+            {
+                Fragment o;
+                o.position = TransformObjectToHClip(v.position);
+                o.uv = v.particle.xy;
+                o.style = float2(v.particle.z, frac(v.particle.w * .75487767) * 61.0);
+                o.color = v.color;
+                o.surface = v.position.xz;
+                return o;
+            }
+
+            float FlightNoise(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 t = frac(p);
+                t = t * t * (3.0 - 2.0 * t);
+                float4 x = cell.x + float4(0, 1, 0, 1);
+                float4 y = cell.y + float4(0, 0, 1, 1);
+                x = frac(x * .1031);
+                y = frac(y * .11369);
+                float4 z = (x + y) * (x + y + 33.33) + x * y;
+                float4 values = frac((x + z) * (y + z) * 2.0);
+                float2 rows = lerp(values.xz, values.yw, t.x);
+                return lerp(rows.x, rows.y, t.y);
+            }
+
+            float Eddies(float2 p)
+            {
+                const float2x2 twist = float2x2(1.63, 1.25, -1.25, 1.63);
+                float coarse = FlightNoise(p);
+                p = mul(twist, p) + 13.7;
+                float middle = FlightNoise(p);
+                p = mul(twist, p) - 5.23;
+                return .56 * coarse + .29 * middle + .15 * FlightNoise(p);
+            }
+
+            half4 FlightFrag(Fragment i) : SV_Target
+            {
+                float2 p = float2(i.uv.x, i.uv.y * 2.0 - 1.0);
+                float rr = dot(p, p);
+                float mode = i.style.x;
+                half3 tint = i.color.rgb;
+                half strength = i.color.a;
+                if (mode < .75)
+                {
+                    float halo = exp2(-5.6 * rr) * .41 + exp2(-32.0 * rr);
+                    halo *= 1.0 - smoothstep(.48, 1.0, rr);
+                    return half4(tint * (strength * halo), 0);
+                }
+                if (mode < 1.75)
+                {
+                    float across = saturate(1.0 - p.x * p.x);
+                    float profile = across * across * (.30 + .70 * across * across);
+                    return half4(tint * (strength * profile), 0);
+                }
+                float age = frac(mode) * 2.0;
+                float2 offset = float2(i.style.y, i.style.y * .487);
+                if (mode < 2.75)
+                {
+                    float2 flow = p * 3.25 + offset + float2(.36, -1.19) * age;
+                    float billow = Eddies(flow);
+                    float radius = sqrt(rr);
+                    float envelope = 1.0 - smoothstep(.38, 1.0, radius);
+                    float mass = saturate(.89 - radius + (billow - .46) * 1.16);
+                    half opacity = saturate(strength * envelope * mass * 1.52);
+                    float lighting = .74 + p.y * .26 - p.x * .12 + billow * .46;
+                    half3 scattering = tint * lighting + half3(.10, .097, .09) * (1.0 - mass);
+                    return half4(scattering * opacity, opacity);
+                }
+                if (mode > 3.75)
+                {
+                    float foam = Eddies(i.surface * 8.0);
+                    float edge = abs(p.x + .52 * (foam - .5));
+                    half density = strength * (1.0 - smoothstep(.08, .92, edge)) * smoothstep(.19, .76, foam);
+                    return half4(tint * density, density);
+                }
+                float t = i.uv.y;
+                float2 flow = offset + float2(p.x * 3.7, t * 5.1 - age * 2.71);
+                float turbulence = Eddies(flow) - .5;
+                float radius = .16 + .56 * smoothstep(0.0, .48, t);
+                float lateral = abs(p.x + turbulence * .32 * t);
+                float edge = lateral / max(.08, radius + turbulence * (.09 + .37 * t));
+                float fade = 1.0 - smoothstep(.17, 1.0, t - turbulence * .33);
+                float plume = (1.0 - smoothstep(.04, 1.0, edge)) * fade;
+                float core = exp2(-6.5 * edge * edge) * (1.0 - smoothstep(.08, .68, t));
+                float heat = plume * (1.17 + turbulence * .91) + core * 1.21;
+                half3 light = lerp(tint, half3(1, .98, .94), core * .84);
+                return half4(light * (strength * heat * (1.0 - smoothstep(.86, 1.0, t))), 0);
+            }
+            ENDHLSL
+        }
+    }
+}

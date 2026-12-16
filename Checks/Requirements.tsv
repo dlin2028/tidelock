@@ -1,0 +1,680 @@
+01.01	5	Seamless zoom from individual units to the entire battlefield.
+01.02	6	Mouse-cursor-centered zooming.
+01.03	7	Strategic icons replacing models at altitude.
+01.04	8	Identifiable unit types without zooming in.
+01.05	9	Strategic icons communicating technology tiers.
+01.06	10	Orders issued at any zoom level.
+01.07	11	Construction placement from strategic view.
+01.08	12	Smooth transitions between tactical and strategic gameplay.
+01.09	13	Multiple independent camera views.
+01.10	14	Split-screen battlefield monitoring.
+01.11	15	Dual-monitor support.
+01.12	16	Camera bookmarks.
+01.13	17	Camera rotation and inclination.
+01.14	18	Configurable strategic overlays.
+01.15	19	Visible weapon and intelligence ranges.
+01.16	20	Visible queued movement paths.
+01.17	21	Map annotations and team pings.
+01.18	22	Minimal dependence on a conventional minimap.
+02.01	28	Thousands of independently simulated units.
+02.02	29	Up to 16 players.
+02.03	30	Large and configurable unit caps.
+02.04	31	Maps ranging from small tactical arenas to 81 × 81 km battlefields.
+02.05	32	Multiple simultaneous fronts.
+02.06	33	Hundreds of independently operating factories.
+02.07	34	Thousands of simulated projectiles.
+02.08	35	Independent land, air, naval and underwater battles.
+02.09	36	Individual units instead of mandatory squads.
+02.10	37	Massive differences in physical unit size.
+02.11	38	Persistent battlefield wreckage.
+02.12	39	Weapons capable of reaching across entire maps.
+02.13	40	Meaningful travel and reinforcement times.
+02.14	41	Long-distance strategic operations.
+02.15	42	Late-game battles that fundamentally change the scale of warfare.
+03.01	49	Mass and energy as two interconnected resources.
+03.02	50	Continuous resource generation.
+03.03	51	Continuous resource consumption.
+03.04	52	Resources measured in income per second.
+03.05	53	Construction paid for incrementally.
+03.06	54	No requirement to afford an entire unit before beginning construction.
+03.07	55	Limited resource storage.
+03.08	56	Resource overflow.
+03.09	57	Resource sharing between teammates.
+03.10	58	Dynamic economic stalls.
+03.11	59	Economic recovery without cancelling every project.
+03.12	63	Multiple projects competing for the same income.
+03.13	64	Construction speed dynamically responding to available resources.
+03.14	65	Pausing individual factories.
+03.15	66	Pausing construction projects.
+03.16	67	Disabling individual economic consumers.
+03.17	68	Energy-dependent intelligence systems.
+03.18	69	Energy-dependent shields.
+03.19	70	Energy-dependent mass fabrication.
+03.20	71	Resource storage as a meaningful strategic investment.
+03.21	72	Instant feedback on economic efficiency.
+03.22	73	Economic management through controlling expenditure.
+04.01	79	Fixed mass deposit locations.
+04.02	80	Territorial expansion directly increases economic potential.
+04.03	81	Mass extractors upgrade in place.
+04.04	82	Three technology levels of extraction.
+04.05	83	Mass storage adjacency bonuses.
+04.06	84	Hydrocarbon power plants.
+04.07	85	Multiple tiers of power generation.
+04.08	86	Mass fabrication using energy.
+04.09	87	Late-game economies that can expand beyond natural deposits.
+04.10	88	Economic investment with measurable payback periods.
+04.11	89	Early territorial economies transitioning into concentrated industrial economies.
+04.12	90	Economic vulnerability to targeted raids.
+04.13	91	Economic rebuilding using existing wreckage.
+04.14	92	Experimental economic infrastructure, such as the Paragon.
+05.01	98	Destroyed units leave reclaimable wreckage.
+05.02	99	Destroyed buildings leave reclaimable wreckage.
+05.03	100	Naval units leave underwater wreckage.
+05.04	101	Rocks contain mass.
+05.05	102	Trees provide reclaimable resources.
+05.06	103	Large environmental wrecks influence opening strategies.
+05.07	104	Engineers can reclaim battlefield debris.
+05.08	105	Commanders can reclaim.
+05.09	106	Friendly structures can be reclaimed.
+05.10	107	Live enemy units can be reclaimed under suitable circumstances.
+05.11	108	Area-based reclaim behavior.
+05.12	109	Engineer attack-move reclaim.
+05.13	110	Manual reclaim prioritization.
+05.14	111	Reclaim value overlays.
+05.15	112	Rebuilding on existing wreckage.
+05.16	113	Wreckage can be further destroyed.
+05.17	114	Battlefield cleanup becomes an economic operation.
+05.18	115	Controlling contested wreck fields can determine the outcome of a match.
+06.01	125	Mass — Material availability
+06.02	126	Energy — Operational and construction requirements
+06.03	127	Build power — Ability to convert resources into units and infrastructure
+06.04	131	Engineers can assist factories.
+06.05	132	Engineers can assist other engineers.
+06.06	133	Engineers can assist upgrades.
+06.07	134	Engineers can accelerate experimental construction.
+06.08	135	Engineers can assist commanders.
+06.09	136	Multiple engineers can work on a single project.
+06.10	137	Engineering stations provide stationary build power.
+06.11	138	Factories can assist other factories through production queues.
+06.12	139	Higher-tier engineers can construct lower-tier infrastructure.
+06.13	140	Build power can be relocated around the battlefield.
+06.14	141	Construction can continue after the original builder dies.
+06.15	142	Partially constructed buildings can be completed later.
+06.16	143	Large construction projects can consume an entire economy.
+06.17	144	Production speed can be increased without upgrading individual factories.
+07.01	152	Power generators reduce energy consumption of compatible adjacent structures.
+07.02	153	Mass extractors reduce mass costs for compatible adjacent production structures.
+07.03	154	Mass storage increases extractor output.
+07.04	155	Energy storage increases compatible generator output.
+07.05	156	Bonuses depend on placement and shared edges.
+07.06	157	Buildings of different sizes interact differently.
+07.07	158	Multiple adjacency bonuses can stack.
+07.08	159	Highly efficient factory layouts.
+07.09	160	Specialized economic layouts.
+07.10	161	Power-assisted artillery installations.
+07.11	162	Trade-offs between efficiency and vulnerability.
+07.12	163	Explosive power generators creating chain-reaction risks.
+07.13	164	Economic optimization through base geometry.
+08.01	172	Starting unit.
+08.02	173	Primary builder.
+08.03	174	Early-game economic foundation.
+08.04	175	Mobile military presence.
+08.05	176	Defensive anchor.
+08.06	177	Offensive frontline unit.
+08.07	178	Resource generator.
+08.08	179	Upgradeable hero-like unit.
+08.09	180	Strategic vulnerability.
+08.10	181	Standard assassination victory objective.
+08.11	187	Engineering upgrades.
+08.12	188	Additional build power.
+08.13	189	Weapon range upgrades.
+08.14	190	Weapon damage upgrades.
+08.15	191	Personal shields.
+08.16	192	Regeneration improvements.
+08.17	193	Stealth.
+08.18	194	Cloaking.
+08.19	195	Teleportation.
+08.20	196	Resource allocation systems.
+08.21	197	Tactical missile capabilities.
+08.22	198	Torpedo capabilities.
+08.23	199	Specialized faction abilities.
+08.24	200	Mutually exclusive enhancement paths.
+08.25	201	Removable and replaceable enhancements.
+08.26	202	Overcharge.
+08.27	203	Automatic overcharge.
+08.28	204	Veterancy.
+08.29	205	Destructive death explosion.
+09.01	211	Projectile travel time.
+09.02	212	Ballistic trajectories.
+09.03	213	Projectile velocity.
+09.04	214	Target leading.
+09.05	215	Moving targets causing misses.
+09.06	216	Projectile tracking.
+09.07	217	Limited turning rates.
+09.08	218	Weapon accuracy and dispersion.
+09.09	219	Area-of-effect damage.
+09.10	220	Terrain obstruction.
+09.11	221	Direct and indirect fire.
+09.12	222	Different projectile collision rules.
+09.13	223	Projectile interception.
+09.14	224	Missile interception.
+09.15	225	Torpedo interception.
+09.16	226	Shields interacting with projectiles.
+09.17	227	Aircraft bombs with travel trajectories.
+09.18	228	Projectiles continuing after the firing unit dies.
+09.19	229	Friendly fire for applicable weapons.
+09.20	230	Damage from crashing aircraft.
+09.21	231	Destruction explosions.
+09.22	232	Secondary explosions.
+09.23	233	Chain reactions.
+09.24	234	Moving units dodging incoming fire.
+09.25	235	Overkill and wasted volleys.
+10.01	239	Independent unit movement.
+10.02	240	Individual health.
+10.03	241	Individual veterancy.
+10.04	242	Individual targeting.
+10.05	243	Multiple independently controlled weapon systems.
+10.06	244	Turret rotation.
+10.07	245	Weapon elevation.
+10.08	246	Weapon firing arcs.
+10.09	247	Minimum weapon ranges.
+10.10	248	Maximum weapon ranges.
+10.11	249	Reload cycles.
+10.12	250	Salvo firing.
+10.13	251	Weapon-specific target categories.
+10.14	252	Unit acceleration.
+10.15	253	Deceleration.
+10.16	254	Turning radius.
+10.17	255	Collision footprint.
+10.18	256	Different terrain traversal capabilities.
+10.19	257	Automatic target acquisition.
+10.20	258	Firing while moving where supported.
+10.21	259	Configurable engagement behavior.
+10.22	260	Automatic regeneration for applicable units.
+10.23	261	Repair by engineers.
+10.24	262	Faction-specific movement and animation characteristics.
+11.01	266	Elevation differences.
+11.02	267	Hills obstructing direct fire.
+11.03	268	Artillery firing over terrain.
+11.04	269	Mountains creating natural barriers.
+11.05	270	Valleys creating movement corridors.
+11.06	271	Water depth affecting navigation.
+11.07	272	Shallow-water crossings.
+11.08	273	Amphibious movement.
+11.09	274	Hover movement.
+11.10	275	Underwater movement.
+11.11	276	Terrain-dependent building placement.
+11.12	277	Natural chokepoints.
+11.13	278	Reclaim-rich terrain.
+11.14	279	Islands requiring specialized logistics.
+11.15	280	Weapon performance influenced by terrain geometry.
+11.16	281	Defensive positions with favorable firing angles.
+11.17	282	Terrain affecting the viability of entire unit compositions.
+12.01	288	Land — Frontlines, raiding, artillery, territory
+12.02	289	Air — Interception, air superiority, bombing
+12.03	290	Naval — Fleet positioning, bombardment, coastal control
+12.04	291	Underwater — Submarine warfare, sonar, torpedoes
+12.05	292	Amphibious — Underwater invasions and unexpected approaches
+12.06	293	Hover — Seamless movement between land and water
+12.07	294	Strategic — Nukes, game-ending structures, long-range artillery
+12.08	295	Intelligence — Scouting, stealth, deception and information denial
+12.09	299	Naval units bombard inland bases.
+12.10	300	Aircraft attack submarines with appropriate weapons.
+12.11	301	Ground units provide mobile anti-air coverage.
+12.12	302	Submarines threaten surface fleets.
+12.13	303	Amphibious armies bypass land defenses.
+12.14	304	Transports bypass terrain.
+12.15	305	Mobile shields protect mixed armies.
+12.16	306	Aircraft operate from carriers.
+12.17	307	Engineers establish forward bases across oceans.
+13.01	311	Frigates.
+13.02	312	Destroyers.
+13.03	313	Cruisers.
+13.04	314	Battleships.
+13.05	315	Battlecruisers.
+13.06	316	Submarines.
+13.07	317	Strategic missile submarines.
+13.08	318	Aircraft carriers.
+13.09	319	Torpedo bombers.
+13.10	320	Naval bombers and anti-naval aircraft.
+13.11	321	Torpedo launchers.
+13.12	322	Torpedo defenses.
+13.13	323	Sonar installations.
+13.14	324	Mobile sonar.
+13.15	325	Naval factories.
+13.16	326	Amphibious destroyers.
+13.17	327	Submersible surface ships.
+13.18	328	Aircraft staging on naval vessels.
+13.19	329	Naval experimental units.
+13.20	330	Underwater infrastructure.
+13.21	331	Underwater reclaim.
+13.22	332	Long-distance coastal bombardment.
+13.23	333	Different engagement layers determining which units can attack one another.
+14.01	337	Aircraft with continuous flight behavior.
+14.02	338	Aircraft turning radii.
+14.03	339	Aircraft fuel.
+14.04	340	Reduced effectiveness when out of fuel.
+14.05	341	Air staging facilities.
+14.06	342	Automatic refueling and repair.
+14.07	343	Aircraft carriers.
+14.08	344	Interceptors.
+14.09	345	Air superiority fighters.
+14.10	346	Strategic bombers.
+14.11	347	Gunships.
+14.12	348	Torpedo bombers.
+14.13	349	Radar aircraft.
+14.14	350	Stealth aircraft.
+14.15	351	Air transports.
+14.16	352	Different transport capacities.
+14.17	353	Unit-size-dependent transport slots.
+14.18	354	Automated ferry routes.
+14.19	355	Transport-assisted expansion.
+14.20	356	Engineer drops.
+14.21	357	Army drops.
+14.22	358	Commander transport under applicable restrictions.
+14.23	359	Aircraft crash damage.
+14.24	360	Air scouting as an essential competitive mechanic.
+14.25	361	Air superiority functioning as a team-wide strategic resource.
+15.01	367	Visual line of sight.
+15.02	368	Radar.
+15.03	369	Sonar.
+15.04	370	Omni detection.
+15.05	371	Airborne radar.
+15.06	372	Mobile radar.
+15.07	373	Mobile sonar.
+15.08	374	Long-range intelligence structures.
+15.09	375	Different detection ranges for different sensors.
+15.10	379	Completely unexplored territory.
+15.11	380	Previously explored terrain.
+15.12	381	Last-known enemy structures.
+15.13	382	Unidentified radar contacts.
+15.14	383	Previously identified radar contacts.
+15.15	384	Direct visual identification.
+15.16	385	Shared allied intelligence.
+15.17	386	Intelligence that becomes outdated.
+15.18	390	Radar stealth.
+15.19	391	Sonar stealth.
+15.20	392	Personal stealth.
+15.21	393	Area stealth generators.
+15.22	394	Cloaking.
+15.23	395	Radar jamming.
+15.24	396	False radar contacts.
+15.25	397	Mobile stealth fields.
+15.26	398	Intelligence denial through energy disruption.
+15.27	399	Counterplay through scouting and Omni coverage.
+15.28	403	Scouting enemy production.
+15.29	404	Identifying technology transitions.
+15.30	405	Detecting experimental construction.
+15.31	406	Finding strategic missile installations.
+15.32	407	Tracking incoming armies.
+15.33	408	Discovering hidden expansions.
+15.34	409	Identifying weaknesses in defensive coverage.
+16.01	415	Personal shields.
+16.02	416	Mobile area shields.
+16.03	417	Stationary area shields.
+16.04	418	Overlapping shield coverage.
+16.05	419	Shield regeneration.
+16.06	420	Shield recharge delays.
+16.07	421	Energy-dependent shield operation.
+16.08	422	Shield disruption through economic attacks.
+16.09	423	Shield overspill mechanics.
+16.10	424	Units moving inside shield bubbles.
+16.11	425	Specialized shield-disrupting weapons.
+16.12	426	Shielded mobile armies.
+16.13	427	Layered defensive installations.
+16.14	428	Point defense.
+16.15	429	Anti-air defense.
+16.16	430	Tactical missile defense.
+16.17	431	Strategic missile defense.
+16.18	432	Torpedo defense.
+16.19	433	Walls and physical obstructions.
+16.20	434	Defensive artillery.
+16.21	435	Defensive intelligence networks.
+17.01	441	Tactical missiles.
+17.02	442	Manually selected tactical missile targets.
+17.03	443	Tactical missile interception.
+17.04	444	Strategic nuclear missiles.
+17.05	445	Strategic missile defense.
+17.06	446	Missile ammunition production.
+17.07	447	Multiple stored missiles.
+17.08	448	Coordinated strategic attacks.
+17.09	449	Mobile strategic launch platforms.
+17.10	450	Long-range artillery.
+17.11	451	Rapid-fire strategic artillery.
+17.12	452	Experimental artillery.
+17.13	453	Experimental nuclear launchers.
+17.14	454	Experimental economic structures.
+17.15	455	Experimental intelligence structures.
+17.16	456	Commander teleportation.
+17.17	457	Strategic bombing.
+17.18	458	Experimental assault units.
+17.19	459	Long-range siege warfare.
+17.20	460	Economy-driven escalation.
+18.01	470	Stealthy amphibious assault walker
+18.02	471	Massive assault unit with tractor beams
+18.03	472	Mobile shielded land factory and artillery platform
+18.04	473	Amphibious assault platform with production capabilities
+18.05	474	Flying aircraft carrier with a powerful downward beam
+18.06	475	Massive experimental gunship
+18.07	476	Submersible aircraft carrier
+18.08	477	Naval combat and production platform
+18.09	478	Assault walker with a destructive death effect
+18.10	479	Experimental bomber
+18.11	480	Extreme-range artillery
+18.12	481	Rapid-fire experimental artillery
+18.13	482	Rapid-fire strategic bombardment
+18.14	483	Enormous resource production
+18.15	484	Experimental strategic missile launcher
+19.01	494	Murican — Durability, conventional firepower, industry, fortification
+19.02	495	Cybraig — Stealth, mobility, unconventional technology, versatility
+19.03	496	Iskur — Precision, specialization, advanced technology, hover units
+19.04	497	Xebyll — Powerful individual units, regeneration, unusual capabilities
+19.05	501	Commander enhancements.
+19.06	502	Engineering capabilities.
+19.07	503	Unit availability.
+19.08	504	Unit movement.
+19.09	505	Weapon behavior.
+19.10	506	Shield characteristics.
+19.11	507	Intelligence systems.
+19.12	508	Naval compositions.
+19.13	509	Experimental units.
+19.14	510	Strategic infrastructure.
+19.15	511	Aircraft characteristics.
+19.16	512	Technology timing.
+19.17	513	Unit efficiency at different stages of the game.
+19.18	514	Unique tactical interactions.
+20.01	520	Three conventional technology tiers.
+20.02	521	Experimental tier.
+20.03	522	Independent land, air and naval technology progression.
+20.04	523	Individual factory upgrades.
+20.05	524	HQ factories.
+20.06	525	Cheaper support factories.
+20.07	526	HQ destruction affecting production capabilities.
+20.08	527	Engineer technology progression.
+20.09	528	Commander engineering enhancements.
+20.10	529	In-place structure upgrades.
+20.11	530	Independent economic and military progression.
+20.12	531	Technology rushing.
+20.13	532	Horizontal expansion through additional factories.
+20.14	533	Vertical expansion through technology.
+20.15	534	Earlier-tier units retaining specialized late-game uses.
+20.16	535	No universal research tree dictating every technology transition.
+21.01	542	Move.
+21.02	543	Attack.
+21.03	544	Attack-move.
+21.04	545	Patrol.
+21.05	546	Guard.
+21.06	547	Assist.
+21.07	548	Repair.
+21.08	549	Reclaim.
+21.09	550	Capture.
+21.10	551	Transport.
+21.11	552	Ferry.
+21.12	553	Stop.
+21.13	554	Pause.
+21.14	555	Self-destruct.
+21.15	556	Ground attack.
+21.16	557	Formation movement.
+21.17	558	Coordinated attacks.
+21.18	559	Special abilities.
+21.19	563	Shift-queued commands.
+21.20	564	Long command sequences.
+21.21	565	Visible command paths.
+21.22	566	Draggable waypoints.
+21.23	567	Editable queued orders.
+21.24	568	Mixed command types in a single queue.
+21.25	569	Queued construction followed by movement.
+21.26	570	Queued reclaim followed by construction.
+21.27	571	Factory rally-point orders.
+21.28	572	Factory patrol routes.
+21.29	573	Factory attack-move routes.
+21.30	574	Repeatable production queues.
+21.31	575	Infinite production.
+21.32	576	Factory assistance.
+21.33	577	Automated engineer behavior.
+21.34	578	Persistent transport routes.
+22.01	584	Building templates.
+22.02	585	Customizable templates.
+22.03	586	Rotatable templates.
+22.04	587	Drag-to-build structures.
+22.05	588	Drag-to-build walls.
+22.06	589	Rapid mass extractor placement.
+22.07	590	Construction ghosts.
+22.08	591	Visible queued structures.
+22.09	592	Build range visualization.
+22.10	593	Adjacency visualization.
+22.11	594	Resource deposit snapping.
+22.12	595	Shift-queued construction.
+22.13	596	Multiple engineer selection.
+22.14	597	Engineer distribution tools.
+22.15	598	Structure upgrades.
+22.16	599	Factory production queue editing.
+22.17	600	Construction assistance.
+22.18	601	Hotbuild.
+22.19	602	Context-sensitive construction commands.
+22.20	603	Configurable construction hotkeys.
+23.01	607	Unlimited practical selection sizes within the unit cap.
+23.02	608	Control groups.
+23.03	609	Selection by unit type.
+23.04	610	Selection by technology tier.
+23.05	611	Selection by category.
+23.06	612	Selection of idle engineers.
+23.07	613	Selection of idle factories.
+23.08	614	Commander selection.
+23.09	615	Cycling through selected categories.
+23.10	616	On-screen selection.
+23.11	617	Map-wide selection.
+23.12	618	Unit composition panels.
+23.13	619	Individual unit removal from selections.
+23.14	620	Health bars.
+23.15	621	Shield bars.
+23.16	622	Veterancy indicators.
+23.17	623	Construction progress.
+23.18	624	Enhancement progress.
+23.19	625	Missile ammunition indicators.
+23.20	626	Fuel indicators.
+23.21	627	Economy overlays.
+23.22	628	Reclaim overlays.
+23.23	629	Intelligence overlays.
+23.24	630	Weapon range overlays.
+23.25	631	Configurable hotkeys.
+23.26	632	Custom UI modifications.
+23.27	633	Configurable targeting priorities through UI tools.
+24.01	637	Individual unit experience.
+24.02	638	Mass-based veterancy.
+24.03	639	Experience shared according to damage contribution.
+24.04	640	Multiple veterancy levels.
+24.05	641	Increased survivability.
+24.06	642	Increased regeneration.
+24.07	643	Health recovery upon gaining veterancy.
+24.08	644	Commander veterancy.
+24.09	645	Experimental veterancy.
+24.10	646	Incentives to retreat damaged units.
+24.11	647	Incentives to repair valuable units.
+24.12	648	Incentives to preserve experienced armies.
+24.13	649	High-value units becoming increasingly difficult to eliminate.
+25.01	653	Up to 8v8 games.
+25.02	654	Shared allied vision.
+25.03	655	Resource transfers.
+25.04	656	Automatic resource overflow sharing.
+25.05	657	Unit transfers.
+25.06	658	Structure transfers.
+25.07	659	Engineer transfers.
+25.08	660	Technology sharing through engineers.
+25.09	661	Assisting allied construction.
+25.10	662	Repairing allied units.
+25.11	663	Protecting allied armies with shields.
+25.12	664	Transporting allied units.
+25.13	665	Shared strategic responsibilities.
+25.14	666	Team communication.
+25.15	667	Map markers.
+25.16	668	Coordinated attacks.
+25.17	669	Shared defensive infrastructure.
+25.18	670	Full Share.
+25.19	671	Share Until Death.
+25.20	672	Configurable inheritance rules.
+25.21	673	Teammate recovery after commander losses.
+25.22	677	Air player.
+25.23	678	Navy player.
+25.24	679	Frontline player.
+25.25	680	Economy player.
+25.26	681	Expansion player.
+25.27	682	Experimental player.
+25.28	683	Strategic artillery player.
+25.29	684	Support player.
+25.30	685	Intelligence player.
+26.01	693	Small aggressive duel maps.
+26.02	694	Large macro-oriented maps.
+26.03	695	Naval maps.
+26.04	696	Island maps.
+26.05	697	Amphibious maps.
+26.06	698	Mountain maps.
+26.07	699	Open desert maps.
+26.08	700	Reclaim-heavy maps.
+26.09	701	Low-resource maps.
+26.10	702	High-resource maps.
+26.11	703	Chokepoint maps.
+26.12	704	Asymmetric maps.
+26.13	705	Symmetric competitive maps.
+26.14	706	Dedicated team-position maps.
+26.15	707	Survival maps.
+26.16	708	Scenario maps.
+26.17	709	Procedurally generated maps.
+26.18	710	Custom terrain.
+26.19	711	Custom resource placement.
+26.20	712	Custom reclaim distributions.
+26.21	713	Community-created map pools.
+26.22	714	Procedural map generation
+27.01	718	Commander rushing.
+27.02	719	Commander sniping.
+27.03	720	Commander teleportation attacks.
+27.04	721	Gun commander pushes.
+27.05	722	Overcharge micro.
+27.06	723	Engineer drops.
+27.07	724	Expansion denial.
+27.08	725	Mass extractor raiding.
+27.09	726	Reclaim denial.
+27.10	727	Battlefield reclaim contests.
+27.11	728	Proxy factories.
+27.12	729	Forward bases.
+27.13	730	Point-defense creeping.
+27.14	731	Artillery creeping.
+27.15	732	Shield creeping.
+27.16	733	Early air aggression.
+27.17	734	Transport invasions.
+27.18	735	Amphibious surprise attacks.
+27.19	736	Underwater commander escapes.
+27.20	737	Stealth armies.
+27.21	738	Economic rushing.
+27.22	739	Technology rushing.
+27.23	740	Experimental rushing.
+27.24	741	Strategic missile rushing.
+27.25	742	Experimental transport operations.
+27.26	743	Capturing enemy technology.
+27.27	744	Economic conversion between team roles.
+27.28	745	Deliberate unit gifting.
+27.29	746	Base relocation.
+27.30	747	Last-minute defensive construction.
+27.31	748	Strategic infrastructure destruction.
+27.32	749	Comebacks financed by reclaim.
+28.01	753	Assassination.
+28.02	754	Supremacy.
+28.03	755	Annihilation.
+28.04	756	Sandbox.
+28.05	757	Free-for-all.
+28.06	758	Team games.
+28.07	759	Ranked duels.
+28.08	760	Ranked team matchmaking.
+28.09	761	Custom multiplayer games.
+28.10	762	Cooperative campaign.
+28.11	763	Custom cooperative missions.
+28.12	764	Survival scenarios.
+28.13	765	AI skirmishes.
+28.14	766	AI versus AI.
+28.15	767	Adjustable simulation speed.
+28.16	768	Configurable unit caps.
+28.17	769	Configurable fog of war.
+28.18	770	Individual unit restrictions.
+28.19	771	Technology restrictions.
+28.20	772	Faction restrictions.
+28.21	773	Starting resource options.
+28.22	774	Spawn configuration.
+28.23	775	Team balancing.
+28.24	776	Victory condition customization.
+28.25	777	Resource-sharing rules.
+28.26	778	Community-created game modes.
+29.01	782	Deterministic simulation.
+29.02	783	Command-based replay recording.
+29.03	784	Relatively compact replay files.
+29.04	785	Complete match reconstruction.
+29.05	786	Replay speed adjustment.
+29.06	787	Replay pausing.
+29.07	788	Free camera movement.
+29.08	789	Player perspective selection.
+29.09	790	Fog-of-war switching.
+29.10	791	Economy inspection.
+29.11	792	Production inspection.
+29.12	793	Army composition inspection.
+29.13	794	Live replay observation.
+29.14	795	Online replay vault.
+29.15	796	Replay searching.
+29.16	797	Match history.
+29.17	798	Replay sharing.
+29.18	799	Observer UI modifications.
+29.19	800	Competitive casting support.
+29.20	801	Post-game analysis.
+29.21	802	Historical game-version support where available.
+30.01	807	Data-driven unit blueprints.
+30.02	808	Custom units.
+30.03	809	Custom factions.
+30.04	810	Custom weapons and effects.
+30.05	811	Custom projectiles.
+30.06	812	Custom movement behavior within engine capabilities.
+30.07	813	Custom economy systems.
+30.08	814	Custom commander enhancements.
+30.09	815	Custom AI.
+30.10	816	Custom UI.
+30.11	817	Custom hotkeys.
+30.12	818	Custom maps.
+30.13	819	Custom missions.
+30.14	820	Custom victory conditions.
+30.15	821	Simulation mods.
+30.16	822	UI-only mods.
+30.17	823	Mod dependency management.
+30.18	824	Integrated mod vault.
+30.19	825	Community-maintained game logic.
+S.01	834	Seamless strategic zoom
+S.02	835	Streaming mass and energy economy
+S.03	836	Build power and unlimited construction assistance
+S.04	837	Physical projectile simulation
+S.05	838	Thousands of independently simulated units
+S.06	839	Battlefield reclaim
+S.07	840	Commander-centric gameplay
+S.08	841	Comprehensive command queueing
+S.09	842	Automated production and reinforcement
+S.10	843	Integrated land, air, naval and underwater warfare
+S.11	844	Radar, stealth, sonar and intelligence warfare
+S.12	845	Large-scale spatial strategy
+S.13	846	Technology escalation and experimentals
+S.14	847	Four asymmetric factions
+S.15	848	Freedom to combine systems in unexpected ways
+A.01	852	Adjacency.
+A.02	853	Energy-dependent infrastructure.
+A.03	854	Shield interactions.
+A.04	855	Strategic missile warfare.
+A.05	856	Terrain-aware combat.
+A.06	857	Commander enhancements.
+A.07	858	Unit capture.
+A.08	859	Veterancy.
+A.09	860	HQ and support factories.
+A.10	861	Transport logistics.
+A.11	862	Ferry routes.
+A.12	863	Unit gifting.
+A.13	864	Economic sharing.
+A.14	865	Full Share.
+A.15	866	Factory assistance.
+A.16	867	Building templates.
+A.17	868	Advanced selection tools.
+A.18	869	Strategic overlays.
+A.19	870	Persistent wreckage.
+A.20	871	Long-distance artillery.

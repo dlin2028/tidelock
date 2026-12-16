@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Unity}"
+mkdir -p .audit
+operation="${1:-Verify}"
+log="$PWD/.audit/$operation.log"
+"$unity" -batchmode -nographics -quit -projectPath "$PWD" -executeMethod "TideBuild.$operation" -logFile "$log" || { grep -E 'error CS|Exception|FAIL|error |executeMethod' "$log" | head -60 ; exit 1; }
+grep -E '^TIDE' "$log"
+grep -q "^TIDE OK $operation" "$log"

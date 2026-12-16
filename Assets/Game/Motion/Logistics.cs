@@ -1,0 +1,531 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Tide
+{
+    public partial class World
+    {
+        private readonly Dictionary<int, Unit> motionLoadRequests = new Dictionary<int, Unit>();
+        private readonly List<Unit> motionLandings = new List<Unit>();
+
+        private void MotionCollectPads()
+        {
+            fighterBerths.Clear();
+            motionPadList.Clear();
+            motionPadUse.Clear();
+            motionLoadRequests.Clear();
+            motionLandings.Clear();
+            foreach (Unit u in Units)
+            {
+                if (u.Def.Staging > 0 && u.Powered && u.Layer != Layer.Sub)
+                    motionPadList.Add(u);
+                if (u.Ready && u.Layer == Layer.Air && motionStates.TryGetValue(u.Id, out MotionState state) && state.Dock != 0)
+                {
+                    motionPadUse.TryGetValue(state.Dock, out int count);
+                    motionPadUse[state.Dock] = count + 1;
+                    if (state.Flight != null && state.Flight.Berth != 0)
+                    {
+                        fighterBerths.TryGetValue(state.Dock, out int occupied);
+                        fighterBerths[state.Dock] = occupied | (1 << state.Flight.Berth);
+                    }
+                }
+                if (u.Def.Capacity > 0 || u.First?.Kind != ActionKind.Load || u.Paused)
+                    continue;
+                Unit transport = Get(u.First.Target);
+                if (transport == null || transport.First != null || !Allies(u.Owner, transport.Owner)
+                    || !MotionCanCarry(transport, u) || MotionFreeSlots(transport) < Mathf.Max(1, u.Def.Slots))
+                    continue;
+                if (!motionLoadRequests.TryGetValue(transport.Id, out Unit previous)
+                    || (u.Pos - transport.Pos).sqrMagnitude < (previous.Pos - transport.Pos).sqrMagnitude)
+                    motionLoadRequests[transport.Id] = u;
+            }
+        }
+
+        private bool MotionServiceAir(Unit u, MotionState state, bool idleFighter = false)
+        {
+            var flight = state.Flight;
+            bool needsFuel = u.Def.Fuel > 0 && u.Fuel < u.Def.Fuel * .24f;
+            bool needsRepair = u.First == null && (flight == null || idleFighter) && u.HP < u.MaxHP * .65f;
+            Unit dock = Get(state.Dock);
+            if (dock == null || !dock.Powered || dock.Def.Staging <= 0 || dock.Layer == Layer.Sub
+                || !Allies(u.Owner, dock.Owner) || u.Cargo.Count > 0)
+            {
+                MotionReleasePad(state);
+                dock = null;
+            }
+            bool parked = idleFighter && flight.Berth != 0;
+            bool scramble = flight != null && !idleFighter && u.First == null && !needsFuel;
+            if (dock != null && !parked && (scramble || MotionFuelFull(u) && u.HP >= u.MaxHP - .1f))
+            {
+                MotionReleasePad(state);
+                dock = null;
+                state.Orbit = u.Pos;
+            }
+
+            bool requestService = (needsFuel || needsRepair) && Tick % 13 == u.Id % 13;
+            bool seekDeck = idleFighter && flight.Mode == FighterMode.Cruise && Tick >= flight.NextSearch;
+            if (dock == null && (requestService || seekDeck) && u.Cargo.Count == 0)
+            {
+                bool overWater = seekDeck && Map.Height(u.Pos) < .1f;
+                float nearest = float.PositiveInfinity;
+                foreach (Unit pad in motionPadList)
+                {
+                    motionPadUse.TryGetValue(pad.Id, out int used);
+                    if (pad == u || used >= pad.Def.Staging || !Allies(u.Owner, pad.Owner))
+                        continue;
+                    float distance = (pad.Pos - u.Pos).sqrMagnitude;
+                    if (!requestService && (FighterBerth(pad) == 0 ||
+                        distance > u.Def.Speed * u.Def.Speed && !(overWater && pad.Role == Role.Carrier))) continue;
+                    if (distance < nearest)
+                    {
+                        dock = pad;
+                        nearest = distance;
+                    }
+                }
+                if (dock != null)
+                {
+                    state.Dock = dock.Id;
+                    if (flight != null)
+                    {
+                        flight.Berth = FighterBerth(dock);
+                        if (flight.Berth != 0)
+                        {
+                            fighterBerths.TryGetValue(dock.Id, out int occupied);
+                            fighterBerths[dock.Id] = occupied | (1 << flight.Berth);
+                        }
+                        flight.Enemy = 0;
+                        flight.Mode = FighterMode.Approach;
+                        flight.NextSearch = 0;
+                    }
+                    motionPadUse.TryGetValue(dock.Id, out int used);
+                    motionPadUse[dock.Id] = used + 1;
+                    MotionResetRoute(u, state);
+                }
+            }
+
+            if (dock == null)
+            {
+                if (flight?.Mode != FighterMode.Parked || !idleFighter) MotionBurnFuel(u);
+                return false;
+            }
+
+            float deck = flight == null ? dock.Y + .8f : FighterDeckHeight(u, dock);
+            Vector2 parking = flight != null && flight.Berth != 0 ? FighterDeckPoint(dock, flight.Berth) :
+                Map.Clamp(dock.Pos + MotionDirection(u.Id * 137.508f) * dock.Def.Radius * .46f);
+            float distanceToPad = Vector2.Distance(u.Pos, parking);
+            if (distanceToPad <= Mathf.Max(8, u.Def.Speed * .9f))
+                state.Landing = deck;
+            float capture = flight == null ? Mathf.Max(1.1f, u.Def.Radius) : .42f + dock.Velocity.magnitude * Dt;
+            if (!state.Docked && distanceToPad > capture)
+            {
+                MotionBurnFuel(u);
+                Vector2 aim = flight == null ? parking : parking + dock.Velocity * Mathf.Min(.75f, distanceToPad / Mathf.Max(1, u.Def.Speed) + Dt);
+                MotionAirStep(u, aim, state.Landing.HasValue);
+                return true;
+            }
+
+            u.Pos = parking;
+            u.Velocity = dock.Velocity;
+            state.Docked = true;
+            state.Landing = deck;
+            if (flight != null)
+            {
+                u.Goal = parking;
+                MotionTurn(u, MotionDirection(dock.Facing));
+                if (Mathf.Abs(u.Y - deck) <= .1f) flight.Mode = FighterMode.Parked;
+            }
+            if (Mathf.Abs(u.Y - deck) < 1.1f)
+            {
+                u.Fuel = Mathf.Min(u.Def.Fuel, u.Fuel + Mathf.Max(8, u.Def.Fuel * .28f) * Dt);
+                u.HP = Mathf.Min(u.MaxHP, u.HP + u.MaxHP * .09f * Dt);
+            }
+            return true;
+        }
+
+        private static bool MotionFuelFull(Unit u) => u.Def.Fuel <= 0 || u.Fuel >= u.Def.Fuel - .05f;
+
+        private static void MotionBurnFuel(Unit u)
+        {
+            if (u.Def.Fuel > 0)
+                u.Fuel = Mathf.Max(0, u.Fuel - Dt);
+        }
+
+        private void MotionReleasePad(MotionState state)
+        {
+            if (state.Dock == 0)
+                return;
+            if (motionPadUse.TryGetValue(state.Dock, out int used))
+                motionPadUse[state.Dock] = Mathf.Max(0, used - 1);
+            if (state.Flight != null)
+            {
+                var flight = state.Flight;
+                if (flight.Berth != 0 && fighterBerths.TryGetValue(state.Dock, out int occupied))
+                    fighterBerths[state.Dock] = occupied & ~(1 << flight.Berth);
+                flight.Berth = 0;
+                flight.Mode = FighterMode.Launch;
+                flight.NextSearch = 0;
+            }
+            state.Dock = 0;
+            state.Docked = false;
+        }
+
+        private void MotionOrbit(Unit u, MotionState state)
+        {
+            Vector2 radial = u.Pos - state.Orbit;
+            float radius = Mathf.Max(4, u.Def.Speed / Mathf.Max(.45f, u.Def.Turn * Mathf.Deg2Rad) * 1.5f);
+            Vector2 target;
+            if (radial.sqrMagnitude < 1)
+                target = u.Pos + MotionDirection(u.Facing) * radius;
+            else
+            {
+                Vector2 unitNormal = radial.normalized;
+                Vector2 tangent = new Vector2(unitNormal.y, -unitNormal.x);
+                target = state.Orbit + (unitNormal * .62f + tangent * .78f) * radius;
+            }
+            MotionAirStep(u, target, false);
+        }
+
+        private void MotionAirStep(Unit u, Vector2 target, bool landing, float throttle = 1)
+        {
+            target = Map.Clamp(target);
+            Vector2 delta = target - u.Pos;
+            if (delta.sqrMagnitude < .0001f)
+            {
+                if (landing)
+                    u.Velocity = Vector2.zero;
+                else
+                    delta = MotionDirection(u.Facing);
+            }
+            if (delta.sqrMagnitude < .0001f)
+                return;
+
+            bool empty = u.Def.Fuel > 0 && u.Fuel <= 0;
+            float cruise = u.Def.Speed * (empty ? Mathf.Min(.48f, throttle) : throttle);
+            if (landing)
+            {
+                float limit = Mathf.Sqrt(2 * Mathf.Max(1, u.Def.Accel) * delta.magnitude);
+                cruise = Mathf.Min(cruise * .7f, limit);
+                MotionTurn(u, delta);
+                Vector2 desired = delta.normalized * cruise;
+                u.Velocity = Vector2.MoveTowards(u.Velocity, desired, Mathf.Max(1, u.Def.Accel) * Dt);
+                if (u.Velocity.magnitude * Dt > delta.magnitude)
+                    u.Velocity = delta / Dt;
+                u.Pos = Map.Clamp(u.Pos + u.Velocity * Dt);
+                return;
+            }
+
+            float boundaryMargin = cruise / Mathf.Max(.45f, u.Def.Turn * Mathf.Deg2Rad);
+            if (u.Pos.x < boundaryMargin || u.Pos.y < boundaryMargin
+                || u.Pos.x > Size - boundaryMargin || u.Pos.y > Size - boundaryMargin)
+            {
+                Vector2 inward = new Vector2(Size * .5f, Size * .5f) - u.Pos;
+                Vector2 heading = MotionDirection(u.Facing);
+                if (Vector2.Dot(inward.normalized, heading) < .12f)
+                    delta = inward;
+            }
+            MotionTurn(u, delta);
+            float speed = Mathf.MoveTowards(u.Velocity.magnitude, cruise, Mathf.Max(2, u.Def.Accel) * Dt);
+            Vector2 next = Map.Clamp(u.Pos + MotionDirection(u.Facing) * speed * Dt);
+            u.Velocity = (next - u.Pos) / Dt;
+            u.Pos = next;
+        }
+
+        private void MotionHeight(Unit u, MotionState state)
+        {
+            float terrain = Map.Height(u.Pos);
+            switch (u.Layer)
+            {
+                case Layer.Air:
+                    float cruise = Mathf.Max(0, terrain) + Mathf.Max(3, u.Def.Altitude);
+                    if (u.Def.Fuel > 0 && u.Fuel <= 0)
+                        cruise = Mathf.Max(0, terrain) + Mathf.Max(2.5f, u.Def.Altitude * .42f);
+                    float altitude = state?.Landing ?? cruise;
+                    u.Y = Mathf.Max(terrain + .3f, Mathf.MoveTowards(u.Y, altitude, Mathf.Max(4, u.Def.Speed * .36f) * Dt));
+                    break;
+                case Layer.Naval:
+                    u.Y = Mathf.MoveTowards(u.Y, .4f, 1.7f * Dt);
+                    break;
+                case Layer.Sub:
+                    u.Y = Mathf.MoveTowards(u.Y, Mathf.Min(-.35f, Mathf.Max(terrain + .35f, -3.4f)), 1.7f * Dt);
+                    break;
+                case Layer.Hover:
+                    u.Y = Mathf.Max(0, terrain) + .35f;
+                    break;
+                default:
+                    u.Y = terrain;
+                    break;
+            }
+        }
+
+        private static bool MotionCanCarry(Unit transport, Unit passenger)
+        {
+            if (transport == passenger || !transport.Ready || !passenger.Ready || transport.Def.Capacity <= 0
+                || passenger.Def.Building || passenger.Def.Speed <= 0 || passenger.Cargo.Count != 0
+                || passenger.Layer == Layer.Air || passenger.Layer == Layer.Naval || passenger.Layer == Layer.Sub)
+                return false;
+            if (passenger.Role == Role.Commander
+                && (transport.Role != Role.Transport || transport.Layer != Layer.Air || transport.Def.Tier < 2))
+                return false;
+            return Mathf.Max(1, passenger.Def.Slots) <= transport.Def.Capacity;
+        }
+
+        private int MotionFreeSlots(Unit transport)
+        {
+            int free = transport.Def.Capacity;
+            foreach (int id in transport.Cargo)
+            {
+                Unit passenger = Get(id);
+                if (passenger != null && passenger.Carrier == transport.Id)
+                    free -= Mathf.Max(1, passenger.Def.Slots);
+            }
+            return free;
+        }
+
+        private bool MotionLoad(Unit actor, MotionState state, Order order)
+        {
+            Unit target = Get(order.Target);
+            if (target == null || !Allies(actor.Owner, target.Owner))
+                return MotionPop(actor);
+            Unit transport = actor.Def.Capacity > 0 ? actor : target;
+            Unit passenger = transport == actor ? target : actor;
+            if (!MotionCanCarry(transport, passenger) || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
+                return MotionPop(actor);
+
+            float distance = Vector2.Distance(transport.Pos, passenger.Pos);
+            float boarding = transport.Def.Radius + passenger.Def.Radius + 2.2f;
+            if (transport == actor && transport.Layer == Layer.Air && distance <= boarding + 4)
+                state.Landing = MotionDropHeight(transport.Pos);
+            if (distance > boarding)
+                return MotionTravel(actor, state, target.Pos, boarding - .2f);
+            if (!MotionGroundAccess(transport))
+                return false;
+
+            MotionBoard(transport, passenger);
+            if (transport == actor)
+                return MotionPop(actor);
+            return false;
+        }
+
+        private bool MotionMeetPassenger(Unit transport, MotionState state, Unit passenger)
+        {
+            if (!MotionCanCarry(transport, passenger) || passenger.First?.Kind != ActionKind.Load
+                || passenger.First.Target != transport.Id || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
+                return false;
+
+            float boarding = transport.Def.Radius + passenger.Def.Radius + 2.2f;
+            if (transport.Layer == Layer.Air && (transport.Pos - passenger.Pos).sqrMagnitude < (boarding + 4) * (boarding + 4))
+                state.Landing = MotionDropHeight(transport.Pos);
+            if (MotionTravel(transport, state, passenger.Pos, boarding))
+                return true;
+            if (MotionGroundAccess(transport))
+                MotionBoard(transport, passenger);
+            return false;
+        }
+
+        private static void MotionBoard(Unit transport, Unit passenger)
+        {
+            if (passenger.First?.Kind == ActionKind.Load && passenger.First.Target == transport.Id)
+                passenger.Orders.RemoveAt(0);
+            transport.Cargo.Add(passenger.Id);
+            passenger.Carrier = transport.Id;
+            passenger.Velocity = Vector2.zero;
+            passenger.Pos = transport.Pos;
+            passenger.Y = transport.Y;
+            passenger.Route.Clear();
+        }
+
+        private bool MotionUnloadOrder(Unit transport, MotionState state, Order order)
+        {
+            if (transport.Def.Capacity <= 0 || transport.Cargo.Count == 0)
+                return MotionPop(transport);
+            if (MotionTouchdownTravel(transport, state, order.Pos))
+                return true;
+            if (MotionGroundAccess(transport) && Tick >= state.ArrivalRetry)
+            {
+                bool unloaded = MotionDeployCargo(transport, state, order.Pos, false);
+                if (unloaded && transport.Cargo.Count == 0)
+                    return MotionPop(transport);
+                state.ArrivalRetry = Tick + 10;
+            }
+            return false;
+        }
+
+        private bool MotionFerry(Unit transport, MotionState state, Order order)
+        {
+            if (transport.Def.Capacity <= 0)
+                return MotionPop(transport);
+            Vector2 pickup = order.Origin == Vector2.zero ? state.Origin : Map.Clamp(order.Origin);
+
+            if (state.Ferry == FerryLeg.Deliver)
+            {
+                if (MotionTouchdownTravel(transport, state, order.Pos))
+                    return true;
+                if (MotionGroundAccess(transport) && Tick >= state.ArrivalRetry)
+                {
+                    MotionDeployCargo(transport, state, order.Pos, true);
+                    state.ArrivalRetry = Tick + 10;
+                }
+                if (transport.Cargo.Count == 0)
+                    state.Ferry = FerryLeg.Collect;
+                return false;
+            }
+
+            if (MotionTouchdownTravel(transport, state, pickup))
+                return true;
+            if (!MotionGroundAccess(transport) || Tick < state.ArrivalRetry)
+                return false;
+            state.ArrivalRetry = Tick + 5;
+            int free = MotionFreeSlots(transport);
+            while (free > 0)
+            {
+                Unit best = null;
+                float nearest = float.PositiveInfinity;
+                foreach (Unit passenger in Near(pickup, Mathf.Max(10, transport.Def.Radius + 4)))
+                {
+                    bool requested = passenger.First?.Kind == ActionKind.Load && passenger.First.Target == transport.Id;
+                    if (state.Delivered.Contains(passenger.Id) || !MotionCanCarry(transport, passenger)
+                        || passenger.Owner != transport.Owner || Mathf.Max(1, passenger.Def.Slots) > free
+                        || (!requested && (passenger.First != null || passenger.Role == Role.Commander)))
+                        continue;
+                    float d = (transport.Pos - passenger.Pos).sqrMagnitude;
+                    if (d < nearest || (d == nearest && best != null && passenger.Id < best.Id))
+                    {
+                        best = passenger;
+                        nearest = d;
+                    }
+                }
+                if (best == null)
+                    break;
+                MotionBoard(transport, best);
+                free -= Mathf.Max(1, best.Def.Slots);
+            }
+            if (transport.Cargo.Count > 0)
+                state.Ferry = FerryLeg.Deliver;
+            return false;
+        }
+
+        private float MotionDropHeight(Vector2 position) => Mathf.Max(0, Map.Height(position)) + 1.4f;
+
+        private bool MotionGroundAccess(Unit transport) => transport.Layer != Layer.Air || transport.Y < MotionDropHeight(transport.Pos) + 1.8f;
+
+        private bool MotionTouchdownTravel(Unit transport, MotionState state, Vector2 point)
+        {
+            float approach = Mathf.Max(10, transport.Def.Speed);
+            if (transport.Layer == Layer.Air && (transport.Pos - point).sqrMagnitude <= approach * approach)
+                state.Landing = MotionDropHeight(transport.Pos);
+            return MotionTravel(transport, state, point, Mathf.Max(2, transport.Def.Radius * .7f));
+        }
+
+        private bool MotionDeployCargo(Unit transport, MotionState state, Vector2 goal, bool ferry)
+        {
+            bool placed = false;
+            for (int i = 0; i < transport.Cargo.Count;)
+            {
+                Unit passenger = Get(transport.Cargo[i]);
+                if (passenger == null || passenger.Carrier != transport.Id)
+                {
+                    transport.Cargo.RemoveAt(i);
+                    continue;
+                }
+
+                if (!MotionFindDrop(passenger, transport, goal, out Vector2 point))
+                {
+                    i++;
+                    continue;
+                }
+
+                transport.Cargo.RemoveAt(i);
+                passenger.Carrier = 0;
+                passenger.Pos = point;
+                passenger.Prev = point;
+                passenger.Y = passenger.Layer == Layer.Hover ? Mathf.Max(0, Map.Height(point)) + .35f : Map.Height(point);
+                passenger.PrevHeight = passenger.Y;
+                passenger.PrevVelocity = passenger.Velocity;
+                passenger.Facing = passenger.PrevFacing = transport.Facing;
+                passenger.Route.Clear();
+                passenger.NextPath = 0;
+                motionLandings.Add(passenger);
+                if (motionStates.TryGetValue(passenger.Id, out MotionState passengerState))
+                    MotionResetRoute(passenger, passengerState);
+                if (ferry)
+                    state.Delivered.Add(passenger.Id);
+                placed = true;
+            }
+            return placed;
+        }
+
+        private bool MotionFindDrop(Unit passenger, Unit transport, Vector2 goal, out Vector2 point)
+        {
+            Vector2 center = Map.Clamp(goal);
+            float step = Mathf.Max(2.2f, passenger.Def.Radius * 1.6f);
+            float span = Mathf.Max(12, transport.Def.Radius + 7);
+            motionObstacles.Clear();
+            foreach (Unit other in Near(center, span + 18))
+            {
+                if (other != passenger && other != transport && other.Carrier == 0 && other.Layer != Layer.Air
+                    && !other.Dead && (!other.Def.Debris || other.Role == Role.Rock))
+                    motionObstacles.Add(other);
+            }
+            foreach (Unit other in motionLandings)
+                if ((other.Pos - center).sqrMagnitude <= (span + 18) * (span + 18))
+                    motionObstacles.Add(other);
+            for (float radius = 0; radius <= span; radius += step)
+            {
+                int samples = radius <= 0 ? 1 : Mathf.CeilToInt(radius * 5 / step);
+                for (int i = 0; i < samples; i++)
+                {
+                    Vector2 probe = center + MotionDirection(i * 360f / samples + transport.Facing) * radius;
+                    if (!Map.Pass(probe, passenger.Layer, passenger.Def.Radius))
+                        continue;
+                    bool clear = true;
+                    foreach (Unit other in motionObstacles)
+                    {
+                        float radii = passenger.Def.Radius + other.Def.Radius + .15f;
+                        if ((probe - other.Pos).sqrMagnitude < radii * radii)
+                        {
+                            clear = false;
+                            break;
+                        }
+                    }
+                    if (clear)
+                    {
+                        point = probe;
+                        motionObstacles.Clear();
+                        return true;
+                    }
+                }
+            }
+
+            point = center;
+            motionObstacles.Clear();
+            return false;
+        }
+
+        private void MotionSyncCargo()
+        {
+            for (int unitIndex = 0, count = Units.Count; unitIndex < count; unitIndex++)
+            {
+                Unit transport = Units[unitIndex];
+                if (transport.Dead)
+                    continue;
+                if (transport.Carrier != 0 && Get(transport.Carrier) == null)
+                {
+                    Kill(transport);
+                    continue;
+                }
+                for (int i = transport.Cargo.Count - 1; i >= 0; i--)
+                {
+                    Unit passenger = Get(transport.Cargo[i]);
+                    if (passenger == null || passenger.Carrier != transport.Id)
+                        transport.Cargo.RemoveAt(i);
+                    else
+                    {
+                        passenger.Pos = transport.Pos;
+                        passenger.Y = transport.Y;
+                        passenger.Velocity = transport.Velocity;
+                    }
+                }
+            }
+        }
+    }
+}

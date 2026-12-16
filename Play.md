@@ -1,0 +1,93 @@
+# Tidelock
+
+Open **Tidelock.app** on an Apple silicon Mac. You can play the single-player game offline. In your first skirmish the enemy waits until you choose **Start battle**. Your base keeps working while you learn.
+
+## Your first four orders
+
+These shortcuts use the default **Direct** layout. Press **F1** to check your layout.
+
+1. With the commander selected, press **Q** or click **Mass extractor** in the build grid. Click the gold diamond marked **Mass deposit**. Watch your commander walk over and build it. Your mass income goes up when construction finishes.
+2. Press **X** or click the marked **Land factory**. The grid now shows the units it can train. If you've scrolled away, use **Find factory**.
+3. Press **Q** or click **Tank** once. Look in **Queue** to follow production. You already have tanks nearby, so you can try the next step right away.
+4. Click **Select tanks** and right-click open ground. Hold **Shift** and right-click another point to add a second stop.
+
+Click **Start battle** when you're ready. Keep your commander alive and defeat the other commander. To practice again, open **Menu → Start a new guided match**.
+
+## Faster orders
+
+Press the key shown on a tile. The top row matches **Q W E R T** and the bottom row matches **A S D F G**. For example, **Q** builds an extractor with a builder, trains a tank at a land factory, or gives a move order to troops. Dimmed tiles require more technology or permission under the match rules.
+
+On Mac, **Alt** means **Option** and **Ctrl** means **Control**. Press **F1** to change bindings or choose **Classic** for the previous layout. Classic keeps its own bindings and uses **Option** for grid tiles. Under **Key bindings**, press the proposed key a second time to confirm a compatible swap.
+
+| Goal | Direct keys |
+| --- | --- |
+| Focus the commander | **Backtick** or **F4** |
+| Find an idle engineer | **Z** cycles idle engineers. **Shift+Z** or **F2** selects them all. |
+| Select factories without moving the camera | **X** cycles land, air and naval factories, including busy ones. **Shift+X** or **F3** selects all idle factories. |
+| Select combat units | **C** selects your army. **Shift+C** limits it to the view. Builders, commanders and transports stay behind. |
+| Build an extractor, generator or land factory | Select a builder. Press **Q**, **E** or **F**, then click the map. Hold **Shift** while placing to queue construction. |
+| Queue tanks | With land factories selected, press **Q** for one or **Shift+Q** for five at each factory. |
+| Take units out of production | Hold **Ctrl** and press the tile key, or right-click the tile. Each factory drops the last matching unit. Hold **Ctrl+Shift** and press the key to remove up to five. |
+| Set rally, repeat queue or pause work | With a factory selected, use **V**, **N** or **M**. |
+| Attack-move, stop or attack a target | With troops selected, use **A**, **S** or **D**. With a build or train grid open, hold **Option** for these orders. |
+| Change combat behavior | With troops selected, **V** cycles stance and **N** opens priorities. Press the key next to a priority to apply it. |
+| Browse the catalog | **B** opens it or advances a page. **Shift+B** goes back a page. **Tab** restores the main grid. |
+| Open orders, abilities, queue or templates | **O**, **comma**, **period** or **apostrophe** |
+| Show layers or selection filters | **Option+M** or **Option+N** |
+
+To reinforce a fight, select land factories and press **Ctrl+1**. Select your front line and press **Ctrl+2**. Now press **1**, **Shift+Q**, then **2** to queue five tanks per factory and reselect the front line. Press **A** and click a destination to attack-move.
+
+Double-tap a group number to center it. The ten group slots show live counts. Ctrl-click a slot to assign it or Shift-click to add it to your selection.
+
+## Building with T2 engineers
+
+Select a **T2 or T3 engineer**. In the **Build** grid, press **Q** for a T2 mass extractor, **A** for an air HQ, **S** for a naval HQ or **F** for a land HQ. In Classic, hold **Option** with each key. Place extractors on free gold diamonds and naval HQs in clear water.
+
+Press **B** for **All buildings** and choose **I** for T1 or **II** for T2. In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
+
+New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost. Each T2 support factory requires a completed T2 or T3 HQ on your team matching its faction and branch.
+
+## What does this unit do?
+
+Hover over a unit in the field. Press **/** while pointing at it or select it and click **Details**. The guide shows what the unit does, how to get it and what to watch out for. Search **engineer** or **tank** and use **Select land factory** to return to a factory that can train one, if you own one.
+
+Choose **Inspect in 3D** under the portrait. Drag to look around, scroll to zoom or select **Auto-rotate**. Select another unit on the left to compare its shape and moving parts. **Unit details** returns to its role and abilities.
+
+Four corners mark selected units. At close range, look for larger turrets and heavier armor on advanced units. At map zoom, the bars under each icon show tiers 2 through 4.
+
+In a head-on fight, a Tech 2 heavy can take on roughly five Tech 1 tanks and a Tech 3 heavy can take on about twenty. A mobile experimental can take on around 300 tightly grouped Tech 1 units. Spread out to limit splash damage. Check the unit guide before committing an army. Some ground units have no defense against aircraft.
+
+| Pick this | When you want to |
+| --- | --- |
+| Commander | Start your base, repair buildings and help with construction. Losing it ends the starting match for you. |
+| Engineer | Expand away from your commander. Recover resources from wrecks, repair damage or help another builder. |
+| Scout | See farther ahead of your main group. |
+| Tank | Hold ground with a group of mobile units. |
+| Fighter | Intercept enemy aircraft or escort a bomber. |
+| Anti-air | Protect your group when enemy aircraft arrive. |
+| Mass extractor | Bring in material from a gold diamond. |
+| Generator | Supply energy for construction and powered buildings. |
+| Land factory | Train ground units and additional engineers. |
+
+Construction spends mass and energy over time. The top bar shows stored amounts and net income each second. If storage runs dry and **Build speed** drops, check which resource is short. Build an extractor for mass or a generator for energy. An extra engineer can speed up construction when you can afford the increased demand.
+
+## Fighter orders
+
+Select a fighter and right-click an enemy aircraft to engage. Fighters bank into pursuit and turn back for another pass. If the enemy slips out of sight, they briefly search its last known position. Use **Guard** on a bomber to escort it or **Patrol** to keep fighters in the air.
+
+Right-click clear ground to move there and land when idle. Fighters can also settle on a nearby staging pad or return to a carrier over water. With no safe spot available, they stay aloft and try again. **Landed** means the engines are off and fuel use has stopped.
+
+Issue a new order to take off. With **Fire at will**, parked fighters can also launch to intercept nearby enemy aircraft. Use **Hold fire** to prevent automatic launches against enemies.
+
+## Move around and plan
+
+- Scroll to zoom around the pointer. Pan with the arrow keys, middle drag or **Space+WASD**. Hold **Space** and press **Q** or **E** to rotate. Use **[** to lower the angle and **]** to look down. Press **Home** for the whole field. The close camera uses perspective and the strategic camera keeps distances uniform across the screen.
+- Drag a box to select a group. Right-click to give a contextual order. Press **Esc** to cancel a tool. Press **Esc** again to close open panels and return to the main grid. **Esc** on the main grid opens the menu.
+- Select a tank and click **Priority** below its orders to choose which targets it favors.
+- Press **P** to pause in a local match. Choose **Layers** for ranges, visibility and salvage. **Backslash** toggles split view.
+- With a second extended display, press **Shift+Backslash** to move the operations view there. Use **Ctrl+Backslash** to switch keyboard control between the two views.
+- In **Menu → Set up a match**, pick a map, rules and teams. Try **Sandbox** for practice. **Match history** lets you revisit recordings.
+- While watching a match, choose **Broadcast** for team standings, then pick a player's perspective to see what they could see. **Full HUD** brings the regular interface back.
+- Press **F1** for the full controls. See [Controls](Controls.txt), [Mod packs](Modding.md) and [Hosting a local game](Services/README.md) for more.
+
+Keep the Services folder next to the app for local hosting. Multiplayer and the community vault use a self-hosted relay on a trusted network. Hosting requires Python 3.9 or later.

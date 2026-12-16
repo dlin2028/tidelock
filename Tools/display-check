@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .audit/displays
+bin="$PWD/Build/Tidelock.app/Contents/MacOS/Tidelock"
+"$bin" -screen-fullscreen 0 -screen-width 1280 -screen-height 800 -logFile "$PWD/.audit/displays/player.log" -tidelockDisplays "$PWD/.audit/displays" >.audit/displays/boot.log 2>&1 || { grep -E 'TIDE|Exception|Error' .audit/displays/player.log | tail -12; exit 1; }
+grep '^TIDE' .audit/displays/player.log
+grep -q '^TIDE OK Displays' .audit/displays/player.log

@@ -1,0 +1,620 @@
+using System;
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using UnityEngine;
+
+namespace Tide
+{
+    public partial class World
+    {
+        private readonly Dictionary<Shot, Shot> combatInterceptors = new Dictionary<Shot, Shot>();
+        private readonly HashSet<Shot> combatReservedTargets = new HashSet<Shot>();
+        private readonly Dictionary<Shot, int> combatThreatFlights = new Dictionary<Shot, int>();
+
+        private const float MinimumShellFlight = .2f;
+
+        private static float CombatGravity(Gun gun, float flight = 0f)
+        {
+            switch (gun.Kind)
+            {
+                case ShotKind.Nuke: return flight > 0f ? Mathf.Min(25f, 1280f / (flight * flight)) : 25f;
+                case ShotKind.Tactical: return 19f;
+                case ShotKind.Shell: return 17f;
+                case ShotKind.Bomb: return 32f;
+                default: return 0f;
+            }
+        }
+
+        private Vector3 CombatVelocity(Gun gun, Vector3 origin, Vector3 point, Unit target, bool disperse)
+        {
+            return CombatVelocity(gun, origin, point, target, disperse, out _);
+        }
+
+        private Vector3 CombatVelocity(Gun gun, Vector3 origin, Vector3 point, Unit target, bool disperse, out float flight)
+        {
+            Vector3 offset = point - origin;
+            float speed = Mathf.Max(1f, gun.Speed);
+            float gravity = CombatGravity(gun);
+            switch (gun.Kind)
+            {
+                case ShotKind.Nuke:
+                    flight = Mathf.Max(1.5f, new Vector2(offset.x, offset.z).magnitude / speed);
+                    break;
+                case ShotKind.Tactical:
+                    flight = Mathf.Max(.6f, new Vector2(offset.x, offset.z).magnitude / speed);
+                    break;
+                case ShotKind.Bomb:
+                    flight = Mathf.Max(.3f, Mathf.Sqrt(Mathf.Max(0f, -2f * offset.y / gravity)));
+                    break;
+                case ShotKind.Shell:
+                    flight = Mathf.Max(MinimumShellFlight, new Vector2(offset.x, offset.z).magnitude / speed);
+                    break;
+                default:
+                    flight = offset.magnitude / speed;
+                    break;
+            }
+
+            if (target != null && !CombatRay(gun) && gun.Kind != ShotKind.Nuke && gun.Kind != ShotKind.Tactical)
+            {
+                Vector3 lead = new Vector3(target.Velocity.x, 0f, target.Velocity.y);
+                if (gun.Kind == ShotKind.Shell || gravity <= 0f)
+                {
+                    Vector3 bearing = gun.Kind == ShotKind.Shell ? new Vector3(offset.x, 0f, offset.z) : offset;
+                    float contact = CombatLeadTime(bearing, lead, speed);
+                    if (contact > 0f && contact <= 4f) flight = gun.Kind == ShotKind.Shell ? Mathf.Max(MinimumShellFlight, contact) : contact;
+                }
+                float leadTime = Mathf.Min(4f, flight);
+                Vector3 forecast = point + lead * leadTime;
+                Vector2 planar = Map.Clamp(new Vector2(forecast.x, forecast.z));
+                if (CombatCategory(target) == Targets.Ground)
+                    forecast.y += Map.Height(planar) - Map.Height(target.Pos);
+                offset = new Vector3(planar.x, forecast.y, planar.y) - origin;
+            }
+
+            if (disperse && gun.Spread > 0f)
+            {
+                float turn = (Rand() * 2f - 1f) * gun.Spread * Mathf.Deg2Rad;
+                float cos = Mathf.Cos(turn);
+                float sin = Mathf.Sin(turn);
+                float x = offset.x * cos + offset.z * sin;
+                offset.z = offset.z * cos - offset.x * sin;
+                offset.x = x;
+                float jitter = (Rand() * 2f - 1f) * gun.Spread * Mathf.Deg2Rad * .25f;
+                if (gravity > 0f)
+                {
+                    offset.x *= 1f + jitter;
+                    offset.z *= 1f + jitter;
+                }
+                else
+                {
+                    offset.y += new Vector2(offset.x, offset.z).magnitude * jitter;
+                }
+            }
+
+            if (gravity <= 0f) return offset.sqrMagnitude > .00001f ? offset.normalized * speed : Vector3.down * speed;
+            Vector3 velocity = offset / Mathf.Max(.1f, flight);
+            velocity.y += CombatGravity(gun, flight) * flight * .5f;
+            return velocity;
+        }
+
+        private static float CombatLeadTime(Vector3 bearing, Vector3 velocity, float speed)
+        {
+            float a = velocity.sqrMagnitude - speed * speed;
+            float b = Vector3.Dot(bearing, velocity);
+            float c = bearing.sqrMagnitude;
+            if (Mathf.Abs(a) < .001f) return b < -.001f ? -c / (2f * b) : 0f;
+            float discriminant = b * b - a * c;
+            if (discriminant < 0f) return 0f;
+
+            float root = Mathf.Sqrt(discriminant);
+            float first = (-b - root) / a;
+            float second = (-b + root) / a;
+            if (first <= 0f) return Mathf.Max(0f, second);
+            return second > 0f ? Mathf.Min(first, second) : first;
+        }
+
+        private static bool CombatGuided(Gun gun) =>
+            gun.Turn > 0f && (gun.Kind == ShotKind.Rocket || gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.Tactical);
+
+        private Vector3 CombatAimOffset(int source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point)
+        {
+            uint seed = math.hash(new int4(Tick, source, slot, target.Id));
+            var sampler = Unity.Mathematics.Random.CreateFromIndex(seed == uint.MaxValue ? 0u : seed);
+            float2 sample = sampler.NextFloat2(new float2(-1), new float2(1));
+            sample.y *= Mathf.Sqrt(1f - sample.x * sample.x);
+
+            Vector3 incoming = point - origin;
+            if (CombatBallistic(gun))
+            {
+                incoming = CombatVelocity(gun, origin, point, target, false, out float flight);
+                incoming.y -= CombatGravity(gun, flight) * flight;
+            }
+            Vector3 across = Vector3.Cross(Vector3.up, incoming).normalized;
+            if (across == Vector3.zero) across = Vector3.right;
+            Vector3 rise = Vector3.Cross(incoming.normalized, across);
+            bool water = gun.Kind == ShotKind.Torpedo || CombatCategory(target) is Targets.Sea or Targets.Sub;
+            rise.y *= water ? 0f : target.Layer == Layer.Air ? .16f : .3f;
+
+            float radius = target.Def.Radius;
+            float depth = point.y - CombatCenter(target).y;
+            float reach = Mathf.Sqrt(Mathf.Max(0, radius * radius - depth * depth));
+            return (across * sample.x + rise * sample.y) * (.62f * reach);
+        }
+
+        private void CombatFire(Unit u, Gun gun, Unit target, Vector3 origin, Vector3 point, float damage, int slot)
+        {
+            Mount mount = slot >= 0 && slot < u.Mounts.Length ? u.Mounts[slot] : null;
+            int targetId = target == null ? 0 : target.Id;
+            Vector3 localOffset = default;
+            if (!UseCenterAim && target != null && gun.Kind != ShotKind.Nuke)
+            {
+                Vector3 offset = CombatAimOffset(u.Id, gun == combatOvercharge ? -1 : slot, gun, target, origin, point);
+                point += offset;
+                if (CombatGuided(gun)) localOffset = Quaternion.AngleAxis(-target.Facing, Vector3.up) * offset;
+            }
+            if (CombatRay(gun))
+            {
+                Vector3 end = CombatTrace(origin, point, gun, u.Id, u.Owner, ref damage, out Unit victim);
+                Vector3 contact = ImpactEffectPoint(victim, end);
+                if (mount != null)
+                {
+                    FiringPose.Fire(mount, gun, Tick, contact - origin);
+                    mount.BeamEnd = contact;
+                }
+                Fx("beam", origin, Mathf.Max(.2f, gun.Splash * .2f), u.Owner, contact, u.Id, slot, gun: gun, emitter: u.Def);
+                CombatModEffect(gun, contact, u.Owner);
+                if (damage > 0f && (victim != null || gun.Splash > 0f)) CombatImpact(gun, end, damage, u.Id, u.Owner, victim);
+                if (gun.Kind == ShotKind.Tractor && victim != null && !victim.Dead) CombatPull(u, victim);
+                return;
+            }
+
+            if (gun == combatOvercharge)
+                Fx("launch", origin, 1.5f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
+            else if (CombatManual(gun))
+                Fx("launch", origin, gun.Kind == ShotKind.Nuke ? 4f : 2f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
+            else
+                Fx("fire", origin, 1f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
+
+            Vector3 velocity = CombatVelocity(gun, origin, point, target, true, out float flight);
+            if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity);
+            float life = CombatBallistic(gun) ? flight : Mathf.Max(.2f, Mathf.Max(flight, CombatRange(u, gun) / Mathf.Max(1f, gun.Speed)) * 1.19f + .12f);
+            Shots.Add(new Shot
+            {
+                Emitter = u.Def, Source = u.Id, Slot = slot, Origin = origin, Owner = u.Owner, Target = targetId, Gun = gun, Pos = origin, Prev = origin,
+                Goal = point, TargetLocalOffset = localOffset, Velocity = velocity, Damage = damage, Life = life
+            });
+        }
+
+        private void CombatPull(Unit source, Unit target)
+        {
+            if (target.Def.Building || target.Layer == Layer.Air || target.Def.Tier >= 4 ||
+                target.Def.Mass > source.Def.Mass * .48f) return;
+
+            Vector2 delta = source.Pos - target.Pos;
+            float distance = delta.magnitude;
+            float step = Mathf.Min(3f, distance - source.Def.Radius - target.Def.Radius - .6f);
+            if (step <= 0f) return;
+
+            Vector2 point = target.Pos + delta * (step / distance);
+            if (!Map.Pass(point, target.Layer, target.Def.Radius) ||
+                !Map.Pass(Vector2.Lerp(target.Pos, point, .5f), target.Layer, target.Def.Radius)) return;
+            foreach (Unit other in Near(point, target.Def.Radius + combatLargestRadius + 1f))
+            {
+                if (other == target || other.Layer == Layer.Air || other.Dead || other.Carrier != 0) continue;
+                float separation = target.Def.Radius + other.Def.Radius;
+                if ((other.Pos - point).sqrMagnitude < separation * separation) return;
+            }
+            target.Pos = point;
+            target.Y = CombatAltitude(target, point);
+            target.Route.Clear();
+            target.NextPath = 0;
+        }
+
+        private void CombatAdvanceShots()
+        {
+            int count = Shots.Count;
+            if (count == 0) return;
+            using var allocation = new NativeArray<CombatFlight>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var flights = allocation;
+            combatThreatFlights.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                Shot shot = Shots[i];
+                flights[i] = CombatPrepareFlight(shot);
+                if (combatReservedTargets.Contains(shot)) combatThreatFlights.Add(shot, i);
+            }
+            new CombatFlightJob { Flights = flights }.Schedule(count, 64).Complete();
+            for (int i = 0; i < count; i++)
+            {
+                Shot shot = Shots[i];
+                if (!shot.Dead && CombatIntercepts(shot.Gun)) CombatAdvanceInterceptor(shot, flights[i], flights);
+            }
+            combatThreatFlights.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                Shot shot = Shots[i];
+                if (!shot.Dead && !CombatIntercepts(shot.Gun)) CombatAdvanceProjectile(shot, flights[i]);
+            }
+
+            int write = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Shot shot = Shots[i];
+                if (!shot.Dead)
+                {
+                    Shots[write++] = shot;
+                }
+                else if (combatInterceptors.TryGetValue(shot, out Shot threat))
+                {
+                    combatInterceptors.Remove(shot);
+                    combatReservedTargets.Remove(threat);
+                }
+            }
+            if (write < count) Shots.RemoveRange(write, count - write);
+        }
+
+        private CombatFlight CombatPrepareFlight(Shot shot)
+        {
+            if (shot.Dead) return default;
+            Gun gun = shot.Gun;
+            float elapsed = Mathf.Min(Dt, shot.Life - shot.Age);
+            if (elapsed <= 0f) return default;
+            var flight = new CombatFlight
+            {
+                Position = CombatFloat(shot.Pos), Velocity = CombatFloat(shot.Velocity),
+                Seconds = elapsed, Gravity = CombatGravity(gun, shot.Life)
+            };
+            if (CombatIntercepts(gun))
+            {
+                if (!combatInterceptors.TryGetValue(shot, out Shot threat) || threat.Dead) return default;
+                float speed = shot.Velocity.magnitude;
+                Vector3 relative = threat.Pos - shot.Pos;
+                Vector3 lead = threat.Velocity * Mathf.Min(.8f, relative.magnitude / Mathf.Max(1f, speed));
+                flight.Course = CombatFloat(relative + lead);
+                flight.Turn = (gun.Turn > 0f ? gun.Turn : 290f) * Mathf.Deg2Rad * elapsed;
+                shot.Goal = threat.Pos;
+            }
+            else if (CombatGuided(gun))
+            {
+                Unit target = Get(shot.Target);
+                if (target != null && target.Carrier == 0 && (gun.Hits & CombatCategory(target)) != 0)
+                {
+                    shot.Goal = CombatTargetPoint(gun, target);
+                    if (!UseCenterAim) shot.Goal += Quaternion.AngleAxis(target.Facing, Vector3.up) * shot.TargetLocalOffset;
+                    flight.Course = CombatFloat(shot.Goal - shot.Pos);
+                    flight.Turn = gun.Turn * Mathf.Deg2Rad * elapsed;
+                    flight.Planar = gun.Kind == ShotKind.Tactical ? (byte)1 : (byte)0;
+                }
+            }
+            return flight;
+        }
+
+        private static float3 CombatFloat(Vector3 vector) => new float3(vector.x, vector.y, vector.z);
+        private static Vector3 CombatVector(float3 vector) => new Vector3(vector.x, vector.y, vector.z);
+
+        private void CombatAdvanceProjectile(Shot shot, CombatFlight flight)
+        {
+            if (flight.Seconds <= 0f)
+            {
+                shot.Dead = true;
+                return;
+            }
+
+            Gun gun = shot.Gun;
+            shot.Prev = shot.Pos;
+            Vector3 end = CombatVector(flight.Position);
+            shot.Velocity = CombatVector(flight.Velocity);
+            shot.Age += flight.Seconds;
+            shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage, out Unit victim);
+            bool impacted = (shot.Pos - end).sqrMagnitude > .000001f || victim != null || shot.Damage <= 0f;
+            bool expired = shot.Age >= shot.Life - .00001f;
+            bool beyondMap = !CombatOnMap(new Vector2(shot.Pos.x, shot.Pos.z));
+            if (impacted || expired || beyondMap)
+            {
+                shot.Dead = true;
+                if (shot.Damage > 0f && (impacted || expired && CombatBallistic(gun)) && !beyondMap)
+                    CombatImpact(gun, shot.Pos, shot.Damage, shot.Source, shot.Owner, victim, shot);
+                else if (shot.Source > 0 && impacted && !beyondMap)
+                    Fx("tracer", shot.Pos, .13f, shot.Owner, flight: shot);
+            }
+        }
+
+        private void CombatIntercept(Unit u, Mount mount, Gun gun, int slot)
+        {
+            if (gun.Kind == ShotKind.AntiNuke && u.Ammo <= 0) return;
+            Shot threat = null;
+            float best = float.PositiveInfinity;
+            Vector3 origin = CombatMuzzle(u, gun);
+            if (gun.Kind == ShotKind.AntiTorpedo) origin.y = Mathf.Min(-.25f, origin.y);
+
+            int count = Shots.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Shot candidate = Shots[i];
+                if (candidate.Dead || candidate.Owner < 0 || Allies(u.Owner, candidate.Owner) ||
+                    combatReservedTargets.Contains(candidate) || !CombatCompatibleInterception(gun.Kind, candidate.Gun.Kind)) continue;
+                Vector2 position = new Vector2(candidate.Pos.x, candidate.Pos.z);
+                if (!CombatInRange(u, gun, position)) continue;
+
+                float distance = (candidate.Pos - origin).sqrMagnitude;
+                float reach = CombatRange(u, gun) * 1.3f;
+                if (distance > reach * reach) continue;
+                if (distance >= best) continue;
+                best = distance;
+                threat = candidate;
+            }
+            if (threat == null) return;
+
+            Vector3 offset = threat.Pos - origin;
+            float speed = Mathf.Max(10f, gun.Speed);
+            Vector3 aim = offset + threat.Velocity * Mathf.Min(1.5f, offset.magnitude / speed);
+            if (!CombatAim(u, mount, gun, aim)) return;
+            Vector3 velocity = aim.normalized * speed;
+            Shot interceptor = new Shot
+            {
+                Emitter = u.Def, Source = u.Id, Slot = slot, Origin = origin, Owner = u.Owner, Gun = gun, Pos = origin, Prev = origin, Velocity = velocity,
+                Goal = threat.Pos, Damage = gun.Damage, Life = Mathf.Clamp(CombatRange(u, gun) / speed * 2.75f, .85f, 8f)
+            };
+            if (gun.Kind == ShotKind.AntiNuke) u.Ammo--;
+            mount.Cooldown = CombatReload(u, gun);
+            combatReservedTargets.Add(threat);
+            combatInterceptors.Add(interceptor, threat);
+            Shots.Add(interceptor);
+            FiringPose.Fire(mount, gun, Tick, velocity);
+            Fx("launch", origin, 1f, u.Owner, threat.Pos, u.Id, slot, gun: gun, emitter: u.Def);
+        }
+
+        private static bool CombatCompatibleInterception(ShotKind defender, ShotKind threat)
+        {
+            switch (defender)
+            {
+                case ShotKind.AntiMissile: return threat == ShotKind.Tactical || threat == ShotKind.Rocket;
+                case ShotKind.AntiTorpedo: return threat == ShotKind.Torpedo;
+                case ShotKind.AntiNuke: return threat == ShotKind.Nuke;
+                default: return false;
+            }
+        }
+
+        private void CombatAdvanceInterceptor(Shot interceptor, CombatFlight flight, NativeArray<CombatFlight> flights)
+        {
+            if (flight.Seconds <= 0f || !combatInterceptors.TryGetValue(interceptor, out Shot threat) ||
+                threat.Dead || !combatThreatFlights.TryGetValue(threat, out int targetIndex))
+            {
+                interceptor.Dead = true;
+                return;
+            }
+
+            interceptor.Velocity = CombatVector(flight.Velocity);
+            interceptor.Prev = interceptor.Pos;
+            interceptor.Pos = CombatVector(flight.Position);
+            interceptor.Age += flight.Seconds;
+
+            CombatFlight threatFlight = flights[targetIndex];
+            float terrain = CombatTerrainFraction(interceptor.Prev, interceptor.Pos, interceptor.Gun, 1f);
+            if (threatFlight.Seconds <= 0f)
+            {
+                interceptor.Dead = true;
+                return;
+            }
+
+            float overlap = Mathf.Min(flight.Seconds, threatFlight.Seconds);
+            float interceptorPortion = overlap / flight.Seconds;
+            Vector3 interceptorEnd = Vector3.Lerp(interceptor.Prev, interceptor.Pos, interceptorPortion);
+            Vector3 threatEnd = Vector3.Lerp(threat.Pos, CombatVector(threatFlight.Position), overlap / threatFlight.Seconds);
+            float radius = threat.Gun.Kind == ShotKind.Nuke ? 3.5f : 1.55f;
+            if (CombatSphere(interceptor.Prev - threat.Pos, interceptorEnd - threatEnd, Vector3.zero, radius, out float fraction) &&
+                fraction * interceptorPortion <= terrain)
+            {
+                interceptor.Dead = threat.Dead = true;
+                Fx("blast", Vector3.Lerp(interceptor.Prev, interceptorEnd, fraction), radius, interceptor.Owner, gun: interceptor.Gun, emitter: interceptor.Emitter);
+            }
+            else if (terrain < 1f) interceptor.Dead = true;
+        }
+
+        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim)
+        {
+            float terrain = CombatTerrainFraction(start, end, gun, 1.4f);
+            float nearest = terrain;
+            victim = null;
+            if (gun.Kind != ShotKind.Nuke)
+            {
+                Vector2 center = new Vector2((start.x + end.x) * .5f, (start.z + end.z) * .5f);
+                float search = new Vector2(end.x - start.x, end.z - start.z).magnitude * .5f;
+                foreach (Unit candidate in Near(center, search + combatLargestRadius + 2.6f))
+                {
+                    if (candidate.Id == source || candidate.Dead || candidate.Carrier != 0 ||
+                        !CombatDamageEligible(owner, candidate, gun.Hits, gun.FriendlyFire)) continue;
+                    float radius = Mathf.Max(.35f, candidate.Def.Radius);
+                    if (!CombatSphere(start, end, CombatCenter(candidate), radius, out float t) || t > nearest ||
+                        t == nearest && victim != null && candidate.Id >= victim.Id) continue;
+                    nearest = t;
+                    victim = candidate;
+                }
+            }
+
+            float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
+            float traced = -1f;
+            while (damage > 0f)
+            {
+                Unit shield = CombatFindBubble(start, end, owner, traced, nearest, out float contact);
+                if (shield == null) break;
+                damage = CombatAbsorb(shield, damage, shieldMultiplier, Vector3.Lerp(start, end, contact));
+                if (damage <= .001f)
+                {
+                    damage = 0f;
+                    victim = null;
+                    return Vector3.Lerp(start, end, contact);
+                }
+                traced = contact;
+            }
+            return Vector3.Lerp(start, end, nearest);
+        }
+
+        private Unit CombatFindBubble(Vector3 start, Vector3 end, int owner, float after, float before, out float contact)
+        {
+            Unit best = null;
+            contact = before;
+            foreach (Unit shield in combatBubbles)
+            {
+                if (shield.Dead || !shield.Powered || shield.Shield <= 0f || owner >= 0 && Allies(owner, shield.Owner)) continue;
+                Vector3 center = CombatCenter(shield);
+                float radius = shield.Def.Bubble;
+                if ((start - center).sqrMagnitude < radius * radius ||
+                    !CombatSphere(start, end, center, radius, out float t) || t < after || t > contact ||
+                    t == contact && best != null && shield.Id >= best.Id) continue;
+                contact = t;
+                best = shield;
+            }
+            return best;
+        }
+
+        private static bool CombatSphere(Vector3 start, Vector3 end, Vector3 center, float radius, out float fraction)
+        {
+            fraction = 0f;
+            Vector3 offset = start - center;
+            float c = offset.sqrMagnitude - radius * radius;
+            if (c <= 0f) return true;
+            Vector3 delta = end - start;
+            float a = delta.sqrMagnitude;
+            float b = Vector3.Dot(offset, delta);
+            if (a < .0000001f || b >= 0f) return false;
+            float discriminant = b * b - a * c;
+            if (discriminant < 0f) return false;
+            fraction = (-b - Mathf.Sqrt(discriminant)) / a;
+            return fraction >= 0f && fraction <= 1f;
+        }
+
+        private float CombatTerrainFraction(Vector3 start, Vector3 end, Gun gun, float resolution)
+        {
+            float span = new Vector2(end.x - start.x, end.z - start.z).magnitude;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(span / resolution));
+            bool water = gun.Kind != ShotKind.Torpedo && gun.Kind != ShotKind.AntiTorpedo && (gun.Hits & Targets.Sub) == 0;
+            for (int i = 1; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                if (!CombatBuried(Vector3.Lerp(start, end, t), water)) continue;
+                float previous = (i - 1f) / steps;
+                for (int refine = 0; refine < 4; refine++)
+                {
+                    float mid = (t + previous) * .5f;
+                    if (CombatBuried(Vector3.Lerp(start, end, mid), water)) t = mid;
+                    else previous = mid;
+                }
+                return t;
+            }
+            return 1f;
+        }
+
+        private bool CombatBuried(Vector3 point, bool water)
+        {
+            float ground = Map.Height(new Vector2(point.x, point.z));
+            return point.y < (water ? Mathf.Max(0f, ground) : ground) - .025f;
+        }
+
+        private bool CombatDamageEligible(int owner, Unit victim, Targets hits, bool friendlyFire)
+        {
+            return (hits & CombatCategory(victim)) != 0 && (friendlyFire || owner < 0 ||
+                victim.Owner < 0 || !Allies(owner, victim.Owner));
+        }
+
+        private Vector3 ImpactEffectPoint(Unit target, Vector3 hit)
+        {
+            if (target == null || target.Shield > 0) return hit;
+            float radius = target.Def.Radius;
+            var center = new Vector3(target.Pos.x, target.Y, target.Pos.y);
+            Quaternion facing = Quaternion.AngleAxis(target.Facing, Vector3.up);
+            Vector3 local = Quaternion.Inverse(facing) * (hit - center) / Mathf.Max(.01f, radius);
+            if (target.Role == Role.Factory)
+            {
+                local.x = Mathf.Clamp(local.x, -.66f, .66f);
+                local.z = Mathf.Clamp(local.z, -.71f, -.14f);
+                local.y = Mathf.Clamp(local.y, .2f, target.Def.FactoryRoof);
+            }
+            else if (target.Role == Role.Heavy || target.Role == Role.Tank || target.Role == Role.Artillery ||
+                target.Role == Role.AA || target.Role == Role.Engineer)
+            {
+                local = GroundFrame.For(target.Role, target.Def.Tier, target.Def.Faction).Contact(local);
+            }
+            else if (target.Role == Role.Commander || target.Role == Role.Walker)
+            {
+                float scale = target.Role == Role.Commander ? 1.28f : 1;
+                local = new Vector3(local.x * .32f, Mathf.Clamp(local.y, .87f, 1.61f), local.z * .28f) * scale;
+            }
+            else
+            {
+                bool ship = !UseCenterAim && !target.Def.Building && (target.Def.Layer is Layer.Naval or Layer.Sub || target.Role == Role.Destroyer);
+                local.x *= ship ? target.Role switch
+                {
+                    Role.Carrier or Role.Battleship => .32f,
+                    Role.Cruiser or Role.Destroyer => .24f,
+                    Role.Submarine or Role.MissileSub => .16f,
+                    _ => .20f
+                } : .46f;
+                local.z *= ship ? 1.18f : .52f;
+                local.y = target.Layer switch
+                {
+                    Layer.Air or Layer.Sub => Mathf.Clamp(local.y, -.10f, .10f),
+                    Layer.Naval => Mathf.Clamp(local.y, -.09f, .22f),
+                    _ => Mathf.Clamp(local.y, .19f, target.Def.Building ? .59f : .42f)
+                };
+            }
+            local.y *= Mathf.Lerp(.1f, 1, target.Progress);
+            return center + facing * (local * radius);
+        }
+
+        private void CombatImpact(Gun gun, Vector3 point, float damage, int source, int owner, Unit victim, Shot flight = null)
+        {
+            Vector3 contact = ImpactEffectPoint(victim, point);
+            float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
+            if (gun.Splash > 0f)
+            {
+                Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun, emitter: flight == null ? Get(source)?.Def : null);
+                CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier);
+            }
+            else
+            {
+                Fx("hit", contact, Mathf.Clamp(Mathf.Sqrt(damage) * .085f, .35f, 2f), owner, flight: flight, gun: gun, emitter: flight == null ? Get(source)?.Def : null);
+            }
+            if (victim != null)
+            {
+                float remainder = CombatAbsorb(victim, damage, shieldMultiplier, point);
+                CombatDamage(victim, remainder, source, owner);
+            }
+            if (!CombatRay(gun)) CombatModEffect(gun, contact, owner);
+        }
+
+        private void CombatModEffect(Gun gun, Vector3 point, int owner)
+        {
+            if (gun.Effect != null && gun.Effect.StartsWith("mod:", StringComparison.Ordinal))
+                Fx(gun.Effect, point, Mathf.Max(.45f, gun.Splash), owner);
+        }
+
+        private void CombatArea(Vector3 point, float radius, float damage, int source, int owner,
+            Targets hits, bool friendlyFire, Unit primary, float shieldMultiplier)
+        {
+            Vector2 center = new Vector2(point.x, point.z);
+            foreach (Unit victim in Near(center, radius + combatLargestRadius + 2.5f))
+            {
+                if (victim == primary || victim.Dead || victim.Carrier != 0 || victim.Role == Role.Wreck ||
+                    !CombatDamageEligible(owner, victim, hits, friendlyFire)) continue;
+                Vector3 body = CombatCenter(victim);
+                float distance = Mathf.Max(0f, (body - point).magnitude - victim.Def.Radius * .7f);
+                if (distance >= radius) continue;
+                float power = damage * (1f - .78f * distance / radius);
+                float previous = -1f;
+                while (power > .001f)
+                {
+                    Unit bubble = CombatFindBubble(point, body, owner, previous, 1f, out float contact);
+                    if (bubble == null) break;
+                    if ((body - CombatCenter(bubble)).sqrMagnitude < bubble.Def.Bubble * bubble.Def.Bubble)
+                        power = CombatAbsorb(bubble, power, shieldMultiplier, Vector3.Lerp(point, body, contact));
+                    previous = contact + .00001f;
+                }
+                power = CombatAbsorb(victim, power, shieldMultiplier, body);
+                CombatDamage(victim, power, source, owner);
+            }
+        }
+    }
+}

@@ -1,0 +1,69 @@
+{
+  "Format": 1,
+  "Id": "harbor-foundry",
+  "Name": "Harbor Foundry",
+  "Version": "1.0.0",
+  "Author": "Tidelock",
+  "Description": "Adds the Deltaworks faction. Build heavier amphibious armor and reinforce it with faster field engineers.",
+  "Factions": [
+    {
+      "Id": "deltaworks",
+      "Name": "Deltaworks",
+      "CopyFrom": 0,
+      "Armor": 1.08,
+      "Speed": 0.96,
+      "Income": 1.1,
+      "BuildPower": 1.12
+    }
+  ],
+  "Units": [
+    {
+      "Id": "deltaworks.tank1",
+      "Override": "{\"Name\":\"Violet Bank\",\"Description\":\"Amphibious assault tank armed with a pulsed shell.\",\"Layer\":4,\"Guns\":[{\"Kind\":1,\"Hits\":5,\"Range\":31,\"Damage\":31,\"Speed\":65,\"Reload\":1.25,\"Splash\":1.5,\"Arc\":360,\"Traverse\":180,\"Elevation\":90,\"Salvo\":1,\"SalvoDelay\":0.18,\"Effect\":\"mod:harbor-foundry.pulse\"}]}"
+    },
+    {
+      "Id": "deltaworks.sliprunner",
+      "From": "deltaworks.tank1",
+      "Override": "{\"Name\":\"Sliprunner\",\"Description\":\"A lighter amphibious tank for fast coastal raids.\",\"HP\":170,\"Speed\":7.1,\"Accel\":13,\"Mass\":46,\"Energy\":185,\"Work\":52}"
+    }
+  ],
+  "AI": [
+    {
+      "Faction": "deltaworks",
+      "Harvest": 1.08,
+      "Expand": 1.25,
+      "Aggression": 1.1,
+      "Tech": 0.85,
+      "Defense": 0.9,
+      "AssaultAt": 7,
+      "Focus": 1
+    }
+  ],
+  "Enhancements": [
+    {
+      "Faction": "deltaworks",
+      "Slot": 1,
+      "Work": 95,
+      "Mass": 230,
+      "Energy": 1400,
+      "Hull": 1.1
+    }
+  ],
+  "Effects": [
+    {
+      "Id": "harbor-foundry.pulse",
+      "Color": "#D39AFF"
+    }
+  ],
+  "Economy": [
+    {
+      "Faction": "deltaworks",
+      "Blueprint": "deltaworks.gen1",
+      "StartSecond": 15,
+      "EveryTicks": 100,
+      "MinUnits": 2,
+      "Mass": 8,
+      "Energy": 45
+    }
+  ]
+}

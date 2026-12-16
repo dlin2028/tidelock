@@ -1,0 +1,297 @@
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Tide
+{
+    public sealed partial class Signals
+    {
+        internal const float ContactTime = .083f;
+        const float PlumeLife = .58f;
+        ConditionalWeakTable<Shot, FlightPath> paths = new ConditionalWeakTable<Shot, FlightPath>();
+        readonly List<FlightPath> smoke = new List<FlightPath>(64);
+
+        int trailViewer;
+        float trailClock;
+
+        void BeginFlightTrails(int viewer, float clock)
+        {
+            if (trailViewer != viewer || clock < trailClock)
+            {
+                paths = new ConditionalWeakTable<Shot, FlightPath>();
+                smoke.Clear();
+                exhaust.Clear();
+                wakes.Clear();
+            }
+            trailViewer = viewer;
+            trailClock = clock;
+        }
+
+        sealed class FlightPath
+        {
+            public readonly Fleet.Outlet Port;
+            public readonly ShotKind Kind;
+            public readonly Color Tint;
+            public readonly int Seed, Owner, Source, Fired;
+            public float NextPuff;
+            readonly bool instant;
+            public readonly float Born, Scale;
+            readonly Vector3 origin;
+            readonly float join, exitRate;
+            readonly Vector3[] history = new Vector3[5];
+            int saved = -1, oldest;
+
+            public FlightPath(Shot shot, Fleet.Outlet port, float clock, int tick, float scale, bool aligned = true, Color tint = default)
+            {
+                Port = port;
+                Kind = shot.Gun.Kind;
+                Tint = tint;
+                Owner = shot.Owner;
+                Source = shot.Source;
+                Fired = tick - 1;
+                instant = shot.Dead;
+                Seed = (shot.Source * 97 + tick * 59 + shot.Slot * 17) & 65535;
+                Born = clock;
+                Scale = scale;
+                origin = shot.Origin;
+                if (!aligned) return;
+                float speed = Mathf.Max(1, shot.Velocity.magnitude);
+                float offset = Vector3.Distance(port.Point, origin);
+                float distance = Vector3.Distance(shot.Goal, origin);
+                float blend = Mathf.Clamp(3 * offset / speed, .13f, .34f);
+                join = shot.Dead ? ContactTime : Mathf.Min(shot.Life, Mathf.Min(blend, Mathf.Max(.1f, distance / speed * .78f)));
+                exitRate = 1;
+                if (!instant && Kind == ShotKind.Shell && offset > 2)
+                {
+                    join = Mathf.Min(shot.Life, .95f);
+                    float advance = Vector3.Dot(port.Point - origin, port.Direction);
+                    exitRate = Mathf.Clamp(1 - advance / Mathf.Max(.1f, speed * join), .36f, 1);
+                }
+            }
+
+            public void Remember(int step, Vector3 previous)
+            {
+                if (step == saved) return;
+                if (saved + 1 != step)
+                {
+                    oldest = step;
+                    NextPuff = step * World.Dt;
+                }
+                oldest = Mathf.Max(oldest, step - history.Length + 1);
+                history[step % history.Length] = previous;
+                saved = step;
+            }
+
+            public Vector3 Earlier(float age)
+            {
+                float step = Mathf.Clamp(age / World.Dt, oldest, saved);
+                int a = (int)step;
+                return Vector3.Lerp(history[a % history.Length], history[(a + 1) % history.Length], step - a);
+            }
+
+            public Vector3 Sample(Vector3 raw, float age)
+            {
+                if (age <= 0) return Port.Point;
+                if (age >= join) return raw;
+                float t = age / join;
+                Vector3 fromOrigin = raw - origin;
+                if (instant)
+                {
+                    Vector3 toEnd = (origin - Port.Point) + fromOrigin / t;
+                    Vector3 control = Port.Direction * (.47f * toEnd.magnitude);
+                    return Port.Point + control * (2 * t * (1 - t)) + toEnd * (t * t);
+                }
+                Vector3 along = Port.Direction * (fromOrigin.magnitude * exitRate);
+                float fade = (1 - t) * (1 - t);
+                return raw + ((Port.Point - origin) * (1 + 2 * t) + along - fromOrigin) * fade;
+            }
+        }
+
+        static bool Motor(ShotKind kind) => kind == ShotKind.Rocket || kind == ShotKind.AntiMissile ||
+            kind == ShotKind.Nuke || kind == ShotKind.AntiNuke || kind == ShotKind.Tactical;
+
+        FlightPath FindFlight(Shot shot, float clock, float age, ProjectileLook look)
+        {
+            if (paths.TryGetValue(shot, out var path)) return path;
+            bool torpedo = shot.Gun.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo;
+            Fleet.Outlet port = default;
+            bool aligned = shot.Age <= World.Dt + .0001f && fleet != null && fleet.TryOutlet(shot.Source, shot.Slot, out port);
+            if (!aligned)
+            {
+                if (!torpedo && !Motor(shot.Gun.Kind)) return null;
+                port = new Fleet.Outlet(shot.Slot, shot.Origin, shot.Velocity.normalized);
+            }
+            path = new FlightPath(shot, port, clock - age, world.Tick, look.Scale, aligned, look.Tint);
+            paths.Add(shot, path);
+            if (aligned && !torpedo && path.Kind != ShotKind.Bomb) smoke.Add(path);
+            return path;
+        }
+
+        void DrawProjectile(Camera camera, CameraFrame frame, Shot shot, Vector3 raw, float age, float clock,
+            float detail, bool friendly, int viewer, float finalFraction)
+        {
+            ShotKind kind = shot.Gun.Kind;
+            bool torpedo = kind == ShotKind.Torpedo || kind == ShotKind.AntiTorpedo;
+            bool strategic = kind == ShotKind.Nuke || kind == ShotKind.AntiNuke || kind == ShotKind.Tactical;
+            bool rocket = Motor(kind);
+            bool drop = kind == ShotKind.Bomb || torpedo;
+            var look = Projectile(shot.Emitter, shot.Gun, shot.Slot);
+            float scale = look.Scale;
+            float pixel = camera.orthographicSize * 2 / Mathf.Max(camera.pixelHeight, 1);
+            int step = Mathf.Max(0, Mathf.FloorToInt((shot.Age - .0001f) / World.Dt));
+            float startTime = step * World.Dt;
+            var path = FindFlight(shot, clock, age, look);
+            path?.Remember(step, shot.Prev);
+            bool final = finalFraction >= 0;
+            float duration = final ? ContactTime : World.Dt;
+            Vector3 At(float time)
+            {
+                Vector3 p;
+                if (time >= startTime)
+                    p = Vector3.Lerp(shot.Prev, raw, (time - startTime) / Mathf.Max(.00001f, age - startTime));
+                else if (path != null) p = path.Earlier(time);
+                else p = shot.Prev + shot.Velocity * (time - startTime);
+                if (path != null)
+                {
+                    Vector3 shifted = path.Sample(p, time);
+                    if (final && time > startTime && step > 0)
+                        shifted = Vector3.Lerp(shifted, p, Mathf.SmoothStep(0, 1, (time - startTime) / duration));
+                    p = shifted;
+                }
+                return p;
+            }
+            Vector3 point = At(age);
+            if (!friendly && !world.Lit(viewer, Xz(point))) return;
+            var fx = frame.Flight;
+            bool waterHit = final && shot.Prev.y <= .095f;
+            if (torpedo && (point.y <= .095f || waterHit))
+            {
+                if (detail <= .03f) return;
+                const float spacing = World.Dt * .25f;
+                float from = Mathf.Max(path.NextPuff, age - World.Dt);
+                bool impact = finalFraction >= 1;
+                while (from < age && wakes.Count < WakeLimit)
+                {
+                    float end = from + spacing;
+                    if (end > age + .00001f && !impact) break;
+                    if (end > age || age - end < .00001f) end = age;
+                    Vector3 a = At(from), b = At(end);
+                    if ((waterHit || a.y <= .095f && b.y <= .095f) &&
+                        (friendly || world.Lit(viewer, Xz(a)) && world.Lit(viewer, Xz(b))))
+                    {
+                        a.y = b.y = .095f;
+                        if ((b - a).sqrMagnitude > .00001f)
+                            wakes.Add(new Wake(a, b, path.Born + from, path.Born + end, look, shot.Owner));
+                    }
+                    from = end;
+                }
+                path.NextPuff = wakes.Count < WakeLimit ? from : age;
+                return;
+            }
+
+            Vector3 tangent = point - At(Mathf.Max(0, age - .003f));
+            Vector3 direction = tangent.sqrMagnitude > .000001f ? tangent.normalized : path?.Port.Direction ?? shot.Velocity.normalized;
+            float distance = Vector3.Distance(point, path?.Port.Point ?? shot.Origin);
+            float length = Mathf.Min(distance, look.Length);
+            Vector3 rear = point - direction * length;
+            float speed = Mathf.Max(1, shot.Velocity.magnitude);
+            if (rocket && detail > .2f && pixel < .1f)
+            {
+                float interval = Mathf.Clamp(.2f * scale * Mathf.Max(.85f, look.Width) / speed, .002f, .014f);
+                path.NextPuff = Mathf.Max(path.NextPuff, age - World.Dt);
+                while (path.NextPuff < age && exhaust.Count < 2400)
+                {
+                    float time = path.NextPuff;
+                    path.NextPuff += interval;
+                    Vector3 position = At(time);
+                    if ((position - path.Port.Point).sqrMagnitude < length * length) continue;
+                    Vector3 axis = (position - At(Mathf.Max(0, time - .004f))).normalized;
+                    position -= axis * length;
+                    int seed = path.Seed + Mathf.FloorToInt(time / interval);
+                    if (look.Trail == TrailStyle.SplitJet)
+                        position += WakeNormal(axis) * (look.Radius * ((seed & 1) == 0 ? 1 : -1));
+                    if (!friendly && !world.Lit(viewer, Xz(position))) continue;
+                    exhaust.Add(new Exhaust(position, path.Born + time, path.Owner, look, seed));
+                }
+            }
+            if (final && finalFraction >= 1) return;
+
+            float radius = look.Radius;
+            bool close = fleet != null && detail > .18f && pixel < radius * 2.3f;
+            if (close)
+                fleet.DrawFlightBody(camera, look.Form, point, direction, radius, length, age * look.Spin, look.Tint);
+            else
+            {
+                float thickness = Mathf.Max(radius, pixel * .79f);
+                fx.Streak(rear, point, thickness * 1.28f, thickness, Opacity(look.Tint, .57f), Opacity(Ivory, .34f));
+            }
+
+            float clearance = distance - length;
+            if (rocket && clearance > 0)
+                DrawJet(fx, look, rear, direction, age, pixel, clearance, path.Seed);
+            else if (!drop && clearance > 0)
+                DrawTracer(fx, look, rear, direction, pixel, clearance, speed, close);
+            if (strategic)
+            {
+                Vector2 p = frame.Canvas.Project(point);
+                if (frame.Canvas.Contains(p, 8))
+                {
+                    float size = kind == ShotKind.Nuke ? 7.6f : 5.7f;
+                    Color marker = kind == ShotKind.Nuke ? Gold : kind == ShotKind.AntiNuke ? Teal : Coral;
+                    marker = Mods.Effect(world, shot.Gun.Effect, marker);
+                    frame.Canvas.Polygon(p, size, size, 4, 0, Opacity(NearBlack, .36f), Opacity(marker, .93f), 1.5f);
+                }
+            }
+        }
+
+        static void DrawJet(FlightMesh fx, ProjectileLook look, Vector3 rear, Vector3 axis, float age,
+            float pixel, float clearance, int seed)
+        {
+            float pulse = look.Trail == TrailStyle.PulseJet ? .76f + .24f * Mathf.Sin(31 * age)
+                : .94f + .06f * Mathf.Sin(age * 63);
+            float length = Mathf.Min(clearance, look.Scale * look.Reach * pulse);
+            float width = Mathf.Max(look.Radius * 1.72f, pixel * 1.75f);
+            float time = Mathf.Repeat(age * 4, 1);
+            Vector3 end = rear - axis * length;
+            if (look.Trail == TrailStyle.SplitJet && pixel < look.Radius * 1.35f)
+            {
+                Vector3 shift = Quaternion.AngleAxis(look.Spin * age, axis) * WakeNormal(axis) * (look.Radius * .76f);
+                var flame = Opacity(look.Tint, .49f);
+                fx.Flame(rear - shift, end - shift * 1.45f, width * .61f, flame, seed, time);
+                fx.Flame(rear + shift, end + shift * 1.45f, width * .61f, flame, seed + 1, time);
+            }
+            else
+            {
+                bool vapor = look.Trail == TrailStyle.VaporJet;
+                fx.Flame(rear, end, width * (vapor ? .68f : 1), Opacity(look.Tint, vapor ? .39f : .58f * pulse), seed, time);
+                if (look.Trail == TrailStyle.HeavyJet && pixel < look.Radius * 2)
+                    fx.Streak(rear, Vector3.Lerp(rear, end, .58f), width * .53f, 0, Opacity(Ivory, .53f), Opacity(look.Tint, 0));
+            }
+        }
+
+        static void DrawTracer(FlightMesh fx, ProjectileLook look, Vector3 rear, Vector3 axis, float pixel,
+            float clearance, float speed, bool close)
+        {
+            float span = Mathf.Min(clearance, Mathf.Min(speed * .021f, look.Scale * look.Reach));
+            float width = Mathf.Max(look.Radius * look.Width, pixel * 1.58f);
+            Vector3 end = rear - axis * span;
+            Color clear = Opacity(look.Tint, 0);
+            Color hot = Opacity(look.Tint, close ? .71f : .82f);
+            if (look.Trail == TrailStyle.Rails && pixel < look.Radius * 2)
+            {
+                Vector3 side = WakeNormal(axis) * (width * .53f);
+                fx.Streak(rear - side, end - side * 1.6f, width * .68f, width * .2f, hot, clear);
+                fx.Streak(rear + side, end + side * 1.6f, width * .68f, width * .2f, hot, clear);
+                return;
+            }
+            if (look.Trail == TrailStyle.Ember)
+            {
+                fx.Flame(rear, end, width * 1.1f, Opacity(look.Tint, .48f), 17, .7f);
+                return;
+            }
+            fx.Streak(rear, end, width, width * .22f, hot, clear);
+            if (look.Trail == TrailStyle.Jacket && close)
+                fx.Streak(rear, Vector3.Lerp(rear, end, .58f), width * .39f, width * .24f, Opacity(Ivory, .53f), clear);
+        }
+    }
+}
