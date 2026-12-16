@@ -89,8 +89,8 @@ Clear your selection and use **Find units** to select all your T1 or T3 scout pl
 
 | Faction | T1 scout plane | T3 scout plane |
 | --- | --- | --- |
-| Murican | Kiteglass | Glacier |
-| Cybraig | Brisk | Night Braid |
+| Galactic Earth Union GEU | Kiteglass | Glacier |
+| Brigade | Brisk | Night Braid |
 | Iskur | Lensbird | Needleglass |
 | Xebyll | Ember Kite | Ash Moth |
 

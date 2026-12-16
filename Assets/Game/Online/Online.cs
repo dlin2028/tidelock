@@ -267,7 +267,7 @@ namespace Tide
             catch (ArgumentException e) { onlineStatus = e.Message; return; }
             var factions = Mods.FactionNames(config.Mods);
             if (Array.Exists(config.Seats, seat => (uint)seat.Faction >= (uint)factions.Count ||
-                Array.IndexOf(config.BannedFactions, factions[seat.Faction]) >= 0))
+                Catalog.FactionBanned(config, factions, seat.Faction)))
             {
                 onlineStatus = "A configured faction is unavailable or banned. Recheck Match Setup and enabled mods.";
                 return;

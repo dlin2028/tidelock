@@ -116,9 +116,9 @@ namespace Tide
                 Box(new Rect(left, top, 660, 28), Fade(Navy, .75f));
                 Box(new Rect(left, top, 4, 28), Team(i));
                 Label(new Rect(left + 14, top, 198, 28), p.Seat.Name, 15, Team(i), TextAnchor.MiddleLeft, true);
-                Label(new Rect(left + 213, top, 129, 28), W.Factions[p.Seat.Faction], 14, White);
-                Label(new Rect(left + 342, top, 100, 28), "Team " + (p.Seat.Team + 1), 14, Muted);
-                Label(new Rect(left + 435, top, 115, 28), p.Out ? "Defeated" : p.Seat.AI ? "AI" : "Human", 14, p.Out ? Red : Muted);
+                Label(new Rect(left + 213, top, 184, 28), W.Factions[p.Seat.Faction], 14, White);
+                Label(new Rect(left + 397, top, 74, 28), "Team " + (p.Seat.Team + 1), 14, Muted);
+                Label(new Rect(left + 471, top, 77, 28), p.Out ? "Defeated" : p.Seat.AI ? "AI" : "Human", 14, p.Out ? Red : Muted);
                 if (Observing && Button(new Rect(left + 548, top, 112, 28), "Perspective", Viewer == i, "Follow this player's fog of war", 13))
                 {
                     UseObserverPerspective(i, focus: true);

@@ -22,7 +22,7 @@ Use UTF-8 JSON. Field names are case-sensitive. `Format` is 1. Use a stable lowe
 
 `Override` contains a JSON object encoded as a string. Supply any serialized `Spec` fields you want to replace. For example, `"Override":"{\"HP\":260,\"Speed\":5.5}"` sets health and speed while retaining the source blueprint's remaining stats. Supply full gun objects when replacing `Guns`. Movement uses the existing Land, Air, Naval, Sub, Amphibious, and Hover layers. Economy rates and build power live in the blueprint fields. Use the numeric values of enum members in `Assets/Game/Core/Types.cs`.
 
-A cloned blueprint gains the new faction ID as its prefix. For example, cloning Murican to Deltaworks produces `deltaworks.tank1`. Clone before patching and declare patches in the order they should take effect. If two active packs edit the same blueprint, the later patch wins for fields it sets.
+A cloned blueprint gains the new faction ID as its prefix. For example, cloning Galactic Earth Union GEU to Deltaworks produces `deltaworks.tank1`. Clone before patching and declare patches in the order they should take effect. If two active packs edit the same blueprint, the later patch wins for fields it sets.
 
 ## Interface preferences
 

@@ -128,7 +128,8 @@ namespace Tide
                 else if (inspect) info += "  ·  " + p.Count + " units";
                 bool roleVisible = !p.Out && (inspect || W.Allies(Local, p.Id));
                 if (roleVisible) info += "  ·  " + W.GetTeamRole(p.Id);
-                var subtitle = new Rect(row.x + 8, row.y + 17, 212, 15);
+                float buttonsWidth = canShare ? 229 : Observing || Replay ? 160 : 0;
+                var subtitle = new Rect(row.x + 8, row.y + 17, row.width - buttonsWidth - 14, 15);
                 Ink.Label(subtitle, HudFit(info, subtitle.width, 10), 10, hudMute);
                 Ink.Tip(subtitle, info);
 

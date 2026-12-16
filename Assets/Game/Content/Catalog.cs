@@ -6,7 +6,23 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        private static readonly string[] CoalitionNames = { "Murican", "Cybraig", "Iskur", "Xebyll" };
+        private static readonly string[] CoalitionNames = { "Galactic Earth Union GEU", "Brigade", "Iskur", "Xebyll" };
+
+        // Match settings and replay checksums use the original faction names as restriction keys.
+        internal static string FactionKey(List<string> factions, int index) => index switch
+        {
+            0 => "Murican",
+            1 => "Cybraig",
+            _ => factions[index]
+        };
+
+        internal static bool FactionBanned(Setup setup, List<string> factions, int index)
+        {
+            var bans = setup.BannedFactions;
+            if (bans == null || bans.Length == 0) return false;
+            string key = FactionKey(factions, index);
+            return Array.IndexOf(bans, key) >= 0 || key != factions[index] && Array.IndexOf(bans, factions[index]) >= 0;
+        }
 
         public static void Fill(Dictionary<string, Spec> specs, List<string> factions, int replayVersion = Tape.CurrentVersion)
         {

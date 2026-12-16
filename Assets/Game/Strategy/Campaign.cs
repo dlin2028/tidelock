@@ -70,7 +70,7 @@ namespace Tide
         };
         internal static readonly string[] LegacyBriefs =
         {
-            "Cybraig has occupied the far bank of Siltreach. Secure the fords, reinforce with air cover, and destroy the opposing commander.",
+            "Brigade has occupied the far bank of Siltreach. Secure the fords, reinforce with air cover, and destroy the opposing commander.",
             "Carry the marked engineer to the beacon on the opposing shore. Your starter transport can fly above the strait while the fleet draws fire.",
             "Keep an allied commander alive for four minutes. Enemy land, air and coastal forces arrive in waves.",
             "Destroy Orison's reactor. Restore the old landing line, then build up air or indirect fire to crack the Xebyll defenses."

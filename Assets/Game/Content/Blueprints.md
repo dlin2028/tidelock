@@ -1,6 +1,6 @@
 # Tidelock blueprint IDs
 
-Blueprint IDs start with `0.` for Murican, `1.` for Cybraig, `2.` for Iskur, and `3.` for Xebyll. Neutral scenery uses the unprefixed IDs `rock`, `tree`, and `wreck`.
+Blueprint IDs start with `0.` for Galactic Earth Union GEU, `1.` for Brigade, `2.` for Iskur, and `3.` for Xebyll. Neutral scenery uses the unprefixed IDs `rock`, `tree`, and `wreck`.
 
 - Early infrastructure uses `mex1`, `gen1`, `hydro1`, `radar1`, `turret1`, and `staging1`.
 - Factories use `land1`, `air1`, or `naval1`. Append the level and type for advanced factories, as in `land2hq` and `land3support`.
@@ -12,7 +12,7 @@ Blueprint IDs start with `0.` for Murican, `1.` for Cybraig, `2.` for Iskur, and
 
 | Faction | Experimental suffixes |
 | --- | --- |
-| Murican | `bastion4`, `breakwater4`, `bomber4`, `supergun4` |
-| Cybraig | `walker4`, `carrier4`, `missile4`, `omni4` |
+| Galactic Earth Union GEU | `bastion4`, `breakwater4`, `bomber4`, `supergun4` |
+| Brigade | `walker4`, `carrier4`, `missile4`, `omni4` |
 | Iskur | `ark4`, `flyingcarrier4`, `supergun4`, `silo4` |
 | Xebyll | `walker4`, `behemoth4`, `gunship4`, `reactor4` |

@@ -23,6 +23,7 @@ namespace Tide
             if (fallback < 0)
             {
                 var bans = new List<string>(setup.BannedFactions);
+                bans.Remove(Catalog.FactionKey(lobbyFactions, 0));
                 bans.Remove(lobbyFactions[0]);
                 setup.BannedFactions = bans.ToArray();
                 fallback = 0;
@@ -39,7 +40,7 @@ namespace Tide
 
         bool LobbyFactionAllowed(Setup setup, int index) =>
             (uint)index < (uint)lobbyFactions.Count &&
-            (setup.BannedFactions == null || Array.IndexOf(setup.BannedFactions, lobbyFactions[index]) < 0);
+            !Catalog.FactionBanned(setup, lobbyFactions, index);
 
         int LobbyNextFaction(Setup setup, int current)
         {
@@ -55,7 +56,12 @@ namespace Tide
 
         void LobbyApplyFactionRestrictions(HashSet<string> banned)
         {
-            var selected = new List<string>(banned);
+            var selected = new List<string>();
+            foreach (string name in banned)
+            {
+                int index = lobbyFactions.IndexOf(name);
+                selected.Add(index < 0 ? name : Catalog.FactionKey(lobbyFactions, index));
+            }
             selected.Sort(StringComparer.Ordinal);
             Options.BannedFactions = selected.ToArray();
             LobbyRemapFactions(Options, null);
@@ -64,6 +70,8 @@ namespace Tide
         void LobbyOpenFactionRestrictions()
         {
             lobbyBans = new HashSet<string>(Options.BannedFactions ?? Array.Empty<string>(), StringComparer.Ordinal);
+            for (int i = 0; i < lobbyFactions.Count; i++)
+                if (lobbyBans.Remove(Catalog.FactionKey(lobbyFactions, i))) lobbyBans.Add(lobbyFactions[i]);
             lobbyRestrictionStart = 0;
             lobbyEditor = LobbyEditor.Factions;
             GUI.FocusControl(null);

@@ -78,7 +78,7 @@ namespace Tide
             {
                 Seat s = config.Seats[i];
                 if (s.Faction < 0 || s.Faction >= Factions.Count) throw new ArgumentException("Unknown faction.");
-                if (Array.IndexOf(config.BannedFactions, Factions[s.Faction]) >= 0) throw new ArgumentException("Faction restricted by match settings.");
+                if (Catalog.FactionBanned(config, Factions, s.Faction)) throw new ArgumentException("Faction restricted by match settings.");
                 Players[i] = new Player { Id = i, Seat = s, Mass = config.StartMass, Energy = config.StartEnergy };
             }
             AddScenery(Map.Trees, Role.Tree, 3, 45);
@@ -126,7 +126,7 @@ namespace Tide
         public Unit Get(int id) => byId.TryGetValue(id, out var u) && !u.Dead ? u : null;
         public bool Allies(int a, int b) => a >= 0 && b >= 0 && a < Players.Length && b < Players.Length && Players[a].Seat.Team == Players[b].Seat.Team;
         public bool Allowed(Spec d) => d != null && d.Tier <= Config.MaxTier && Array.IndexOf(Config.Banned, d.Id) < 0 &&
-            (d.Faction < 0 || d.Faction < Factions.Count && Array.IndexOf(Config.BannedFactions, Factions[d.Faction]) < 0);
+            (d.Faction < 0 || d.Faction < Factions.Count && !Catalog.FactionBanned(Config, Factions, d.Faction));
 
         public Spec Find(int faction, Role role, int tier = 1, Branch branch = Branch.None)
         {

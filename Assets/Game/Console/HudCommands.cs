@@ -91,7 +91,7 @@ namespace Tide
         {
             int next = hudSpawnFaction;
             do next = (next + 1) % W.Factions.Count;
-            while (next != hudSpawnFaction && Array.IndexOf(W.Config.BannedFactions, W.Factions[next]) >= 0);
+            while (next != hudSpawnFaction && Catalog.FactionBanned(W.Config, W.Factions, next));
 
             string faction = W.Factions[hudSpawnFaction];
             bool canChange = next != hudSpawnFaction;

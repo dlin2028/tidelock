@@ -186,14 +186,14 @@ namespace Tide
                 }
             }
 
-            float half = (r.width - 6) / 2;
+            float factionWidth = (r.width - 6) * .54f;
             string faction = guideFaction < 0 ? "All factions" : W.Factions[guideFaction];
-            if (Button(new Rect(r.x, r.y + 85, half, 32), faction + "  ›", guideFaction >= 0, "Cycle through faction filters.", 13))
+            if (Button(new Rect(r.x, r.y + 85, factionWidth, 32), faction + "  ›", guideFaction >= 0, "Cycle through faction filters.", 12))
             {
                 guideFaction = (guideFaction + 2) % (W.Factions.Count + 1) - 1;
                 guideDirty = true;
             }
-            if (Button(new Rect(r.x + half + 6, r.y + 85, half, 32), GuideTierNames[guideTier] + "  ›",
+            if (Button(new Rect(r.x + factionWidth + 6, r.y + 85, r.width - factionWidth - 6, 32), GuideTierNames[guideTier] + "  ›",
                 guideTier > 0, "Cycle through technology tiers.", 13))
             {
                 guideTier = (guideTier + 1) % GuideTierNames.Length;

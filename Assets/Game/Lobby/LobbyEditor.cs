@@ -266,8 +266,8 @@ namespace Tide
                 row.y = list.y + drawn++ * rowHeight;
                 Ink.Box(new Rect(row.x, row.y, row.width, rowHeight - 1),
                     drawn % 2 == 0 ? (Color)new Color32(17, 37, 51, 255) : LobbyWell);
-                Ink.Label(new Rect(row.x + 9, row.y, row.width - 304, rowHeight), spec.Name, 14, Ink.White);
-                Ink.Label(new Rect(row.xMax - 258, row.y, 151, rowHeight),
+                Ink.Label(new Rect(row.x + 9, row.y, row.width - 345, rowHeight), spec.Name, 14, Ink.White);
+                Ink.Label(new Rect(row.xMax - 310, row.y, 203, rowHeight),
                     faction + "  /  T" + spec.Tier.ToString(CultureInfo.InvariantCulture), 12, Ink.Muted);
                 bool blocked = lobbyBans.Contains(spec.Id);
                 if (LobbyPress(new Rect(row.xMax - 94, row.y + 3, 87, 24),
