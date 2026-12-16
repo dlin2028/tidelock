@@ -47,6 +47,7 @@ namespace Tide
             landIdleAircraft = source.landIdleAircraft;
             bankedFlight = source.bankedFlight;
             scaledProjectiles = source.scaledProjectiles;
+            freeProjectiles = source.freeProjectiles;
             seekFiringPositions = source.seekFiringPositions;
             combatCommanderTorpedo = source.combatCommanderTorpedo;
             combatCommanderMissile = source.combatCommanderMissile;
@@ -277,7 +278,7 @@ namespace Tide
             public Targets Category;
             public Vector3 Origin, Point;
             public Vector2 Velocity;
-            public float Yaw, Pitch, InitialYaw, InitialPitch, NextYaw, NextPitch;
+            public float PrevHeight, Yaw, Pitch, InitialYaw, InitialPitch, NextYaw, NextPitch;
         }
 
         Aim[] combatAim;
@@ -301,6 +302,7 @@ namespace Tide
                 a.Target = target.Id;
                 a.Category = CombatCategory(target);
                 a.Velocity = target.Velocity;
+                a.PrevHeight = target.PrevHeight;
                 a.InitialYaw = scratch.Yaw = mount.Yaw;
                 a.InitialPitch = scratch.Pitch = mount.Pitch;
                 a.Origin = CombatMuzzle(u, gun);
@@ -329,7 +331,7 @@ namespace Tide
             Unit target = Get(m.Target);
             if (!CombatCanUseGun(u, gun) || !CombatCanAttack(u, gun, target) || !CombatAllowsAuto(u, target) ||
                 !a.Origin.Equals(CombatMuzzle(u, gun)) || !a.Point.Equals(CombatTargetPoint(gun, target)) ||
-                !a.Velocity.Equals(target.Velocity) || a.Category != CombatCategory(target)) return false;
+                !a.Velocity.Equals(target.Velocity) || a.PrevHeight != target.PrevHeight || a.Category != CombatCategory(target)) return false;
 
             u.Target = m.Target;
             m.Cooldown -= Dt;
@@ -347,7 +349,7 @@ namespace Tide
                 ref var a = ref combatAim[index];
                 if (a.Gun == gun && a.Target == target.Id && a.InitialYaw == mount.Yaw &&
                     a.Origin.Equals(origin) && a.Point.Equals(point) && a.Velocity.Equals(target.Velocity) &&
-                    a.Category == CombatCategory(target))
+                    a.PrevHeight == target.PrevHeight && a.Category == CombatCategory(target))
                     return AimAngles(u, mount, gun, a.Yaw, a.Pitch);
             }
             return CombatAim(u, mount, gun, CombatVelocity(gun, origin, point, target, false));

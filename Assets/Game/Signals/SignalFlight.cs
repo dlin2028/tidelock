@@ -7,6 +7,7 @@ namespace Tide
     public sealed partial class Signals
     {
         internal const float ContactTime = .083f;
+        internal static float ContactDelay(Shot shot) => shot.Launch.HasValue ? shot.ContactSeconds : ContactTime;
         const float PlumeLife = .58f;
         ConditionalWeakTable<Shot, FlightPath> paths = new ConditionalWeakTable<Shot, FlightPath>();
         readonly List<FlightPath> smoke = new List<FlightPath>(64);
@@ -38,8 +39,9 @@ namespace Tide
             readonly bool instant;
             public readonly float Born, Scale, Force;
             readonly Vector3 origin;
-            readonly float join, exitRate;
-            readonly Vector3[] history = new Vector3[5];
+            readonly float join;
+            public readonly FreeFlight? Launch;
+            readonly Vector3[] history;
             int saved = -1, oldest;
 
             public FlightPath(Shot shot, Fleet.Outlet port, float clock, int tick, float scale, bool aligned = true, Color tint = default)
@@ -57,19 +59,27 @@ namespace Tide
                 Born = clock;
                 Scale = scale;
                 origin = shot.Origin;
+                if (shot.Launch is FreeFlight launch)
+                {
+                    // Offset the model muzzle once, keeping a constant horizontal
+                    // velocity all the way through the predicted contact.
+                    float time = instant ? shot.ContactSeconds : launch.AimTime;
+                    if (aligned && time > .0001f)
+                    {
+                        Vector3 velocity = launch.Velocity + (origin - port.Point) / time;
+                        // Point-blank contacts can occur behind the visible muzzle.
+                        if (Vector3.Dot(velocity, launch.Velocity) > 0f)
+                            Launch = new FreeFlight(velocity, launch.Gravity, time);
+                    }
+                    return;
+                }
+                history = new Vector3[5];
                 if (!aligned) return;
                 float speed = Mathf.Max(1, shot.Velocity.magnitude);
                 float offset = Vector3.Distance(port.Point, origin);
                 float distance = Vector3.Distance(shot.Goal, origin);
                 float blend = Mathf.Clamp(3 * offset / speed, .13f, .34f);
                 join = shot.Dead ? ContactTime : Mathf.Min(shot.Life, Mathf.Min(blend, Mathf.Max(.1f, distance / speed * .78f)));
-                exitRate = 1;
-                if (!instant && Kind == ShotKind.Shell && offset > 2)
-                {
-                    join = Mathf.Min(shot.Life, .95f);
-                    float advance = Vector3.Dot(port.Point - origin, port.Direction);
-                    exitRate = Mathf.Clamp(1 - advance / Mathf.Max(.1f, speed * join), .36f, 1);
-                }
             }
 
             public void Remember(int step, Vector3 previous)
@@ -104,7 +114,7 @@ namespace Tide
                     Vector3 control = Port.Direction * (.47f * toEnd.magnitude);
                     return Port.Point + control * (2 * t * (1 - t)) + toEnd * (t * t);
                 }
-                Vector3 along = Port.Direction * (fromOrigin.magnitude * exitRate);
+                Vector3 along = Port.Direction * fromOrigin.magnitude;
                 float fade = (1 - t) * (1 - t);
                 return raw + ((Port.Point - origin) * (1 + 2 * t) + along - fromOrigin) * fade;
             }
@@ -144,11 +154,15 @@ namespace Tide
             int step = Mathf.Max(0, Mathf.FloorToInt((shot.Age - .0001f) / World.Dt));
             float startTime = step * World.Dt;
             var path = FindFlight(shot, clock, age, look);
-            path?.Remember(step, shot.Prev);
+            FreeFlight? launch = path?.Launch ?? shot.Launch;
+            Vector3 origin = path != null && (path.Launch.HasValue || !launch.HasValue) ? path.Port.Point : shot.Origin;
+            if (!launch.HasValue) path?.Remember(step, shot.Prev);
             bool final = finalFraction >= 0;
             float duration = final ? ContactTime : World.Dt;
             Vector3 At(float time)
             {
+                if (launch is FreeFlight trajectory)
+                    return trajectory.Position(origin, time);
                 Vector3 p;
                 if (time >= startTime)
                     p = Vector3.Lerp(shot.Prev, raw, (time - startTime) / Mathf.Max(.00001f, age - startTime));
@@ -199,9 +213,10 @@ namespace Tide
                 return;
             }
 
-            Vector3 tangent = point - At(Mathf.Max(0, age - .003f));
+            Vector3 tangent = launch is FreeFlight arc ? arc.Velocity - Vector3.up * (arc.Gravity * age)
+                : point - At(Mathf.Max(0, age - .003f));
             Vector3 direction = tangent.sqrMagnitude > .000001f ? tangent.normalized : path?.Port.Direction ?? shot.Velocity.normalized;
-            float distance = Vector3.Distance(point, path?.Port.Point ?? shot.Origin);
+            float distance = Vector3.Distance(point, origin);
             float length = Mathf.Min(distance, look.Length);
             Vector3 rear = point - direction * length;
             float speed = Mathf.Max(1, shot.Velocity.magnitude);

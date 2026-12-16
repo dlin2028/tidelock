@@ -147,6 +147,27 @@ namespace Tide
         public bool Out;
         public float Mass, Energy, MassCap=1200, EnergyCap=6000, MassRate, EnergyRate, MassSpend, EnergySpend, MassDemand, EnergyDemand, Efficiency=1, OverflowMass, OverflowEnergy, Reclaimed, Built, Damage;
     }
+    // An unguided round has no further inputs after release, even if its target disappears.
+    internal readonly struct FreeFlight
+    {
+        internal readonly Vector3 Velocity;
+        internal readonly float Gravity, AimTime;
+
+        internal FreeFlight(Vector3 velocity, float gravity, float aimTime)
+        {
+            Velocity = velocity;
+            Gravity = gravity;
+            AimTime = aimTime;
+        }
+
+        internal Vector3 Position(Vector3 origin, float time)
+        {
+            Vector3 point = origin + Velocity * time;
+            point.y -= .5f * Gravity * time * time;
+            return point;
+        }
+    }
+
     public class Shot
     {
         public Spec Emitter;
@@ -154,6 +175,8 @@ namespace Tide
         public Gun Gun;
         public Vector3 Pos, Prev, Velocity, Goal, Origin, TargetLocalOffset;
         public float Age, Life, Damage;
+        internal FreeFlight? Launch;
+        internal float ContactSeconds;
         public bool Dead;
     }
     public struct Flash

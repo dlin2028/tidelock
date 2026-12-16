@@ -77,29 +77,40 @@ namespace Tide
                     break;
             }
 
-            if (target != null && !CombatRay(gun) && gun.Kind != ShotKind.Nuke && gun.Kind != ShotKind.Tactical)
+            bool free = FreeProjectile(gun);
+            if (target != null && !CombatRay(gun) && gun.Kind != ShotKind.Nuke && (free || gun.Kind != ShotKind.Tactical))
             {
                 Vector3 lead = new Vector3(target.Velocity.x, 0f, target.Velocity.y);
-                // A long lob can take well over four seconds. Lead through impact, bounded
-                // for targets retreating at close to the projectile's horizontal speed.
+                if (free && target.Layer == Layer.Air) lead.y = (target.Y - target.PrevHeight) / Dt;
+                // Movement has already run. A newly fired round and its target sweep
+                // the same interval this tick. Manual launches can precede movement.
+                float elapsed = free && !CombatManual(gun) ? Dt : 0f;
+                bool planar = trajectory is ShotKind.Shell or ShotKind.Tactical;
+                if (trajectory == ShotKind.Tactical) minimumFlight = 1f;
                 bool leadArc = scaledProjectiles && gun.HighArc;
-                float maxLead = leadArc ? Mathf.Max(4f, 2f * flight) : 4f;
-                if (trajectory == ShotKind.Shell || !ballistic)
+                float maxLead = free || leadArc ? Mathf.Max(4f, 2f * flight) : 4f;
+                if (planar || !ballistic)
                 {
-                    Vector3 bearing = trajectory == ShotKind.Shell ? new Vector3(offset.x, 0f, offset.z) : offset;
-                    float contact = CombatLeadTime(bearing, lead, speed);
+                    // Shell speed is horizontal. Solve the vertical component below,
+                    // once we know the time and height of the predicted contact.
+                    Vector3 bearing = free ? offset - lead * elapsed : offset;
+                    Vector3 motion = lead;
+                    if (planar) bearing.y = motion.y = 0f;
+                    float contact = CombatLeadTime(bearing, motion, speed);
                     if (contact > 0f && contact <= maxLead)
-                        flight = trajectory == ShotKind.Shell ? Mathf.Max(minimumFlight, contact) : contact;
+                        flight = planar ? Mathf.Max(minimumFlight, contact) : contact;
                 }
-                float leadTime = Mathf.Min(maxLead, flight);
-                Vector3 forecast = point + lead * leadTime;
-                Vector2 planar = Map.Clamp(new Vector2(forecast.x, forecast.z));
+                Vector3 forecast = point + lead * (Mathf.Min(maxLead, flight) - elapsed);
+                Vector2 planarPoint = Map.Clamp(new Vector2(forecast.x, forecast.z));
                 if (CombatCategory(target) == Targets.Ground)
-                    forecast.y += Map.Height(planar) - Map.Height(target.Pos);
-                offset = new Vector3(planar.x, forecast.y, planar.y) - origin;
-                // Clamping a forecast at the map edge can shorten the actual flight.
-                if (leadArc)
+                    forecast.y += Map.Height(planarPoint) - Map.Height(target.Pos);
+                offset = new Vector3(planarPoint.x, forecast.y, planarPoint.y) - origin;
+                // Keep the configured speed even when the forecast reaches a map
+                // boundary or a faster target has no positive intercept.
+                if (leadArc || free && planar)
                     flight = Mathf.Max(minimumFlight, new Vector2(offset.x, offset.z).magnitude / speed);
+                else if (free && !ballistic)
+                    flight = offset.magnitude / speed;
             }
 
             if (disperse && gun.Spread > 0f)
@@ -147,6 +158,9 @@ namespace Tide
         private static bool CombatGuided(Gun gun) =>
             gun.Turn > 0f && (gun.Kind == ShotKind.Rocket || gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.Tactical);
 
+        private bool FreeProjectile(Gun gun) => freeProjectiles && !CombatRay(gun) &&
+            !CombatGuided(gun) && !CombatIntercepts(gun);
+
         private Vector3 CombatAimOffset(int tick, int source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point)
         {
             uint seed = math.hash(new int4(tick, source, slot, target.Id));
@@ -193,7 +207,7 @@ namespace Tide
             }
             if (CombatRay(gun))
             {
-                Vector3 end = CombatTrace(origin, point, gun, u.Id, u.Owner, ref damage, out Unit victim);
+                Vector3 end = CombatTrace(origin, point, gun, u.Id, u.Owner, ref damage, out Unit victim, out _);
                 Vector3 contact = ImpactEffectPoint(victim, end);
                 if (mount != null)
                 {
@@ -225,10 +239,25 @@ namespace Tide
             Vector3 velocity = CombatVelocity(gun, origin, point, target, true, out float flight);
             if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity);
             float life = CombatBallistic(gun) ? flight : Mathf.Max(.2f, Mathf.Max(flight, CombatRange(u, gun) / Mathf.Max(1f, gun.Speed)) * 1.19f + .12f);
+            FreeFlight? launch = null;
+            if (FreeProjectile(gun))
+            {
+                float gravity = CombatGravity(gun, flight);
+                var path = new FreeFlight(velocity, gravity, flight);
+                launch = path;
+                point = path.Position(origin, flight);
+                if (gravity > 0f && !CombatManual(gun))
+                {
+                    // A missed shell continues past the predicted contact. Allow it to
+                    // descend below the waterline before retiring it without a blast.
+                    float fall = Mathf.Sqrt(Mathf.Max(0f, velocity.y * velocity.y + 2f * gravity * (origin.y + .1f)));
+                    life = Mathf.Max(flight, (velocity.y + fall) / gravity) + Dt;
+                }
+            }
             Shots.Add(new Shot
             {
                 Emitter = u.Def, Source = u.Id, Slot = slot, Origin = origin, Owner = u.Owner, Target = targetId, Gun = gun, Pos = origin, Prev = origin,
-                Goal = point, TargetLocalOffset = localOffset, Velocity = velocity, Damage = damage, Life = life
+                Goal = point, TargetLocalOffset = localOffset, Velocity = velocity, Damage = damage, Life = life, Launch = launch
             });
         }
 
@@ -313,6 +342,14 @@ namespace Tide
             Gun gun = shot.Gun;
             float elapsed = Mathf.Min(Dt, shot.Life - shot.Age);
             if (elapsed <= 0f) return default;
+            if (shot.Launch is FreeFlight launch)
+            {
+                return new CombatFlight
+                {
+                    Position = CombatFloat(shot.Origin), Velocity = CombatFloat(launch.Velocity),
+                    Seconds = elapsed, StartAge = shot.Age, Gravity = launch.Gravity
+                };
+            }
             var flight = new CombatFlight
             {
                 Position = CombatFloat(shot.Pos), Velocity = CombatFloat(shot.Velocity),
@@ -350,7 +387,7 @@ namespace Tide
         {
             public Unit Victim;
             public Vector3 End;
-            public float Fraction;
+            public float Fraction, Sweep;
             public bool Ready;
         }
 
@@ -359,7 +396,11 @@ namespace Tide
         void FindContacts(NativeArray<CombatFlight> flights, int count)
         {
             if (contacts == null || contacts.Length < count) contacts = new ContactTrace[Mathf.NextPowerOfTwo(count)];
-            for (int i = 0; i < count; i++) contacts[i].End = CombatVector(flights[i].Position);
+            for (int i = 0; i < count; i++)
+            {
+                contacts[i].End = CombatVector(flights[i].Position);
+                if (Shots[i].Launch.HasValue) contacts[i].Sweep = flights[i].Seconds / Dt;
+            }
 
             // Keep the same managed float operations on every peer. Burst float
             // reductions can round sphere intersections differently from Mono.
@@ -373,7 +414,7 @@ namespace Tide
                     if (s.Dead || CombatIntercepts(s.Gun)) continue;
                     ref ContactTrace trace = ref contacts[i];
                     trace.Fraction = CombatFirstContact(s.Pos, trace.End, s.Gun,
-                        s.Source, s.Owner, out trace.Victim);
+                        s.Source, s.Owner, out trace.Victim, trace.Sweep);
                     trace.Ready = true;
                 }
             });
@@ -392,14 +433,23 @@ namespace Tide
             Vector3 end = CombatVector(flight.Position);
             shot.Velocity = CombatVector(flight.Velocity);
             shot.Age += flight.Seconds;
-            shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage, out Unit victim, contact);
+            if (shot.Launch.HasValue) contact.Sweep = flight.Seconds / Dt;
+            shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage,
+                out Unit victim, out float fraction, contact);
             bool impacted = (shot.Pos - end).sqrMagnitude > .000001f || victim != null || shot.Damage <= 0f;
             bool expired = shot.Age >= shot.Life - .00001f;
             bool beyondMap = !CombatOnMap(new Vector2(shot.Pos.x, shot.Pos.z));
             if (impacted || expired || beyondMap)
             {
                 shot.Dead = true;
-                if (shot.Damage > 0f && (impacted || expired && CombatBallistic(gun)) && !beyondMap)
+                if (shot.Launch is FreeFlight launch)
+                {
+                    shot.ContactSeconds = fraction * flight.Seconds;
+                    shot.Age -= flight.Seconds - shot.ContactSeconds;
+                    shot.Velocity.y = launch.Velocity.y - launch.Gravity * shot.Age;
+                }
+                bool timed = expired && CombatBallistic(gun) && (!shot.Launch.HasValue || CombatManual(gun));
+                if (shot.Damage > 0f && (impacted || timed) && !beyondMap)
                     CombatImpact(gun, shot.Pos, shot.Damage, shot.Source, shot.Owner, victim, shot);
                 else if (shot.Source > 0 && impacted && !beyondMap)
                     Fx("tracer", shot.Pos, .13f, shot.Owner, flight: shot);
@@ -535,7 +585,7 @@ namespace Tide
             SweepingBeams.Add((source, slot));
         }
 
-        private float CombatFirstContact(Vector3 start, Vector3 end, Gun gun, int source, int owner, out Unit victim)
+        private float CombatFirstContact(Vector3 start, Vector3 end, Gun gun, int source, int owner, out Unit victim, float sweep = 0f)
         {
             float nearest = CombatTerrainFraction(start, end, gun, TerrainTraceSpacing);
             victim = null;
@@ -543,13 +593,23 @@ namespace Tide
             {
                 Vector2 center = new Vector2((start.x + end.x) * .5f, (start.z + end.z) * .5f);
                 float search = new Vector2(end.x - start.x, end.z - start.z).magnitude * .5f;
+                if (sweep > 0f) search += combatLargestStep;
                 foreach (Unit candidate in Nearby(center, search + combatLargestRadius + 2.6f))
                 {
                     if (wrecksTakeSplashOnly && candidate.Role == Role.Wreck) continue;
                     if (candidate.Id == source || candidate.Dead || candidate.Carrier != 0 ||
                         !CombatDamageEligible(owner, candidate, gun.Hits, gun.FriendlyFire)) continue;
                     float radius = Mathf.Max(.35f, candidate.Def.Radius);
-                    if (!CombatSphere(start, end, CombatCenter(candidate), radius, out float t) || t > nearest ||
+                    Vector3 body = CombatCenter(candidate);
+                    // In the moving body's frame its sphere is stationary for the tick.
+                    Vector3 relativeStart = start, relativeEnd = end;
+                    if (sweep > 0f)
+                    {
+                        Vector3 step = body - CombatCenter(candidate, candidate.Prev, candidate.PrevHeight);
+                        relativeStart += step;
+                        if (sweep < 1f) relativeEnd += step * (1f - sweep);
+                    }
+                    if (!CombatSphere(relativeStart, relativeEnd, body, radius, out float t) || t > nearest ||
                         t == nearest && victim != null && candidate.Id >= victim.Id) continue;
                     nearest = t;
                     victim = candidate;
@@ -559,11 +619,12 @@ namespace Tide
             return nearest;
         }
 
-        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage, out Unit victim, ContactTrace trace = default)
+        private Vector3 CombatTrace(Vector3 start, Vector3 end, Gun gun, int source, int owner, ref float damage,
+            out Unit victim, out float nearest, ContactTrace trace = default)
         {
             victim = trace.Victim;
-            float nearest = !trace.Ready || victim?.Dead == true
-                ? CombatFirstContact(start, end, gun, source, owner, out victim) : trace.Fraction;
+            nearest = !trace.Ready || victim?.Dead == true
+                ? CombatFirstContact(start, end, gun, source, owner, out victim, trace.Sweep) : trace.Fraction;
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             float traced = -1f;
             while (damage > 0f)
@@ -575,6 +636,7 @@ namespace Tide
                 {
                     damage = 0f;
                     victim = null;
+                    nearest = contact;
                     return Vector3.Lerp(start, end, contact);
                 }
                 traced = contact;

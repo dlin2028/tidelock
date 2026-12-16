@@ -128,11 +128,7 @@ namespace Tide
             Camera camera = world != null && game.Views.Count > 0 ? game.Views[0] : null;
             UpdateMotors(game, camera, now);
             UpdateBeams(game, camera, now);
-            if (world != null)
-            {
-                float contactDelay = Mathf.Max(0, Signals.ContactTime - World.Dt * game.Alpha) / game.Speed;
-                ReadFlashes(camera, now, contactDelay);
-            }
+            if (world != null) ReadFlashes(camera, now, World.Dt * game.Alpha, game.Speed);
 
             float master = Mathf.Clamp01(Volume);
             float level = game.Menu ? .39f : .51f;
@@ -166,7 +162,7 @@ namespace Tide
             scene.Clear();
         }
 
-        private void ReadFlashes(Camera camera, double now, float contactDelay = 0)
+        private void ReadFlashes(Camera camera, double now, float elapsed = 0, float speed = 1)
         {
             List<Flash> flashes = world.Flashes;
             int count = flashes.Count;
@@ -188,7 +184,13 @@ namespace Tide
                 int first = tick == latest ? newestStart : FirstInTick(flashes, i);
                 int lower = tick == flashTick ? first + observedAtTick : first;
                 if (camera != null && Volume > 0)
-                    for (int j = i; j >= lower; j--) Consider(flashes[j], camera, now, j, tick == world.Tick - 1 ? contactDelay : 0);
+                    for (int j = i; j >= lower; j--)
+                    {
+                        Flash flash = flashes[j];
+                        float delay = flash.Flight != null && tick == world.Tick - 1
+                            ? Mathf.Max(0, Signals.ContactDelay(flash.Flight) - elapsed) / speed : 0;
+                        Consider(flash, camera, now, j, delay);
+                    }
                 i = first - 1;
             }
             flashTick = latest;
@@ -324,7 +326,7 @@ namespace Tide
             candidate.Gain = gain;
             candidate.Rank = gain * cue.Importance;
             candidate.Pitch = pitch;
-            candidate.Delay = flash.Flight != null ? contactDelay : 0;
+            candidate.Delay = contactDelay;
             for (int i = 0; i < scene.Count; i++)
             {
                 if (scene[i].Cue != cue) continue;

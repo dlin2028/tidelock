@@ -19,6 +19,7 @@ namespace Tide
         private readonly List<Unit> combatBubbles = new List<Unit>();
         internal readonly List<(Unit source, int slot)> SweepingBeams = new List<(Unit, int)>();
         private float combatLargestRadius;
+        private float combatLargestStep;
 
         private readonly Gun combatCommanderTorpedo = new Gun
         {
@@ -71,15 +72,18 @@ namespace Tide
             combatBubbles.Clear();
             SweepingBeams.Clear();
             combatLargestRadius = 1f;
+            combatLargestStep = 0f;
             RecoverUnits();
             for (int i = 0; i < count; i++)
             {
                 Unit u = Units[i];
                 if (u.Dead || u.Carrier != 0) continue;
                 combatLargestRadius = Mathf.Max(combatLargestRadius, u.Def.Radius);
+                if (freeProjectiles) combatLargestStep = Mathf.Max(combatLargestStep, (u.Pos - u.Prev).sqrMagnitude);
                 if (u.Powered && u.Shield > 0 && u.Def.Bubble > 0) combatBubbles.Add(u);
             }
 
+            combatLargestStep = Mathf.Sqrt(combatLargestStep);
             CombatResolveExplosions();
             for (int i = 0; i < count; i++) CombatArmament(Units[i], i);
             combatAim = null;

@@ -196,6 +196,10 @@ namespace Tide
             {
                 Add(shot.Source); Add(shot.Owner); Add(shot.Target);
                 Add(shot.Pos); Add(shot.Prev); Add(shot.Velocity); Add(shot.Goal);
+                if (shot.Launch is FreeFlight launch)
+                {
+                    Add(shot.Origin); Add(launch.Velocity); Add(launch.Gravity); Add(launch.AimTime);
+                }
                 if (shot.TargetLocalOffset.sqrMagnitude > 0f) Add(shot.TargetLocalOffset);
                 Add(shot.Age); Add(shot.Life); Add(shot.Damage); Add(shot.Dead);
                 Gun gun = shot.Gun;

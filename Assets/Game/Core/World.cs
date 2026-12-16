@@ -21,6 +21,7 @@ namespace Tide
         readonly bool recenterIdleMounts;
         readonly bool bankedFlight;
         readonly bool scaledProjectiles;
+        readonly bool freeProjectiles;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -53,6 +54,7 @@ namespace Tide
             recenterIdleMounts = replayVersion >= 17;
             bankedFlight = replayVersion >= 18;
             scaledProjectiles = replayVersion >= 19;
+            freeProjectiles = replayVersion >= 20;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);

@@ -73,20 +73,22 @@ namespace Tide
                 bool friendly = Friendly(viewer, flash.Owner);
                 if (flash.Flight != null)
                 {
+                    var shot = flash.Flight;
+                    float delay = ContactDelay(shot);
                     if (age < World.Dt && projectiles < 560)
                     {
-                        var shot = flash.Flight;
-                        float fraction = Mathf.Clamp01(age / ContactTime);
-                        var head = Vector3.Lerp(shot.Prev, flash.Pos, fraction);
+                        float fraction = delay > 0f ? Mathf.Clamp01(age / delay) : 1f;
+                        var head = Vector3.Lerp(shot.Prev, shot.Launch.HasValue ? shot.Pos : flash.Pos, fraction);
                         if (frame.Canvas.InView(head, 16) && (friendly || world.Lit(viewer, Xz(head))))
                         {
-                            float previous = Mathf.Floor((shot.Age - .0001f) / World.Dt) * World.Dt;
-                            DrawProjectile(camera, frame, shot, head, previous + Mathf.Min(age, ContactTime),
+                            float previous = shot.Launch.HasValue ? shot.Age - delay :
+                                Mathf.Floor((shot.Age - .0001f) / World.Dt) * World.Dt;
+                            DrawProjectile(camera, frame, shot, head, previous + Mathf.Min(age, delay),
                                 clock, detail, friendly, viewer, fraction);
                             projectiles++;
                         }
                     }
-                    age -= ContactTime;
+                    age -= delay;
                     if (age < 0 || flash.Kind == "tracer") continue;
                 }
                 if (flash.Kind == "crash" && flash.Ruin != null) continue;

@@ -8,7 +8,7 @@ namespace Tide
     internal struct CombatFlight
     {
         public float3 Position, Velocity, Course;
-        public float Seconds, Gravity, Turn;
+        public float Seconds, StartAge, Gravity, Turn;
         public byte Planar;
     }
 
@@ -36,7 +36,9 @@ namespace Tide
                 }
             }
 
-            float dt = flight.Seconds;
+            // Free flights are sampled from release to avoid accumulating drift. Guided
+            // rounds begin each step at their current state with StartAge equal to zero.
+            float dt = flight.StartAge + flight.Seconds;
             flight.Position += flight.Velocity * dt;
             flight.Position.y -= .5f * flight.Gravity * dt * dt;
             flight.Velocity.y -= flight.Gravity * dt;
