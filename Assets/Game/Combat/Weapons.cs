@@ -193,7 +193,7 @@ namespace Tide
             }
         }
 
-        private static bool BomberRelease(Unit u, BomberRun run, Mount mount, Gun gun, float height)
+        private bool BomberRelease(Unit u, BomberRun run, Mount mount, Gun gun, float height)
         {
             if (run == null || run.Course == Vector2.zero || mount.Target != run.Enemy) return false;
             float ahead = Vector2.Dot(run.Crossing - u.Pos, run.Course);

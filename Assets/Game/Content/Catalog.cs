@@ -151,11 +151,31 @@ namespace Tide
 
         internal const float MobileScale = .72f;
 
+        private static float BattlefieldSpeed(Gun gun, Role role)
+        {
+            // 100 units span a kilometre. High arcs use 60% of this speed horizontally.
+            // Above the heavy battery's 60, give superguns diminishing returns on muzzle speed.
+            float speed = gun.Speed;
+            return gun.Kind switch
+            {
+                ShotKind.Shell when role == Role.Supergun => .8f * MathF.Sqrt(60f * speed),
+                ShotKind.Shell => .8f * speed,
+                ShotKind.Bolt => gun.Hits == Targets.Air ? speed : .85f * speed,
+                ShotKind.Rocket => gun.Hits == Targets.Air ? speed : .8f * speed,
+                ShotKind.Torpedo or ShotKind.AntiTorpedo => .9f * speed,
+                ShotKind.Tactical => .8f * speed,
+                ShotKind.Nuke => .72f * speed,
+                ShotKind.AntiMissile => 1.1f * speed,
+                ShotKind.AntiNuke => .8f * speed,
+                _ => speed
+            };
+        }
+
         internal static void ConfigureGunMotion(Gun gun, Role role, int replayVersion)
         {
             bool legacy = replayVersion < 17;
             bool air = gun.Hits == Targets.Air;
-            float rate = gun.Kind switch
+            float legacyRate = gun.Kind switch
             {
                 ShotKind.Bolt or ShotKind.Shell when legacy => 1.65f,
                 ShotKind.Bolt => air ? 1.4f : 1.25f,
@@ -166,11 +186,11 @@ namespace Tide
                 ShotKind.Nuke or ShotKind.AntiNuke => 1.2f,
                 _ => 1f
             };
-            gun.Speed *= rate;
+            gun.Speed = replayVersion >= 19 ? BattlefieldSpeed(gun, role) : gun.Speed * legacyRate;
 
             // Interceptors have only a brief window to turn onto an incoming shot.
             if (gun.Kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke)
-                gun.Traverse *= rate;
+                gun.Traverse *= legacyRate;
             else if (!legacy && gun.Kind is not (ShotKind.Torpedo or ShotKind.Bomb or ShotKind.Tactical or ShotKind.Nuke))
             {
                 float degreesPerSecond = air ? 150f : role switch

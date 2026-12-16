@@ -13,13 +13,11 @@ namespace Tide
         private readonly HashSet<Shot> combatReservedTargets = new HashSet<Shot>();
         private readonly Dictionary<Shot, int> combatThreatFlights = new Dictionary<Shot, int>();
 
-        private const float MinimumShellFlight = .2f;
-        private const float MinimumArtilleryFlight = .8f;
         private const float TerrainTraceSpacing = 1.4f;
 
         private static float ArtilleryHorizontalSpeed(Gun gun) => Mathf.Max(1f, gun.Speed * .6f);
 
-        private static float CombatGravity(Gun gun, float flight = 0f)
+        private float CombatGravity(Gun gun, float flight = 0f)
         {
             if (gun.HighArc && flight > 0f)
             {
@@ -30,15 +28,19 @@ namespace Tide
             }
             switch (gun.Kind)
             {
-                case ShotKind.Nuke: return flight > 0f ? Mathf.Min(25f, 1280f / (flight * flight)) : 25f;
-                case ShotKind.Tactical: return 19f;
+                // Keep the missile arcs and interception windows at the same heights.
+                // At a fixed range, rise scales with gravity times flight time squared.
+                case ShotKind.Nuke:
+                    float gravity = scaledProjectiles ? 9f : 25f;
+                    return flight > 0f ? Mathf.Min(gravity, 1280f / (flight * flight)) : gravity;
+                case ShotKind.Tactical: return scaledProjectiles ? 6.7f : 19f;
                 case ShotKind.Shell: return 17f;
                 case ShotKind.Bomb: return 32f;
                 default: return 0f;
             }
         }
 
-        private static float BombFallTime(Gun gun, float height) =>
+        private float BombFallTime(Gun gun, float height) =>
             Mathf.Max(.3f, Mathf.Sqrt(Mathf.Max(0f, 2f * height / CombatGravity(gun))));
 
         private Vector3 CombatVelocity(Gun gun, Vector3 origin, Vector3 point, Unit target, bool disperse)
@@ -50,17 +52,18 @@ namespace Tide
         {
             Vector3 offset = point - origin;
             float speed = gun.HighArc ? ArtilleryHorizontalSpeed(gun) : Mathf.Max(1f, gun.Speed);
-            float minimumFlight = gun.HighArc ? MinimumArtilleryFlight : MinimumShellFlight;
+            float minimumFlight = gun.HighArc ? .8f : .2f;
+            if (scaledProjectiles) minimumFlight *= 1.5f;
             bool ballistic = CombatBallistic(gun);
             // Rocket artillery follows the shell trajectory while retaining horizontal guidance.
             ShotKind trajectory = gun.HighArc ? ShotKind.Shell : gun.Kind;
             switch (trajectory)
             {
                 case ShotKind.Nuke:
-                    flight = Mathf.Max(1.5f, new Vector2(offset.x, offset.z).magnitude / speed);
+                    flight = Mathf.Max(scaledProjectiles ? 2.5f : 1.5f, new Vector2(offset.x, offset.z).magnitude / speed);
                     break;
                 case ShotKind.Tactical:
-                    flight = Mathf.Max(.6f, new Vector2(offset.x, offset.z).magnitude / speed);
+                    flight = Mathf.Max(scaledProjectiles ? 1f : .6f, new Vector2(offset.x, offset.z).magnitude / speed);
                     break;
                 case ShotKind.Bomb:
                     flight = BombFallTime(gun, -offset.y);
@@ -76,19 +79,26 @@ namespace Tide
             if (target != null && !CombatRay(gun) && gun.Kind != ShotKind.Nuke && gun.Kind != ShotKind.Tactical)
             {
                 Vector3 lead = new Vector3(target.Velocity.x, 0f, target.Velocity.y);
+                // A long lob can take well over four seconds. Lead through impact, bounded
+                // for targets retreating at close to the projectile's horizontal speed.
+                bool leadArc = scaledProjectiles && gun.HighArc;
+                float maxLead = leadArc ? Mathf.Max(4f, 2f * flight) : 4f;
                 if (trajectory == ShotKind.Shell || !ballistic)
                 {
                     Vector3 bearing = trajectory == ShotKind.Shell ? new Vector3(offset.x, 0f, offset.z) : offset;
                     float contact = CombatLeadTime(bearing, lead, speed);
-                    if (contact > 0f && contact <= 4f)
+                    if (contact > 0f && contact <= maxLead)
                         flight = trajectory == ShotKind.Shell ? Mathf.Max(minimumFlight, contact) : contact;
                 }
-                float leadTime = Mathf.Min(4f, flight);
+                float leadTime = Mathf.Min(maxLead, flight);
                 Vector3 forecast = point + lead * leadTime;
                 Vector2 planar = Map.Clamp(new Vector2(forecast.x, forecast.z));
                 if (CombatCategory(target) == Targets.Ground)
                     forecast.y += Map.Height(planar) - Map.Height(target.Pos);
                 offset = new Vector3(planar.x, forecast.y, planar.y) - origin;
+                // Clamping a forecast at the map edge can shorten the actual flight.
+                if (leadArc)
+                    flight = Mathf.Max(minimumFlight, new Vector2(offset.x, offset.z).magnitude / speed);
             }
 
             if (disperse && gun.Spread > 0f)
