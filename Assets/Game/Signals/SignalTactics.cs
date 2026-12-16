@@ -618,8 +618,23 @@ namespace Tide
             }
         }
 
+        void DrawMissionMarker(CameraFrame frame, CampaignMarker marker, Color tint)
+        {
+            if (marker.Name == null) return;
+            DrawCoverage(frame.Canvas, marker.Position, marker.Radius, Opacity(tint, .87f), 1.75f, true);
+            Vector2 p = frame.Canvas.Project(Surface(marker.Position, .8f));
+            if (!frame.Canvas.Contains(p, 32)) return;
+            frame.Canvas.Polygon(p, 13, 13, 4, 0, Opacity(NearBlack, .18f), tint, 2);
+            frame.Labels.Add(new ScreenLabel(p + new Vector2(0, 20), marker.Name, tint, 13));
+        }
+
         void DrawPings(Game game, CameraFrame frame)
         {
+            if (world.Operation != null && !game.BroadcastView && world.Winner == -1)
+            {
+                DrawMissionMarker(frame, world.Operation.Primary, Gold);
+                DrawMissionMarker(frame, world.Operation.Secondary, Teal);
+            }
             foreach (Notice notice in world.Notices)
             {
                 if (!notice.Ping || !world.CanReadNotice(notice, game.Viewer)) continue;

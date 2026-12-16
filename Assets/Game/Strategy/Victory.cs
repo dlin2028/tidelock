@@ -27,10 +27,15 @@ namespace Tide
         void StrategyBeginMission()
         {
             if (Players.Length==0) return;
+            if (StoryCampaign)
+            {
+                BeginOperation();
+                return;
+            }
             if (Config.Mode==Rule.Campaign)
             {
-                int mission=Mathf.Clamp(Config.Mission,0,Campaign.Names.Length-1);
-                ObjectiveText=Campaign.Briefs[mission];
+                int mission=Mathf.Clamp(Config.Mission,0,Campaign.LegacyBriefs.Length-1);
+                ObjectiveText=Campaign.LegacyBriefs[mission];
                 if (mission==1)
                     StrategyBeginConvoy();
                 else if (mission==3)
@@ -85,13 +90,13 @@ namespace Tide
 
             strategyScenario=new ScenarioDefinition
             {
-                Title=Campaign.Names[1], Brief=Campaign.Briefs[1], Goal=ScenarioGoal.Escort,
+                Title=Campaign.Names[1], Brief=Campaign.LegacyBriefs[1], Goal=ScenarioGoal.Escort,
                 Team=Players[0].Seat.Team, TargetSeat=0, Radius=16, Destination=destination,
                 ObjectiveSpec=courier.Def.Id
             };
             if (StrategyFindSite(courier.Def,destination,28,false,out var clear)) strategyScenario.Destination=clear;
             strategyObjective=courier.Id;
-            StrategyTell(0,"Escort engineer marked.",courier.Pos,true);
+            if (!StoryCampaign) StrategyTell(0,"Escort engineer marked.",courier.Pos,true);
         }
 
         void StrategyBeginOrison()
@@ -104,12 +109,13 @@ namespace Tide
             Unit target=StrategyPlaceStarter(opponent,objective,home+new Vector2(3,-19),30);
             if (target==null) return;
 
-            StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Shield,2),home+new Vector2(8,-14),16);
+            var shield=StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Shield,2),home+new Vector2(8,-14),16);
+            if (Operation!=null) Operation.Shield=shield?.Id ?? 0;
             StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Turret,2),home+new Vector2(-10,-23),16);
             StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Turret,2),home+new Vector2(13,-23),16);
             strategyScenario=new ScenarioDefinition
             {
-                Title=Campaign.Names[3], Brief=Campaign.Briefs[3], Goal=ScenarioGoal.Destroy,
+                Title=Campaign.Names[3], Brief=Campaign.LegacyBriefs[3], Goal=ScenarioGoal.Destroy,
                 Team=Players[0].Seat.Team, TargetSeat=opponent, ObjectiveSpec=target.Def.Id,
                 Elimination=Rule.Annihilation
             };
@@ -248,7 +254,7 @@ namespace Tide
             {
                 for (int i=0;i<Players.Length;i++)
                 {
-                    if (i==player || Players[i].Out || (strategyDoomed&(1<<i))!=0 || !Allies(i,player)) continue;
+                    if (i==player || Players[i].Out || (strategyDoomed&(1<<i))!=0 || !Allies(i,player) || CampaignSupport(i)) continue;
                     if (successor<0 || Players[i].Count<Players[successor].Count) successor=i;
                 }
             }
@@ -285,7 +291,7 @@ namespace Tide
             for (int i=0;i<Players.Length;i++)
             {
                 var player=Players[i];
-                if (player.Out || StrategyRaiderSeat(i)) continue;
+                if (player.Out || StrategyRaiderSeat(i) || CampaignSupport(i)) continue;
                 bool lose=rule==Rule.Annihilation ? player.Count<=0 :
                     rule==Rule.Supremacy ? (supremacy&(1<<i))==0 : Get(player.Commander)==null;
                 if (lose) strategyDoomed|=1<<i;
@@ -295,6 +301,12 @@ namespace Tide
             for (int i=0;i<Players.Length;i++)
                 if ((strategyDoomed&(1<<i))!=0) Defeat(i);
             strategyDoomed=0;
+
+            if (Operation!=null)
+            {
+                UpdateOperation();
+                return;
+            }
 
             bool timed=StrategySurvival || strategyScenario?.Goal==ScenarioGoal.Hold;
             bool custom=timed || strategyScenario?.Goal==ScenarioGoal.Destroy || strategyScenario?.Goal==ScenarioGoal.Escort;

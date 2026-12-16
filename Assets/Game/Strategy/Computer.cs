@@ -48,7 +48,7 @@ namespace Tide
             float nearest=float.PositiveInfinity;
             foreach (var player in Players)
             {
-                if (player.Out || Allies(owner,player.Id)) continue;
+                if (player.Out || Allies(owner,player.Id) || CampaignSupport(player.Id)) continue;
                 Vector2 other=strategyStarts[player.Id];
                 float d=(other-strategyStarts[owner]).sqrMagnitude;
                 if (d>=nearest) continue;
@@ -66,7 +66,7 @@ namespace Tide
             StrategyWaves();
             foreach (var player in Players)
             {
-                if (player.Out || !player.Seat.AI || Tick<player.Id*2) continue;
+                if (player.Out || !player.Seat.AI || Tick<player.Id*2 || CampaignSupport(player.Id)) continue;
                 var brain=strategyBrains[player.Id];
                 if (Tick<brain.NextThink) continue;
                 brain.NextThink=Tick+Mathf.Max(7,12-StrategyLevel);

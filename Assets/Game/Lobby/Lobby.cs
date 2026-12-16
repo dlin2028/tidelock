@@ -56,7 +56,7 @@ namespace Tide
             "Destroy every hostile unit.",
             "Experiment without a win condition.",
             "Hold against escalating waves.",
-            "Follow four linked operations.",
+            "The Ninth Ferry · 7 chapters.",
             "Play a mission authored in JSON."
         };
         static readonly int[] LobbyCaps = { 25, 50, 100, 200, 250, 500, 750, 1000, 1500, 2500, 5000 };
@@ -226,7 +226,7 @@ namespace Tide
             {
                 lobbyBeforeCampaign = LobbyCopy(Options);
                 Options.BannedFactions = Array.Empty<string>();
-                LobbyApplyMission(Options.Mission);
+                LobbyApplyMission(PlayerPrefs.GetInt("NinthFerry.next", Options.Mission));
             }
             else if (mode == Rule.Survival)
             {
@@ -239,6 +239,7 @@ namespace Tide
 
         void LobbyApplyMission(int mission)
         {
+            Options.History = (CampaignHistory)PlayerPrefs.GetInt("NinthFerry.choices");
             Campaign.Configure(Options, mission);
             lobbyTab = LobbyTab.Chart;
             lobbySeat = lobbyFirstSeat = lobbyLocal = 0;
@@ -325,16 +326,7 @@ namespace Tide
         {
             if (Options.Mode == Rule.Campaign)
             {
-                for (int i = 0; i < Campaign.Names.Length; i++)
-                    if (LobbyPress(new Rect(body.x, body.y + 42 * i, body.width, 35), Campaign.Names[i],
-                        Options.Mission == i, false, true))
-                        LobbyApplyMission(i);
-                int mission = Mathf.Clamp(Options.Mission, 0, Campaign.Briefs.Length - 1);
-                Ink.Label(new Rect(body.x, body.y + 185, body.width, 22), "MISSION BRIEFING",
-                    13, Ink.Cyan, TextAnchor.MiddleLeft, true);
-                LobbyWrap(new Rect(body.x, body.y + 216, body.width, 112), Campaign.Briefs[mission], 17, Ink.White);
-                LobbyWrap(new Rect(body.x, body.y + 326, body.width, 48),
-                    "Add allied human seats under Seats for cooperative deployment.", 13, Ink.Muted);
+                DrawCampaignChapters(body);
                 return;
             }
 
@@ -464,7 +456,7 @@ namespace Tide
 
             float y = list.yMax + 6;
             float width = (body.width - 10) / 3;
-            bool canCreate = seats.Length < 16 && (!campaign || seats.Length < 5);
+            bool canCreate = seats.Length < 16 && (!campaign || Array.FindAll(seats, seat => !seat.AI).Length < 4);
             if (LobbyEnabledPress(new Rect(body.x, y, width, 25), "Add seat", canCreate))
             {
                 LobbyAddSeat();
@@ -541,7 +533,7 @@ namespace Tide
             if (campaign)
             {
                 Campaign.Configure(Options, Options.Mission);
-                i = Options.Seats.Length - 2;
+                i = Array.FindLastIndex(Options.Seats, seat => !seat.AI);
             }
             lobbySeat = i;
         }
@@ -685,6 +677,13 @@ namespace Tide
             int player = Mathf.Clamp(lobbyLocal, 0, config.Seats.Length - 1);
             if (config.Seats[player].AI)
                 player = Array.FindIndex(config.Seats, seat => !seat.AI);
+            // The campaign gives its courier and fleet to the lead seat. A
+            // locally selected co-op pilot keeps their own faction and spawn.
+            if (config.Mode == Rule.Campaign && !observe && player > 0)
+            {
+                (config.Seats[0], config.Seats[player]) = (config.Seats[player], config.Seats[0]);
+                player = 0;
+            }
             return (config, observe ? -1 : player, null);
         }
 

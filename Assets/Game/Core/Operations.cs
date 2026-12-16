@@ -571,6 +571,7 @@ namespace Tide
                     Label(new Rect(r.x + (col == 0 ? 0 : 115 + col * 117), r.y + 269 + 22 * row, col == 0 ? 222 : 116, 22), data[col], 15, col == 0 ? Team(p.Id) : White);
                 row++;
             }
+            if (W.Operation != null) DrawCampaignReport(r);
         }
 
         Rect ObserverBar => new Rect(Width - 524, 74, 508, 34);
@@ -667,7 +668,12 @@ namespace Tide
                 return;
             }
             int row = 0;
-            if (!string.IsNullOrWhiteSpace(W.ObjectiveText))
+            if (W.Operation != null)
+            {
+                DrawCampaignStatus();
+                row = 3;
+            }
+            else if (!string.IsNullOrWhiteSpace(W.ObjectiveText))
             {
                 var objective = new Rect(16, 76, Mathf.Min(790, Width * .58f), 32);
                 Box(objective, Fade(Navy, .88f));

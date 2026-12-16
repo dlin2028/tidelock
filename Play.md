@@ -97,6 +97,19 @@ All aircraft land when idle. Right-click clear ground to choose a landing spot. 
 
 Issue a new order to take off. With **Fire at will**, armed aircraft can also launch to engage nearby enemies. Use **Hold fire** to prevent automatic launches against enemies.
 
+## The Ninth Ferry
+
+Choose **Menu → Set up a match → Campaign**. Start at **The Siltreach Crossing** or pick any of the seven chapters. For online co-op, add up to three human allies under **Seats**, then host with Match Setup. The host commands the courier and the starting fleet. Everyone on the team can scout, repair, capture and hold ground.
+
+Click a location in the mission panel to center the camera. Gold marks the main objective and cyan marks a second location or moving unit. **Radio log** opens the battle report with the transmissions you received. After a win, **Next chapter** opens the next briefing.
+
+- Send a mobile unit through the recorder ring to get a live fix. A tracked position helps you find a target under fog. Bring a scout close enough to identify it for a direct attack.
+- Use a builder's **Repair** order on Rook's mast. Protect it until the rescue is complete. Her pilots can return the favor in a later chapter.
+- At Pelagos, keep at least two armed ships or submarines inside the marked channel and outnumber the patrol for 12 seconds. A tie or a retreat resets the count. Move on when the second channel lights up.
+- At Viridia, send a ground unit through each pass. Transports can drop teams near the bells. Set escorts to **Hold fire** if you want an engineer to **Capture** the exchange intact.
+
+Winning a chapter saves its outcome locally. Winning it again replaces that chapter's decision. Online matches use the host's previous choices. Watching a replay leaves campaign progress unchanged.
+
 ## Move around and plan
 
 - Scroll to zoom around the pointer. Pan with the arrow keys, middle drag or **Space+WASD**. Hold **Space** and press **Q** or **E** to rotate. Use **[** to lower the angle and **]** to look down. Press **Home** for the whole field. The close camera uses perspective and the strategic camera keeps distances uniform across the screen.

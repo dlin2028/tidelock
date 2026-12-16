@@ -39,6 +39,7 @@ namespace Tide
         public MapKind Map=MapKind.Estuary;
         public StartFormation Formation;
         public Rule Mode=Rule.Assassination;
+        public CampaignHistory History;
         public Inheritance Inherit=Inheritance.FullShare;
         public string[] Banned=Array.Empty<string>(), BannedFactions=Array.Empty<string>();
         public Seat[] Seats={new Seat{Name="Commander"},new Seat{Name="Kestrel",Team=1,Faction=1,Spawn=1,AI=true}};
