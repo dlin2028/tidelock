@@ -12,6 +12,20 @@ namespace Tide
         internal void DrawConstructionGround(Camera camera, SignalCanvas canvas)
         {
             if (!PreviewingConstruction(camera)) return;
+
+            // Draw occupied squares first so the active plan owns any shared edge.
+            foreach (Unit unit in W.Units)
+            {
+                if (!unit.Def.Building || unit.Def.Debris || W.Seen(Viewer, unit) != Visibility.Visible) continue;
+                float radius = unit.Def.Radius;
+                Vector3 surface = ConstructionSurface(unit.Pos);
+                if (!canvas.InView(surface, 2 * radius)) continue;
+                float pixels = radius / Mathf.Max(.0001f, canvas.UnitsPerPixel(surface));
+                if (pixels < 3) continue;
+                ProjectConstructionGrid(canvas, unit.Pos, radius);
+                DrawSiteBorder(canvas, Ink.Muted, pixels, occupied: true);
+            }
+
             foreach (ConstructionSite site in constructionSites)
             {
                 float radius = site.Spec.Radius;
@@ -28,15 +42,7 @@ namespace Tide
                     continue;
                 }
 
-                // Project the snapped square onto ground or water, following changes
-                // in elevation along each edge. Draw over the hologram and scenery.
-                for (int y = 0; y <= 3; y++)
-                for (int x = 0; x <= 3; x++)
-                {
-                    Vector2 offset = new Vector2(2 * x - 3, 2 * y - 3) * (radius / 3);
-                    constructionGrid[x + 4 * y] = canvas.Project(ConstructionSurface(site.Position + offset));
-                }
-
+                ProjectConstructionGrid(canvas, site.Position, radius);
                 Color fill = Ink.Fade(color, site.Valid ? .12f : .08f);
                 for (int y = 0; y < 3; y++)
                 for (int x = 0; x < 3; x++)
@@ -58,10 +64,22 @@ namespace Tide
             }
         }
 
-        void DrawSiteBorder(SignalCanvas canvas, Color color, float pixels)
+        // Both occupied and planned squares follow ground or water along each edge.
+        void ProjectConstructionGrid(SignalCanvas canvas, Vector2 position, float radius)
+        {
+            for (int y = 0; y <= 3; y++)
+            for (int x = 0; x <= 3; x++)
+            {
+                Vector2 offset = new Vector2(2 * x - 3, 2 * y - 3) * (radius / 3);
+                constructionGrid[x + 4 * y] = canvas.Project(ConstructionSurface(position + offset));
+            }
+        }
+
+        void DrawSiteBorder(SignalCanvas canvas, Color color, float pixels, bool occupied = false)
         {
             // Run the dark backing around the whole perimeter before the bright stroke.
-            float width = Mathf.Clamp(.09f * pixels, 1.5f, 3);
+            float width = occupied ? 1.25f : Mathf.Clamp(.09f * pixels, 1.5f, 3);
+            float backing = occupied ? 2.75f : width + 3;
             for (int pass = 0; pass < 2; pass++)
             {
                 Edge(0, 1);
@@ -75,8 +93,8 @@ namespace Tide
                     {
                         int index = start + j * step;
                         Vector2 a = constructionGrid[index], b = constructionGrid[index + step];
-                        canvas.Line(a, b, pass == 0 ? Ink.Navy : color, pass == 0 ? width + 3 : width);
-                        if (pass == 0 || j == 1 || pixels < 15) continue;
+                        canvas.Line(a, b, pass == 0 ? Ink.Navy : color, pass == 0 ? backing : width);
+                        if (pass == 0 || occupied || j == 1 || pixels < 15) continue;
                         Vector2 corner = j == 0 ? a : b;
                         Vector2 arm = (j == 0 ? b : a) - corner;
                         canvas.Line(corner, corner + Vector2.ClampMagnitude(arm * .65f, 18), Ink.White, width + 1);

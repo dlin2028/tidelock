@@ -53,6 +53,8 @@ Select a **T2 or T3 engineer** and choose **T2** in **Build**. Pick a mass extra
 
 In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
+While placing a building, line up its edges with the thin gray squares around existing buildings and construction sites.
+
 A cyan border shows the space a building will use. Gold marks an adjacency bonus. A red border means placement is blocked. Red stripes show where terrain or the map edge gets in the way. When you drag a row or place a template, your builders skip blocked sites.
 
 New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost.
