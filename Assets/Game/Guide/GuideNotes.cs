@@ -34,7 +34,7 @@ namespace Tide
                 Role.Frigate => "Point the bow gun toward exposed ships and shore buildings. Patrol in groups to escort vulnerable ships.",
                 Role.Destroyer when d.Tier == 3 => "Present a broadside to engage with both bow mounts and the stern mount. Torpedoes cover the channel.",
                 Role.Destroyer => "The ship angles its broadside to bring both guns and forward torpedoes to bear on nearby ships. It faces submarines bow-first.",
-                Role.Cruiser => "Bow and stern guns protect the surface while separate defenses cover aircraft, missiles and torpedoes.",
+                Role.Cruiser => "Turn broadside to use both surface guns or point the bow at aircraft. Separate interceptors defend against missiles and torpedoes.",
                 Role.Battleship => "Keep a clear line of fire. The ship turns broadside so both bow turrets and the stern turret can fire directly.",
                 Role.Battlecruiser => "Chase with two bow guns. Turn broadside to bring the stern turret into the fight.",
                 Role.Submarine => "Dive to ambush ships. Patrol narrow channels and use sonar to find other submarines.",

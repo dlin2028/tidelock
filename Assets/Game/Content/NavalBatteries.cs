@@ -85,10 +85,13 @@ namespace Tide
                 if (ship.Role == Role.Frigate)
                 {
                     Place(gun, -1.34f, .39f, .083f, .31f, 10, false);
-                    if (replayVersion >= 36 && gun.Hits == Targets.Air) ship.SternAirDefense = gun;
+                    if (replayVersion >= 36 && gun.Hits == Targets.Air) ship.DeckAirDefense = gun;
                 }
                 else if (gun.Hits == Targets.Air)
+                {
                     Place(gun, capital ? .465f : .69f, capital ? .75f : .57f, .101f, .43f, 5, false);
+                    if (replayVersion >= 38 && ship.Role == Role.Cruiser) ship.DeckAirDefense = gun;
+                }
                 else Place(gun, -1.025f, barge ? .72f : .56f, .084f, .311f, 7, false);
             }
 

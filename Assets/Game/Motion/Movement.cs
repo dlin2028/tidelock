@@ -326,7 +326,7 @@ namespace Tide
             for (int slot = 0; slot < u.Mounts.Length; slot++)
             {
                 Gun gun = CombatGunAt(u, slot);
-                if (gun == null || gun.Deck.Main || (gun.Bearing != 0 && gun != u.Def.SternAirDefense) ||
+                if (gun == null || gun.Deck.Main || (gun.Bearing != 0 && gun != u.Def.DeckAirDefense) ||
                     gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
                     continue;
 
@@ -341,7 +341,9 @@ namespace Tide
                 if (enemy == null || (enemy.Pos - u.Pos).sqrMagnitude < .001f) continue;
 
                 bool aligned = CombatInArc(u, gun, MotionHeading(enemy.Pos - u.Pos));
-                if (aligned && (gun == u.Def.SternAirDefense || enemy.Velocity != Vector2.zero && !CombatRay(gun)))
+                // Even a hovering aircraft can be outside the rack's arc when
+                // viewed from its pivot instead of the center of the ship.
+                if (aligned && (gun == u.Def.DeckAirDefense || enemy.Velocity != Vector2.zero && !CombatRay(gun)))
                 {
                     Vector3 aim = CombatVelocity(gun, CombatMuzzle(u, gun), CombatTargetPoint(gun, enemy), enemy, false);
                     aligned = CombatInArc(u, gun, Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg);
@@ -464,9 +466,15 @@ namespace Tide
             Gun main = u.Def.MainBattery;
             if (main == null || !CombatCanUseGun(u, main)) return toward;
             Targets mask = target != null ? CombatCategory(target) : Map.Height(point) < 0 ? Targets.Sea : Targets.Ground;
-            // A frigate can only engage aircraft with its aft launcher. Turn
-            // the stern toward the contact so the rack clears the bridge.
-            if (mask == Targets.Air && u.Def.SternAirDefense != null) return -toward;
+            if (mask == Targets.Air && u.Def.DeckAirDefense is Gun rack)
+            {
+                if (rack.Bearing == 180) return -toward; // Frigate stern rack.
+                // Leave room for the cruiser's forward rack to elevate without
+                // having to fire back across the bridge at an overhead target.
+                float drop = CombatMuzzle(u, rack).y - CombatTargetPoint(rack, target).y;
+                standoff = rack.Deck.Standoff(u.Def.Radius, drop, rack.Arc, false);
+                return toward;
+            }
             if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true)) return toward;
 
             bool broadside = u.Def.Tier >= 2;
