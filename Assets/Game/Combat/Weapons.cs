@@ -41,9 +41,19 @@ namespace Tide
 
         // One world unit is ten metres. Apply the shared speed after all blueprint and mod overrides.
         private const float DirectFireSpeed = 60f;
+        private bool useCombatProfiles;
 
         private void ConfigureTrajectories(int replayVersion)
         {
+            useCombatProfiles = replayVersion >= 41;
+            if (useCombatProfiles)
+            {
+                Catalog.MatchCycle(combatCommanderTorpedo, 900, 4);
+                Catalog.MatchCycle(combatCommanderMissile, 6000, 5.1f);
+                Catalog.MatchCycle(combatCommanderDisruptor, 100, 1);
+                // Use the minimum overcharge yield for our fixed energy cost.
+                Catalog.MatchCycle(combatOvercharge, 1250, 3.3f);
+            }
             if (replayVersion >= 33) ConfigureDirectFire(combatOvercharge);
             if (replayVersion >= 35) ConfigureBeam(combatCommanderDisruptor);
             foreach (Spec spec in Specs.Values)
@@ -246,7 +256,7 @@ namespace Tide
             {
                 Unit target = Get(u.Target);
                 if (target == null && u.Powered && u.Cooldown <= 0f) target = CombatAcquire(u, combatOvercharge);
-                if (target != null && target.HP >= 100f) CombatCharge(u, target, target.Pos);
+                if (target != null && target.HP >= 100f) CombatCharge(u, target, target.Pos, automatic: true);
             }
         }
 
@@ -414,7 +424,7 @@ namespace Tide
             }
         }
 
-        private void CombatCharge(Unit u, Unit target, Vector2 pos)
+        private void CombatCharge(Unit u, Unit target, Vector2 pos, bool automatic = false)
         {
             bool enhanced = u.Def.Faction == 2 && u.Has(Enhancement.Special);
             float cost = enhanced ? 330f : 650f;
@@ -429,7 +439,8 @@ namespace Tide
             else if (!CombatGroundPoint(u, combatOvercharge, pos, out point)) return;
 
             Players[u.Owner].Energy -= cost;
-            u.Cooldown = enhanced ? 3.1f : 4.5f;
+            float delay = useCombatProfiles ? (automatic ? 5f : combatOvercharge.Reload) : 4.5f;
+            u.Cooldown = enhanced ? 3.1f : delay;
             Vector3 origin = CombatMuzzle(u, combatOvercharge);
             CombatFire(u, combatOvercharge, target, origin, point, combatOvercharge.Damage * (enhanced ? 1.28f : 1f), 0);
         }

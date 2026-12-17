@@ -877,6 +877,12 @@ namespace Tide
             return point.y <= height ? point : null;
         }
 
+        private static float OverchargeLimit(Unit victim, float damage)
+        {
+            if (victim.Role == Role.Commander) return Mathf.Min(400f, damage);
+            return victim.Def.Building ? Mathf.Min(800f, damage) : damage;
+        }
+
         private void CombatImpact(Gun gun, Vector3 point, float damage, int source, int owner, Unit victim, Shot flight = null, int slot = 0)
         {
             Vector3 contact = ImpactEffectPoint(victim, point);
@@ -900,6 +906,7 @@ namespace Tide
             }
             if (victim != null)
             {
+                if (useCombatProfiles && gun == combatOvercharge) damage = OverchargeLimit(victim, damage);
                 float remainder = CombatAbsorb(victim, damage, shieldMultiplier, point);
                 CombatDamage(victim, remainder, source, owner);
             }
@@ -929,6 +936,7 @@ namespace Tide
                 float distance = Mathf.Max(0f, (body - point).magnitude - victim.Def.Radius * .7f);
                 if (distance >= radius) continue;
                 float power = damage * (1f - .78f * distance / radius);
+                if (useCombatProfiles && gun == combatOvercharge) power = OverchargeLimit(victim, power);
                 float previous = -1f;
                 while (power > .001f)
                 {
