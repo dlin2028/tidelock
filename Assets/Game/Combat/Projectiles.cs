@@ -228,7 +228,7 @@ namespace Tide
                     FiringPose.Fire(mount, gun, Tick, contact - origin);
                     mount.BeamEnd = contact;
                     mount.BeamVictim = victim?.Id ?? 0;
-                    if (!gun.Sweeping && victim != null)
+                    if (!gun.TracksBeam && victim != null)
                     {
                         // Keep the visual contact on the hull we struck, even if the mount retargets.
                         var center = new Vector3(victim.Pos.x, victim.Y, victim.Pos.y);
@@ -587,7 +587,8 @@ namespace Tide
             else if (terrain < 1f) interceptor.Dead = true;
         }
 
-        private void CombatSweep(Unit source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point, bool aligned)
+        private void CombatSweep(Unit source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point,
+            bool aligned, float pulseDamage)
         {
             Mount mount = source.Mounts[slot];
             if (mount.BeamEnd.HasValue)
@@ -595,7 +596,9 @@ namespace Tide
                 // Only a real discharge can ignite the beam. Later pulses keep the same animation clock.
                 mount.Sweep ??= new BeamSweep();
                 mount.Sweep.Miss = false;
-                if (!mount.Sweep.Previous.HasValue) mount.Sweep.Started = Tick;
+                if (!mount.Sweep.Previous.HasValue || gun.BeamTicks > 0 &&
+                    (!gun.Sweeping || Tick - mount.Sweep.Started >= gun.BeamTicks))
+                    mount.Sweep.Started = Tick;
             }
             else
             {
@@ -603,22 +606,46 @@ namespace Tide
                 if (!aligned)
                 {
                     Vector3 direction = Quaternion.Euler(-mount.Pitch, mount.Yaw, 0) * Vector3.forward;
-                    point = origin + direction * Mathf.Max(CombatRange(source, gun), (point - origin).magnitude);
+                    float reach = CombatRange(source, gun);
+                    if (gun.BeamTicks == 0) reach = Mathf.Max(reach, (point - origin).magnitude);
+                    point = origin + direction * reach;
                 }
                 else if (!UseCenterAim && target != null)
                 {
                     // Follow the same spot on a moving target until the next pulse.
-                    point += CombatAimOffset(mount.Fired, source.Id, slot, gun, target, origin, point);
+                    Vector3 offset = CombatAimOffset(mount.Fired, source.Id, slot, gun, target, origin, point);
+                    if (!gun.Deck.Active || DeckClear(source, gun, point + offset - origin)) point += offset;
                 }
 
-                // Trace the moving ray without triggering impacts or consuming shield charge during reload.
-                float nearest = CombatFirstContact(origin, point, gun, source.Id, source.Owner, out Unit victim);
-                Unit shield = CombatFindBubble(origin, point, source.Owner, -1, nearest, out float contact);
-                // Between targets, the ray can reach its range limit in empty space.
-                mount.Sweep.Miss = !aligned && shield == null && victim == null && nearest >= 1f;
-                mount.BeamVictim = shield == null ? victim?.Id ?? 0 : 0;
-                mount.BeamEnd = shield != null ? Vector3.Lerp(origin, point, contact)
-                    : ImpactEffectPoint(victim, Vector3.Lerp(origin, point, nearest));
+                if (gun.Deck.Active)
+                {
+                    Vector3 aim = point - origin;
+                    if (!DeckClear(source, gun, aim)) return;
+                    origin = DeckOutlet(source, gun, origin, aim, 0, 1);
+                    if (Vector3.Dot(aim, point - origin) <= 0 || !DeckClear(source, gun, point - origin)) return;
+                }
+
+                // Resolve a pulse against the first thing the moving beam actually
+                // crosses. Between pulses the same trace is purely visual.
+                Vector3 end;
+                Unit victim;
+                if (pulseDamage > 0)
+                {
+                    end = CombatTrace(origin, point, gun, source.Id, source.Owner, ref pulseDamage, out victim, out float fraction);
+                    mount.Sweep.Miss = victim == null && fraction >= 1f;
+                    if (!mount.Sweep.Miss && pulseDamage > 0)
+                        CombatImpact(gun, end, pulseDamage, source.Id, source.Owner, victim, slot: slot);
+                }
+                else
+                {
+                    float nearest = CombatFirstContact(origin, point, gun, source.Id, source.Owner, out victim);
+                    Unit shield = CombatFindBubble(origin, point, source.Owner, -1, nearest, out float contact);
+                    mount.Sweep.Miss = !aligned && shield == null && victim == null && nearest >= 1f;
+                    if (shield != null) victim = null;
+                    end = Vector3.Lerp(origin, point, shield != null ? contact : nearest);
+                }
+                mount.BeamVictim = victim?.Id ?? 0;
+                mount.BeamEnd = ImpactEffectPoint(victim, end);
             }
             SweepingBeams.Add((source, slot));
         }

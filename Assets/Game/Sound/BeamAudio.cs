@@ -64,8 +64,8 @@ namespace Tide
             {
                 foreach (var (source, slot) in world.SweepingBeams)
                 {
-                    if (!source.Powered) continue;
                     Mount mount = source.Mounts[slot];
+                    if (!source.Powered || !mount.BeamEnd.HasValue || !mount.LastGun.Sweeping) continue;
                     if (!Listen(camera, World.CombatMuzzle(source, mount.LastGun), out Heard sound) &&
                         !Listen(camera, mount.BeamPoint(game.Alpha), out sound)) continue;
                     BeamVoice voice = null;

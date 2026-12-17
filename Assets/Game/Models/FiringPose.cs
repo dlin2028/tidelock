@@ -29,6 +29,7 @@ namespace Tide
         internal static float Sustain(Gun gun)
         {
             if (gun == null) return .22f;
+            if (gun.BeamTicks > 0) return gun.BeamTicks * World.Dt;
             float seconds = gun.Kind == ShotKind.Tractor ? .86f : gun.Kind == ShotKind.Disruptor ? .96f : .82f;
             return Mathf.Clamp(gun.Reload * .74f, .28f, seconds);
         }

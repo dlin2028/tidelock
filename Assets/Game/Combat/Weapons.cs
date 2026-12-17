@@ -45,6 +45,7 @@ namespace Tide
         private void ConfigureTrajectories(int replayVersion)
         {
             if (replayVersion >= 33) ConfigureDirectFire(combatOvercharge);
+            if (replayVersion >= 35) ConfigureBeam(combatCommanderDisruptor);
             foreach (Spec spec in Specs.Values)
             {
                 if (spec.Role is Role.Artillery or Role.Supergun)
@@ -63,8 +64,18 @@ namespace Tide
                     // Battleship batteries inherit their old siege profiles before this pass.
                     if (spec.Role == Role.Battleship && gun.Kind == ShotKind.Shell) gun.HighArc = false;
                     ConfigureDirectFire(gun);
+                    if (replayVersion >= 35) ConfigureBeam(gun);
                 }
             }
+        }
+
+        private static void ConfigureBeam(Gun gun)
+        {
+            if (gun.Kind is not (ShotKind.Beam or ShotKind.Disruptor)) return;
+            // A heavy burst stays live through the interval after its final pulse.
+            // Short optics track for the same time as their original flash.
+            float seconds = gun.Sweeping ? gun.Salvo * gun.SalvoDelay : FiringPose.Sustain(gun);
+            gun.BeamTicks = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
         }
 
         private static void ConfigureDirectFire(Gun gun)
@@ -115,6 +126,16 @@ namespace Tide
                     mount.Yaw = Mathf.Repeat(mount.Yaw + Mathf.DeltaAngle(u.PrevFacing, u.Facing), 360);
                 mount.Cooldown = Mathf.Max(0f, mount.Cooldown - Dt);
                 mount.Returning = false;
+                bool live = gun?.BeamTicks > 0 && mount.LastGun == gun && mount.Sweep?.Previous != null &&
+                    Tick - mount.Sweep.Started < gun.BeamTicks;
+                // A disabled or unpowered mount forfeits the rest of the burst.
+                if (gun?.BeamTicks > 0 && gun.Sweeping && mount.Burst > 0 &&
+                    (!live || !u.Powered || !CombatCanUseGun(u, gun)))
+                {
+                    mount.Burst = 0;
+                    mount.Cooldown = CombatReload(u, gun);
+                    continue;
+                }
                 if (flight != null && (flight.Mode == FlightMode.Parked || flight.Mode == FlightMode.Launch ||
                     flight.Mode == FlightMode.Approach))
                 {
@@ -156,8 +177,10 @@ namespace Tide
                     target = !reconsider && CombatCanAttack(u, gun, previous, ignoreArc: gun.Deck.Main) && CombatAllowsAuto(u, previous)
                         ? previous : CombatAcquire(u, gun, priorSlots, ignoreArc: gun.Deck.Main);
                 }
-                if (target == null && !ground)
+                bool tracking = target != null || ground;
+                if (!tracking && (!live || u.Stance == 2))
                 {
+                    if (live && gun.Sweeping && mount.Burst > 0) mount.Cooldown = CombatReload(u, gun);
                     mount.Target = 0;
                     mount.Burst = 0;
                     if (recenterIdleMounts && mount.Cooldown == 0f && gun.Kind is not (ShotKind.Bomb or ShotKind.Torpedo))
@@ -173,7 +196,8 @@ namespace Tide
 
                 Vector3 origin = CombatMuzzle(u, gun);
                 Vector3 point;
-                if (target == null)
+                if (!tracking) point = default;
+                else if (target == null)
                 {
                     if (!CombatGroundPoint(u, gun, order.Pos, out point)) continue;
                 }
@@ -185,7 +209,7 @@ namespace Tide
                 }
 
                 mount.Target = target == null ? 0 : target.Id;
-                if (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f)
+                if (tracking && !(live && gun.Sweeping) && (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f))
                     FiringPose.Prime(mount, gun, Tick, synchronized ? 0 : (order.Started - Tick) * Dt);
                 bool aligned = true;
                 if (bomber && gun.Kind == ShotKind.Bomb)
@@ -193,11 +217,14 @@ namespace Tide
                     mount.Yaw = u.Facing;
                     mount.Pitch = 0;
                 }
-                else aligned = AimAt(u, mount, gun, target, origin, point, slot == 0 ? index : -1);
+                else aligned = tracking && AimAt(u, mount, gun, target, origin, point, slot == 0 ? index : -1);
                 if (!synchronized) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
 
-                if (aligned && mount.Cooldown <= .001f)
+                // Only an aligned gun can ignite. Once lit, the burst spends its
+                // remaining pulses along the bore even as the director retargets.
+                float sweepDamage = 0;
+                if ((aligned || live && gun.Sweeping && mount.Burst > 0) && mount.Cooldown <= .001f)
                 {
                     if (runWeapon && !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
                     int volley = Mathf.Max(1, gun.Salvo);
@@ -205,9 +232,11 @@ namespace Tide
                     mount.Burst--;
                     mount.Cooldown = mount.Burst > 0 ? Mathf.Max(Dt, gun.SalvoDelay) : CombatReload(u, gun);
                     float damage = gun.Damage * (u.Has(Enhancement.Damage) ? 1.35f : 1f);
-                    CombatFire(u, gun, target, origin, point, damage, slot);
+                    if (aligned) CombatFire(u, gun, target, origin, point, damage, slot);
+                    else sweepDamage = damage;
                 }
-                if (gun.Sweeping) CombatSweep(u, slot, gun, target, origin, point, aligned);
+                if (gun.TracksBeam && (live || gun.BeamTicks == 0 || mount.Fired == Tick))
+                    CombatSweep(u, slot, gun, target, origin, point, aligned, sweepDamage);
             }
 
             if (coordinate && synchronized && CombatLaunchMissile(u, order.Target, order.Pos))

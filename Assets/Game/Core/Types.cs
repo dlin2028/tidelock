@@ -53,6 +53,9 @@ namespace Tide
         public int Salvo=1;
         public bool Stationary, FriendlyFire;
         internal bool HighArc, Sweeping;
+        // Zero preserves the untimed sweeps used by older recordings.
+        internal int BeamTicks;
+        internal bool TracksBeam => Sweeping || BeamTicks > 0;
         // Keep shell models and impact effects independent of the flight solver.
         internal bool DirectProjectile;
         internal ShotKind Trajectory => HighArc ? ShotKind.Shell : DirectProjectile ? ShotKind.Bolt : Kind;

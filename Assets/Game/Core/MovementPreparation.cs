@@ -328,7 +328,7 @@ namespace Tide
             ref var a = ref combatAim[index];
             Gun gun = u.Def.Guns[0];
             Mount m = u.Mounts[0];
-            if (gun == null || m == null || a.Gun != gun || gun.Sweeping || gun.Stationary || m.Cooldown - Dt <= .001f ||
+            if (gun == null || m == null || a.Gun != gun || gun.TracksBeam || gun.Stationary || m.Cooldown - Dt <= .001f ||
                 a.InitialYaw != m.Yaw || a.InitialPitch != m.Pitch || a.Target != m.Target) return false;
             Unit target = Get(m.Target);
             if (!CombatCanUseGun(u, gun) || !CombatCanAttack(u, gun, target) || !CombatAllowsAuto(u, target) ||

@@ -47,6 +47,8 @@ namespace Tide
 
             if (replayVersion >= 34)
                 foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec);
+            if (replayVersion >= 35)
+                foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
@@ -60,6 +62,49 @@ namespace Tide
                     Radius = radius, HP = hp, Mass = mass, Energy = energy, Speed = 0, Vision = 0,
                     Work = 0
                 });
+            }
+        }
+
+        // Use the completed mounts so every copy of a split naval battery gets
+        // the same cycle, and light secondary guns keep their own firing rhythm.
+        private static void ConfigureHeavyWeapons(Spec spec)
+        {
+            if (spec.Tier < 2) return;
+            foreach (Gun gun in spec.Guns)
+            {
+                if ((gun.Hits & Targets.Surface) == 0 || gun.Kind is not
+                    (ShotKind.Bolt or ShotKind.Shell or ShotKind.Rocket or ShotKind.Bomb or ShotKind.Beam or ShotKind.Disruptor))
+                    continue;
+                bool heavy = spec.Role switch
+                {
+                    Role.Destroyer or Role.Cruiser or Role.Battleship or Role.Battlecruiser => gun.Deck.Main,
+                    Role.Artillery or Role.Supergun or Role.Turret => true,
+                    Role.Heavy => gun == spec.Guns[0],
+                    Role.Bomber => spec.Tier >= 3,
+                    Role.Walker or Role.Behemoth or Role.Ark or Role.FlyingCarrier or Role.Gunship =>
+                        spec.Tier == 4 && (gun == spec.Guns[0] || gun.Splash >= 4),
+                    _ => false
+                };
+                if (!heavy) continue;
+
+                // Preserve sustained output against one target. Concentrate the
+                // extra damage in each salvo and widen the blast around it.
+                static float Ticks(float delay) => MathF.Ceiling((delay - .001f) / World.Dt);
+                float Cycle() => Ticks(gun.Reload) + (gun.Salvo - 1) * Ticks(gun.SalvoDelay);
+                float output = gun.Damage * gun.Salvo / Cycle();
+                gun.Splash = MathF.Max(gun.Splash * 1.25f, spec.Tier == 2 ? 2 : spec.Tier == 3 ? 3 : 5);
+                gun.Reload *= gun.Reload >= 5 ? 1.25f : 1.6f;
+                if (gun.Kind is ShotKind.Beam or ShotKind.Disruptor)
+                {
+                    // One continuous cut, with damage resolved along the moving ray.
+                    gun.Sweeping = true;
+                    gun.Salvo = spec.Tier == 2 ? 4 : spec.Tier == 3 ? 6 : 8;
+                    gun.SalvoDelay = 3 * World.Dt;
+                    gun.BeamTicks = 3 * gun.Salvo;
+                    gun.Reload = MathF.Max(gun.Reload, spec.Tier == 2 ? 2 : spec.Tier == 3 ? 2.5f : 3);
+                }
+                gun.Reload = Ticks(gun.Reload) * World.Dt;
+                gun.Damage = output * Cycle() / gun.Salvo;
             }
         }
 

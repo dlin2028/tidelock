@@ -336,7 +336,7 @@ namespace Tide
                     if (m.Sweep != null)
                     {
                         m.Sweep.Previous = m.BeamEnd;
-                        // Only a mount with a valid firing solution this step can keep the beam lit.
+                        // A live beam must trace a new contact each step, including during traverse.
                         m.BeamEnd = null;
                     }
                 }

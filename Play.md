@@ -96,6 +96,10 @@ Clear your selection and use **Find units** to select all your T1 or T3 scout pl
 
 T1 planes have a 580 m vision radius and 125 seconds of fuel. T3 planes see up to 820 m and carry 300 seconds of fuel. Night Braid and Needleglass evade ordinary radar while powered. Night Braid also carries radar. All scout planes are unarmed, so route patrols around air defenses.
 
+## Heavy weapons
+
+Spread out before closing on heavy guns. Their volleys hit a wider area, then leave a longer opening to advance during reload. Heavy lasers stay on through a burst. If the first target falls, the gun swings toward the next one. Enemies in the beam’s path can take a hit as it turns.
+
 ## Naval gunnery
 
 Frigates have one main turret at the bow. Destroyers and cruisers have one at each end. T3 battleships and battlecruisers carry two forward and one aft.

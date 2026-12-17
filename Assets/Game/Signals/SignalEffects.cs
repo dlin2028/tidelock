@@ -23,6 +23,8 @@ namespace Tide
             {
                 if (!source.Powered) continue;
                 Mount mount = source.Mounts[slot];
+                // A commander may have used the same mount for overcharge this tick.
+                if (!mount.BeamEnd.HasValue) continue;
                 Gun gun = mount.LastGun;
                 var beam = new Flash
                 {
@@ -31,9 +33,13 @@ namespace Tide
                 };
                 if (!frame.Canvas.InView((beam.Pos + beam.End) * .5f, (beam.End - beam.Pos).magnitude * .5f + 10)) continue;
                 float age = Age(game, mount.Sweep.Started);
-                float power = FiringPose.BeamIntensity(age, float.PositiveInfinity);
+                float duration = gun.BeamTicks > 0 ? FiringPose.Sustain(gun) : float.PositiveInfinity;
+                // Keep a heavy beam bright through its final pulse, then fade the last two ticks.
+                float power = FiringPose.BeamIntensity(age, gun.Sweeping ? float.PositiveInfinity : duration);
+                if (gun.Sweeping && gun.BeamTicks > 0)
+                    power *= Mathf.SmoothStep(0, 1, (duration - age) / (2 * World.Dt));
                 if (world.Winner != -1) power *= 1 - Mathf.SmoothStep(0, 1, Age(game, world.Tick) / .24f);
-                DrawBeam(game, frame, camera, beam, mount, age, float.PositiveInfinity, power);
+                DrawBeam(game, frame, camera, beam, mount, age, duration, power);
             }
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
@@ -52,7 +58,7 @@ namespace Tide
                 float age = Age(game, flash.Tick);
                 if (flash.Kind == "beam")
                 {
-                    if (flash.Gun?.Sweeping == true) continue;
+                    if (flash.Gun?.TracksBeam == true) continue;
                     float sustain = FiringPose.Sustain(flash.Gun);
                     if (age >= sustain) continue;
                     Mount mount = null;

@@ -31,6 +31,7 @@ namespace Tide
             int faction = emitter?.Faction ?? 0;
             var impact = ImpactLook.For(emitter, gun, slot);
             float scale = tier >= 4 ? 1.85f : tier == 3 ? 1.5f : 1;
+            if (gun?.Sweeping == true && gun.BeamTicks > 0) scale *= 1.65f;
             RayLook Style(Shape profile, float width, float rate, Color tint, float spread = 0) =>
                 new RayLook(profile, width * scale * (slot > 0 ? .91f : 1), rate + Mathf.Clamp(slot, 0, 4) * .17f,
                     spread, impact.Accent(tier >= 3 ? Color.Lerp(tint, Fleet.PowerColor(faction), .42f) : tint), tier >= 3, impact);

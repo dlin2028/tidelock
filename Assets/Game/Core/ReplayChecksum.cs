@@ -180,6 +180,8 @@ namespace Tide
                 foreach (var mount in u.Mounts)
                 {
                     Add(mount.Target); Add(mount.Burst);
+                    if (mount.LastGun?.BeamTicks > 0 && mount.BeamEnd.HasValue && mount.Sweep != null)
+                        Add(mount.Sweep.Started);
                     Add(mount.Yaw); Add(mount.Pitch); Add(mount.Cooldown);
                 }
                 Add(u.DamageBy.Count);
