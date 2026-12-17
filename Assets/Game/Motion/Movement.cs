@@ -326,7 +326,8 @@ namespace Tide
             for (int slot = 0; slot < u.Mounts.Length; slot++)
             {
                 Gun gun = CombatGunAt(u, slot);
-                if (gun == null || gun.Deck.Main || gun.Bearing != 0 || gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
+                if (gun == null || gun.Deck.Main || (gun.Bearing != 0 && gun != u.Def.SternAirDefense) ||
+                    gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
                     continue;
 
                 // Preserve split assignments and let an unassigned gun join the primary.
@@ -340,7 +341,7 @@ namespace Tide
                 if (enemy == null || (enemy.Pos - u.Pos).sqrMagnitude < .001f) continue;
 
                 bool aligned = CombatInArc(u, gun, MotionHeading(enemy.Pos - u.Pos));
-                if (aligned && enemy.Velocity != Vector2.zero && !CombatRay(gun))
+                if (aligned && (gun == u.Def.SternAirDefense || enemy.Velocity != Vector2.zero && !CombatRay(gun)))
                 {
                     Vector3 aim = CombatVelocity(gun, CombatMuzzle(u, gun), CombatTargetPoint(gun, enemy), enemy, false);
                     aligned = CombatInArc(u, gun, Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg);
@@ -463,6 +464,9 @@ namespace Tide
             Gun main = u.Def.MainBattery;
             if (main == null || !CombatCanUseGun(u, main)) return toward;
             Targets mask = target != null ? CombatCategory(target) : Map.Height(point) < 0 ? Targets.Sea : Targets.Ground;
+            // A frigate can only engage aircraft with its aft launcher. Turn
+            // the stern toward the contact so the rack clears the bridge.
+            if (mask == Targets.Air && u.Def.SternAirDefense != null) return -toward;
             if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true)) return toward;
 
             bool broadside = u.Def.Tier >= 2;

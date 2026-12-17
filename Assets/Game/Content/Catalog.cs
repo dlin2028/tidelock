@@ -46,7 +46,7 @@ namespace Tide
                     ConfigureGunMotion(gun, spec.Role, replayVersion);
 
             if (replayVersion >= 34)
-                foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec);
+                foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec, replayVersion);
             if (replayVersion >= 35)
                 foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
 

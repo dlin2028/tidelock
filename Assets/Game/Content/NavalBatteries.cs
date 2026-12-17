@@ -45,7 +45,7 @@ namespace Tide
 
     public static partial class Catalog
     {
-        static void ArrangeDeckGuns(Spec ship)
+        static void ArrangeDeckGuns(Spec ship, int replayVersion)
         {
             if (ship.Role is not (Role.Frigate or Role.Destroyer or Role.Cruiser or
                 Role.Battlecruiser or Role.Battleship) || ship.MadeAt != Branch.Naval) return;
@@ -80,7 +80,11 @@ namespace Tide
             {
                 if (gun.Deck.Main || gun.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo) continue;
                 // Step the secondary directors above the guns on their own end.
-                if (ship.Tier == 1) Place(gun, -1.34f, .39f, .083f, .31f, 10, false);
+                if (ship.Role == Role.Frigate)
+                {
+                    Place(gun, -1.34f, .39f, .083f, .31f, 10, false);
+                    if (replayVersion >= 36 && gun.Hits == Targets.Air) ship.SternAirDefense = gun;
+                }
                 else if (gun.Hits == Targets.Air)
                     Place(gun, capital ? .465f : .69f, capital ? .75f : .57f, .101f, .43f, 5, false);
                 else Place(gun, -1.025f, barge ? .72f : .56f, .084f, .311f, 7, false);

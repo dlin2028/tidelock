@@ -104,7 +104,7 @@ Spread out before closing on heavy guns. Their volleys hit a wider area, then le
 
 Frigates have one main turret at the bow. Destroyers and cruisers have one at each end. T3 battleships and battlecruisers carry two forward and one aft.
 
-Give an **Attack** order and leave room to turn. Frigates point their bow at the target. Larger ships turn broadside to bring all main guns to bear. Each turret holds fire until it can clear the ship. A **Move** order takes priority over lining up a shot.
+Give an **Attack** order and leave room to turn. Frigates point their bow at surface targets and turn their stern toward aircraft to use the rear missile rack. Larger ships turn broadside to bring all main guns to bear. Each turret holds fire until it can clear the ship. A **Move** order takes priority over lining up a shot.
 
 ## Aircraft orders
 
