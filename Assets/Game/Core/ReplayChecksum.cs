@@ -14,7 +14,8 @@ namespace Tide
             // The default is implicit in recordings through v21.
             if (Config.Formation == StartFormation.Automatic) settings = settings.Replace("\"Formation\":0,", "");
             if (Config.BannedFactions.Length == 0) settings = settings.Replace("\"BannedFactions\":[],", "");
-            if (Config.History == CampaignHistory.Legacy) settings = settings.Replace("\"History\":0,", "");
+            // Older recordings hashed a zero mission index immediately before Army.
+            settings = settings.Replace("\"Army\":", "\"Mission\":0,\"Army\":");
             hash.Add(settings);
             hash.Add(Tick);
             hash.Add(Winner);
@@ -61,17 +62,6 @@ namespace Tide
             hash.Add(strategyHoldSeconds);
             hash.Add(strategySurvivalWave);
             hash.Add(strategyDestination);
-            if (Operation != null)
-            {
-                hash.Add(Operation.Stage);
-                hash.Add(Operation.Bonus);
-                hash.Add(Operation.Deadline);
-                hash.Add(Operation.HeldSince);
-                hash.Add(Operation.NextSupply);
-                hash.Add(Operation.First);
-                hash.Add(Operation.Second);
-                hash.Add(Operation.Shield);
-            }
             foreach (var brain in strategyBrains)
             {
                 hash.Add(brain.NextThink);

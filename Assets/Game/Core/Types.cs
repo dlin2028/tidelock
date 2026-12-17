@@ -12,7 +12,8 @@ namespace Tide
     public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Teleport, Overcharge, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson }
     public enum Enhancement { None, Engineering, Industry, Range, Damage, Shield, Regen, Stealth, Cloak, Teleport, Resource, Missile, Torpedo, Special }
     public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
-    public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Campaign, Scenario }
+    // Match IDs are stored in recordings and multiplayer setups. ID 5 is retired.
+    public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Scenario=6 }
     public enum Inheritance { FullShare, UntilDeath, Destroy }
     // Map IDs are stored in replays and multiplayer setups. Append new charts.
     public enum MapKind
@@ -33,13 +34,12 @@ namespace Tide
     [Serializable] public class Seat { public int Team, Faction, Spawn; public string Name; public bool AI; }
     [Serializable] public class Setup
     {
-        public int Seed=144, Km=5, Cap=1000, MaxTier=4, Difficulty=1, Mission=0, Army=1;
+        public int Seed=144, Km=5, Cap=1000, MaxTier=4, Difficulty=1, Army=1;
         public bool Guided, Fog=true, Share=true, Ranked=false;
         public float StartMass=600, StartEnergy=3000, Income=1;
         public MapKind Map=MapKind.Estuary;
         public StartFormation Formation;
         public Rule Mode=Rule.Assassination;
-        public CampaignHistory History;
         public Inheritance Inherit=Inheritance.FullShare;
         public string[] Banned=Array.Empty<string>(), BannedFactions=Array.Empty<string>();
         public Seat[] Seats={new Seat{Name="Commander"},new Seat{Name="Kestrel",Team=1,Faction=1,Spawn=1,AI=true}};

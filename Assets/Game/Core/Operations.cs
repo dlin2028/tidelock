@@ -85,7 +85,7 @@ namespace Tide
             string status = Connected ? "LIVE ONLINE" : Replay ? "REPLAY" : Observing ? "OBSERVER" : "SKIRMISH";
             Label(new Rect(x, y + 54, 800, 26), $"{status}     {Clock(Elapsed)}     {W.Config.Km} KM     {W.Config.Cap:N0} UNIT CAP     SEED {W.Config.Seed}", 14, Cyan, TextAnchor.MiddleLeft, true);
             if (Button(new Rect(x, y + 112, 356, 52), "Resume battle", true, "Esc", 18)) ResumeMatch();
-            if (Button(new Rect(x, y + 172, 356, 52), Connected ? "Leave session and set up match" : "Set up a match", false, "Skirmish, survival, co-op, campaign and custom rules", 17)) Home();
+            if (Button(new Rect(x, y + 172, 356, 52), Connected ? "Leave session and set up match" : "Set up a match", false, "Skirmish, survival, co-op and custom rules", 17)) Home();
             if (Button(new Rect(x, y + 232, 356, 52), "Multiplayer", false, "Host, join, observe or queue for a ranked game", 17)) ServicePanel(0);
             if (Button(new Rect(x, y + 292, 356, 52), Replay ? "Restart replay" : "Save replay", false, "", 17))
             {
@@ -592,7 +592,6 @@ namespace Tide
                     Label(new Rect(r.x + (col == 0 ? 0 : 115 + col * 117), r.y + 269 + 22 * row, col == 0 ? 222 : 116, 22), data[col], 15, col == 0 ? Team(p.Id) : White);
                 row++;
             }
-            if (W.Operation != null) DrawCampaignReport(r);
         }
 
         Rect ObserverBar => new Rect(Width - 524, 74, 508, 34);
@@ -689,12 +688,7 @@ namespace Tide
                 return;
             }
             int row = 0;
-            if (W.Operation != null)
-            {
-                DrawCampaignStatus();
-                row = 3;
-            }
-            else if (!string.IsNullOrWhiteSpace(W.ObjectiveText))
+            if (!string.IsNullOrWhiteSpace(W.ObjectiveText))
             {
                 var objective = new Rect(16, 76, Mathf.Min(790, Width * .58f), 32);
                 Box(objective, Fade(Navy, .88f));

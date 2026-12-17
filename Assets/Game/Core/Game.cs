@@ -259,8 +259,7 @@ namespace Tide
             }
             if (Input.GetKeyDown(KeyCode.F1) && !chatOpen && rebind == null) { if (panel == 3) panel = -1; else ServicePanel(3); }
             OrdersBlocked = Menu || panel >= 0 || chatOpen;
-            BlockInput = OrdersBlocked || (BroadcastView ? OverBroadcast(Pointer) : OverHud()) || OverObserverBar(Pointer) ||
-                W.Operation != null && !BroadcastView && CampaignStatusRect.Contains(Pointer);
+            BlockInput = OrdersBlocked || (BroadcastView ? OverBroadcast(Pointer) : OverHud()) || OverObserverBar(Pointer);
             if (!OrdersBlocked && !escape && Input.GetKeyDown(KeyCode.Return))
             {
                 OpenChat();
@@ -279,7 +278,6 @@ namespace Tide
             {
                 endShown = true;
                 if (Connected) EndOnline(W.Winner);
-                if (W.Operation != null && !Observing && !Replay && !inCheck) SaveCampaignOutcome();
                 SaveMatch(false);
                 Sounds.Play(Observing || W.Winner == W.Players[Local].Seat.Team ? "victory" : "defeat");
                 panel = 5;

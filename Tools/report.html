@@ -32,14 +32,14 @@ article:target{background:#173441;box-shadow:inset 3px 0 #ffd076}article:hover{b
 <nav><span>TIDELOCK  /  MACOS</span><a href="Checks/Original.md">Original list</a><a href="Checks/Results.tsv" download>Download TSV</a><a href="Verification.md">Test notes</a></nav>
 <h1>Feature verification</h1>
 <p>Each numbered item shows what the check demonstrated. All listed checks passed. Related items can share one scenario. The S and A priorities link to those same results.</p>
-<div class="stats"><span><strong>645</strong> items tested</span><span><strong>35</strong> priorities linked</span><span><strong>30</strong> sections</span></div>
+<div class="stats"><span><strong>644</strong> items tested</span><span><strong>35</strong> priorities linked</span><span><strong>30</strong> sections</span></div>
 <p>Tests used scripted game scenarios, local multiplayer clients and a virtual second display. They cover specific behaviors. They do not establish competitive balance, internet reliability or physical monitor input.</p>
 </header>
 <div role="search" class="bar">
 <input type="search" id="q" placeholder="Search by feature, number or result" aria-label="Search features">
 <select id="section" aria-label="Section"><option value="">All sections</option><!--options--></select>
 <select id="method" aria-label="Evidence"><option value="">All evidence</option><option value="Unity">Unity checks</option><option value="Network">Multiplayer</option><option value="Load">Load tests</option><option value="Match">AI match</option><option value="Player">Second display</option><option value="Priority">Priorities</option><option value="Capture">Screenshots</option></select>
-<button id="reset" type="button">Reset</button><output aria-live="polite" id="count">680 of 680</output>
+<button id="reset" type="button">Reset</button><output aria-live="polite" id="count">679 of 679</output>
 </div>
 <p hidden id="empty">No matching items. Try a shorter search or reset the filters.</p>
 <main><!--results--></main>
@@ -66,7 +66,7 @@ function filter(){
     section.querySelector('output').textContent=shown;
     total+=shown;
   }
-  byId('count').textContent=total+' of 680';
+  byId('count').textContent=total+' of 679';
   byId('empty').hidden=total!==0;
 }
 function reset(){query.value=group.value=kind.value='';filter()}

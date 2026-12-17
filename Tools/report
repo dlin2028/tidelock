@@ -40,6 +40,9 @@ for entry in index.decode().splitlines():
     items[key] = (line,label)
 numbered = {key for key in items if key[0].isdigit()}
 require(len(numbered)==645 and len(items)==680,'Wrong number of entries')
+# Preserve the source attachment and its original numbering for the remaining features.
+del items['28.10']
+numbered.remove('28.10')
 sections = {num.zfill(2): title for num,title in re.findall(r'^# (\d+)\. (.+)$',original.decode(),re.M)}
 sections.update(S='S tier priorities', A='A tier priorities')
 checks = defaultdict(list)
@@ -110,7 +113,6 @@ add('28.07',f'Two ranked clients both moved, agreed at tick 35 and reported the 
 rooms=[
     ('wide',16,1,'02.02 25.01 25.14 28.09 29.13','Custom 8v8 with one late observer'),
     ('team',4,0,'28.08','Ranked 2v2'),
-    ('campaign',2,0,'28.10','Cooperative campaign'),
     ('scenario',2,0,'28.11','Custom cooperative mission')]
 for mode,n,observers,ids,label in rooms:
     seats=set()
@@ -122,13 +124,10 @@ for mode,n,observers,ids,label in rooms:
         seat,frame = match(name,rf'TIDE FRAME seat=(-?\d+) tick=32 hash=(-?\d+) senders={n} pings={n} mode=\w+')
         seats.add(int(seat))
         final = match(name,rf'TIDE FINAL seat={seat} frame={frame} hash=(-?\d+) tick=(\d+) winner=(\d+) confirmed=True')
-        if mode=='campaign':
-            distance, = match(name,rf'TIDE DELIVERY mission=1 seat={seat} distance=([0-9.]+) tick={final[1]}')
-            require(float(distance)<=16 and final[2]=='0','Co-op mission did not reach the beacon')
         results.add((frame,)+final)
     require(seats==set(range(-observers,n)) and len(results)==1,'Missing seats or divergent state in '+mode)
     frame,digest,end,win=results.pop()
-    event={'scenario':'Timed objective','campaign':'Convoy delivered to the beacon'}.get(mode,'Scripted resignation')
+    event='Timed objective' if mode=='scenario' else 'Scripted resignation'
     add(ids,f'{label}. All {len(seats)} local clients agreed after commands and pings from {n} players. {event} at tick {end}, winner {win}, final checksum {digest}.', f'.audit/multiplayer/{mode}{-observers}.log','Network')
 
 for kind,ids in [('replays','29.14 29.15 29.17'),('mods','30.18')]:
@@ -143,8 +142,6 @@ virtual='extended virtual display' if (root/'displays/extended-layout.txt').exis
 add('01.11',f'Captured the operations map on an {virtual} at {dimensions} pixels. Main view rendered {a} frames and the second rendered {b}. Physical monitor input remains untested.', '.audit/displays/player.log')
 pending.discard('01.11')
 require(not pending and set(checks)==numbered, 'Missing evidence '+str(sorted(pending | (numbered-set(checks)))))
-for mission in range(1,5):
-    require((root/'accept'/f'Campaign-{mission}.tide').stat().st_size>0, 'Missing campaign replay')
 
 # Summary rows reference concrete checks. These are never counted as new runs.
 refs = {
@@ -204,10 +201,6 @@ def row(key):
         shot=photo(pictures[key])
         picture='<details><summary>View capture</summary><a href="'+shot+'"><img loading="lazy" alt="'+escape(label)+'" src="'+shot+'"></a></details>'
         paths+=' '+shot
-    if key == '28.10':
-        recordings=[f'.audit/accept/Campaign-{n}.tide' for n in range(1,5)]
-        picture+='<small>Recordings · '+' · '.join(link(path,'Mission '+str(n)) for n,path in enumerate(recordings,1))+'</small>'
-        paths+=' '+' '.join(recordings)
     exported.append('\t'.join((key,line,label,result,kinds,observed,paths)))
     return (f'<article id="r{key}" data-kind="{kinds}"><div><a class="id" href="#r{key}">{key}</a>'
             f'<span class="{result}">{result}</span></div><h3>{escape(label)}<small>Original line {line}</small></h3>'
@@ -223,7 +216,7 @@ for group,title in sections.items():
     options.append(f'<option value="{group}">{group} · {title}</option>')
     blocks.append(f'<section data-group="{group}"><h2><b>{group}</b> {title} <output>{len(keys)}</output></h2>'
                   +''.join(row(key) for key in keys)+'</section>')
-require(len(exported)==681,'Incomplete export')
+require(len(exported)==len(items)+1,'Incomplete export')
 html=Path('Tools/report.html').read_text().replace('<!--options-->', ''.join(options)).replace('<!--results-->', '\n'.join(blocks))
 Path('Checks/Results.tsv').write_text('\n'.join(exported)+'\n')
 Path('FeatureReport.html').write_text(html)

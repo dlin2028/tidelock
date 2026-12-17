@@ -16,7 +16,7 @@ def wait_until(fn, timeout, error):
         time.sleep(.1)
     raise RuntimeError(error)
 def run(mode,n):
-    assert mode in ('wide','team','campaign','scenario')
+    assert mode in ('wide','team','scenario')
     active=[]
     files=[]
     def launch(cmd,stdout=subprocess.DEVNULL):
@@ -75,6 +75,6 @@ def run(mode,n):
                     p.wait()
 
 if __name__=='__main__':
-    scenarios={'scenario':2,'campaign':2,'team':4,'wide':16}
+    scenarios={'scenario':2,'team':4,'wide':16}
     for entry in [m for m in sys.argv[1:] if m in scenarios] or scenarios:
         run(entry,scenarios[entry])

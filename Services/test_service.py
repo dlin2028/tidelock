@@ -121,15 +121,14 @@ class ServiceTests(unittest.TestCase):
             for stream in streams[1:]:
                 self.assertEqual(first, stream.result())
 
-    def test_campaign_preserves_two_human_allies_and_the_mission_roster(self):
+    def test_room_preserves_two_human_allies_and_an_ai_opponent(self):
         host, ally, observer = [self.pilot(name) for name in ("Spear", "Linetender", "Camera")]
-        # Cargo of Glass seat and mission settings after Campaign.Configure.
         roster = [
             {"Name": "Commander", "Team": 0, "Faction": 2, "Spawn": 0, "AI": False},
             {"Name": "Ally", "Team": 0, "Faction": 3, "Spawn": 2, "AI": False},
             {"Name": "Harbor watch", "Team": 1, "Faction": 0, "Spawn": 1, "AI": True},
         ]
-        room, path = self.room(host, Seats=roster, Mode=5, Mission=1, Seed=416, Map=2, Army=1)
+        room, path = self.room(host, Seats=roster, Mode=0, Seed=416, Map=2, Army=1)
         self.assertEqual(2, room["Capacity"])
         self.assertEqual(1, self.join(ally, room)["Local"])
         started = self.request(path + "/start", {"Token": host})
@@ -138,8 +137,7 @@ class ServiceTests(unittest.TestCase):
         configured = started["Setup"]
         self.assertEqual(configured, observer_setup)
         self.assertEqual(configured, remote["Setup"])
-        self.assertEqual((5, 1, 416, 2, 1), tuple(configured[key] for key in
-                                                   ("Mode", "Mission", "Seed", "Map", "Army")))
+        self.assertEqual((0, 416, 2, 1), tuple(configured[key] for key in ("Mode", "Seed", "Map", "Army")))
         self.assertEqual([("Spear", 0, 0, False), ("Linetender", 0, 2, False), ("Harbor watch", 1, 1, True)],
                          [(row["Name"], row["Team"], row["Spawn"], row["AI"]) for row in configured["Seats"]])
         self.packet(path, ally, 0, [{"Kind": 9, "Ids": [45], "Target": 87}])

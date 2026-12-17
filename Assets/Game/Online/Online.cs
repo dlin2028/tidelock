@@ -227,7 +227,6 @@ namespace Tide
                 return;
             }
 
-            if (config.Mode == Rule.Campaign) Campaign.Configure(config, config.Mission);
             if (config.Mode == Rule.Scenario && ScenarioDefinition.Read(config.Scenario) == null)
             {
                 onlineStatus = "Load a valid custom mission in Match Setup before hosting.";
@@ -280,7 +279,7 @@ namespace Tide
             }, OnlineApplyRoom, OnlineControlFailure));
         }
 
-        static bool OnlineRivalSetting(Rule mode) => mode != Rule.Campaign && mode != Rule.Survival && mode != Rule.Scenario;
+        static bool OnlineRivalSetting(Rule mode) => mode != Rule.Survival && mode != Rule.Scenario;
 
         void OnlineEnter(string room, bool observe)
         {

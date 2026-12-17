@@ -46,7 +46,7 @@ namespace Tide
                 setup.Km=Mathf.Clamp(preset.Km,1,81);
                 setup.Custom=preset.Map;
                 setup.Map=MapKind.Custom;
-                if (!hasScenario && (setup.Mode==Rule.Scenario || setup.Mode==Rule.Campaign))
+                if (!hasScenario && setup.Mode==Rule.Scenario)
                 {
                     setup.Scenario="";
                     setup.Mode=Rule.Assassination;

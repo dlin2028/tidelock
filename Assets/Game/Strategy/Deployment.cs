@@ -50,7 +50,7 @@ namespace Tide
             }
             for (int i=0;i<Players.Length;i++)
             {
-                if (StrategyRaiderSeat(i) || CampaignSupport(i)) continue;
+                if (StrategyRaiderSeat(i)) continue;
                 StrategyDeployBase(i,strategyStarts[i]);
             }
             StrategyBeginMission();
@@ -108,10 +108,7 @@ namespace Tide
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Fighter,1,Branch.Air),home+new Vector2(-7,19),12);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Bomber,1,Branch.Air),home+new Vector2(7,19),12);
 
-            // Reserve four slots for campaign objectives and defenders before
-            // the additional expedition structures and troops fill a small cap.
-            int available=Config.Cap-(StoryCampaign ? 4 : 0);
-            if (Config.Army<2 || (StoryCampaign && available-player.Count<6)) return;
+            if (Config.Army<2) return;
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Factory,1,Branch.Air),home+new Vector2(11,-6),16);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Staging),home+new Vector2(12,3),12);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.EnergyStorage),home+new Vector2(-14,-18),14);
@@ -125,7 +122,7 @@ namespace Tide
 
             var line=new[] { Role.Tank, Role.Tank, Role.Heavy, Role.AA, Role.Artillery, Role.Scout,
                 Role.Engineer, Role.Fighter, Role.Gunship, Role.Bomber };
-            int limit=Mathf.Min(available, Config.Army>=3 ? 200 : 43);
+            int limit=Mathf.Min(Config.Cap, Config.Army>=3 ? 200 : 43);
             int attempts=Config.Army>=3 ? 400 : 65;
             for (int j=0;j<attempts && player.Count<limit;j++)
             {
@@ -140,7 +137,7 @@ namespace Tide
         Unit StrategyPlaceStarter(int owner,Spec spec,Vector2 ideal,float search)
         {
             if (spec==null || Players[owner].Count>=Config.Cap) return null;
-            if (!StrategyFindSite(spec,ideal,search,true,out var pos)) return null;
+            if (!StrategyFindSite(spec,ideal,search,out var pos)) return null;
             var unit=Add(spec,owner,pos);
             if (unit!=null)
             {
@@ -151,10 +148,10 @@ namespace Tide
             return unit;
         }
 
-        bool StrategyFindSite(Spec spec, Vector2 ideal, float search, bool initial, out Vector2 pos)
+        bool StrategyFindSite(Spec spec, Vector2 ideal, float search, out Vector2 pos)
         {
             pos=spec.Building ? Snap(spec,Map.Clamp(ideal)) : Map.Clamp(ideal);
-            if (StrategySiteFits(spec,pos,initial)) return true;
+            if (StrategySiteFits(spec,pos)) return true;
             if (spec.Role==Role.Extractor || spec.Role==Role.Hydro) return false;
             float stride=Mathf.Max(2,Mathf.Min(4,spec.Radius));
             for (float r=stride;r<=search;r+=stride)
@@ -164,16 +161,15 @@ namespace Tide
                 {
                     Vector2 p=Map.Clamp(ideal+StrategyPolar(i*360f/lanes,r));
                     pos=spec.Building ? Snap(spec,p) : p;
-                    if (StrategySiteFits(spec,pos,initial)) return true;
+                    if (StrategySiteFits(spec,pos)) return true;
                 }
             }
             return false;
         }
 
-        bool StrategySiteFits(Spec spec, Vector2 pos, bool initial)
+        bool StrategySiteFits(Spec spec, Vector2 pos)
         {
             if (spec.Building ? !CanPlace(spec,pos) : !Map.Pass(pos,spec.Layer,spec.Radius)) return false;
-            if (!initial) return true;
             if (pos.x<spec.Radius || pos.y<spec.Radius || pos.x>Size-spec.Radius || pos.y>Size-spec.Radius) return false;
             foreach (var unit in Units)
             {

@@ -189,7 +189,7 @@ namespace Tide
                     continue;
                 }
                 if (current?.Kind==ActionKind.Move && age<21) continue;
-                if ((StoryCampaign || raid) && current?.Kind==ActionKind.Advance && age<180) continue;
+                if (raid && current?.Kind==ActionKind.Advance && age<180) continue;
                 if (brain.Contacts.Count>0 && StrategyEngage(unit,brain,home,raid)) continue;
 
                 Unit danger=brain.Threat ?? battle.Raid;

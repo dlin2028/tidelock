@@ -42,7 +42,7 @@ SCENARIO = 6  # Tide.Rule.Scenario
 OK = {"Ok": True}
 SETUP_DEFAULTS = {
     "Seed": 144, "Km": 5, "Cap": 1000, "MaxTier": 4,
-    "Difficulty": 1, "Mission": 0, "Army": 1,
+    "Difficulty": 1, "Army": 1,
     "Fog": True, "Share": True, "Ranked": False, "Guided": False,
     "StartMass": 600, "StartEnergy": 3000, "Income": 1,
     "Map": 0, "Formation": 0, "Mode": 0, "Inherit": 0, "Custom": "", "Mods": "", "Scenario": "",
@@ -119,11 +119,10 @@ def setup_for_room(setup):
         "Cap": (1, UNIT_CAP_LIMIT),
         "MaxTier": (1, 4),
         "Difficulty": (0, 12),
-        "Mission": (0, 100_000),
         "Army": (0, 3),
         "Map": (0, 20),
         "Formation": (0, 2),
-        "Mode": (0, 6),
+        "Mode": (0, SCENARIO),
         "Inherit": (0, 2),
     }.items():
         integer(setup[label], label, *limits)
@@ -134,6 +133,7 @@ def setup_for_room(setup):
         require(type(setup[label]) is bool, f"{label} must be a boolean.")
     for label in ("Custom", "Mods", "Scenario"):
         string(setup[label], label, 8 * MIB, optional=True)
+    require(setup["Mode"] != 5, "Unsupported match mode.")
     if setup["Mode"] == SCENARIO:
         try:
             parse_json(setup["Scenario"])

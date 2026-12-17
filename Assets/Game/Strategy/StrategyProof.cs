@@ -9,7 +9,6 @@ namespace Tide
         {
             CheckDeployment();
             CheckVictoryRules();
-            CheckCampaign();
             CheckSurvival();
             CheckComputerOpening();
         }
@@ -62,26 +61,6 @@ namespace Tide
                 if (enemy.Owner==1) annihilation.Remove(enemy);
             annihilation.Victory();
             Require(annihilation.Winner==0,"annihilation requires all opposing assets");
-        }
-
-        static void CheckCampaign()
-        {
-            var config=new Setup();
-            Campaign.Configure(config,1);
-            using var convoy=new World(config);
-            Require(convoy.HasObjectivePosition && convoy.Units.Exists(u=>u.Owner==0 && u.Role==Role.Transport),"convoy beacon and lift");
-            Unit engineer=convoy.Units.FindLast(u=>u.Owner==0 && u.Role==Role.Engineer);
-            engineer.Pos=convoy.ObjectivePosition;
-            convoy.Victory();
-            Require(convoy.Winner==0,"convoy delivery");
-
-            Campaign.Configure(config,3);
-            using var orison=new World(config);
-            Unit reactor=orison.Units.Find(u=>u.Owner==1 && u.Role==Role.Reactor);
-            Require(orison.HasObjectivePosition && reactor!=null,"reactor objective");
-            orison.Remove(reactor);
-            orison.Victory();
-            Require(orison.Winner==0,"reactor destruction");
         }
 
         static void CheckSurvival()

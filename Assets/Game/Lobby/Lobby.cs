@@ -45,19 +45,14 @@ namespace Tide
             "The seed selects a planet and shapes its terrain."
         };
         static readonly string[] LobbyFormationNames = { "Map default", "Clustered", "Spread" };
-        static readonly string[] LobbyRuleNames =
+        static readonly (Rule Mode, string Name, string Note)[] LobbyRules =
         {
-            "Assassination", "Supremacy", "Annihilation", "Sandbox", "Survival", "Campaign", "Custom mission"
-        };
-        static readonly string[] LobbyRuleNotes =
-        {
-            "Eliminate enemy commanders.",
-            "Destroy enemy builders and factories.",
-            "Destroy every hostile unit.",
-            "Experiment without a win condition.",
-            "Hold against escalating waves.",
-            "The Ninth Ferry · 7 chapters.",
-            "Play a mission authored in JSON."
+            (Rule.Assassination, "Assassination", "Eliminate enemy commanders."),
+            (Rule.Supremacy, "Supremacy", "Destroy enemy builders and factories."),
+            (Rule.Annihilation, "Annihilation", "Destroy every hostile unit."),
+            (Rule.Sandbox, "Sandbox", "Experiment without a win condition."),
+            (Rule.Survival, "Survival", "Hold against escalating waves."),
+            (Rule.Scenario, "Custom mission", "Play a mission authored in JSON.")
         };
         static readonly int[] LobbyCaps = { 25, 50, 100, 200, 250, 500, 750, 1000, 1500, 2500, 5000 };
         static readonly float[] LobbyIncome = { .25f, .5f, .75f, 1, 1.25f, 1.5f, 2, 3, 5, 10 };
@@ -68,7 +63,6 @@ namespace Tide
         readonly LobbyChart lobbyChart = new LobbyChart();
         LobbyTab lobbyTab;
         LobbyEditor lobbyEditor;
-        Setup lobbyBeforeCampaign;
         int lobbySeat, lobbyLocal, lobbyFirstSeat;
         List<string> lobbyFactions;
         int lobbyModRevision = -1;
@@ -161,9 +155,9 @@ namespace Tide
                 TextAnchor.MiddleLeft, true);
 
             float itemH = 52;
-            for (int i = 0; i < LobbyRuleNames.Length; i++)
+            for (int i = 0; i < LobbyRules.Length; i++)
             {
-                Rule mode = (Rule)i;
+                var (mode, name, note) = LobbyRules[i];
                 bool active = Options.Mode == mode;
                 var row = new Rect(panel.x + 10, panel.y + 50 + i * itemH, panel.width - 20, itemH - 4);
                 bool hot = GUI.enabled && row.Contains(Event.current.mousePosition);
@@ -171,9 +165,9 @@ namespace Tide
                 Ink.Box(new Rect(row.x, row.y, 2, row.height), active ? Ink.Cyan : LobbyEdge);
                 var icon = new Rect(row.x + 9, row.y + 13, 20, 20);
                 Ink.Glyph(icon, LobbyModeGlyph(mode), active ? Ink.Cyan : Ink.Muted);
-                Ink.Label(new Rect(row.x + 36, row.y + 3, row.width - 41, 22), LobbyRuleNames[i],
+                Ink.Label(new Rect(row.x + 36, row.y + 3, row.width - 41, 22), name,
                     16, active ? Ink.Cyan : Ink.White, TextAnchor.MiddleLeft, true);
-                Ink.Label(new Rect(row.x + 36, row.y + 25, row.width - 37, 17), LobbyRuleNotes[i],
+                Ink.Label(new Rect(row.x + 36, row.y + 25, row.width - 37, 17), note,
                     11, Ink.Muted);
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none))
                 {
@@ -187,7 +181,6 @@ namespace Tide
             if (LobbyPress(new Rect(panel.x + 16, y + 4, panel.width - 32, 32), "Reset match settings"))
             {
                 Options = new Setup();
-                lobbyBeforeCampaign = null;
                 lobbySeat = lobbyFirstSeat = lobbyLocal = 0;
                 lobbyTab = LobbyTab.Chart;
             }
@@ -202,7 +195,6 @@ namespace Tide
                 case Rule.Annihilation: return Role.Heavy;
                 case Rule.Sandbox: return Role.Engineer;
                 case Rule.Survival: return Role.Shield;
-                case Rule.Campaign: return Role.Radar;
                 default: return Role.Walker;
             }
         }
@@ -214,35 +206,14 @@ namespace Tide
                 if (mode == Rule.Scenario) LobbyOpenJson(LobbyEditor.Scenario);
                 return;
             }
-            if (Options.Mode == Rule.Campaign && lobbyBeforeCampaign != null)
-            {
-                Options = lobbyBeforeCampaign;
-                lobbyBeforeCampaign = null;
-                lobbySeat = lobbyFirstSeat = lobbyLocal = 0;
-            }
-
             Options.Mode = mode;
-            if (mode == Rule.Campaign)
-            {
-                lobbyBeforeCampaign = LobbyCopy(Options);
-                Options.BannedFactions = Array.Empty<string>();
-                LobbyApplyMission(PlayerPrefs.GetInt("NinthFerry.next", Options.Mission));
-            }
-            else if (mode == Rule.Survival)
+            if (mode == Rule.Survival)
             {
                 Options.Map = MapKind.Survival;
                 lobbyTab = LobbyTab.Chart;
             }
             else if (mode == Rule.Scenario)
                 lobbyTab = LobbyTab.Chart;
-        }
-
-        void LobbyApplyMission(int mission)
-        {
-            Options.History = (CampaignHistory)PlayerPrefs.GetInt("NinthFerry.choices");
-            Campaign.Configure(Options, mission);
-            lobbyTab = LobbyTab.Chart;
-            lobbySeat = lobbyFirstSeat = lobbyLocal = 0;
         }
 
         void LobbyDrawAtlas(Rect panel)
@@ -252,7 +223,7 @@ namespace Tide
             var field = lobbyChart.Field;
             int chartIndex = LobbyChartIndex();
             bool clustered = field != null && field.Clustered;
-            bool editSpawns = lobbyTab == LobbyTab.Seats && Options.Mode != Rule.Campaign;
+            bool editSpawns = lobbyTab == LobbyTab.Seats;
             string header = Options.Map == MapKind.RandomPlanet ? "RANDOM PLANET" : "FIELD CHART";
             if (field != null)
             {
@@ -324,12 +295,6 @@ namespace Tide
 
         void LobbyDrawChartConfig(Rect body)
         {
-            if (Options.Mode == Rule.Campaign)
-            {
-                DrawCampaignChapters(body);
-                return;
-            }
-
             float y = LobbyChartGroup(body, body.y, "PLANETS", (int)MapKind.Ares, LobbyMapNames.Length);
             y = LobbyChartGroup(body, y + 4, "FIELDS", 0, (int)MapKind.Ares);
             LobbyWrap(new Rect(body.x + 1, y + 6, body.width - 2, 43), LobbyMapNotes[LobbyChartIndex()], 14, Ink.Muted);
@@ -410,7 +375,6 @@ namespace Tide
 
         void LobbyDrawRoster(Rect body)
         {
-            bool campaign = Options.Mode == Rule.Campaign;
             const float rowHeight = 28;
             int visible = Mathf.Clamp(Mathf.FloorToInt((body.height - 214) / rowHeight), 3, 12);
             var list = new Rect(body.x, body.y + 31, body.width, visible * rowHeight);
@@ -456,22 +420,20 @@ namespace Tide
 
             float y = list.yMax + 6;
             float width = (body.width - 10) / 3;
-            bool canCreate = seats.Length < 16 && (!campaign || Array.FindAll(seats, seat => !seat.AI).Length < 4);
-            if (LobbyEnabledPress(new Rect(body.x, y, width, 25), "Add seat", canCreate))
+            if (LobbyEnabledPress(new Rect(body.x, y, width, 25), "Add seat", seats.Length < 16))
             {
                 LobbyAddSeat();
                 lobbyFirstSeat = Mathf.Max(0, lobbySeat - visible + 1);
                 GUI.FocusControl(null);
                 return;
             }
-            bool canRemove = seats.Length > 1 && (!campaign || lobbySeat > 0 && !seats[lobbySeat].AI);
-            if (LobbyEnabledPress(new Rect(body.x + width + 5, y, width, 25), "Remove", canRemove))
+            if (LobbyEnabledPress(new Rect(body.x + width + 5, y, width, 25), "Remove", seats.Length > 1))
             {
                 LobbyRemoveSeat();
                 GUI.FocusControl(null);
                 return;
             }
-            if (LobbyEnabledPress(new Rect(body.x + (width + 5) * 2, y, width, 25), "Balance", !campaign))
+            if (LobbyPress(new Rect(body.x + (width + 5) * 2, y, width, 25), "Balance", font: 12))
                 LobbyAssignTeams(false);
 
             Seat selected = seats[lobbySeat];
@@ -480,35 +442,31 @@ namespace Tide
             selected.Name = Ink.InputBox(new Rect(body.x + 67, y, body.width - 67, 24), selected.Name ?? "", 28);
             y += 30;
             float half = (body.width - 8) * .5f;
-            bool factionFixed = campaign && (lobbySeat == 0 || selected.AI);
             var factionRow = new Rect(body.x, y, body.width, 26);
             string factionName = selected.Faction >= 0 && selected.Faction < lobbyFactions.Count
                 ? lobbyFactions[selected.Faction] : "Unknown";
-            if (LobbyEnabledPress(factionRow, "Faction     " + factionName, !factionFixed, true))
+            if (LobbyPress(factionRow, "Faction     " + factionName, left: true, font: 12))
                 selected.Faction = LobbyNextFaction(Options, selected.Faction);
             y += 29;
-            if (LobbyEnabledPress(new Rect(body.x, y, half, 25), "Team " + (selected.Team + 1), !campaign))
+            if (LobbyPress(new Rect(body.x, y, half, 25), "Team " + (selected.Team + 1), font: 12))
                 selected.Team = (selected.Team + 1) % 16;
             bool clustered = lobbyChart.Field?.Clustered == true;
             if (LobbyEnabledPress(new Rect(body.x + half + 8, y, half, 25),
-                clustered ? "Auto · Team cluster" : "Spawn " + (selected.Spawn + 1).ToString("00"), !campaign && !clustered))
+                clustered ? "Auto · Team cluster" : "Spawn " + (selected.Spawn + 1).ToString("00"), !clustered))
                 LobbyAssignSpawn((selected.Spawn + 1) % 16);
 
             y += 29;
-            if (LobbyEnabledPress(new Rect(body.x, y, half, 25), selected.AI ? "AI controlled" : "Human seat", !campaign))
+            if (LobbyPress(new Rect(body.x, y, half, 25), selected.AI ? "AI controlled" : "Human seat", font: 12))
                 selected.AI = !selected.AI;
             if (LobbyEnabledPress(new Rect(body.x + half + 8, y, half, 25),
                 lobbySeat == lobbyLocal ? "Local seat" : "Play this seat", !selected.AI, false, lobbySeat == lobbyLocal))
                 lobbyLocal = lobbySeat;
 
-            if (!campaign)
-            {
-                y += 29;
-                if (LobbyPress(new Rect(body.x, y, half, 25), "Free-for-all", false, false, false, 12))
-                    LobbyAssignTeams(true);
-                if (LobbyPress(new Rect(body.x + half + 8, y, half, 25), "All AI", false, false, false, 12))
-                    foreach (Seat seat in seats) seat.AI = true;
-            }
+            y += 29;
+            if (LobbyPress(new Rect(body.x, y, half, 25), "Free-for-all", false, false, false, 12))
+                LobbyAssignTeams(true);
+            if (LobbyPress(new Rect(body.x + half + 8, y, half, 25), "All AI", false, false, false, 12))
+                foreach (Seat seat in seats) seat.AI = true;
         }
 
         void LobbyAddSeat()
@@ -516,25 +474,19 @@ namespace Tide
             var seats = Options.Seats;
             int spawn = 0;
             while (Array.Exists(seats, seat => seat.Spawn == spawn)) spawn++;
-            bool campaign = Options.Mode == Rule.Campaign;
             int i = seats.Length;
             var list = new List<Seat>(seats)
             {
                 new Seat
                 {
-                    Name = campaign ? "Ally " + i : "Commander " + (i + 1),
+                    Name = "Commander " + (i + 1),
                     Spawn = spawn,
-                    Team = campaign ? 0 : i % 2,
+                    Team = i % 2,
                     Faction = LobbyNextFaction(Options, (i - 1) % lobbyFactions.Count),
-                    AI = !campaign
+                    AI = true
                 }
             };
             Options.Seats = list.ToArray();
-            if (campaign)
-            {
-                Campaign.Configure(Options, Options.Mission);
-                i = Array.FindLastIndex(Options.Seats, seat => !seat.AI);
-            }
             lobbySeat = i;
         }
 
@@ -544,7 +496,6 @@ namespace Tide
             list.RemoveAt(lobbySeat);
             if (lobbyLocal > lobbySeat) lobbyLocal--;
             Options.Seats = list.ToArray();
-            if (Options.Mode == Rule.Campaign) Campaign.Configure(Options, Options.Mission);
             lobbySeat = Mathf.Clamp(lobbySeat, 0, Options.Seats.Length - 1);
             lobbyLocal = Mathf.Clamp(lobbyLocal, 0, Options.Seats.Length - 1);
         }
@@ -584,10 +535,7 @@ namespace Tide
             Options.Difficulty = LobbyStep(row, "AI difficulty", LobbyDifficulties[difficulty], difficulty, 0, LobbyDifficulties.Length - 1);
             row.y += 34;
             int army = Mathf.Clamp(Options.Army, 0, LobbyArmy.Length - 1);
-            bool configureArmy = GUI.enabled;
-            if (Options.Mode == Rule.Campaign) GUI.enabled = false;
             Options.Army = LobbyStep(row, "Deployment", LobbyArmy[army], army, 0, LobbyArmy.Length - 1);
-            GUI.enabled = configureArmy;
             row.y += 34;
             Options.StartMass = LobbyStep(row, "Starting mass", Options.StartMass.ToString("0"), Mathf.RoundToInt(Options.StartMass),
                 0, 1200, Shift ? 500 : 50);
@@ -611,8 +559,7 @@ namespace Tide
             if (LobbyPress(units, bans > 0 ? "Unit restrictions (" + bans + ")" : "Unit restrictions", false, false, true, 12))
                 LobbyOpenRestrictions();
             int factionBans = Options.BannedFactions?.Length ?? 0;
-            if (LobbyEnabledPress(factions, factionBans > 0 ? "Faction restrictions (" + factionBans + ")" : "Faction restrictions",
-                Options.Mode != Rule.Campaign, true))
+            if (LobbyPress(factions, factionBans > 0 ? "Faction restrictions (" + factionBans + ")" : "Faction restrictions", left: true, font: 12))
                 LobbyOpenFactionRestrictions();
         }
 
@@ -664,7 +611,6 @@ namespace Tide
         (Setup Config, int Player, string Problem) LobbyCreateMatch(bool observe)
         {
             Setup config = LobbyCopy(Options);
-            if (config.Mode == Rule.Campaign) Campaign.Configure(config, config.Mission);
             if (config.Mode != Rule.Sandbox && config.Mode != Rule.Scenario
                 && !Array.Exists(config.Seats, seat => seat.Team != config.Seats[0].Team))
                 return (config, -1, "Assign a combatant to an opposing team.");
@@ -677,13 +623,6 @@ namespace Tide
             int player = Mathf.Clamp(lobbyLocal, 0, config.Seats.Length - 1);
             if (config.Seats[player].AI)
                 player = Array.FindIndex(config.Seats, seat => !seat.AI);
-            // The campaign gives its courier and fleet to the lead seat. A
-            // locally selected co-op pilot keeps their own faction and spawn.
-            if (config.Mode == Rule.Campaign && !observe && player > 0)
-            {
-                (config.Seats[0], config.Seats[player]) = (config.Seats[player], config.Seats[0]);
-                player = 0;
-            }
             return (config, observe ? -1 : player, null);
         }
 

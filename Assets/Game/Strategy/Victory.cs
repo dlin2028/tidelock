@@ -17,7 +17,7 @@ namespace Tide
         public bool HasObjectivePosition { get; private set; }
         public int ObjectiveSeconds => strategyHoldSeconds>0 ? Mathf.Max(0,strategyHoldSeconds-Tick/10) : 0;
 
-        bool StrategySurvival => Config.Mode==Rule.Survival || Config.Mode==Rule.Campaign && Config.Mission==2;
+        bool StrategySurvival => Config.Mode==Rule.Survival;
         int StrategyDefenderTeam => strategyScenario?.Team ?? Players[0].Seat.Team;
         bool StrategyRaiderSeat(int seat)
         {
@@ -27,105 +27,25 @@ namespace Tide
         void StrategyBeginMission()
         {
             if (Players.Length==0) return;
-            if (StoryCampaign)
-            {
-                BeginOperation();
-                return;
-            }
-            if (Config.Mode==Rule.Campaign)
-            {
-                int mission=Mathf.Clamp(Config.Mission,0,Campaign.LegacyBriefs.Length-1);
-                ObjectiveText=Campaign.LegacyBriefs[mission];
-                if (mission==1)
-                    StrategyBeginConvoy();
-                else if (mission==3)
-                    StrategyBeginOrison();
-            }
             if (StrategySurvival)
             {
                 strategyHoldSeconds=240;
                 ObjectiveText="Keep an allied commander operational until the evacuation window.";
             }
-            if (Config.Mode==Rule.Scenario || Config.Mode==Rule.Campaign)
+            else if (Config.Mode==Rule.Scenario)
             {
-                var custom=ScenarioDefinition.Read(Config.Scenario);
-                if (custom!=null)
-                {
-                    strategyScenario=custom;
-                    strategyObjective=0;
-                }
+                strategyScenario=ScenarioDefinition.Read(Config.Scenario);
                 if (strategyScenario!=null)
                     StrategyBeginCustom();
-                else if (Config.Mode==Rule.Scenario && !string.IsNullOrWhiteSpace(Config.Scenario))
+                else if (!string.IsNullOrWhiteSpace(Config.Scenario))
                     ObjectiveText="Scenario could not be loaded. Destroy the opposing commanders.";
             }
             if (!string.IsNullOrEmpty(ObjectiveText)) StrategyTell(-1,ObjectiveText,strategyStarts[0]);
         }
 
-        int StrategyFirstOpponent(int team)
-        {
-            for (int i=0;i<Players.Length;i++)
-                if (Players[i].Seat.Team!=team) return i;
-            return -1;
-        }
-
-        void StrategyBeginConvoy()
-        {
-            int opponent=StrategyFirstOpponent(Players[0].Seat.Team);
-            if (opponent<0) return;
-
-            Vector2 start=strategyStarts[0], remote=strategyStarts[opponent];
-            Vector2 destination=remote+(start-remote).normalized*26;
-            int faction=Players[0].Seat.Faction;
-            Spec engineer=Find(faction,Role.Engineer,1,Branch.Land);
-            Unit courier=StrategyPlaceStarter(0,engineer,start+new Vector2(0,-8),12);
-            StrategyPlaceStarter(0,Find(faction,Role.Transport,1,Branch.Air),start+new Vector2(0,-14),14);
-            var frigate=StrategyFactionSpec(0,Role.Frigate,1,Branch.Naval);
-            if (frigate!=null && StrategyWaterPoint(remote,start,85,frigate.Radius,Layer.Naval,out var slip))
-            {
-                StrategyPlaceStarter(0,frigate,slip,12);
-                StrategyPlaceStarter(0,StrategyFactionSpec(0,Role.Submarine,1,Branch.Naval),slip,28);
-            }
-            if (courier==null) return;
-
-            strategyScenario=new ScenarioDefinition
-            {
-                Title=Campaign.Names[1], Brief=Campaign.LegacyBriefs[1], Goal=ScenarioGoal.Escort,
-                Team=Players[0].Seat.Team, TargetSeat=0, Radius=16, Destination=destination,
-                ObjectiveSpec=courier.Def.Id
-            };
-            if (StrategyFindSite(courier.Def,destination,28,false,out var clear)) strategyScenario.Destination=clear;
-            strategyObjective=courier.Id;
-            if (!StoryCampaign) StrategyTell(0,"Escort engineer marked.",courier.Pos,true);
-        }
-
-        void StrategyBeginOrison()
-        {
-            int opponent=StrategyFirstOpponent(Players[0].Seat.Team);
-            if (opponent<0) return;
-            Vector2 home=strategyStarts[opponent];
-            int faction=Players[opponent].Seat.Faction;
-            Spec objective=Find(faction,Role.Reactor,4) ?? Find(faction,Role.Generator,1);
-            Unit target=StrategyPlaceStarter(opponent,objective,home+new Vector2(3,-19),30);
-            if (target==null) return;
-
-            var shield=StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Shield,2),home+new Vector2(8,-14),16);
-            if (Operation!=null) Operation.Shield=shield?.Id ?? 0;
-            StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Turret,2),home+new Vector2(-10,-23),16);
-            StrategyPlaceStarter(opponent,StrategyFactionSpec(opponent,Role.Turret,2),home+new Vector2(13,-23),16);
-            strategyScenario=new ScenarioDefinition
-            {
-                Title=Campaign.Names[3], Brief=Campaign.LegacyBriefs[3], Goal=ScenarioGoal.Destroy,
-                Team=Players[0].Seat.Team, TargetSeat=opponent, ObjectiveSpec=target.Def.Id,
-                Elimination=Rule.Annihilation
-            };
-            strategyObjective=target.Id;
-        }
-
         void StrategyBeginCustom()
         {
-            if (!string.IsNullOrWhiteSpace(strategyScenario.Brief)) ObjectiveText=strategyScenario.Brief;
-            else if (string.IsNullOrEmpty(ObjectiveText)) ObjectiveText=strategyScenario.Title;
+            ObjectiveText=string.IsNullOrWhiteSpace(strategyScenario.Brief) ? strategyScenario.Title : strategyScenario.Brief;
             if (strategyScenario.Units!=null)
                 foreach (var deployment in strategyScenario.Units)
                     StrategyCustomSpawn(deployment,false);
@@ -147,16 +67,13 @@ namespace Tide
             if (strategyScenario.Goal==ScenarioGoal.Hold)
                 strategyHoldSeconds=Mathf.Clamp(strategyScenario.Seconds,1,86400);
             if (strategyScenario.Goal!=ScenarioGoal.Destroy && strategyScenario.Goal!=ScenarioGoal.Escort) return;
-            if (strategyObjective==0)
+            foreach (var unit in Units)
             {
-                foreach (var unit in Units)
-                {
-                    if (unit.OriginalOwner!=strategyScenario.TargetSeat || unit.Dead) continue;
-                    if (string.IsNullOrEmpty(strategyScenario.ObjectiveSpec) ? unit.Role!=Role.Commander :
-                        unit.Def.Id!=strategyScenario.ObjectiveSpec) continue;
-                    strategyObjective=unit.Id;
-                    break;
-                }
+                if (unit.OriginalOwner!=strategyScenario.TargetSeat || unit.Dead) continue;
+                if (string.IsNullOrEmpty(strategyScenario.ObjectiveSpec) ? unit.Role!=Role.Commander :
+                    unit.Def.Id!=strategyScenario.ObjectiveSpec) continue;
+                strategyObjective=unit.Id;
+                break;
             }
             if (strategyObjective==0)
             {
@@ -254,7 +171,7 @@ namespace Tide
             {
                 for (int i=0;i<Players.Length;i++)
                 {
-                    if (i==player || Players[i].Out || (strategyDoomed&(1<<i))!=0 || !Allies(i,player) || CampaignSupport(i)) continue;
+                    if (i==player || Players[i].Out || (strategyDoomed&(1<<i))!=0 || !Allies(i,player)) continue;
                     if (successor<0 || Players[i].Count<Players[successor].Count) successor=i;
                 }
             }
@@ -277,7 +194,7 @@ namespace Tide
             Mods.Victory(this);
             if (Winner!=-1 || Config.Mode==Rule.Sandbox) return;
             Rule rule=Config.Mode;
-            if (rule==Rule.Scenario || rule==Rule.Campaign)
+            if (rule==Rule.Scenario)
                 rule=strategyScenario?.Elimination ?? Rule.Assassination;
             if (StrategySurvival) rule=Rule.Assassination;
             if (rule!=Rule.Annihilation && rule!=Rule.Supremacy) rule=Rule.Assassination;
@@ -291,7 +208,7 @@ namespace Tide
             for (int i=0;i<Players.Length;i++)
             {
                 var player=Players[i];
-                if (player.Out || StrategyRaiderSeat(i) || CampaignSupport(i)) continue;
+                if (player.Out || StrategyRaiderSeat(i)) continue;
                 bool lose=rule==Rule.Annihilation ? player.Count<=0 :
                     rule==Rule.Supremacy ? (supremacy&(1<<i))==0 : Get(player.Commander)==null;
                 if (lose) strategyDoomed|=1<<i;
@@ -301,12 +218,6 @@ namespace Tide
             for (int i=0;i<Players.Length;i++)
                 if ((strategyDoomed&(1<<i))!=0) Defeat(i);
             strategyDoomed=0;
-
-            if (Operation!=null)
-            {
-                UpdateOperation();
-                return;
-            }
 
             bool timed=StrategySurvival || strategyScenario?.Goal==ScenarioGoal.Hold;
             bool custom=timed || strategyScenario?.Goal==ScenarioGoal.Destroy || strategyScenario?.Goal==ScenarioGoal.Escort;

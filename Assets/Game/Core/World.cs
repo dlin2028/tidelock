@@ -96,6 +96,8 @@ namespace Tide
                 config.MaxTier < 1 || config.MaxTier > 4 || !(config.Income >= 0 && config.Income <= 100) ||
                 !(config.StartMass >= 0 && config.StartMass <= 1e9f && config.StartEnergy >= 0 && config.StartEnergy <= 1e9f))
                 throw new ArgumentException("Invalid match settings.");
+            if (!Enum.IsDefined(typeof(Rule), config.Mode))
+                throw new ArgumentException("Unsupported match mode.");
             foreach (var s in config.Seats)
                 if (s == null || s.Team < 0 || s.Team > 15 || s.Spawn < 0 || s.Spawn >= 16)
                     throw new ArgumentException("Invalid player seat.");

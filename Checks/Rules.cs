@@ -167,22 +167,7 @@ namespace Tide
 
         static void CooperativeAndSurvival()
         {
-            Setup setup = Fixture(Rule.Campaign, 3);
-            setup.Seats[0].Name = "North";
-            setup.Seats[1].Name = "Wing";
-            setup.Seats[2].AI = true;
-            Campaign.Configure(setup, 0);
-            using (var world = new World(setup))
-            {
-                bool allies = world.Allies(0, 1) && !world.Allies(0, 2) && world.Players[2].Seat.AI &&
-                    world.Players[0].Seat.Name == "North" && world.Players[1].Seat.Name == "Wing";
-                Casualty(world, 2);
-                Tick(world);
-                Test.Check("28.10", allies && world.Winner == 0 && Commander(world, 0) != null && Commander(world, 1) != null,
-                    $"Campaign deployed both named humans on one team against an AI commander. Team {world.Winner} won together.");
-            }
-
-            setup = Fixture(Rule.Scenario, 3);
+            Setup setup = Fixture(Rule.Scenario, 3);
             setup.Seats[1].Team = 0;
             setup.Seats[2].AI = true;
             string enemyTank = Mods.CatalogSpecs("").Values.First(s => s.Faction == 2 && s.Role == Role.Tank && s.Tier == 1).Id;

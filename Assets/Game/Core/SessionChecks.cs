@@ -54,12 +54,8 @@ namespace Tide
                 if(coOp)
                 {
                     Options.Seats[2]=new Seat {Spawn=2, Team=1, AI=true, Name="Rival", Faction=3};
-                    if(sessionProbe=="campaign") Campaign.Configure(Options,1);
-                    else
-                    {
-                        Options.Mode=Rule.Scenario;
-                        Options.Scenario=JsonUtility.ToJson(new ScenarioDefinition {Title="Watch the inlet", Goal=ScenarioGoal.Hold, Team=0, Seconds=6});
-                    }
+                    Options.Mode=Rule.Scenario;
+                    Options.Scenario=JsonUtility.ToJson(new ScenarioDefinition {Title="Watch the inlet", Goal=ScenarioGoal.Hold, Team=0, Seconds=6});
                 }
                 OnlineCreate("Inlet",false);
                 while (onlineRoom==null && onlineControlBusy && OnlineNow<deadline) yield return null;
@@ -82,31 +78,11 @@ namespace Tide
             }
             while (W.Tick<48 && OnlineNow<deadline) yield return null;
             if (!sessionAgreed || W.Tick<48) {SessionFailure("checkpoint");yield break;}
-            Unit courier=null;
-            if (sessionProbe=="campaign")
-            {
-                if (W.Config.Mission!=1 || !W.HasObjectivePosition) { SessionFailure("convoy"); yield break; }
-                courier=W.Units.Last(u=>u.Owner==0 && u.Role==Role.Engineer);
-                if (Local==0)
-                {
-                    int lift=W.Units.First(u=>u.Owner==Local && u.Role==Role.Transport).Id;
-                    Send(new Command { Kind=ActionKind.Load, Ids=new[]{lift}, Target=courier.Id, Pos=courier.Pos });
-                    Send(new Command { Kind=ActionKind.Unload, Ids=new[]{lift}, Pos=W.ObjectivePosition, Append=true });
-                }
-                foreach (Unit plane in W.Units.Where(u=>u.Owner==Local && u.Layer==Layer.Air && u.Role!=Role.Transport))
-                    Send(new Command { Kind=ActionKind.Advance, Ids=new[]{plane.Id}, Pos=W.ObjectivePosition });
-            }
-            else if (!Observing && sessionProbe!="scenario" && W.Players[Local].Seat.Team==1)
+            if (!Observing && sessionProbe!="scenario" && W.Players[Local].Seat.Team==1)
                 Send(new Command {Kind=ActionKind.Resign});
             while ((W.Winner==-1 || !onlineResultSent) && OnlineNow<deadline) yield return null;
             if (!onlineResultSent || W.Winner!=0)
             { SessionFailure("outcome");yield break; }
-            if (courier!=null)
-            {
-                float remaining=Vector2.Distance(W.ObjectivePosition,courier.Pos);
-                if (!courier.Ready || remaining>16) { SessionFailure("delivery"); yield break; }
-                Debug.Log($"TIDE DELIVERY mission=1 seat={Local} distance={remaining:F1} tick={W.Tick}");
-            }
             Debug.Log($"TIDE FINAL seat={Local} frame={checkpoint} hash={W.Checksum()} tick={W.Tick} winner={W.Winner} confirmed={onlineResultSent}");
             if (sessionProbe=="scenario" && index==0)
             {

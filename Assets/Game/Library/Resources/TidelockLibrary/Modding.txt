@@ -73,7 +73,7 @@ A scenario uses `Title`, `Brief`, `Team`, `Goal`, optional initial `Units`, and 
 | 2 Destroy | Set `TargetSeat` and the target unit's `ObjectiveSpec`. |
 | 3 Escort | Set `TargetSeat`, `ObjectiveSpec`, `Destination`, and `Radius`. |
 
-An empty `ObjectiveSpec` selects the target seat's commander. `ScenarioDefinition` in `Assets/Game/Strategy/Campaign.cs` lists the fields and defaults.
+An empty `ObjectiveSpec` selects the target seat's commander. `ScenarioDefinition` in `Assets/Game/Strategy/ScenarioDefinition.cs` lists the fields and defaults.
 
 ## Source extension
 

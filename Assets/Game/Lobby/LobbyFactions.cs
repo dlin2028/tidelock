@@ -13,8 +13,6 @@ namespace Tide
             lobbyFactions = Mods.FactionNames();
             lobbyModRevision = Mods.Revision;
             LobbyRemapFactions(Options, previous);
-            if (lobbyBeforeCampaign != null)
-                LobbyRemapFactions(lobbyBeforeCampaign, previous);
         }
 
         void LobbyRemapFactions(Setup setup, List<string> previous)
