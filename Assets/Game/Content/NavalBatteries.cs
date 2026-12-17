@@ -56,6 +56,7 @@ namespace Tide
             bool capital = ship.Tier == 3;
             // The Brigade's amphibious battleship uses the destroyer movement role.
             bool battleship = replayVersion >= 39 && (ship.Role == Role.Battleship || ship.Id == "1.battleship3");
+            bool battlecruiser = replayVersion >= 40 && ship.Role == Role.Battlecruiser;
             bool barge = ship.Role == Role.Battleship && ship.Faction == 0;
             Gun stern = barge && ship.Guns.Length > 3 ? ship.Guns[3] : null;
             int extra = (ship.Tier >= 2 && stern == null ? 1 : 0) + (capital ? 1 : 0);
@@ -80,7 +81,7 @@ namespace Tide
 
             foreach (Gun gun in ship.Guns)
             {
-                if (gun.Kind == ShotKind.Torpedo && (battleship ||
+                if (gun.Kind == ShotKind.Torpedo && (battleship || battlecruiser ||
                     replayVersion >= 37 && ship.Role == Role.Destroyer && ship.Tier == 2))
                     ship.BowTorpedo = gun;
                 if (gun.Deck.Main || gun.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo) continue;
@@ -93,7 +94,8 @@ namespace Tide
                 else if (gun.Hits == Targets.Air)
                 {
                     Place(gun, capital ? .465f : .69f, capital ? .75f : .57f, .101f, .43f, 5, false);
-                    if (battleship || replayVersion >= 38 && ship.Role == Role.Cruiser) ship.DeckAirDefense = gun;
+                    if (battleship || battlecruiser || replayVersion >= 38 && ship.Role == Role.Cruiser)
+                        ship.DeckAirDefense = gun;
                 }
                 else
                 {
