@@ -11,7 +11,7 @@ namespace Tide
             return d.Role switch
             {
                 Role.Commander => "Build your first factory, take nearby mass deposits and defend your expansion. The commander can fight, build and reclaim.",
-                Role.Engineer when d.Tier == 2 => "Build T2 extractors and factory HQs from Hotbuild. Open Build for every T1 and T2 structure, including support factories.",
+                Role.Engineer when d.Tier == 2 => "Build opens on T2. Choose an extractor or factory HQ, or select T1 for cheaper structures.",
                 Role.Engineer => "Build bases and claim deposits. Assist a factory for faster production, or reclaim wrecks to recover resources.",
                 Role.Scout when d.Layer == Layer.Air && d.Tier == 1 =>
                     "Cross cliffs and water early to find enemy factories. Fly past radar contacts to identify them for your team.",

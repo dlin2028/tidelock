@@ -7,7 +7,7 @@ F1 → Key bindings groups actions by task. To swap compatible keys,
 press the replacement key again when prompted. Esc cancels.
 
 FIRST ORDERS
-Backtick → Q → click a gold diamond     Build an extractor with the commander.
+Backtick → Alt+X → click a gold diamond     Build an extractor with the commander.
 X until Land → Shift+Q                  Queue five tanks per land factory.
 C → A → click the map                   Attack-move with your army.
 
@@ -27,14 +27,12 @@ In the full catalog, use the same two rows for the tiles on the current page.
 
 Selection       Q             W             E             R             T
 Troops          Move          Patrol        Guard         Ground fire   Coordinate
-Builder         Extractor     Wall          Generator     Radar         Turret
 Land factory    Tank          Engineer      Scout         Artillery     Anti-air
 Air factory     Fighter       Engineer      Bomber        Scout plane   Transport
 Naval factory   Frigate       Engineer      Submarine     Destroyer     Cruiser
 
 Selection       A             S             D             F             G
 Troops          Attack-move   Stop          Attack        Formation     Team ping
-Builder         Air factory   Naval yard    Anti-air      Land factory  Hydro
 Land factory    Heavy tank    Shield        Radar         T2 tank       Jammer
 Air factory     Gunship       Radar         Torpedo plane T2+ fighter   T2 transport
 Naval factory   Battleship    Battlecruiser Carrier       Missile sub   Sonar
@@ -44,17 +42,14 @@ Press O for Orders to use those commands directly. Tab restores the main grid.
 The air factory's Scout plane key trains T1 until T3 is unlocked. Once it
 trains T3, click T1 Scout plane below the grid to queue the cheaper plane.
 
-HOTBUILD AND CATALOG
-A builder starts on Hotbuild. Press a tile key again before placing to cycle
-through the available choices. Gold marks show your place in each group.
-Q cycles mass production and storage. E cycles generators and energy storage.
-A, S and F cycle air, naval and land construction. Hover for the next choice.
-Factory keys always queue the unit shown. Repeating the key adds another.
-
-B toggles Build for builders, Units for factories or Spawn in sandbox.
-While the catalog is open, 1–4 show T1, T2, T3 and experimental plans.
-Press the same number again to show all tiers. Scroll to change pages.
-Click a group to recall it, or close the catalog to use its number.
+BUILD AND CATALOG
+Builders open Build at their highest available tier, including experimental
+plans when unlocked. Press B to return to that tier and clear the filters.
+Choose a tier with 1–4 or click its tab. Saved groups keep their number keys.
+Click a category to narrow the list. Click it again to clear that filter.
+Scroll to change pages. Use the tile keys shown on the current page.
+Alt+X selects a T1 extractor. Alt+B selects a T1 generator.
+At factories, B toggles Units. In sandbox, B toggles Spawn.
 Ctrl+number, Shift+number, bookmarks and templates still work.
 
 FACTORIES
@@ -121,7 +116,7 @@ CLASSIC    /    F1 → Classic
 Hold Alt for build and train tiles. Shift+Alt+key queues five.
 Right-click a tile to remove one matching unit.
 Z   Main grid        Backtick   Templates         Backspace   Stop
-Alt+B   Generator    Alt+X      Extractor         Alt+F       Land factory
+Alt+B   Generator    Alt+X      Extractor
 Alt+Z   Repeat       Alt+C      Pause work        Alt+V       Set rally
 Alt+H   Stance       Alt+J      Priorities        Shift+N     Team note
 M   Move             X   Attack          F   Attack-move     P   Patrol

@@ -133,6 +133,13 @@ namespace Tide
             return true;
         }
 
+        HudTab MainDeck(Unit lead)
+        {
+            if (lead == null) return HudTab.Basics;
+            if (lead.Owner != Local || Observing || Replay) return HudTab.Queue;
+            return lead.Def.Builder ? HudTab.Equipment : HudTab.Basics;
+        }
+
         Unit SyncDeckSelection()
         {
             if (hudLastWorld != W)
@@ -147,14 +154,24 @@ namespace Tide
 
             Unit lead = HudCollectSelection();
             int leadId = lead != null ? lead.Id : 0;
+            int previousTier = highestBuildTier;
+            CollectProducers(lead);
             if (leadId != hudLastLead)
             {
                 hudLastLead = leadId;
-                hudTab = HudTab.Basics;
-                if (lead != null && (lead.Owner != Local || Observing || Replay)) hudTab = HudTab.Queue;
-                hudTier = hudCategory = hudPage = hudOrderPage = hudProductionPage = hudCompositionPage = 0;
+                hudTab = MainDeck(lead);
+                hudCategory = default;
+                hudPage = hudOrderPage = hudProductionPage = hudCompositionPage = 0;
+                hudTier = highestBuildTier;
                 hudRallyQueue = false;
                 if (hudDrawer == HudDrawer.Demolish || hudDrawer == HudDrawer.Priorities) hudDrawer = HudDrawer.None;
+            }
+            else if (highestBuildTier != previousTier || !BuildTierAvailable(hudTier))
+            {
+                // The selection may gain or lose a builder without changing its lead.
+                hudTier = highestBuildTier;
+                hudCategory = default;
+                hudPage = 0;
             }
 
             return lead;

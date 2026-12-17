@@ -6,7 +6,7 @@ Open **Tidelock.app** on an Apple silicon Mac. You can play the single-player ga
 
 These shortcuts use the default **Direct** layout. Press **F1** for controls and the **Key labels** switch.
 
-1. With the commander selected, press **Q** or click **Mass extractor** in the build grid. Click the gold diamond marked **Mass deposit**. Watch your commander walk over and build it. Your mass income goes up when construction finishes.
+1. With the commander selected, press **Option+X** or click **Mass extractor** in the build grid. Click the gold diamond marked **Mass deposit**. Watch your commander walk over and build it. Your mass income goes up when construction finishes.
 2. Press **X** or click the marked **Land factory**. The grid now shows the units it can train. If you've scrolled away, use **Find factory**.
 3. Press **Q** or click **Tank** once. Look in **Queue** to follow production. You already have tanks nearby, so you can try the next step right away.
 4. Click **Select tanks** and right-click open ground. Hold **Shift** and right-click another point to add a second stop.
@@ -17,11 +17,11 @@ Click **Start battle** when you're ready. Keep your commander alive and defeat t
 
 The minimap at bottom left shows terrain, deposits and known units. Click or drag to move the camera. The thick edge of the view outline points forward. Right-click the minimap to send selected units or set a factory rally. Hold **Shift** to add a waypoint.
 
-The center panel follows your selection. **Hotbuild** shows building shortcuts, **Train** queues units and **Orders** shows field commands. The right panel shows health and progress. When you select several unit types, click a type on the right to isolate it or Shift-click to remove it.
+The center panel follows your selection. **Build** opens on the highest available tier for your builders, including experimental plans when unlocked, **Train** queues units and **Orders** shows field commands. The right panel shows health and progress. When you select several unit types, click a type on the right to isolate it or Shift-click to remove it.
 
 ## Faster orders
 
-Press the key shown on a tile. The top row matches **Q W E R T** and the bottom row matches **A S D F G**. For example, **Q** builds an extractor with a builder, trains a tank at a land factory, or gives a move order to troops. Dimmed tiles require more technology or permission under the match rules.
+Press the key shown on a tile. The top row matches **Q W E R T** and the bottom row matches **A S D F G**. For example, **Q** selects the top left plan with a builder, trains a tank at a land factory, or gives a move order to troops. Dimmed tiles require more technology or permission under the match rules.
 
 On Mac, **Alt** means **Option** and **Ctrl** means **Control**. Press **F1** to change bindings or choose **Classic** for the previous layout. Classic keeps its own bindings and uses **Option** for grid tiles. Under **Key bindings**, press the proposed key a second time to confirm a compatible swap.
 
@@ -31,26 +31,25 @@ On Mac, **Alt** means **Option** and **Ctrl** means **Control**. Press **F1** to
 | Find an idle engineer | **Z** cycles idle engineers. **Shift+Z** or **F2** selects them all. |
 | Select factories without moving the camera | **X** cycles land, air and naval factories, including busy ones. **Shift+X** or **F3** selects all idle factories. |
 | Select combat units | **C** selects your army. **Shift+C** limits it to the view. Builders, commanders and transports stay behind. |
-| Build an extractor, generator or land factory | Select a builder. Press **Q**, **E** or **F**, then click the map. Hold **Shift** while placing to queue construction. |
+| Build an extractor, generator or land factory | Select a builder. Press **Option+X** for a T1 extractor, **Option+B** for a T1 generator, or choose a factory in **Build**. Hold **Shift** while placing to queue construction. |
 | Queue tanks | With land factories selected, press **Q** for one or **Shift+Q** for five at each factory. |
 | Take units out of production | Hold **Ctrl** and press the tile key, or right-click the tile. Each factory drops the last matching unit. Hold **Ctrl+Shift** and press the key to remove up to five. |
 | Set rally, repeat queue or pause work | With a factory selected, use **V**, **N** or **M**. |
 | Attack-move, stop or attack a target | With troops selected, use **A**, **S** or **D**. With a build or train grid open, hold **Option** for these orders. |
 | Change combat behavior | With troops selected, **V** cycles stance and **N** opens priorities. Press the key next to a priority to apply it. |
-| Cycle building plans | In **Hotbuild**, press a tile key again before placing. A gold mark shows the current choice. Hover for the next one. |
-| Browse the catalog | **B** toggles **Build** or **Units**. Use **1–4** for T1, T2, T3 or experimental plans. Repeat the number to show all tiers. Scroll or press **Page Up** or **Page Down** to change pages. |
+| Browse the catalog | Press **B** to return to your builder’s highest available tier. Use **1–4** or click a tier to switch plans. Click an active category to clear it. Scroll or press **Page Up** or **Page Down** to change pages. |
 | Open orders, abilities, queue or templates | **O**, **comma**, **period** or **apostrophe** |
 | Show layers or selection filters | **Option+M** or **Option+N** |
 
 To reinforce a fight, select land factories and press **Ctrl+1**. Select your front line and press **Ctrl+2**. Now press **1**, **Shift+Q**, then **2** to queue five tanks per factory and reselect the front line. Press **A** and click a destination to attack-move.
 
-With the catalog open, click groups 1–4 to recall them. Close the catalog to use their number keys. Double-tap a group number to center it. The ten group slots show live counts. Ctrl-click a slot to assign it or Shift-click to add it to your selection.
+Saved groups take priority over tier shortcuts in Build. Click a tier if its key belongs to a group. Double-tap a group number to center it. The ten group slots show live counts. Ctrl-click a slot to assign it or Shift-click to add it to your selection.
 
 ## Building with T2 engineers
 
-Select a **T2 or T3 engineer**. In **Hotbuild**, press **Q** for a T2 mass extractor, **A** for an air HQ, **S** for a naval HQ or **F** for a land HQ. In Classic, hold **Option** with each key. Place extractors on free gold diamonds and naval HQs in clear water.
+Select a **T2 or T3 engineer** and choose **T2** in **Build**. Pick a mass extractor or a factory HQ. Place extractors on free gold diamonds and naval HQs in clear water.
 
-Press **B** for **Build** and choose **1** for T1 or **2** for T2. In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
+In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
 A cyan border shows the space a building will use. Gold marks an adjacency bonus. A red border means placement is blocked. Red stripes show where terrain or the map edge gets in the way. When you drag a row or place a template, your builders skip blocked sites.
 

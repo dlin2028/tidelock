@@ -78,11 +78,12 @@ namespace Tide
             if (lessonStep == 0)
             {
                 title = "Collect more mass";
+                int slot = hudSpecs.FindIndex(d => d?.Role == Role.Extractor) - hudPage * DeckSize;
                 body = placing ? "Click the marked gold diamond to start construction. Mass pays for your units and buildings." :
-                    lead?.Def.Builder == true && hudTab == HudTab.Basics ?
-                    "Click Mass extractor or press " + SlotLabel(0) + ". Then click a gold diamond to build there." :
-                    lead?.Def.Builder == true ? "Press " + DeckTabKey(HudTab.Basics) + " to return to Hotbuild. Choose Mass extractor, then click a gold diamond." :
-                    "Select your commander and open Hotbuild. A mass extractor supplies material for new units.";
+                    lead?.Def.Builder == true && hudTab == HudTab.Equipment && slot >= 0 && slot < DeckSize ?
+                    "Click Mass extractor or press " + SlotLabel(slot) + ". Then click a gold diamond to build there." :
+                    lead?.Def.Builder == true ? "In Build, choose T1 and Economy. Click Mass extractor, then click a gold diamond." :
+                    "Select your commander and open Build. A mass extractor supplies material for new units.";
                 action = "Find commander";
                 var spot = LessonDeposit(commander);
                 if (spot != null) LessonMarker(spot.Pos, W.Map.Height(spot.Pos), "Mass deposit", 1, hudGold, true);
@@ -138,7 +139,7 @@ namespace Tide
                         Sounds?.Play("select", factory.Def);
                     }
                     if (Lead != null) Focus(Lead.Pos);
-                    hudTab = HudTab.Basics;
+                    OpenDeckTab(HudTab.Basics);
                 }
             }
             if (Ink.Button(new Rect(x + 162, y + 136, 149, 33), "Start battle", lessonStep == 4, "End the lesson and let the opposing commander play.", 15))

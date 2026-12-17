@@ -335,12 +335,11 @@ namespace Tide
                     Selected.Clear();
                     Selected.Add(producer.Id);
                     Sounds?.Play("select", producer.Def);
-                    hudTab = W.CanMake(producer, d) ?
-                        HudTab.Equipment : HudTab.Basics;
-                    hudLastLead = producer.Id;
-                    hudTier = hudPage = hudCategory = 0;
-                    if (hudTab == HudTab.Equipment)
+                    SyncDeckSelection();
+                    OpenDeckTab(HudTab.Basics);
+                    if (W.CanMake(producer, d))
                     {
+                        hudTab = HudTab.Equipment;
                         hudTier = d.Tier;
                         if (producer.Def.Builder) hudCategory = HudCategory(d);
                     }

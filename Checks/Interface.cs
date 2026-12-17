@@ -262,10 +262,10 @@ namespace Tide
             pending.Clear();
             var branches = new[] { Branch.Land, Branch.Air, Branch.Naval };
             var home = W.Get(W.Players[Local].Commander).Pos;
-            int orders = 0, shortcuts = 0;
+            int orders = 0;
             for (int faction = 0; faction < W.Factions.Count; faction++)
             {
-                var plans = W.Specs.Values.Where(d => d.Faction == faction && d.Building && d.Tier <= 2).ToHashSet();
+                var plans = W.Specs.Values.Where(d => d.Faction == faction && d.Building && d.Tier == 2).ToHashSet();
                 var workers = branches.Select(branch => W.Add(W.Find(faction, Role.Engineer, 2, branch), Local, home)).ToArray();
                 foreach (bool supports in new[] { false, true })
                 {
@@ -277,20 +277,8 @@ namespace Tide
                         Selected.Add(worker.Id);
                         CancelTool();
                         SyncDeckSelection();
-                        foreach (var (slot, branch) in new[] { (0, Branch.None), (5, Branch.Air), (6, Branch.Naval), (8, Branch.Land) })
-                        {
-                            var expected = branch == Branch.None ? W.Find(faction, Role.Extractor, 2)
-                                : plans.Single(d => d.HQ && d.Factory == branch);
-                            ActivateSlot(worker, slot, false);
-                            bool armed = Blueprint == expected;
-                            ActivateSlot(worker, slot, false);
-                            if (armed && Tool == ActionKind.Build && Blueprint == expected) shortcuts++;
-                            else failures.Add(worker.Def.Id + " quick " + expected.Id);
-                        }
-
-                        BrowseCatalog(worker, 1);
                         int pages = CollectDeckSpecs(worker, true);
-                        if (!plans.SetEquals(hudSpecs) || hudSpecs.Count != plans.Count)
+                        if (hudTier != 2 || !plans.SetEquals(hudSpecs) || hudSpecs.Count != plans.Count)
                             failures.Add(worker.Def.Id + " catalog " + string.Join(",", plans.Except(hudSpecs).Select(d => d.Id)));
                         for (int page = 0; page < pages; page++)
                         {
@@ -323,7 +311,7 @@ namespace Tide
             CancelTool();
             Test.Check("20.08 22.18", failures.Count == 0 && orders >= 4 * 3 * 21,
                 failures.Count > 0 ? string.Join(", ", failures) :
-                $"All three engineer branches across four factions placed {orders} T2 orders via All buildings, including supports after HQs. {shortcuts} repeated quick slots retained the T2 plan");
+                $"All three engineer branches across four factions placed {orders} T2 orders from Build, including supports after HQs.");
         }
 
         public void VerifyDeckCommands()
@@ -338,19 +326,17 @@ namespace Tide
             }
 
             Select(commander);
+            CollectDeckSpecs(commander, true);
             bool builds = true;
-            var roles = new[] { Role.Extractor, Role.Wall, Role.Generator, Role.Radar, Role.Turret,
-                Role.Factory, Role.Factory, Role.AA, Role.Factory, Role.Hydro };
-            for (int i = 0; i < roles.Length; i++)
+            for (int i = 0; i < DeckSize; i++)
             {
                 CancelTool();
+                Spec plan = hudSpecs[i];
                 ActivateSlot(commander, i, false);
-                builds &= Tool == ActionKind.Build && Blueprint?.Role == roles[i] && W.CanMake(commander, Blueprint);
-                if (roles[i] == Role.Factory) builds &= Blueprint?.Factory == (i == 5 ? Branch.Air : i == 6 ? Branch.Naval : Branch.Land);
+                builds &= Tool == ActionKind.Build && Blueprint == plan && W.CanMake(commander, Blueprint);
             }
-            Test.Check("22.18", builds, "Ten builder slots selected on the commander, including land, sea and air production");
+            Test.Check("22.18", builds, "Commander shortcuts select the ten visible construction plans");
             CancelTool();
-            BrowseCatalog(commander, 1);
             BrowseCatalog(commander, 1);
             ActivateSlot(commander, 0, false);
             bool second = hudPage == 1 && hudSpecs.Count > DeckSize && Blueprint == hudSpecs[DeckSize];
@@ -434,7 +420,7 @@ namespace Tide
             Select(land);
             Press(KeyCode.Alpha2, control: true);
             Press(KeyCode.Alpha1);
-            Press(KeyCode.Q, alt: true);
+            Press(KeyCode.X, alt: true);
             bool extractor = Lead == commander && Tool == ActionKind.Build && Blueprint?.Role == Role.Extractor;
             Press(KeyCode.Alpha2);
             Press(KeyCode.Q, alt: true, shift: true);
@@ -526,20 +512,20 @@ namespace Tide
 
             Tap(KeyCode.BackQuote);
             Tap(KeyCode.Q);
-            bool placement = Lead == commander && Blueprint?.Role == Role.Extractor && SlotLabel(0) == "Q";
+            bool placement = Lead == commander && Blueprint == hudSpecs[0] && SlotLabel(0) == "Q";
             Tap(KeyCode.E);
-            placement &= Blueprint?.Role == Role.Generator;
+            placement &= Blueprint == hudSpecs[2];
             Tap(KeyCode.F);
-            placement &= Blueprint?.Factory == Branch.Land;
+            placement &= Blueprint == hudSpecs[8];
             Tap(KeyCode.O);
             Tap(KeyCode.A);
             bool orders = Tool == ActionKind.Advance && Blueprint == null && ActionKey(ActionKind.Advance) == "A";
             Tap(KeyCode.Tab);
             Tap(KeyCode.A);
-            bool grid = Blueprint?.Factory == Branch.Air && ActionKey(ActionKind.Advance) == "Alt+A";
+            bool grid = Blueprint == hudSpecs[5] && ActionKey(ActionKind.Advance) == "Alt+A";
             Tap(KeyCode.A, alt: true);
             Test.Check("22.18 23.25", placement && orders && grid && Tool == ActionKind.Advance,
-                "Q E F armed the displayed projects. A changed from attack-move in Orders to air factory on the main grid. Alt+A armed attack-move over the grid");
+                "Q E F armed the displayed projects. A changed from attack-move in Orders to the sixth plan in Build. Alt+A armed attack-move over the grid");
 
             Tap(KeyCode.Z);
             int first = Lead.Id;
@@ -661,14 +647,14 @@ namespace Tide
             SetKeyLayout(true);
             Tap(KeyCode.W);
             Test.Check("22.20 23.25", offered && SlotKey(0) == "W" && SlotKey(1) == "Q" &&
-                Blueprint?.Role == Role.Extractor && Binding("Patrol order", KeyCode.W) == KeyCode.W,
+                Blueprint == hudSpecs[0] && Binding("Patrol order", KeyCode.W) == KeyCode.W,
                 "A confirmed Q/W swap survived a layout reload and still left combat W bound to patrol");
             Keys[slot] = KeyCode.F13;
             Tap(KeyCode.F13);
-            bool rebound = SlotLabel(0) == "F13" && Blueprint?.Role == Role.Extractor;
+            bool rebound = SlotLabel(0) == "F13" && Blueprint == hudSpecs[0];
             SetKeyLayout(false);
             Tap(KeyCode.Q, alt: true);
-            Test.Check("22.20", rebound && SlotLabel(0) == "Alt+Q" && Blueprint?.Role == Role.Extractor && CameraChord(false),
+            Test.Check("22.20", rebound && SlotLabel(0) == "Alt+Q" && Blueprint == hudSpecs[0] && CameraChord(false),
                 "A rebound Direct tile and its badge switched together. Classic restored Alt+Q and unmodified camera keys");
         }
 

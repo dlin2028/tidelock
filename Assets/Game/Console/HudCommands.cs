@@ -38,31 +38,35 @@ namespace Tide
             bool sandbox = W.Config.Mode == Rule.Sandbox && (!owned || !lead.Def.Builder && lead.Def.Factory == Branch.None);
             bool training = owned && lead.Def.Factory != Branch.None;
             float start = r.x;
-            for (int i = 0; i < hudTiers.Length; i++)
+            for (int i = sandbox ? 0 : 1; i < hudTiers.Length; i++)
             {
                 float w = i == 0 ? 36 : i == 4 ? 53 : 45;
                 Rect cell = new Rect(start, r.y, w, 25);
-                string tip = i == 0 ? "Show all tiers" : (i == 4 ? "Experimental" : "Tech " + i) +
-                    "  •  " + i + "\nPress again to show all tiers. Group clicks and modifier keys still work.";
-                if (HudPress(cell, hudTier == i, true, tip)) SelectBuildTier(i);
-                if (i > 0 && showKeyLabels)
+                bool enabled = BuildTierAvailable(i);
+                bool shortcut = enabled && i > 0 && TierShortcut(KeyCode.Alpha0 + i);
+                string tip = i == 0 ? "Show all tiers" : i == 4 ? "Experimental" : "Tech " + i;
+                if (shortcut) tip += "  •  " + i;
+                if (!enabled) tip += "\nNo plans available at this tier.";
+                else if (i != 0 && (training || sandbox)) tip += "\nChoose again to show all tiers.";
+                if (HudPress(cell, hudTier == i, enabled, tip)) SelectBuildTier(i);
+                if (shortcut && showKeyLabels)
                 {
                     KeyBadge(new Rect(start + 4, r.y + 4, 16, 17), i.ToString(), hudTier == i);
                     cell.xMin += 19;
                 }
-                Ink.Label(cell, hudTiers[i], 12, hudTier == i ? hudTeal : hudText, TextAnchor.MiddleCenter, true);
+                Ink.Label(cell, hudTiers[i], 12, hudTier == i ? hudTeal : enabled ? hudText : Ink.Fade(hudMute, .64f), TextAnchor.MiddleCenter, true);
                 start += w + 3;
             }
             start += 8;
             if (!training)
             {
-                for (int i = 0; i < hudCats.Length; i++)
+                for (int i = sandbox ? 0 : 1; i < hudCats.Length; i++)
                 {
                     float w = i == 0 ? 34 : r.width >= 785 ? 78 : i <= 2 ? 68 : i == 3 ? 59 : 45;
                     if (HudPill(new Rect(start, r.y, w, 25), hudCats[i], hudCategory == i, true, "Filter construction catalog"))
                     {
                         CancelTool();
-                        hudCategory = i;
+                        hudCategory = hudCategory == i ? 0 : i;
                         hudPage = 0;
                     }
                     start += w + 3;
@@ -73,7 +77,7 @@ namespace Tide
             HudWheel(r, ref hudPage, pages);
             BuildGrid(new Rect(r.x, r.y + 31, r.width, r.height - 31), lead, training, sandbox, hudPage * DeckSize);
             if (hudSpecs.Count == 0)
-                Ink.Label(new Rect(r.x + 13, r.y + 38, r.width - 26, 43), "No plans match these filters. Try All.", 15, hudMute);
+                Ink.Label(new Rect(r.x + 13, r.y + 38, r.width - 26, 43), "No plans match these filters.", 15, hudMute);
             if (training)
             {
                 float width = r.width < 830 ? 111 : 132;
@@ -104,21 +108,42 @@ namespace Tide
             hudPage = 0;
         }
 
+        int highestBuildTier, buildTierMask;
+
+        bool BuildTierAvailable(int tier) => buildTierMask == 0 || (buildTierMask & (1 << tier)) != 0;
+
+        void CollectProducers(Unit lead)
+        {
+            hudBuilders.Clear();
+            hudBuilderTypes.Clear();
+            highestBuildTier = buildTierMask = 0;
+            if (lead == null || lead.Owner != Local || Observing || Replay) return;
+            bool training = lead.Def.Factory != Branch.None;
+            if (!training && !lead.Def.Builder) return;
+            foreach (Unit u in hudSelected)
+            {
+                if (u.Owner != Local || !u.Ready || (training ? u.Def.Factory == Branch.None : !u.Def.Builder)) continue;
+                if (!hudBuilderTypes.Add((u.Def, u.Has(Enhancement.Engineering)))) continue;
+                hudBuilders.Add(u);
+                if (training) continue;
+
+                // Use actual plans so enhancements, match restrictions and experimentals count.
+                foreach (Spec d in W.Specs.Values)
+                {
+                    if (d.MadeAt != Branch.None || d.Faction != u.Def.Faction || d.Tier < 1 || d.Tier >= hudTiers.Length) continue;
+                    int bit = 1 << d.Tier;
+                    if ((buildTierMask & bit) != 0 || !W.CanMake(u, d)) continue;
+                    buildTierMask |= bit;
+                    highestBuildTier = Mathf.Max(highestBuildTier, d.Tier);
+                }
+            }
+        }
+
         void CollectCatalog(Unit lead)
         {
             bool training = lead != null && lead.Def.Factory != Branch.None;
             bool sandbox = W.Config.Mode == Rule.Sandbox && !training && (lead == null || !lead.Def.Builder) && !Observing && !Replay;
 
-            hudBuilders.Clear();
-            hudBuilderTypes.Clear();
-            if (!sandbox)
-            {
-                foreach (Unit u in hudSelected)
-                {
-                    if (u.Owner != Local || !u.Ready || (training ? u.Def.Factory == Branch.None : !u.Def.Builder)) continue;
-                    if (hudBuilderTypes.Add((u.Def, u.Has(Enhancement.Engineering)))) hudBuilders.Add(u);
-                }
-            }
             foreach (Spec d in W.Specs.Values)
             {
                 if (d.Debris || (hudTier != 0 && d.Tier != hudTier)) continue;

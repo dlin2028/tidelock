@@ -68,15 +68,10 @@ namespace Tide
             ActionKind kind = Tool.Value;
             string name = Blueprint != null ? HudTier(Blueprint.Tier) + " " + RoleTitle(Blueprint) :
                 kind == ActionKind.Build ? "Template  •  " + BindingLabel("Rotate template", KeyCode.R) + " rotates" : HudName(kind.ToString());
-            if (kind == ActionKind.Build && Blueprint != null && hudTab == HudTab.Basics && showKeyLabels)
+            if (kind == ActionKind.Build && Blueprint != null && hudTab == HudTab.Equipment && showKeyLabels)
             {
-                int slot = hudSpecs.IndexOf(Blueprint);
-                if (slot >= 0 && slot < DeckSize && buildCycles[slot].Contains(Blueprint))
-                {
-                    var cycle = buildCycles[slot];
-                    string step = cycle.Count > 1 ? " " + (cycle.IndexOf(Blueprint) + 1) + "/" + cycle.Count : "";
-                    name = SlotLabel(slot) + step + "   " + name;
-                }
+                int slot = hudSpecs.IndexOf(Blueprint) - hudPage * DeckSize;
+                if (slot >= 0 && slot < DeckSize) name = SlotLabel(slot) + "   " + name;
             }
             string prompt = kind == ActionKind.Build || Blueprint?.Role == Role.Extractor ? ConstructionPrompt(Blueprint) :
                 kind == ActionKind.Spawn ? "Place on terrain" :
@@ -278,7 +273,7 @@ namespace Tide
                 else if (fieldGroups[i] == null) hudGroupCounts[i] = default;
                 var group = hudGroupCounts[i];
                 var binding = Binding(fieldGroupNames[i], i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i);
-                bool tierKey = hudTab == HudTab.Equipment && BuildTierKey(binding);
+                bool tierKey = hudTab == HudTab.Equipment && BuildTierKey(binding) && TierShortcut(binding);
                 string hint = group.Value == 0 ? "Ctrl/Cmd-click to assign the selection to this group." :
                     "Click to recall. Shift-click to add. Double-click to center.\nCtrl/Cmd-click to replace this group.";
                 if (tierKey) hint += "\nWhile browsing plans, click to recall. The number key selects a tier.";

@@ -310,7 +310,7 @@ namespace Tide
             string Grid(int start) => SlotKey(start) + "   " + SlotKey(start + 1) + "   " + SlotKey(start + 2) + "   " + SlotKey(start + 3) + "   " + SlotKey(start + 4);
             void CatalogRows()
             {
-                Row("Repeat a Hotbuild key", "Cycle related plans before placing");
+                Row("Select a builder", "Open Build at its highest available tier");
                 Row(TabKey(HudTab.Equipment) + "   /   1–4", "Toggle catalog, filter by tier while open");
                 Row(BindingLabel("Previous catalog page", KeyCode.PageUp) + "   /   " + BindingLabel("Next catalog page", KeyCode.PageDown),
                     "Previous or next page, or scroll the grid");
@@ -492,13 +492,15 @@ namespace Tide
                 bindingPage = 0;
                 ChangeBinding(KeyCode.Escape);
             }
-            string Title(string name) => name switch
+            string Title(string name)
             {
-                "Hotbuild wall" => "Grid 2 · Wall",
-                "Hotbuild turret" => "Grid 5 · Turret",
-                "Hotbuild land factory" => "Grid 9 · Land factory",
-                _ => name
-            };
+                // Retain the saved key names even though slots now follow the visible page.
+                for (int i = 0; i < deckSlots.Length; i++)
+                    if (name == deckSlots[i].Name) return "Grid slot " + (i + 1).ToString("00");
+                foreach (var build in hotBuildTools)
+                    if (name == build.Name) return "Build " + build.Role.ToString().ToLowerInvariant();
+                return name;
+            }
             var names = new List<string>();
             foreach (string action in Keys.Keys)
                 if (BindingSection(action) == bindingSection) names.Add(action);

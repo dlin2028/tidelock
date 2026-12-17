@@ -133,11 +133,14 @@ namespace Tide
             if (hudTab != HudTab.Equipment) throw new Exception("Catalog key ignored");
             yield return Capture(directory, "catalog");
             Press(Binding("Main actions", KeyCode.Z));
-            if (hudTab != HudTab.Basics) throw new Exception("Main action key ignored");
+            if (hudTab != HudTab.Equipment) throw new Exception("Main action key ignored");
             var site = LessonDeposit(commander);
             var extractor = W.Find(0, Role.Extractor);
             KeyCode firstSlot = Binding(deckSlots[0].Name, deckSlots[0].Key);
-            Press(firstSlot, alt: !DirectKeys);
+            CollectDeckSpecs(commander, true);
+            int extractorSlot = hudSpecs.IndexOf(extractor);
+            if (extractorSlot < 0 || extractorSlot >= DeckSize) throw new Exception("Extractor missing from opening grid");
+            Press(Binding(deckSlots[extractorSlot].Name, deckSlots[extractorSlot].Key), alt: !DirectKeys);
             if (Blueprint != extractor || Tool != ActionKind.Build) throw new Exception("Grid did not arm the extractor");
             yield return Capture(directory, "placement");
             Ranges = Sensors = true;

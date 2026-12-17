@@ -41,7 +41,7 @@ namespace Tide
                 {
                     if (!keys.Bare(KeyCode.Alpha0 + tier)) continue;
                     SyncDeckSelection();
-                    if (hudTab != HudTab.Equipment) break;
+                    if (hudTab != HudTab.Equipment || !TierShortcut(KeyCode.Alpha0 + tier)) break;
                     SelectBuildTier(tier);
                     return;
                 }
@@ -104,8 +104,10 @@ namespace Tide
 
         bool ReturnToMainDeck()
         {
-            if (!FieldHasAuthority || hudTab == HudTab.Basics) return false;
+            if (!FieldHasAuthority) return false;
             var lead = Lead;
+            if (hudTab == MainDeck(lead) && (hudTab != HudTab.Equipment ||
+                hudPage == 0 && hudTier == highestBuildTier && hudCategory == 0)) return false;
             if (lead != null && lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None && hudTab == HudTab.Systems)
                 return false;
             OpenDeckTab(HudTab.Basics);
@@ -194,6 +196,15 @@ namespace Tide
 
         static bool BuildTierKey(KeyCode key) => key >= KeyCode.Alpha1 && key <= KeyCode.Alpha4;
 
+        bool TierShortcut(KeyCode key)
+        {
+            if (Lead?.Def.Builder != true) return true;
+            for (int i = 0; i < fieldGroups.Length; i++)
+                if (fieldGroups[i] != null && Binding(fieldGroupNames[i], i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i) == key)
+                    return false;
+            return true;
+        }
+
         bool GridVisible(Unit lead)
         {
             bool producer = lead != null && lead.Owner == Local && (lead.Def.Factory != Branch.None || lead.Def.Builder);
@@ -252,8 +263,13 @@ namespace Tide
 
         void OpenDeckTab(HudTab tab)
         {
+            if (tab == HudTab.Basics) tab = MainDeck(Lead);
             if (hudTab != tab && Tool.HasValue) CancelTool();
-            if (tab == HudTab.Equipment && hudTab != tab) hudTier = hudCategory = 0;
+            if (tab == HudTab.Equipment)
+            {
+                hudTier = highestBuildTier;
+                hudCategory = default;
+            }
             hudDrawer = HudDrawer.None;
             hudTab = tab;
             hudPage = 0;
@@ -261,9 +277,11 @@ namespace Tide
 
         void SelectBuildTier(int tier)
         {
+            if (!BuildTierAvailable(tier)) return;
             CancelTool();
             hudDrawer = HudDrawer.None;
-            hudTier = hudTier == tier ? 0 : tier;
+            if (highestBuildTier != 0 && tier != hudTier) hudCategory = default;
+            hudTier = highestBuildTier == 0 && hudTier == tier ? 0 : tier;
             hudPage = 0;
         }
 
