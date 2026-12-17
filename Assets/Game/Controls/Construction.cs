@@ -25,13 +25,15 @@ namespace Tide
             public readonly Spec Spec;
             public readonly Vector2 Position;
             public readonly PlacementIssue Issue;
+            public readonly int BlockedCells;
             public bool Valid => Issue == PlacementIssue.None;
 
-            public ConstructionSite(Spec spec, Vector2 position, PlacementIssue issue = PlacementIssue.None)
+            public ConstructionSite(Spec spec, Vector2 position, PlacementIssue issue = PlacementIssue.None, int blockedCells = 0)
             {
                 Spec = spec;
                 Position = position;
                 Issue = issue;
+                BlockedCells = blockedCells;
             }
         }
 
@@ -303,7 +305,8 @@ namespace Tide
             if (constructionSites.Count >= ConstructionLimit) return;
             Vector2 point = W.Snap(spec, ideal);
             if (!constructionTileSet.Add(point)) return;
-            constructionSites.Add(new ConstructionSite(spec, point, ConstructionIssue(spec, ideal, point)));
+            PlacementIssue issue = ConstructionIssue(spec, ideal, point);
+            constructionSites.Add(new ConstructionSite(spec, point, issue, W.Map.BlockedTerrainCells(point, spec, issue)));
         }
 
         PlacementIssue ConstructionIssue(Spec spec, Vector2 ideal, Vector2 point)
@@ -590,9 +593,12 @@ namespace Tide
         bool ShowConstructionModel(Camera camera, Spec spec) =>
             camera.orthographicSize <= 100 && FootprintRadius(camera, spec) >= 7;
 
+        bool PreviewingConstruction(Camera camera) =>
+            Tool == ActionKind.Build && !Menu && !OrdersBlocked && fieldPointerInWorld && fieldPointerCamera == camera;
+
         internal void QueueConstructionModels(Fleet renderer, Camera camera)
         {
-            if (Tool != ActionKind.Build || Menu || OrdersBlocked || !fieldPointerInWorld || fieldPointerCamera != camera) return;
+            if (!PreviewingConstruction(camera)) return;
             foreach (ConstructionSite site in constructionSites)
                 if (ShowConstructionModel(camera, site.Spec))
                     renderer.QueueConstructionModel(camera, site.Spec, site.Position, site.Valid ? Ink.Cyan : Ink.Red);
@@ -601,13 +607,8 @@ namespace Tide
         void DrawConstructionPreview(Camera camera, Rect clip, Vector2 pointer)
         {
             int valid = 0;
-            bool drawAdjacency = constructionSites.Count <= 6;
             foreach (ConstructionSite site in constructionSites)
-            {
                 if (site.Valid) valid++;
-                bool adjacent = drawAdjacency && site.Valid && DrawPreviewAdjacency(camera, clip, site);
-                DrawFootprint(camera, clip, site, site.Valid ? adjacent ? Ink.Gold : Ink.Cyan : Ink.Red, true, preview: true);
-            }
 
             ConstructionSite focus = ConstructionFocus(Cursor);
             if (focus.Spec == null) return;
@@ -641,21 +642,20 @@ namespace Tide
             Ink.Label(new Rect(box.x + inset, box.y + 25, width - inset, 21), status, 13, accent, TextAnchor.MiddleLeft, true);
         }
 
-        bool DrawPreviewAdjacency(Camera camera, Rect clip, ConstructionSite site)
+        bool DrawPreviewAdjacency(SignalCanvas canvas, ConstructionSite site, Vector2 from)
         {
             if (!site.Spec.Building) return false;
             constructionDonorProbe.Pos = site.Position;
             constructionDonorProbe.Def = site.Spec;
             constructionDonorProbe.Owner = Local;
-            Vector2 from = FieldProject(camera, site.Position, clip);
             bool adjacent = false;
             foreach (Unit unit in W.Near(site.Position, site.Spec.Radius + 24))
             {
                 if (!PreviewLinksTo(unit)) continue;
-                Vector2 to = FieldProject(camera, unit.Pos, clip);
-                Ink.LineTo(Vector2.Lerp(from, to, .24f), Vector2.Lerp(from, to, .76f), Ink.Fade(Ink.Gold, .9f), 2);
+                Vector2 to = canvas.Project(ConstructionSurface(unit.Pos));
+                canvas.Line(Vector2.Lerp(from, to, .24f), Vector2.Lerp(from, to, .76f), Ink.Fade(Ink.Gold, .9f), 2);
                 Vector2 link = (from + to) * .5f;
-                Ink.Ring(link, 4, Ink.Gold, 1.4f, 10);
+                canvas.Ring(link, 4, 4, Ink.Gold, 10, 1.4f);
                 adjacent = true;
             }
 
@@ -701,14 +701,13 @@ namespace Tide
             }
         }
 
-        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool detailed, bool preview = false)
+        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool detailed)
         {
             float radius = site.Spec.Radius;
             Vector2 p = site.Position;
             Vector2 center = FieldProject(camera, p, clip);
             if (center.x < -80 || center.y < -80 || center.x > clip.width + 80 || center.y > clip.height + 80) return;
-            bool symbolOnly = preview ? !ShowConstructionModel(camera, site.Spec)
-                : camera.orthographicSize > 100 || FootprintRadius(camera, site.Spec) < 2.8f;
+            bool symbolOnly = camera.orthographicSize > 100 || FootprintRadius(camera, site.Spec) < 2.8f;
             if (symbolOnly)
             {
                 if (!detailed)
@@ -721,7 +720,6 @@ namespace Tide
                 Ink.Box(symbol, Ink.Fade(Ink.Navy, .85f));
                 Ink.Border(symbol, color);
                 Ink.Glyph(new Rect(center.x - 8, center.y - 8, 16, 16), site.Spec.Role, color);
-                if (!site.Valid) DrawBlockedMark(center + new Vector2(10, 10));
                 return;
             }
 
@@ -729,25 +727,12 @@ namespace Tide
             Vector2 b = FieldProject(camera, p + new Vector2(-radius, radius), clip);
             Vector2 c = FieldProject(camera, p + new Vector2(radius, radius), clip);
             Vector2 d = FieldProject(camera, p + new Vector2(radius, -radius), clip);
-            if (preview)
-            {
-                Color border = Ink.Fade(Ink.Navy, .8f);
-                Ink.LineTo(a, b, border, 4);
-                Ink.LineTo(b, c, border, 4);
-                Ink.LineTo(c, d, border, 4);
-                Ink.LineTo(d, a, border, 4);
-            }
             float line = detailed ? 2f : 1f;
             Ink.LineTo(a, b, color, line);
             Ink.LineTo(b, c, color, line);
             Ink.LineTo(c, d, color, line);
             Ink.LineTo(d, a, color, line);
             if (!detailed) return;
-            if (preview)
-            {
-                if (!site.Valid) DrawBlockedMark((a + d) * .5f);
-                return;
-            }
 
             float ghostHeight = Mathf.Max(1, radius * .45f);
             float roof = Mathf.Max(0, W.Map.Height(p)) + ghostHeight;
@@ -769,13 +754,6 @@ namespace Tide
             var icon = new Rect(center.x - 9, center.y - 9, 18, 18);
             Ink.Box(icon, Ink.Fade(Ink.Navy, .8f));
             Ink.Glyph(icon, site.Spec.Role, color);
-        }
-
-        static void DrawBlockedMark(Vector2 center)
-        {
-            Ink.Box(new Rect(center.x - 7, center.y - 7, 14, 14), Ink.Navy);
-            Ink.LineTo(center - new Vector2(4, 4), center + new Vector2(4, 4), Ink.Red, 2);
-            Ink.LineTo(center - new Vector2(4, -4), center + new Vector2(4, -4), Ink.Red, 2);
         }
 
         Vector2 FieldProject(Camera camera, Vector2 p, Rect clip)

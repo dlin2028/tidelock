@@ -52,6 +52,8 @@ Select a **T2 or T3 engineer**. In **Hotbuild**, press **Q** for a T2 mass extra
 
 Press **B** for **Build** and choose **1** for T1 or **2** for T2. In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
+A cyan border shows the space a building will use. Gold marks an adjacency bonus. A red border means placement is blocked. Red stripes show where terrain or the map edge gets in the way. When you drag a row or place a template, your builders skip blocked sites.
+
 New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost.
 
 You can build all three T2 support factories from **Build** before you have an HQ. They train T1 units immediately. To train T2 units there or convert a T1 factory into a support factory, your team needs a completed T2 or T3 HQ of the same faction and branch.

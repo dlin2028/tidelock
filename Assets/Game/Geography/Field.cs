@@ -132,15 +132,22 @@ namespace Tide
         {
             if (!Fits(p, radius)) return PlacementIssue.MapEdge;
             if (layer == Layer.Air) return PlacementIssue.None;
+            float probe = ProbeRadius(layer, radius);
+            SampleFootprint(p, probe, out float low, out float high);
+            return SurfaceIssue(layer, probe, clearance, low, high);
+        }
+
+        static float ProbeRadius(Layer layer, float radius) =>
+            layer is Layer.Naval or Layer.Sub ? radius : Mathf.Max(radius, .75f);
+
+        static PlacementIssue SurfaceIssue(Layer layer, float probe, float clearance, float low, float high)
+        {
             if (layer == Layer.Naval || layer == Layer.Sub)
             {
-                SampleFootprint(p, radius, out _, out float waterBed);
-                float bedLimit = (layer == Layer.Naval ? -.92f : -2.5f) - radius * .10f;
-                return waterBed <= bedLimit - clearance ? PlacementIssue.None : PlacementIssue.NeedsDeepWater;
+                float bedLimit = (layer == Layer.Naval ? -.92f : -2.5f) - probe * .10f;
+                return high <= bedLimit - clearance ? PlacementIssue.None : PlacementIssue.NeedsDeepWater;
             }
 
-            float probe = Mathf.Max(radius, .75f);
-            SampleFootprint(p, probe, out float low, out float high);
             if (layer == Layer.Land && low < -.70f + clearance) return PlacementIssue.Water;
             if (layer == Layer.Amphibious && low < -42 + clearance) return PlacementIssue.TooDeep;
             if (layer == Layer.Hover) low = Mathf.Max(0, low);
@@ -169,12 +176,19 @@ namespace Tide
         internal PlacementIssue SiteIssue(Vector2 p, Spec d)
         {
             if (d == null) return PlacementIssue.MissingPlan;
-            if (!d.Building && !BuildsAircraftOnGround(d)) return FootprintIssue(p, d.Layer, d.Radius, 0);
-            if (NeedsDeepWater(d))
-                return FootprintIssue(p, d.Layer == Layer.Sub ? Layer.Sub : Layer.Naval, d.Radius, 0);
-
+            if (!UsesFoundation(d)) return FootprintIssue(p, SiteLayer(d), d.Radius, 0);
             if (!Fits(p, d.Radius)) return PlacementIssue.MapEdge;
             SampleFootprint(p, d.Radius, out float lowest, out float highestPoint);
+            return FoundationIssue(d, lowest, highestPoint);
+        }
+
+        bool UsesFoundation(Spec d) => (d.Building || BuildsAircraftOnGround(d)) && !NeedsDeepWater(d);
+
+        static Layer SiteLayer(Spec d) => d.Building && d.Factory == Branch.Naval && d.Layer != Layer.Sub
+            ? Layer.Naval : d.Layer;
+
+        static PlacementIssue FoundationIssue(Spec d, float lowest, float highestPoint)
+        {
             bool shoreStructure = ShoreStructure(d);
             if (shoreStructure && highestPoint < -.9f)
             {
@@ -184,6 +198,42 @@ namespace Tide
             if (lowest < (shoreStructure ? -1.25f : .10f))
                 return shoreStructure ? PlacementIssue.Shoreline : PlacementIssue.Water;
             return highestPoint - lowest <= .88f + d.Radius * .11f ? PlacementIssue.None : PlacementIssue.Slope;
+        }
+
+        // The preview divides the footprint into nine cells, one per placement probe.
+        // For slopes and shorelines, show which side disagrees with the center.
+        // If the center fits either side alone, mark both incompatible extremes.
+        internal int BlockedTerrainCells(Vector2 p, Spec d, PlacementIssue issue)
+        {
+            if (issue is not (PlacementIssue.MapEdge or PlacementIssue.Water or PlacementIssue.NeedsDeepWater
+                or PlacementIssue.TooDeep or PlacementIssue.Shoreline or PlacementIssue.Slope)) return 0;
+            bool foundation = UsesFoundation(d);
+            Layer layer = SiteLayer(d);
+            float probe = foundation ? d.Radius : ProbeRadius(layer, d.Radius);
+            SampleFootprint(p, probe, out float low, out float high);
+            PlacementIssue Check(float min, float max) => foundation
+                ? FoundationIssue(d, min, max) : SurfaceIssue(layer, probe, 0, min, max);
+
+            int mask = 0, acrossCenter = 0;
+            float center = Height(p);
+            for (int i = 0; i <= Rim.Length; i++)
+            {
+                Vector2 offset = i == Rim.Length ? Vector2.zero : Rim[i];
+                int x = Mathf.RoundToInt(offset.x), y = Mathf.RoundToInt(offset.y);
+                int cell = 1 << (4 + x + 3 * y);
+                float h = Height(p + offset * probe);
+                if (issue == PlacementIssue.MapEdge)
+                {
+                    if (!Fits(p + new Vector2(x, y) * d.Radius, 0)) mask |= cell;
+                }
+                else if (issue is PlacementIssue.Slope or PlacementIssue.Shoreline)
+                {
+                    if (Check(Mathf.Min(center, h), Mathf.Max(center, h)) == issue) acrossCenter |= cell;
+                    if (Check(low, h) == issue || Check(h, high) == issue) mask |= cell;
+                }
+                else if (Check(h, h) == issue) mask |= cell;
+            }
+            return acrossCenter != 0 ? acrossCenter : mask;
         }
 
         public bool Sight(Vector2 a, Vector2 b, float lift = 2) => SightKernel(a, b, lift);

@@ -13,6 +13,7 @@ namespace Tide
             DrawContacts(game, detail, frame);
             DrawUnits(game, detail, frame);
             DrawPings(game, frame);
+            game.DrawConstructionGround(camera, frame.Canvas);
         }
 
         void DrawSelectedCues(Game game, CameraFrame frame)
