@@ -70,7 +70,10 @@ namespace Tide
             Catalog.ConfigureGunMotion(combatOvercharge, Role.Commander, replayVersion);
             Mods.Apply(this);
             if (replayVersion >= 12) ConfigureTrajectories(replayVersion);
-            Map = new Field(config, groundAircraftConstruction: replayVersion >= 6);
+            bool gridPlacement = replayVersion >= BuildingGrid.Version;
+            if (gridPlacement && !string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values);
+            Map = new Field(config, groundAircraftConstruction: replayVersion >= 6,
+                gridPlacement: gridPlacement);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];
             Players = new Player[config.Seats.Length];
@@ -220,6 +223,7 @@ namespace Tide
             CancelPreparation();
             if (d == null) throw new ArgumentNullException(nameof(d));
             pos = Map.Clamp(pos);
+            if (d.Building && Map.GridPlacement) pos = Snap(d, pos);
             Unit u = new Unit
             {
                 Id = nextId++, Owner = owner, OriginalOwner = owner, Birth = Tick,

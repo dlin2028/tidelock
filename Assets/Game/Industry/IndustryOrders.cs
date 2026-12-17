@@ -71,6 +71,8 @@ namespace Tide
         public Vector2 Snap(Spec d, Vector2 p)
         {
             p = Map.Clamp(p);
+            bool grid = Map.GridPlacement && d.Building;
+            if (grid) p = BuildingGrid.Center(p, d.Radius, Size);
             var kind = IndustryDeposit(d);
             if (kind.HasValue)
             {
@@ -88,6 +90,8 @@ namespace Tide
                 }
                 return snapped;
             }
+            if (grid) return p;
+            // Older recordings used whole-unit snapping plus local grids around deposits.
             if (d.Building && d.Role != Role.Wall && IndustrySnapDepositEdge(d, p, out var edge))
                 return Map.Clamp(edge);
             if (TrySnapIndustryEdge(d, p, out var aligned))
@@ -139,6 +143,7 @@ namespace Tide
 
         internal PlacementIssue PlacementIssueAt(Spec d, Vector2 p, Unit ignore = null)
         {
+            if (Map.GridPlacement && d?.Building == true) p = BuildingGrid.Center(p, d.Radius, Size);
             var site = IndustrySiteIssue(d, p);
             if (site != PlacementIssue.None) return site;
             foreach (var other in Units)
@@ -158,9 +163,13 @@ namespace Tide
             {
                 if (kind.HasValue && deposit.Kind == kind.Value && (deposit.Pos - p).sqrMagnitude < .09f)
                     found = true;
-                else if (d.Building && Mathf.Abs(deposit.Pos.x - p.x) <= d.Radius
-                    && Mathf.Abs(deposit.Pos.y - p.y) <= d.Radius)
-                    return deposit.Kind == DepositKind.Mass ? PlacementIssue.CoversMass : PlacementIssue.CoversHydro;
+                else if (d.Building)
+                {
+                    // Reserve the whole resource site, allowing edge-to-edge storage.
+                    float gap = Mathf.Max(Mathf.Abs(deposit.Pos.x - p.x), Mathf.Abs(deposit.Pos.y - p.y));
+                    if (Map.GridPlacement ? gap < d.Radius + BuildingGrid.DepositRadius(deposit.Kind) : gap <= d.Radius)
+                        return deposit.Kind == DepositKind.Mass ? PlacementIssue.CoversMass : PlacementIssue.CoversHydro;
+                }
             }
             if (!found)
                 return kind == DepositKind.Mass ? PlacementIssue.NeedsMass : PlacementIssue.NeedsHydro;

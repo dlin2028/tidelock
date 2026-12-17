@@ -51,6 +51,7 @@ namespace Tide
                 foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
             if (replayVersion >= 41)
                 foreach (Spec spec in specs.Values) ApplyCombatProfile(spec, replayVersion);
+            if (replayVersion >= BuildingGrid.Version) BuildingGrid.SizeBuildings(specs.Values);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);

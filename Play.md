@@ -53,7 +53,7 @@ Select a **T2 or T3 engineer** and choose **T2** in **Build**. Pick a mass extra
 
 In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
-While placing a building, line up its edges with the thin gray squares around existing buildings and construction sites.
+Buildings snap to the grid shown around the pointer. The preview shows the footprint in cells. Walls and storage take **1×1**, mass extractors and generators **2×2**, hydro plants **3×3**, and factories **4×4**. The largest experimental buildings take **5×5**. Line up the edges with the thin gray squares around existing buildings and construction sites.
 
 A cyan border shows the space a building will use. Gold marks an adjacency bonus. A red border means placement is blocked. Red stripes show where terrain or the map edge gets in the way. When you drag a row or place a template, your builders skip blocked sites.
 

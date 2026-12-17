@@ -314,8 +314,8 @@ namespace Tide
 
         void GenerateDeposits(int[] spawnOrder)
         {
-            var extractor = new Spec { Building = true, Radius = 2, Role = Role.Extractor };
-            var plant = new Spec { Building = true, Radius = 3, Role = Role.Hydro };
+            var extractor = new Spec { Building = true, Radius = BuildingGrid.DepositRadius(DepositKind.Mass), Role = Role.Extractor };
+            var plant = new Spec { Building = true, Radius = BuildingGrid.DepositRadius(DepositKind.Hydro), Role = Role.Hydro };
             float local = Planet ? Mathf.Clamp(Size / 395f, .38f, 1) : Mathf.Min(1, Size / 265f);
             for (int i = 0; i < Starts.Length; i++)
             {
@@ -345,15 +345,16 @@ namespace Tide
             {
                 Vector2 point = ScatteredPoint(i, 812, .047f);
                 if (i % 5 == 0) point = Vector2.Lerp(point, new Vector2(Size * .5f, Size * .5f), .58f);
-                if (NearStart(point, 44)) continue;
                 bool hydro = (symmetric ? placed / 2 : placed) % 8 == 7;
+                var deposit = hydro ? DepositKind.Hydro : DepositKind.Mass;
+                point = DepositCenter(point, deposit);
+                if (NearStart(point, 44)) continue;
                 Spec spec = hydro ? plant : extractor;
                 float separation = Mathf.Lerp(14, 29, Smooth(250, 800, Size));
                 if (!Site(point, spec) || DepositWithin(point, separation)) continue;
-                Vector2 other = new Vector2(Size, Size) - point;
+                Vector2 other = DepositCenter(new Vector2(Size, Size) - point, deposit);
                 if (symmetric && (NearStart(other, 44) || !Site(other, spec) || DepositWithin(other, separation)
                     || (point - other).sqrMagnitude < separation * separation)) continue;
-                var deposit = hydro ? DepositKind.Hydro : DepositKind.Mass;
                 Deposits.Add(new Deposit { Pos = point, Kind = deposit });
                 placed++;
                 if (!symmetric) continue;
@@ -369,8 +370,9 @@ namespace Tide
                 float r = range + ((i / 8 + 1) / 2) * (i / 8 % 2 == 1 ? -4 : 4);
                 float a = angle + ((i + 1) / 2) * (i % 2 == 1 ? -.19f : .19f);
                 Vector2 point = start + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                point = DepositCenter(point, kind);
                 if (!Site(point, spec) || DepositWithin(point, 8)) continue;
-                Vector2 other = new Vector2(Size, Size) - point;
+                Vector2 other = DepositCenter(new Vector2(Size, Size) - point, kind);
                 if (mirror && ((point - other).sqrMagnitude < 64 || !Site(other, spec) || DepositWithin(other, 8))) continue;
                 Deposits.Add(new Deposit { Pos = point, Kind = kind });
                 if (mirror) Deposits.Add(new Deposit { Pos = other, Kind = kind });

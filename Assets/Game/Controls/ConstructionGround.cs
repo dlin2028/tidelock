@@ -13,6 +13,9 @@ namespace Tide
         {
             if (!PreviewingConstruction(camera)) return;
 
+            if (W.Map.GridPlacement && constructionSites.Count > 0 && constructionSites[0].Spec.Building)
+                DrawPlacementGrid(canvas);
+
             // Draw occupied squares first so the active plan owns any shared edge.
             foreach (Unit unit in W.Units)
             {
@@ -61,6 +64,33 @@ namespace Tide
                     DrawBlockedMark(canvas, (constructionGrid[1] + constructionGrid[2]) * .5f);
                 else if (!ShowConstructionModel(camera, site.Spec) && pixels >= 16)
                     SignalGlyph.Unit(canvas, center, site.Spec, 9, color, Ink.Navy);
+            }
+        }
+
+        // A small terrain-following patch around the cursor. Fade out at map zoom.
+        void DrawPlacementGrid(SignalCanvas canvas)
+        {
+            const float cell = BuildingGrid.Cell;
+            Vector2 center = BuildingGrid.Center(Cursor, 0);
+            float pixels = cell / Mathf.Max(.0001f, canvas.UnitsPerPixel(ConstructionSurface(center)));
+            float opacity = .24f * Mathf.InverseLerp(7, 20, pixels);
+            if (opacity <= 0) return;
+            for (int y = -6; y <= 6; y++)
+            for (int x = -6; x <= 6; x++)
+            {
+                Vector2 p = center + new Vector2(x, y) * cell;
+                if (p.x < 0 || p.y < 0 || p.x > W.Size || p.y > W.Size) continue;
+                Vector2 from = canvas.Project(ConstructionSurface(p));
+                if (x < 6 && p.x + cell <= W.Size) Segment(Vector2.right);
+                if (y < 6 && p.y + cell <= W.Size) Segment(Vector2.up);
+
+                void Segment(Vector2 axis)
+                {
+                    float distance = (new Vector2(x, y) + axis * .5f).magnitude;
+                    float alpha = opacity * Mathf.InverseLerp(6.5f, 3.5f, distance);
+                    if (alpha <= 0) return;
+                    canvas.Line(from, canvas.Project(ConstructionSurface(p + axis * cell)), Ink.Fade(Ink.White, alpha));
+                }
             }
         }
 

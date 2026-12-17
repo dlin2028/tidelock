@@ -229,9 +229,23 @@ namespace Tide
 
             if (layout != null)
             {
+                // Move a template as one piece. A resource anchor can pull the entire
+                // layout to a deposit, but individual extractors must not slide around.
+                bool grid = W.Map.GridPlacement;
+                if (grid)
+                {
+                    foreach (LayoutPiece piece in layout.Pieces)
+                    {
+                        if (!W.Specs.TryGetValue(piece.Id, out Spec anchor) ||
+                            anchor.Role is not (Role.Extractor or Role.Hydro)) continue;
+                        Vector2 offset = RotateLayoutOffset(piece.Offset, layout.QuarterTurns);
+                        end = W.Snap(anchor, end + offset) - offset;
+                        break;
+                    }
+                }
                 foreach (LayoutPiece piece in layout.Pieces)
                     if (W.Specs.TryGetValue(piece.Id, out Spec part))
-                        AddConstructionSite(part, end + RotateLayoutOffset(piece.Offset, layout.QuarterTurns));
+                        AddConstructionSite(part, end + RotateLayoutOffset(piece.Offset, layout.QuarterTurns), grid);
                 return;
             }
 
@@ -272,6 +286,11 @@ namespace Tide
                 return;
             }
 
+            if (W.Map.GridPlacement)
+            {
+                start = W.Snap(spec, start);
+                end = W.Snap(spec, end);
+            }
             Vector2 delta = end - start;
             if (aligned)
             {
@@ -300,10 +319,10 @@ namespace Tide
             }
         }
 
-        void AddConstructionSite(Spec spec, Vector2 ideal)
+        void AddConstructionSite(Spec spec, Vector2 ideal, bool fixedOffset = false)
         {
             if (constructionSites.Count >= ConstructionLimit) return;
-            Vector2 point = W.Snap(spec, ideal);
+            Vector2 point = fixedOffset ? BuildingGrid.Center(ideal, spec.Radius) : W.Snap(spec, ideal);
             if (!constructionTileSet.Add(point)) return;
             PlacementIssue issue = ConstructionIssue(spec, ideal, point);
             constructionSites.Add(new ConstructionSite(spec, point, issue, W.Map.BlockedTerrainCells(point, spec, issue)));
@@ -617,6 +636,11 @@ namespace Tide
                 title += " · Template " + (constructionSlot + 1) + " · " + constructionLayouts[constructionSlot].QuarterTurns * 90 + "°";
             else if (constructionSites.Count == 1 && !string.IsNullOrEmpty(focus.Spec.Name))
                 title += " · " + HudFit(focus.Spec.Name, 160, 14);
+            if (W.Map.GridPlacement && focus.Spec.Building && !HasTemplate(constructionSlot))
+            {
+                int cells = BuildingGrid.Cells(focus.Spec.Radius);
+                title += $" · {cells}×{cells}";
+            }
             if (constructionSites.Count > 1) title += " · " + valid + "/" + constructionSites.Count + " buildable";
             string status = !focus.Valid ? PlacementMessage(focus.Issue) :
                 constructionPreviewDragging ? "Release to build" : "Click to build";

@@ -72,7 +72,7 @@ Shift+G starts a team note at the pointer. Press Return to post it.
 
 BUILDERS
 Y   Assist       U   Repair       I   Reclaim       V   Area reclaim       H   Capture
-Choose a plan, then click a site. Drag for a line. Hold Ctrl to align it to the grid.
+Buildings snap to the grid. Drag for a line. Hold Ctrl to lock the row to one axis.
 Hold Shift while placing to queue construction. Drag between deposits for extractors.
 Ctrl+right-click a deposit to build an extractor or hydro plant.
 Ctrl+Shift+1 to 6 saves selected structures or queued plans as a template.

@@ -38,10 +38,14 @@ namespace Tide
         readonly bool[] occupiedStarts;
         readonly float highest;
 
-        public Field(Setup config, bool groundAircraftConstruction = true)
+        internal bool GridPlacement { get; }
+
+        public Field(Setup config, bool groundAircraftConstruction = true,
+            bool gridPlacement = true)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             this.groundAircraftConstruction = groundAircraftConstruction;
+            GridPlacement = gridPlacement;
             CustomMap custom = ParseCustom(config);
             Size = custom != null && Finite(custom.Size) && custom.Size > 0
                 ? Mathf.Clamp(custom.Size, 100, 8100) : Mathf.Clamp(config.Km, 1, 81) * 100;
@@ -99,12 +103,15 @@ namespace Tide
             {
                 foreach (Deposit d in custom.Deposits)
                     if (d != null && OnMap(d.Pos) && (d.Kind == DepositKind.Mass || d.Kind == DepositKind.Hydro))
-                        Deposits.Add(new Deposit { Pos = d.Pos, Kind = d.Kind });
+                        Deposits.Add(new Deposit { Pos = DepositCenter(d.Pos, d.Kind), Kind = d.Kind });
             }
             else GenerateDeposits(spawnOrder);
 
             MakeScenery(custom, spawnOrder);
         }
+
+        Vector2 DepositCenter(Vector2 p, DepositKind kind) =>
+            GridPlacement ? BuildingGrid.Center(p, BuildingGrid.DepositRadius(kind), Size) : p;
 
         public Vector2 Clamp(Vector2 p) => new Vector2(ClampAxis(p.x), ClampAxis(p.y));
 
@@ -128,12 +135,12 @@ namespace Tide
         bool FootprintPass(Vector2 p, Layer layer, float radius, float clearance) =>
             FootprintIssue(p, layer, radius, clearance) == PlacementIssue.None;
 
-        PlacementIssue FootprintIssue(Vector2 p, Layer layer, float radius, float clearance)
+        PlacementIssue FootprintIssue(Vector2 p, Layer layer, float radius, float clearance, bool square = false)
         {
             if (!Fits(p, radius)) return PlacementIssue.MapEdge;
             if (layer == Layer.Air) return PlacementIssue.None;
             float probe = ProbeRadius(layer, radius);
-            SampleFootprint(p, probe, out float low, out float high);
+            SampleFootprint(p, probe, out float low, out float high, square);
             return SurfaceIssue(layer, probe, clearance, low, high);
         }
 
@@ -176,9 +183,10 @@ namespace Tide
         internal PlacementIssue SiteIssue(Vector2 p, Spec d)
         {
             if (d == null) return PlacementIssue.MissingPlan;
-            if (!UsesFoundation(d)) return FootprintIssue(p, SiteLayer(d), d.Radius, 0);
+            bool square = GridPlacement && d.Building;
+            if (!UsesFoundation(d)) return FootprintIssue(p, SiteLayer(d), d.Radius, 0, square);
             if (!Fits(p, d.Radius)) return PlacementIssue.MapEdge;
-            SampleFootprint(p, d.Radius, out float lowest, out float highestPoint);
+            SampleFootprint(p, d.Radius, out float lowest, out float highestPoint, square);
             return FoundationIssue(d, lowest, highestPoint);
         }
 
@@ -210,15 +218,17 @@ namespace Tide
             bool foundation = UsesFoundation(d);
             Layer layer = SiteLayer(d);
             float probe = foundation ? d.Radius : ProbeRadius(layer, d.Radius);
-            SampleFootprint(p, probe, out float low, out float high);
+            bool square = GridPlacement && d.Building;
+            SampleFootprint(p, probe, out float low, out float high, square);
             PlacementIssue Check(float min, float max) => foundation
                 ? FoundationIssue(d, min, max) : SurfaceIssue(layer, probe, 0, min, max);
 
             int mask = 0, acrossCenter = 0;
             float center = Height(p);
-            for (int i = 0; i <= Rim.Length; i++)
+            var rim = square ? SquareRim : Rim;
+            for (int i = 0; i <= rim.Length; i++)
             {
-                Vector2 offset = i == Rim.Length ? Vector2.zero : Rim[i];
+                Vector2 offset = i == rim.Length ? Vector2.zero : rim[i];
                 int x = Mathf.RoundToInt(offset.x), y = Mathf.RoundToInt(offset.y);
                 int cell = 1 << (4 + x + 3 * y);
                 float h = Height(p + offset * probe);
@@ -245,12 +255,20 @@ namespace Tide
             new Vector2(-.707107f, -.707107f), new Vector2(.707107f, -.707107f)
         };
 
-        void SampleFootprint(Vector2 p, float r, out float low, out float high)
+        // A building occupies all four corners of its grid square.
+        static readonly Vector2[] SquareRim =
+        {
+            Vector2.right, Vector2.left, Vector2.up, Vector2.down,
+            new Vector2(1, 1), new Vector2(-1, 1), new Vector2(-1, -1), new Vector2(1, -1)
+        };
+
+        void SampleFootprint(Vector2 p, float r, out float low, out float high, bool square = false)
         {
             low = high = Height(p);
-            for (int i = 0; i < Rim.Length; i++)
+            var rim = square ? SquareRim : Rim;
+            for (int i = 0; i < rim.Length; i++)
             {
-                float h = Height(p + Rim[i] * r);
+                float h = Height(p + rim[i] * r);
                 low = Mathf.Min(low, h);
                 high = Mathf.Max(high, h);
             }

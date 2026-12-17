@@ -2,6 +2,45 @@ using UnityEngine;
 
 namespace Tide
 {
+    internal static class BuildingGrid
+    {
+        internal const int Version = 43;
+        internal const float Cell = 2f;
+
+        internal static int Cells(float radius) => Mathf.Max(1, Mathf.RoundToInt(2 * radius / Cell));
+
+        internal static float DepositRadius(DepositKind kind) => kind == DepositKind.Mass ? Cell : 1.5f * Cell;
+
+        // Radius is also the half-width used by foundations, models, adjacency and collision.
+        internal static void SizeBuildings(System.Collections.Generic.IEnumerable<Spec> specs)
+        {
+            foreach (var spec in specs)
+            {
+                if (!spec.Building) continue;
+                spec.Radius = spec.Role switch
+                {
+                    Role.Extractor => DepositRadius(DepositKind.Mass),
+                    Role.Hydro => DepositRadius(DepositKind.Hydro),
+                    Role.Factory => 2 * Cell,
+                    _ => Cells(spec.Radius) * (.5f * Cell)
+                };
+            }
+        }
+
+        // Snap the lower corner so odd and even widths share cell boundaries.
+        // Break ties consistently to keep translated rows and templates intact.
+        internal static Vector2 Center(Vector2 p, float radius, float mapSize = float.PositiveInfinity)
+        {
+            float Axis(float value)
+            {
+                float snapped = Mathf.Floor((value - radius) / Cell + .5f) * Cell + radius;
+                // On the far map edge, keep the pivot inside on a whole cell.
+                return value <= mapSize && snapped > mapSize ? snapped - Cell : snapped;
+            }
+            return new Vector2(Axis(p.x), Axis(p.y));
+        }
+    }
+
     public partial class World
     {
         bool TrySnapIndustryEdge(Spec spec, Vector2 point, out Vector2 edge)
