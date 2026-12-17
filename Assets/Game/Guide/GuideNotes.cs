@@ -34,7 +34,7 @@ namespace Tide
                 Role.Frigate => "Patrol sea lanes early and raid exposed shore buildings. Use a group to escort vulnerable ships.",
                 Role.Destroyer => "Bring heavy guns to a naval fight or attack shore positions. Its torpedoes can also fight submarines.",
                 Role.Cruiser => "Escort capital ships. It shoots down aircraft and intercepts some incoming missiles and torpedoes.",
-                Role.Battleship => "Bombard coastal bases before landing ground troops. Its main guns can stay well outside the range of most shore defenses.",
+                Role.Battleship => "Keep a clear line of fire to coastal targets. The main guns fire directly and can outrange most shore defenses.",
                 Role.Battlecruiser => "Chase damaged ships and cover a moving fleet. Its weapons can engage aircraft and submarines as well as surface targets.",
                 Role.Submarine => "Dive to ambush ships. Patrol narrow channels and use sonar to find other submarines.",
                 Role.MissileSub => "Move the threat of a strategic strike around the map. Build warheads first, then choose when and where to launch.",

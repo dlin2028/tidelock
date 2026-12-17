@@ -53,6 +53,9 @@ namespace Tide
         public int Salvo=1;
         public bool Stationary, FriendlyFire;
         internal bool HighArc, Sweeping;
+        // Keep shell models and impact effects independent of the flight solver.
+        internal bool DirectProjectile;
+        internal ShotKind Trajectory => HighArc ? ShotKind.Shell : DirectProjectile ? ShotKind.Bolt : Kind;
         public string Effect="";
     }
     [Serializable] public class Spec

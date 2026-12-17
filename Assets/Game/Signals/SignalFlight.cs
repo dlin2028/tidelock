@@ -41,6 +41,7 @@ namespace Tide
             readonly Vector3 origin;
             readonly float join;
             public readonly FreeFlight? Launch;
+            public readonly float MuzzleTime;
             readonly Vector3[] history;
             int saved = -1, oldest;
 
@@ -61,15 +62,23 @@ namespace Tide
                 origin = shot.Origin;
                 if (shot.Launch is FreeFlight launch)
                 {
-                    // Offset the model muzzle once, keeping a constant horizontal
-                    // velocity all the way through the predicted contact.
+                    // Fit the path from the visible barrel to the same predicted contact.
                     float time = instant ? shot.ContactSeconds : launch.AimTime;
                     if (aligned && time > .0001f)
                     {
                         Vector3 velocity = launch.Velocity + (origin - port.Point) / time;
                         // Point-blank contacts can occur behind the visible muzzle.
                         if (Vector3.Dot(velocity, launch.Velocity) > 0f)
-                            Launch = new FreeFlight(velocity, launch.Gravity, time);
+                        {
+                            if (shot.Gun.DirectProjectile)
+                            {
+                                // Account for travel inside the barrel without slowing nearby shots.
+                                float ratio = velocity.magnitude / launch.Velocity.magnitude;
+                                MuzzleTime = time * (1f - ratio);
+                                velocity /= ratio;
+                            }
+                            Launch = new FreeFlight(velocity, launch.Gravity, time - MuzzleTime);
+                        }
                     }
                     return;
                 }
@@ -167,6 +176,8 @@ namespace Tide
             int step = Mathf.Max(0, Mathf.FloorToInt((shot.Age - .0001f) / World.Dt));
             float startTime = step * World.Dt;
             var path = FindFlight(shot, clock, age, look);
+            float muzzleTime = path?.MuzzleTime ?? 0f;
+            if (age < muzzleTime) return;
             FreeFlight? launch = path?.Launch ?? shot.Launch;
             Vector3 origin = path != null && (path.Launch.HasValue || !launch.HasValue) ? path.Port.Point : shot.Origin;
             if (!launch.HasValue) path?.Remember(step, shot.Prev);
@@ -175,7 +186,7 @@ namespace Tide
             Vector3 Trajectory(float time)
             {
                 if (launch is FreeFlight trajectory)
-                    return trajectory.Position(origin, time);
+                    return trajectory.Position(origin, Mathf.Max(0f, time - muzzleTime));
                 Vector3 p;
                 if (time >= startTime)
                     p = Vector3.Lerp(shot.Prev, raw, (time - startTime) / Mathf.Max(.00001f, age - startTime));

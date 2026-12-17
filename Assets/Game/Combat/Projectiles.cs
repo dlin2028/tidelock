@@ -35,7 +35,7 @@ namespace Tide
                     float gravity = scaledProjectiles ? 9f : 25f;
                     return flight > 0f ? Mathf.Min(gravity, 1280f / (flight * flight)) : gravity;
                 case ShotKind.Tactical: return scaledProjectiles ? 6.7f : 19f;
-                case ShotKind.Shell: return 17f;
+                case ShotKind.Shell: return gun.DirectProjectile ? 0f : 17f;
                 case ShotKind.Bomb: return 32f;
                 default: return 0f;
             }
@@ -56,8 +56,7 @@ namespace Tide
             float minimumFlight = gun.HighArc ? .8f : .2f;
             if (scaledProjectiles) minimumFlight *= 1.5f;
             bool ballistic = CombatBallistic(gun);
-            // Rocket artillery follows the shell trajectory while retaining horizontal guidance.
-            ShotKind trajectory = gun.HighArc ? ShotKind.Shell : gun.Kind;
+            ShotKind trajectory = gun.Trajectory;
             switch (trajectory)
             {
                 case ShotKind.Nuke:
