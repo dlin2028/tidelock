@@ -23,7 +23,8 @@ C selects armed mobile units. Builders, commanders and transports stay behind.
 
 COMMAND GRID
 Press a tile's key. The selection determines what each key does.
-In the full catalog, use the same two rows for the tiles on the current page.
+Build shows plans from left to right, with the current queue below.
+Right-click a queue entry to remove that job or waypoint.
 
 Selection       Q             W             E             R             T
 Troops          Move          Patrol        Guard         Ground fire   Coordinate
@@ -89,6 +90,8 @@ Esc cancels the current tool, closes a drawer or returns to the main grid.
 Press Esc on the main grid to open the menu.
 
 CAMERA AND MATCH
+Find layers, teams, selection filters, the guide and F1 below your resources.
+Click the upper-right selection for the unit portrait and full status.
 Click or drag the minimap to move the camera. The thick edge faces forward.
 Right-click the minimap to move units or set a factory rally. Shift adds a stop.
 Wheel               Zoom around the pointer     Home            Frame the battlefield

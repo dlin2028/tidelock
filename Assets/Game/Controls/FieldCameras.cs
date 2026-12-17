@@ -533,12 +533,12 @@ namespace Tide
             {
                 float middle = Width * .5f;
                 Ink.Box(new Rect(middle - 1, FieldTop, 2, FieldBottom - FieldTop), Ink.Fade(Ink.Cyan, .42f));
-                DrawChartTag(new Vector2(16, FieldTop + 14), "FIELD", chartPrimary == chartPilot);
+                DrawChartTag(new Vector2(BroadcastView ? 16 : HudCorner.xMax + 9, FieldTop + 14), "FIELD", chartPrimary == chartPilot);
                 DrawChartTag(new Vector2(middle + 16, FieldTop + 14), "OPERATIONS", chartSecondary == chartPilot);
             }
             else
             {
-                DrawChartTag(new Vector2(16, FieldTop + 14), chartPilot == chartSecondary ? "OPERATIONS · DISPLAY 2" : "FIELD · DISPLAY 1", true);
+                DrawChartTag(new Vector2(BroadcastView ? 16 : HudCorner.xMax + 9, FieldTop + 14), chartPilot == chartSecondary ? "OPERATIONS · DISPLAY 2" : "FIELD · DISPLAY 1", true);
             }
         }
 

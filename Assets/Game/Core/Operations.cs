@@ -334,8 +334,8 @@ namespace Tide
                 Row("Ctrl + number", "Save group. Double-tap to center.");
                 Row("Number   /   Shift + number", "Recall group, add group to selection");
                 Heading("BUILD AND TRAIN");
-                Row(Grid(0), "Top row of the visible grid");
-                Row(Grid(5), "Bottom row of the visible grid");
+                Row(Grid(0), "First five plans on this page");
+                Row(Grid(5), "Next five plans on this page");
                 Row("Shift + key", "Queue five at each compatible factory");
                 Row("Ctrl + key   /   Ctrl + Shift + key", "Remove one or five matching units");
                 Row(Trio(ActionKind.Rally, ActionKind.Repeat, ActionKind.Pause), "Set rally, repeat queue, pause work");
@@ -364,8 +364,8 @@ namespace Tide
                 return;
             }
             Heading("BUILD AND TRAIN  /  ALT IS OPTION ON MAC");
-            Row("Alt + " + Grid(0), "Top row of the current grid");
-            Row("Alt + " + Grid(5), "Bottom row of the current grid");
+            Row("Alt + " + Grid(0), "First five plans on this page");
+            Row("Alt + " + Grid(5), "Next five plans on this page");
             Row("Shift + key or click", "Queue five units at each factory");
             Row("Right-click unit tile", "Remove the last matching unit");
             Row(ActionKey(ActionKind.Repeat) + "  /  " + ActionKey(ActionKind.Pause) + "  /  " + ActionKey(ActionKind.Rally), "Repeat queue, pause work, set rally");
@@ -689,10 +689,13 @@ namespace Tide
                 DrawBroadcast();
                 return;
             }
+            float noticeX = HudCorner.xMax + 9;
+            float noticeTop = chartSecondary == null ? 76 : 108;
+            float noticeWidth = Width - noticeX - (Observing ? 536 : InLesson ? 376 : 16);
             int row = 0;
             if (!string.IsNullOrWhiteSpace(W.ObjectiveText))
             {
-                var objective = new Rect(16, 76, Mathf.Min(790, Width * .58f), 32);
+                var objective = new Rect(noticeX, noticeTop, Mathf.Min(790, noticeWidth), 32);
                 Box(objective, Fade(Navy, .88f));
                 Label(new Rect(objective.x + 10, objective.y, objective.width - 20, 32), W.ObjectiveText + (W.ObjectiveSeconds > 0 ? "   " + Clock(W.ObjectiveSeconds) : ""), 14, Gold, TextAnchor.MiddleLeft, true);
                 row++;
@@ -702,7 +705,7 @@ namespace Tide
                 var n = W.Notices[i];
                 if (n.Tick + 78 < W.Tick || !W.CanReadNotice(n, Viewer)) continue;
                 if (string.IsNullOrWhiteSpace(n.Text)) continue;
-                var rect = new Rect(16, 76 + 35 * row++, 520, 30);
+                var rect = new Rect(noticeX, noticeTop + 35 * row++, Mathf.Min(520, noticeWidth), 30);
                 Box(rect, Fade(Navy, .78f));
                 Label(new Rect(rect.x + 10, rect.y, rect.width - 18, 30), n.Text, 14, n.Ping ? Gold : White);
             }

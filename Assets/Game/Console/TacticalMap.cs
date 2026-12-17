@@ -5,7 +5,7 @@ namespace Tide
 {
     public partial class Game
     {
-        const int MapPixels = 180;
+        const int MapPixels = (int)DeckHeight - 16;
         Texture2D tacticalMap;
         Color32[] mapTerrain;
         readonly Color32[] mapPixels = new Color32[MapPixels * MapPixels];

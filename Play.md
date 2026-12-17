@@ -15,13 +15,15 @@ Click **Start battle** when you're ready. Keep your commander alive and defeat t
 
 ## Reading the battlefield
 
-The minimap at bottom left shows terrain, deposits and known units. Click or drag to move the camera. The thick edge of the view outline points forward. Right-click the minimap to send selected units or set a factory rally. Hold **Shift** to add a waypoint.
+Choose **Map** beside **Orders** to see terrain, deposits and known units. The minimap occupies the lower left when no unit is selected. Click or drag to move the camera. The thick edge of the view outline points forward. Right-click the minimap to send selected units or set a factory rally. Hold **Shift** to add a waypoint.
 
-The center panel follows your selection. **Build** opens on the highest available tier for your builders, including experimental plans when unlocked, **Train** queues units and **Orders** shows field commands. The right panel shows health and progress. When you select several unit types, click a type on the right to isolate it or Shift-click to remove it.
+The vertical tabs beside Orders switch panels. Available plans run across the top of **Build**. The row below shows the lead unit’s queue in order. Click a waypoint to focus it or right-click a queued item to remove it. Scroll each row independently. **Build** opens on the highest available tier for your builders, including experimental plans when unlocked, **Train** queues units and **Orders** shows field commands. The upper-right button shows health and progress. Click it for details, then click a unit type to isolate it or Shift-click to remove it.
+
+Below the resource meters in the upper left, toggle weapon ranges, sensors, paths, health and salvage. The second row opens map layers, teams, selection filters, the unit guide and controls.
 
 ## Faster orders
 
-Press the key shown on a tile. The top row matches **Q W E R T** and the bottom row matches **A S D F G**. For example, **Q** selects the top left plan with a builder, trains a tank at a land factory, or gives a move order to troops. Dimmed tiles require more technology or permission under the match rules.
+Press the key shown on a tile. In Build, **Q W E R T** select the first five plans and **A S D F G** the next five. For example, **Q** selects the top left plan with a builder, trains a tank at a land factory, or gives a move order to troops. Dimmed tiles require more technology or permission under the match rules.
 
 On Mac, **Alt** means **Option** and **Ctrl** means **Control**. Press **F1** to change bindings or choose **Classic** for the previous layout. Classic keeps its own bindings and uses **Option** for grid tiles. Under **Key bindings**, press the proposed key a second time to confirm a compatible swap.
 

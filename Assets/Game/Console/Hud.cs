@@ -7,7 +7,7 @@ namespace Tide
     public partial class Game
     {
         enum HudTab { Basics, Equipment, Orders, Systems, Queue, Templates }
-        enum HudDrawer { None, Layers, Team, Selection, Priorities, Demolish }
+        enum HudDrawer { None, Layers, Team, Selection, Priorities, Demolish, Map, Dossier }
         enum HudIcon { Tide, Mass, Energy, Pause, Run, Menu, Plus, Minus, Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Area, Capture, Load, Unload, Ferry, Stop, Ground, Formation, Coordinate, Rally, Power, Repeat, Dive, Cloak, Missile, Teleport, Shield, Paths, Economy, Label, Range, Radar, People, X, Ping, Chat }
 
         readonly struct HudOrder
@@ -98,7 +98,7 @@ namespace Tide
         readonly List<HudComposition> hudComposition = new List<HudComposition>();
         readonly Dictionary<Spec, int> hudCompositionIndex = new Dictionary<Spec, int>();
 
-        const float DeckHeight = 196, GroupHeight = 34;
+        const float DeckHeight = 168, GroupHeight = 34;
         float HudBottom => Height - DeckHeight - (Observing || Replay ? 0 : GroupHeight);
         Rect HudToolRect => new Rect(12, HudBottom - 40, Mathf.Min(424, Width * .5f - 279), 32);
         Rect HudDrawerRect
@@ -107,6 +107,8 @@ namespace Tide
             {
                 switch (hudDrawer)
                 {
+                    case HudDrawer.Map: return new Rect(10, HudBottom - MapPixels - 124, MapPixels + 26, MapPixels + 76);
+                    case HudDrawer.Dossier: return new Rect(Width - 374, Observing ? 116 : 70, 366, 195);
                     case HudDrawer.Layers: return new Rect(Width - 280, HudBottom - 192, 264, 182);
                     case HudDrawer.Team: return new Rect(Width - 494, 70, 480, 386);
                     case HudDrawer.Selection: return new Rect(Width - 508, HudBottom - 351, 496, 342);
@@ -121,7 +123,7 @@ namespace Tide
         {
             if (Menu || W == null) return false;
             Vector2 mouse = Pointer;
-            return InLesson && LessonRect.Contains(mouse) || mouse.y < 62 || mouse.y >= HudBottom ||
+            return InLesson && LessonRect.Contains(mouse) || mouse.y < 62 || mouse.y >= HudBottom || HudCorner.Contains(mouse) ||
                 (Tool.HasValue && HudToolRect.Contains(mouse)) ||
                 (hudDrawer != HudDrawer.None && HudDrawerRect.Contains(mouse));
         }
@@ -159,6 +161,7 @@ namespace Tide
             if (leadId != hudLastLead)
             {
                 hudLastLead = leadId;
+                hudStripPage = 0;
                 hudTab = MainDeck(lead);
                 hudCategory = default;
                 hudPage = hudOrderPage = hudProductionPage = hudCompositionPage = 0;
@@ -177,35 +180,56 @@ namespace Tide
             return lead;
         }
 
+        Rect HudOrderBounds(bool owned)
+        {
+            float width = owned ? Mathf.Clamp(Width * .22f, 320, 424) : MapPixels;
+            return new Rect(9, Height - DeckHeight + 8, width, DeckHeight - 16);
+        }
+
+        Rect HudWorkbenchBounds(Rect orders) => new Rect(orders.xMax + 17, orders.y, Width - orders.xMax - 26, orders.height);
+
         public void DrawHud()
         {
             if (W == null) return;
             Unit lead = SyncDeckSelection();
             bool owned = lead != null && lead.Owner == Local && !Observing && !Replay;
-            HudTop();
+            HudTop(lead);
             if (!Observing && !Replay) HudGroupBar(new Rect(0, HudBottom, Width, GroupHeight));
-            HudRamp(new Rect(0, Height - DeckHeight, Width, DeckHeight), hudSlate, hudDeep);
-            Ink.Box(new Rect(0, HudBottom, Width, 1), Ink.Fade(hudTeal, .44f));
-            HudTacticalMap(new Rect(10, Height - DeckHeight + 8, MapPixels, MapPixels));
-            Rect dossier = new Rect(Width - 356, Height - DeckHeight + 10, 342, 175);
-            Ink.Box(new Rect(dossier.x - 12, dossier.y, 1, 175), hudRule);
-            Rect work = new Rect(204, dossier.y, dossier.x - 228, dossier.height);
-            HudDossier(dossier, lead);
+            if (!owned && hudDrawer == HudDrawer.Map) DismissHudDrawer();
+            var options = owned ? new OrderOptions(hudSelected, Local) : default;
+            Rect left = HudOrderBounds(owned);
+            Rect work = HudWorkbenchBounds(left);
+            Ink.Box(new Rect(0, Height - DeckHeight, Width, DeckHeight), hudDeep);
+            HudPanel(new Rect(3, left.y - 5, left.width + 12, left.height + 10));
+            HudPanel(new Rect(work.x - 6, work.y - 5, work.width + 12, work.height + 10));
+            if (owned) HudOrderStrip(left, lead, options);
+            else HudTacticalMap(left);
             HudWorkbench(work, lead, owned);
             if (InLesson && hudDrawer == HudDrawer.None) Lesson(lead);
             DescribeUnderPointer();
             if (Tool.HasValue) HudTool();
             if (hudDrawer != HudDrawer.None && Event.current.type == EventType.MouseDown &&
-                !HudDrawerRect.Contains(Pointer) && Pointer.y > 62 && Pointer.y < HudBottom)
+                !HudDrawerRect.Contains(Pointer) && !HudCorner.Contains(Pointer) && Pointer.y > 62 && Pointer.y < HudBottom)
                 hudDrawer = HudDrawer.None;
             switch (hudDrawer)
             {
+                case HudDrawer.Map:
+                    Rect map = HudDrawerRect;
+                    HudPopup(map, "TACTICAL MAP");
+                    HudTacticalMap(new Rect(map.x + 13, map.y + 43, MapPixels, MapPixels));
+                    break;
+                case HudDrawer.Dossier:
+                    Rect info = HudDrawerRect;
+                    HudPanel(info);
+                    HudDossier(new Rect(info.x + 12, info.y + 10, 342, 175), lead);
+                    break;
                 case HudDrawer.Layers: HudLayers(HudDrawerRect); break;
                 case HudDrawer.Team: HudTeamPanel(HudDrawerRect); break;
                 case HudDrawer.Selection: HudSelectionPanel(HudDrawerRect, lead); break;
                 case HudDrawer.Priorities: if (owned) HudPriorities(HudDrawerRect, lead); break;
                 case HudDrawer.Demolish: HudDemolish(HudDrawerRect, lead, owned); break;
             }
+            if (owned && hudDrawer != HudDrawer.Map) draggingMap = false;
         }
 
         Unit HudCollectSelection()
@@ -235,42 +259,122 @@ namespace Tide
             }
         }
 
-        void HudTop()
+        // The corner is part of the HUD for hit testing, even in split view.
+        Rect HudCorner => new Rect(8, 67, 213, 70);
+
+        void HudCornerTools()
+        {
+            Rect r = HudCorner;
+            HudPanel(r);
+            Rect Cell(int i) => new Rect(r.x + 5 + i % 5 * 41, r.y + 5 + i / 5 * 31, 39, 29);
+            bool Button(int slot, HudIcon icon, Color tint, string tip, bool active = false)
+            {
+                Rect b = Cell(slot);
+                bool clicked = HudPress(b, active, true, tip);
+                HudMark(new Rect(b.center.x - 8, b.center.y - 8, 16, 16), icon, tint, 1.7f);
+                return clicked;
+            }
+
+            void Layer(int slot, HudLayer layer, HudIcon icon, Color tint, string description)
+            {
+                bool on = HudLayerSetting(layer);
+                if (Button(slot, icon, on ? tint : hudMute, (on ? "Hide " : "Show ") + description, on))
+                    ToggleHudLayer(layer);
+            }
+            Layer(0, HudLayer.Ranges, HudIcon.Range, hudGold, "weapon and construction ranges");
+            Layer(1, HudLayer.Intel, HudIcon.Radar, hudTeal, "sensors and vision");
+            Layer(2, HudLayer.Paths, HudIcon.Paths, hudText, "waypoints and build sites");
+            Layer(3, HudLayer.Health, HudIcon.Repair, new Color(.55f, .91f, .58f), "health bars");
+            Layer(4, HudLayer.Salvage, HudIcon.Reclaim, hudGold, "recoverable resources");
+
+            if (Button(5, HudIcon.Area, hudTeal, "Map layers and range key  •  Alt+" + BindingLabel("Map layers", KeyCode.M),
+                hudDrawer == HudDrawer.Layers)) HudToggleDrawer(HudDrawer.Layers);
+            if (Button(6, HudIcon.People, hudGold, "Teams, transfers and chat", hudDrawer == HudDrawer.Team))
+                HudToggleDrawer(HudDrawer.Team);
+            if (Button(7, HudIcon.Formation, hudTeal, "Selection filters  •  Alt+" + BindingLabel("Selection filters", KeyCode.N),
+                hudDrawer == HudDrawer.Selection)) HudToggleDrawer(HudDrawer.Selection);
+            if (Button(8, HudIcon.Label, hudText, "Unit guide  •  /")) OpenGuide(Lead?.Def);
+            if (HudPill(Cell(9), "F1", false, true, "Controls, key labels and bindings")) ServicePanel(3);
+        }
+
+        void HudTop(Unit lead)
         {
             HudRamp(new Rect(0, 0, Width, 61), hudSlate, hudDeep);
             Ink.Box(new Rect(0, 60, Width, 1), hudRule);
             Color accent = Mods.Accent(this, hudTeal);
-            string title = HudBrand();
-            HudMark(new Rect(18, 14, 32, 32), HudIcon.Tide, accent, 2);
-            Ink.Label(new Rect(59, 6, 124, 28), HudFit(title, 124, 19), 19, hudText, TextAnchor.MiddleLeft, true);
-            Ink.Tip(new Rect(18, 5, 164, 50), title);
-            Ink.Label(new Rect(60, 31, 129, 22), W.Config.Map + "   " + Clock(Elapsed), 13, hudMute);
             Player p = HudEconomyPlayer();
-            float edge = Width - 708, span = (edge - 194) / 2;
-            HudResource(new Rect(184, 4, span, 51), false, p);
-            HudResource(new Rect(184 + span, 4, span, 51), true, p);
-            var rate = new Rect(edge, 8, 100, 44);
-            Ink.Label(new Rect(edge, 6, 100, 21), "Build speed", 13, hudMute, TextAnchor.MiddleCenter);
-            Ink.Label(new Rect(edge, 26, 100, 25), Mathf.RoundToInt(p.Efficiency * 100) + "%", 18,
+            float resources = Mathf.Clamp(Width * .30f, 370, 465);
+            var economy = new Rect(8, 3, resources, 54);
+            Ink.Border(economy, hudRule);
+            HudResource(new Rect(economy.x + 4, 4, resources - 8, 25), false, p);
+            Ink.Box(new Rect(economy.x + 4, 30, resources - 8, 1), hudRule);
+            HudResource(new Rect(economy.x + 4, 31, resources - 8, 25), true, p);
+            HudCornerTools();
+
+            float x = economy.xMax + 10;
+            Ink.Label(new Rect(x, 6, 93, 21), "Build speed", 13, hudMute, TextAnchor.MiddleCenter);
+            Ink.Label(new Rect(x, 26, 93, 25), Mathf.RoundToInt(p.Efficiency * 100) + "%", 18,
                 p.Efficiency < .98f ? hudDanger : accent, TextAnchor.MiddleCenter, true);
-            Ink.Tip(rate, "How much of your requested work gets done. If supplies run low, add income or pause a project.");
-            var seats = new Rect(edge + 106, 8, 116, 44);
-            if (HudPress(seats, hudDrawer == HudDrawer.Team, true, "Open teams and share resources or units"))
-                HudToggleDrawer(HudDrawer.Team);
-            Ink.Label(new Rect(seats.x, 9, 116, 19), "Units   /   Team", 13, hudMute, TextAnchor.MiddleCenter);
-            Ink.Label(new Rect(seats.x, 26, 116, 24), p.Count + " / " + W.Config.Cap, 16, hudText, TextAnchor.MiddleCenter, true);
-            if (HudIconButton(new Rect(edge + 240, 12, 33, 36), HudIcon.Minus, false, "Slower simulation")) HudStepSpeed(-1);
-            Rect play = new Rect(edge + 276, 12, 76, 36);
+            Ink.Tip(new Rect(x, 5, 93, 47), "How much of your requested work gets done. If supplies run low, add income or pause a project.");
+            Ink.Label(new Rect(x + 95, 6, 100, 21), "Units", 13, hudMute, TextAnchor.MiddleCenter);
+            Ink.Label(new Rect(x + 95, 26, 100, 25), p.Count + " / " + W.Config.Cap, 16, hudText, TextAnchor.MiddleCenter, true);
+
+            float edge = Width - 612;
+            float titleX = x + 204, room = edge - titleX - 8;
+            string title = HudBrand();
+            if (room > 175)
+            {
+                HudMark(new Rect(titleX, 15, 30, 30), HudIcon.Tide, accent, 2);
+                titleX += 38;
+                room -= 38;
+            }
+            if (room < 74)
+            {
+                Ink.Label(new Rect(titleX, 6, room, 46), Clock(Elapsed), 12, hudText, TextAnchor.MiddleCenter, true);
+            }
+            else
+            {
+                Ink.Label(new Rect(titleX, 6, room, 23), HudFit(title, room, 15), 15, hudText, TextAnchor.MiddleLeft, true);
+                Ink.Label(new Rect(titleX, 29, room, 22), room < 164 ? Clock(Elapsed) : W.Config.Map + "   " + Clock(Elapsed), 13, hudMute);
+            }
+            Ink.Tip(new Rect(titleX, 4, room, 50), title + "  •  " + W.Config.Map);
+            if (HudIconButton(new Rect(edge, 12, 33, 36), HudIcon.Minus, false, "Slower simulation")) HudStepSpeed(-1);
+            Rect play = new Rect(edge + 36, 12, 76, 36);
             if (HudPress(play, Paused, true, (Paused ? "Resume • " : "Pause • ") + (DirectKeys ? "P" : "Space")))
                 ChangeSpeed(Paused ? Mathf.Max(.25f, Speed) : 0);
             HudMark(new Rect(play.x + 9, 23, 13, 13), Paused ? HudIcon.Run : HudIcon.Pause, hudTeal, 2);
             Ink.Label(new Rect(play.x + 24, 12, 47, 36), Speed.ToString("0.##") + "×", 15, hudText, TextAnchor.MiddleCenter, true);
-            if (HudIconButton(new Rect(edge + 355, 12, 33, 36), HudIcon.Plus, false, "Faster simulation")) HudStepSpeed(1);
-            if (Ink.Button(new Rect(edge + 400, 12, 103, 36), "Unit guide", false, "Browse units and find out what they do. Press / over a unit.", 15))
-                OpenGuide(Lead?.Def);
-            if (Ink.Button(new Rect(edge + 511, 12, 106, 36), "F1  Controls", true,
-                "See shortcuts, toggle key labels or change bindings. Alt is Option on Mac.", 15)) ServicePanel(3);
-            if (Ink.Button(new Rect(edge + 625, 12, 69, 36), "Menu", false, "Match options and controls • Esc", 15)) SystemPanel();
+            if (HudIconButton(new Rect(edge + 115, 12, 33, 36), HudIcon.Plus, false, "Faster simulation")) HudStepSpeed(1);
+            if (Ink.Button(new Rect(edge + 156, 12, 69, 36), "Menu", false, "Match options and controls • Esc", 15)) SystemPanel();
+            HudSelectionButton(new Rect(Width - 370, 4, 362, 52), lead);
+        }
+
+        void HudSelectionButton(Rect r, Unit lead)
+        {
+            if (HudPress(r, hudDrawer == HudDrawer.Dossier, true, hudDrawer == HudDrawer.Dossier ? "Close unit details" : "Show unit details, status and selection by type"))
+                HudToggleDrawer(HudDrawer.Dossier);
+            if (Event.current.type != EventType.Repaint) return;
+            if (lead == null)
+            {
+                HudMark(new Rect(r.x + 16, r.y + 15, 22, 22), HudIcon.Formation, hudMute);
+                Ink.Label(new Rect(r.x + 54, r.y, r.width - 72, r.height), "Select a unit or drag a box", 15, hudMute);
+                return;
+            }
+
+            HudTallySelection(out float hp, out float cap);
+            Portrait(new Rect(r.x + 4, r.y + 2, 50, 48), lead.Def);
+            var status = ReadHudUnit(lead);
+            string unit = hudComposition.Count == 1 ? (hudSelected.Count > 1 ? hudSelected.Count + " × " : "") + RoleTitle(lead.Def)
+                : hudSelected.Count + " units";
+            string label = hudComposition.Count > 1 ? hudComposition.Count + " types" : status.Status;
+            float x = r.x + 59;
+            Ink.Label(new Rect(x, r.y + 2, 161, 20), HudFit(unit, 161, 15), 15, hudText, TextAnchor.MiddleLeft, true);
+            Ink.Label(new Rect(x + 163, r.y + 2, 114, 20), HudFit(label, 114, 12), 12, hudTeal, TextAnchor.MiddleRight);
+            Ink.Label(new Rect(x, r.y + 23, 143, 20), HudNumber(hp) + " / " + HudNumber(cap) + " HP", 13, hudText);
+            HudBar(new Rect(x + 143, r.y + 30, 134, 5), hp / Mathf.Max(cap, 1), hp < cap * .3f ? hudDanger : hudTeal);
+            float progress = status.Construction >= 0 ? status.Construction : status.Project;
+            if (progress >= 0) HudBar(new Rect(x, r.y + 45, 277, 3), progress, hudGold);
+            Ink.Label(new Rect(r.xMax - 23, r.y, 20, r.height), hudDrawer == HudDrawer.Dossier ? "−" : "+", 16, hudGold, TextAnchor.MiddleCenter, true);
         }
 
         Player HudEconomyPlayer()
@@ -289,17 +393,19 @@ namespace Tide
             float overflow = energy ? p.OverflowEnergy : p.OverflowMass;
             float net = gain - spend;
             Color color = energy ? Mods.Accent(this, hudTeal) : hudGold;
-            HudMark(new Rect(r.x + 7, r.y + 5, 17, 17), energy ? HudIcon.Energy : HudIcon.Mass, color, 1.8f);
-            Ink.Label(new Rect(r.x + 29, r.y + 1, 85, 24), energy ? "Energy" : "Mass", 16, color, TextAnchor.MiddleLeft, true);
-            Ink.Label(new Rect(r.x + 7, r.y + 23, r.width - 25, 21), HudNumber(amount) + " / " + HudNumber(cap),
-                15, hudText, TextAnchor.MiddleLeft, true);
+            HudMark(new Rect(r.x + 3, r.y + 5, 15, 15), energy ? HudIcon.Energy : HudIcon.Mass, color, 1.8f);
+            Ink.Label(new Rect(r.x + 24, r.y, 52, 25), energy ? "Energy" : "Mass", 13, color, TextAnchor.MiddleLeft, true);
+            float span = r.width - 263;
+            HudBar(new Rect(r.x + 79, r.y + 3, span, 4), amount / Mathf.Max(1, cap), color);
+            Ink.Label(new Rect(r.x + 79, r.y + 7, span, 17), HudNumber(amount) + " / " + HudNumber(cap),
+                12, hudText, TextAnchor.MiddleCenter, true);
             string change = (net >= 0 ? "+" : "−") + HudNumber(Mathf.Abs(net)) + "/s";
-            Ink.Label(new Rect(r.xMax - 125, r.y, 106, 25), change, 16, net < -.05f ? hudDanger : color, TextAnchor.MiddleRight, true);
-            string detail = overflow > .05f ? "Storage full" : "+" + HudNumber(gain) + "   −" + HudNumber(spend);
-            if (r.width > 246) Ink.Label(new Rect(r.xMax - 144, r.y + 23, 125, 21), detail, 13, hudMute, TextAnchor.MiddleRight);
-            HudBar(new Rect(r.x + 7, r.yMax - 4, r.width - 26, 4), amount / Mathf.Max(1, cap), color);
+            Ink.Label(new Rect(r.xMax - 180, r.y, 78, 25), change, 15, net < -.05f ? hudDanger : color, TextAnchor.MiddleCenter, true);
+            Ink.Label(new Rect(r.xMax - 101, r.y, 48, 25), "+" + HudNumber(gain), 12, hudText, TextAnchor.MiddleRight);
+            Ink.Label(new Rect(r.xMax - 52, r.y, 49, 25), "−" + HudNumber(spend), 12, hudDanger, TextAnchor.MiddleRight);
             Ink.Tip(r, (energy ? "Energy powers your base. Build generators for more." : "Mass pays for units and buildings. Put extractors on gold diamonds.") +
-                "\nIncome +" + HudNumber(gain) + "/s  •  Spending " + HudNumber(spend) + "/s  •  Demand " + HudNumber(demand) + "/s");
+                "\nIncome +" + HudNumber(gain) + "/s  •  Spending " + HudNumber(spend) + "/s  •  Demand " + HudNumber(demand) + "/s" +
+                (overflow > .05f ? "\nStorage full" : ""));
         }
 
         void HudDossier(Rect r, Unit lead)

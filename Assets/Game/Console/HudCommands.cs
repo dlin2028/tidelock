@@ -33,6 +33,104 @@ namespace Tide
         readonly List<Unit> hudBuilders = new List<Unit>();
         readonly HashSet<(Spec, bool)> hudBuilderTypes = new HashSet<(Spec, bool)>();
 
+        static Rect PlanLane(Rect body) => new Rect(body.x, body.y + 30, body.width, (body.height - 34) / 2);
+        static Rect StripInterior(Rect row) => new Rect(row.x + 27, row.y + 2, row.width - 54, row.height - 4);
+
+        // Page each lane independently. Changing build filters never moves the queue.
+        Rect HudStripRow(Rect row, ref int page, int pages)
+        {
+            page = Mathf.Clamp(page, 0, pages - 1);
+            HudWheel(row, ref page, pages);
+            Ink.Box(row, Ink.Fade(hudDeep, .87f));
+            Ink.Border(row, hudRule);
+            bool turn = pages > 1;
+            string counter = turn ? (page + 1) + " / " + pages : "";
+            bool Arrow(bool next)
+            {
+                Rect button = new Rect(next ? row.xMax - 23 : row.x, row.y, 23, row.height);
+                bool clicked = HudPress(button, false, turn, turn ? (next ? "Next" : "Previous") + " page  •  " + counter : null);
+                Vector2 c = button.center;
+                float sign = next ? 1 : -1;
+                var ink = turn ? hudGold : hudRule;
+                Ink.LineTo(c + new Vector2(-3 * sign, -6), c + new Vector2(3 * sign, 0), ink, 2);
+                Ink.LineTo(c + new Vector2(3 * sign, 0), c + new Vector2(-3 * sign, 6), ink, 2);
+                return clicked;
+            }
+            if (Arrow(false)) page = (page + pages - 1) % pages;
+            if (Arrow(true)) page = (page + 1) % pages;
+            return StripInterior(row);
+        }
+
+        int hudStripPage;
+
+        void HudBuildQueue(Rect r, Unit lead, bool training)
+        {
+            bool refit = training && (!string.IsNullOrEmpty(lead.Upgrade) || lead.Enhancing != Enhancement.None);
+            int jobs = training ? lead.Queue.Count + (refit ? 1 : 0) : lead.Orders.Count;
+            float x = r.x;
+            void Control(ActionKind kind)
+            {
+                var option = DeckUtility(lead, kind);
+                Rect button = new Rect(x, r.y, 37, r.height);
+                string key = ActionKey(kind);
+                if (HudPress(button, option.Active, option.Ready, option.Tip + (key == "" ? "" : "  •  " + key)))
+                    ActivateUtility(lead, kind);
+                HudMark(new Rect(x + 9, button.center.y - 10, 19, 19), option.Icon, option.Active ? hudGold : hudMute, 2);
+                if (showKeyLabels && key.Length == 1) KeyBadge(new Rect(x + 20, button.yMax - 17, 16, 16), key, option.Active);
+                x += 40;
+            }
+            if (training)
+            {
+                Control(ActionKind.Rally);
+                Control(ActionKind.Repeat);
+            }
+            Control(ActionKind.Pause);
+            var lane = new Rect(x, r.y, r.xMax - x, r.height);
+            int columns = Mathf.Clamp(Mathf.FloorToInt((lane.width - 50) / (r.height + 4)), 1, 24);
+            int pages = Mathf.Max(1, (jobs + columns - 1) / columns);
+            Rect cells = HudStripRow(lane, ref hudStripPage, pages);
+            if (jobs == 0)
+                Ink.Label(cells, training ? "Production queue" : "Order queue", 13, hudMute, TextAnchor.MiddleCenter);
+            float pitch = (cells.width + 4) / columns;
+            for (int i = 0; i < columns; i++)
+            {
+                int slot = hudStripPage * columns + i;
+                if (slot >= jobs) break;
+                Rect cell = new Rect(cells.x + i * pitch, cells.y, pitch - 4, cells.height);
+                int index = refit ? slot - 1 : slot;
+                Order order = training ? null : lead.Orders[slot];
+                string id = training ? (index < 0 ? lead.Upgrade : lead.Queue[index]) :
+                    order.Kind == ActionKind.Build ? order.Text : null;
+                Spec plan = null;
+                if (!string.IsNullOrEmpty(id)) W.Specs.TryGetValue(id, out plan);
+                string title = plan != null ? RoleTitle(plan) : order != null ? HudName(order.Kind.ToString()) :
+                    index < 0 ? HudName(lead.Enhancing.ToString()) : "Ordnance";
+                string tip = (slot + 1) + ". " + title + (training ? "\nClick to manage production." : "\nClick to focus this order.") +
+                    " Right-click to remove.";
+                var ev = Event.current;
+                if (ev.type == EventType.MouseDown && ev.button == 1 && cell.Contains(Pointer))
+                {
+                    if (training) HudSend(ActionKind.RemoveProduction, value: index, unit: lead);
+                    else HudSend(ActionKind.Delete, value: slot, target: order.Stamp, unit: lead);
+                    ev.Use();
+                }
+                if (HudPress(cell, slot == 0, true, tip))
+                {
+                    if (training) SelectDeckTab(HudTab.Queue, lead);
+                    else Focus(order.Pos);
+                }
+                if (ev.type != EventType.Repaint) continue;
+                if (plan != null) Portrait(cell, plan);
+                else Ink.Label(cell, HudFit(title, cell.width - 6, 11), 11, hudText, TextAnchor.MiddleCenter, true);
+                var number = new Rect(cell.x + 1, cell.y + 1, 27, 15);
+                Ink.Box(number, Ink.Fade(hudDeep, .9f));
+                Ink.Label(number, (slot + 1).ToString(), 11, hudText, TextAnchor.MiddleCenter, true);
+                if (slot == 0 && training) HudBar(new Rect(cell.x, cell.yMax - 4, cell.width, 4), lead.Project, hudGold);
+                else if (order?.Kind == ActionKind.Build && W.Get(order.Target) is Unit site)
+                    HudBar(new Rect(cell.x, cell.yMax - 4, cell.width, 4), site.Progress, hudGold);
+            }
+        }
+
         void HudEquipment(Rect r, Unit lead, bool owned)
         {
             bool sandbox = W.Config.Mode == Rule.Sandbox && (!owned || !lead.Def.Builder && lead.Def.Factory == Branch.None);
@@ -73,22 +171,15 @@ namespace Tide
                 }
             }
             int pages = CollectDeckSpecs(lead, true);
-            HudPager(new Rect(r.xMax - 87, r.y, 87, 24), ref hudPage, pages);
-            HudWheel(r, ref hudPage, pages);
-            BuildGrid(new Rect(r.x, r.y + 31, r.width, r.height - 31), lead, training, sandbox, hudPage * DeckSize);
+            if (training) HudUpgradeButtons(new Rect(r.x, r.y, r.width, 25), lead, start, r.y);
+            Rect plans = PlanLane(r);
+            var queued = new Rect(r.x, plans.yMax + 4, r.width, plans.height);
+            Rect grid = HudStripRow(plans, ref hudPage, pages);
+            BuildGrid(grid, lead, training, sandbox, hudPage * DeckSize);
             if (hudSpecs.Count == 0)
-                Ink.Label(new Rect(r.x + 13, r.y + 38, r.width - 26, 43), "No plans match these filters.", 15, hudMute);
-            if (training)
-            {
-                float width = r.width < 830 ? 111 : 132;
-                UtilityButton(new Rect(start, r.y, width, 25), lead, ActionKind.Repeat);
-                UtilityButton(new Rect(start + width + 4, r.y, width, 25), lead, ActionKind.Pause);
-                start += 2 * (width + 4);
-                if (r.xMax - start >= 330)
-                    HudUpgradeButtons(new Rect(r.x, r.y, r.width - 95, 25), lead, start, r.y);
-                else if (HudPill(new Rect(start, r.y, 101, 25), "Upgrades", false, true, "Open factory upgrades and abilities"))
-                    OpenDeckTab(HudTab.Systems);
-            }
+                Ink.Label(grid, "No plans match these filters.", 15, hudMute, TextAnchor.MiddleCenter);
+            if (sandbox) HudSpawnFaction(new Rect(queued.x, queued.y + 8, 210, 34));
+            else HudBuildQueue(queued, lead, training);
         }
 
         void HudSpawnFaction(Rect r)
