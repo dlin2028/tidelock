@@ -115,7 +115,7 @@ namespace Tide
                         MotionBrake(u);
                         if ((u.First == null || u.First.Kind == ActionKind.Guard) && u.Velocity.sqrMagnitude < .0001f &&
                             MotionTurnTarget(u) is Unit enemy)
-                            MotionTurn(u, enemy.Pos - u.Pos);
+                            MotionTurn(u, EngagementHeading(u, enemy.Pos, enemy, out _));
                     }
                 }
             }
@@ -287,7 +287,7 @@ namespace Tide
         private bool MotionAdvanceEngage(Unit u, MotionState state)
         {
             if (u.Stance != 0 || u.Role == Role.Fighter || UsesBomberRuns(u)) return false;
-            Unit enemy = Get(u.Target) ?? MotionTurnTarget(u);
+            Unit enemy = u.Def.MainBattery != null ? MotionTurnTarget(u) ?? Get(u.Target) : Get(u.Target) ?? MotionTurnTarget(u);
             if (enemy == null && MotionCanSeekShot(u))
             {
                 Unit contact = Get(state.FiringTarget) ?? MotionSeekContact(u, state);
@@ -302,7 +302,7 @@ namespace Tide
             if (!MotionFiringDistance(u, enemy, enemy.Pos, distance, out float near, out float far)
                 && (far <= 0 || distance > far + 7))
                 return false;
-            MotionEngage(u, state, enemy.Pos, distance, near, far);
+            MotionEngage(u, state, enemy.Pos, distance, near, far, enemy);
             return true;
         }
 
@@ -312,12 +312,21 @@ namespace Tide
                 !CommandMobile(u) || u.Layer == Layer.Air || u.Def.Turn <= 0) return null;
 
             Unit primary = Get(u.Target);
+            if (u.Def.MainBattery is Gun battery && CombatCanUseGun(u, battery))
+            {
+                // A stern contact may be invisible to every forward mount until
+                // the hull comes around. Keep following a valid battery target.
+                if (primary != null && CombatAllowsAuto(u, primary) &&
+                    CombatCanAttack(u, battery, primary, ignoreArc: true)) return primary;
+                Unit contact = CombatAcquire(u, battery, ignoreArc: true);
+                if (contact != null) return contact;
+            }
             Unit fallback = null;
             bool holding = false;
             for (int slot = 0; slot < u.Mounts.Length; slot++)
             {
                 Gun gun = CombatGunAt(u, slot);
-                if (gun == null || gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
+                if (gun == null || gun.Deck.Main || gun.Bearing != 0 || gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
                     continue;
 
                 // Preserve split assignments and let an unassigned gun join the primary.
@@ -403,7 +412,7 @@ namespace Tide
                 MotionFiringDistance(u, target, order.Pos, distance, out near, out far);
             if (far > 0 && UsesBomberRuns(u))
                 return BomberApproach(u, state, target, order.Pos);
-            return far > 0 ? MotionEngage(u, state, order.Pos, distance, near, far) : MotionPop(u);
+            return far > 0 ? MotionEngage(u, state, order.Pos, distance, near, far, target) : MotionPop(u);
         }
 
         private bool MotionTrackable(Unit u, Unit target)
@@ -447,17 +456,52 @@ namespace Tide
             return distance >= near && distance <= far;
         }
 
-        private bool MotionEngage(Unit u, MotionState state, Vector2 point, float distance, float near, float far)
+        private Vector2 EngagementHeading(Unit u, Vector2 point, Unit target, out float standoff)
+        {
+            standoff = 0;
+            Vector2 toward = point - u.Pos;
+            Gun main = u.Def.MainBattery;
+            if (main == null || !CombatCanUseGun(u, main)) return toward;
+            Targets mask = target != null ? CombatCategory(target) : Map.Height(point) < 0 ? Targets.Sea : Targets.Ground;
+            if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true)) return toward;
+
+            bool broadside = u.Def.Tier >= 2;
+            float height = target != null ? CombatTargetPoint(main, target).y : Mathf.Max(0, Map.Height(point)) + GroundAimOffset;
+            foreach (Gun gun in u.Def.Guns)
+            {
+                if (!gun.Deck.Main) continue;
+                float drop = CombatMuzzle(u, gun).y - height;
+                standoff = Mathf.Max(standoff, gun.Deck.Standoff(u.Def.Radius, drop, gun.Arc, broadside));
+            }
+
+            // Keep the nearer side facing the predicted contact. A moving ship
+            // can cross out of a turret's arc before its rounds arrive.
+            if (target != null && !CombatRay(main) && target.Velocity != Vector2.zero)
+            {
+                Vector3 lead = CombatVelocity(main, CombatCenter(u), CombatTargetPoint(main, target), target, false);
+                toward = new Vector2(lead.x, lead.z);
+            }
+            if (!broadside) return toward;
+            Vector2 beam = Vector2.Perpendicular(toward);
+            if (Vector2.Dot(beam, MotionDirection(u.Facing)) < 0) beam = -beam;
+            return beam;
+        }
+
+        private bool MotionEngage(Unit u, MotionState state, Vector2 point, float distance, float near, float far, Unit target)
         {
             if (distance > far)
                 return MotionTravel(u, state, point, Mathf.Max(.25f, far - .5f));
+            Vector2 heading = EngagementHeading(u, point, target, out float standoff);
+            near = Mathf.Max(near, Mathf.Min(far - .5f, standoff));
             if (distance < near)
             {
                 Vector2 away = distance > .01f ? (u.Pos - point) / distance : -MotionDirection(u.Facing);
-                return MotionTravel(u, state, Map.Clamp(u.Pos + away * (near - distance + 3)), .5f);
+                Vector2 retreat = Map.Clamp(u.Pos + away * (near - distance + 3));
+                if (standoff == 0 || Map.Pass(retreat, u.Layer, u.Def.Radius))
+                    return MotionTravel(u, state, retreat, .5f);
             }
             if (u.Layer != Layer.Air && distance > .01f)
-                MotionTurn(u, point - u.Pos);
+                MotionTurn(u, heading);
             if (u.Layer == Layer.Air)
                 MotionOrbit(u, state);
             else

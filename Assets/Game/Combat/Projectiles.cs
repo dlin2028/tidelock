@@ -198,11 +198,26 @@ namespace Tide
                 point.z = origin.z + u.Velocity.y * fall;
                 target = null;
             }
+            Vector3 nominal = point;
             if (!UseCenterAim && target != null && gun.Kind != ShotKind.Nuke)
             {
                 Vector3 offset = CombatAimOffset(Tick, u.Id, gun == combatOvercharge ? -1 : slot, gun, target, origin, point);
                 point += offset;
                 if (CombatGuided(gun)) localOffset = Quaternion.AngleAxis(-target.Facing, Vector3.up) * offset;
+            }
+            if (gun.Deck.Active)
+            {
+                // A random point on a large target may lie outside the clear
+                // sector even when its center was a valid firing solution.
+                Vector3 aim = CombatVelocity(gun, origin, point, target, false);
+                if (!DeckClear(u, gun, aim))
+                {
+                    point = nominal;
+                    localOffset = default;
+                    aim = CombatVelocity(gun, origin, point, target, false);
+                }
+                origin = DeckOutlet(u, gun, origin, aim, 0, 1);
+                if (Vector3.Dot(aim, point - origin) <= 0 || CombatRay(gun) && !DeckClear(u, gun, point - origin)) return;
             }
             if (CombatRay(gun))
             {
@@ -228,6 +243,15 @@ namespace Tide
                 return;
             }
 
+            Vector3 velocity = CombatVelocity(gun, origin, point, target, true, out float flight);
+            if (gun.Deck.Active && !DeckClear(u, gun, velocity))
+            {
+                // Dispersion is applied at release. Never scatter into the next turret.
+                point = nominal;
+                localOffset = default;
+                velocity = CombatVelocity(gun, origin, point, target, false, out flight);
+                if (!DeckClear(u, gun, velocity)) return;
+            }
             if (gun == combatOvercharge)
                 Fx("launch", origin, 1.5f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
             else if (CombatManual(gun))
@@ -235,7 +259,6 @@ namespace Tide
             else
                 Fx("fire", origin, 1f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
 
-            Vector3 velocity = CombatVelocity(gun, origin, point, target, true, out float flight);
             if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity);
             float life = CombatBallistic(gun) ? flight : Mathf.Max(.2f, Mathf.Max(flight, CombatRange(u, gun) / Mathf.Max(1f, gun.Speed)) * 1.19f + .12f);
             FreeFlight? launch = null;
@@ -455,6 +478,21 @@ namespace Tide
             }
         }
 
+        static bool DeckClear(Unit unit, Gun gun, Vector3 direction)
+        {
+            SolveAngles(direction, unit.Facing + gun.Bearing, out float yaw, out float pitch);
+            return pitch >= -gun.Deck.Depression && CombatInArc(unit, gun, yaw);
+        }
+
+        static Vector3 DeckOutlet(Unit unit, Gun gun, Vector3 pivot, Vector3 aim, int barrel, int barrels)
+        {
+            Vector3 forward = new Vector3(aim.x, 0, aim.z).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, forward);
+            DeckMount seat = gun.Deck;
+            return pivot + unit.Def.Radius * (forward * seat.Hinge + aim.normalized * seat.Length +
+                side * seat.Lane(barrel, Mathf.Clamp(barrels, 1, 8)));
+        }
+
         private void CombatIntercept(Unit u, Mount mount, Gun gun, int slot)
         {
             if (gun.Kind == ShotKind.AntiNuke && u.Ammo <= 0) return;
@@ -485,6 +523,7 @@ namespace Tide
             float speed = Mathf.Max(10f, gun.Speed);
             Vector3 aim = offset + threat.Velocity * Mathf.Min(1.5f, offset.magnitude / speed);
             if (!CombatAim(u, mount, gun, aim)) return;
+            if (gun.Deck.Active) origin = DeckOutlet(u, gun, origin, aim, 0, 1);
             Vector3 velocity = aim.normalized * speed;
             Shot interceptor = new Shot
             {
@@ -760,7 +799,7 @@ namespace Tide
         {
             if (target == null || target.Shield > 0) return hit;
             float radius = target.Def.Radius;
-            var center = new Vector3(target.Pos.x, target.Y, target.Pos.y);
+            var center = new Vector3(target.Pos.x, FloatingDeck(target, target.Y) ? .4f : target.Y, target.Pos.y);
             Quaternion facing = Quaternion.AngleAxis(target.Facing, Vector3.up);
             Vector3 local = Quaternion.Inverse(facing) * (hit - center) / Mathf.Max(.01f, radius);
             if (target.Role == Role.Factory)
@@ -794,6 +833,7 @@ namespace Tide
                 {
                     Layer.Air or Layer.Sub => Mathf.Clamp(local.y, -.10f, .10f),
                     Layer.Naval => Mathf.Clamp(local.y, -.09f, .22f),
+                    Layer.Amphibious when FloatingDeck(target, target.Y) => Mathf.Clamp(local.y, -.09f, .22f),
                     _ => Mathf.Clamp(local.y, .19f, target.Def.Building ? .59f : .42f)
                 };
             }
@@ -823,7 +863,7 @@ namespace Tide
                     ? new Unit[emitter.Tier == 4 ? 5 : 3] : null;
                 Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun,
                     slot: slot, emitter: emitter, arcTargets: arcs, terrainImpact: point);
-                CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier, arcs);
+                CombatArea(point, gun.Splash, damage, source, owner, gun.Hits, gun.FriendlyFire, victim, shieldMultiplier, arcs, gun);
             }
             else
             {
@@ -846,7 +886,7 @@ namespace Tide
         }
 
         private void CombatArea(Vector3 point, float radius, float damage, int source, int owner,
-            Targets hits, bool friendlyFire, Unit excluded, float shieldMultiplier, Unit[] arcs = null)
+            Targets hits, bool friendlyFire, Unit excluded, float shieldMultiplier, Unit[] arcs = null, Gun gun = null)
         {
             Vector2 center = new Vector2(point.x, point.z);
             int arcCount = 0;
@@ -854,6 +894,7 @@ namespace Tide
             int firstNewId = nextId;
             foreach (Unit victim in Nearby(center, radius + combatLargestRadius + 2.5f))
             {
+                if (victim.Id == source && gun != null && gun.Deck.Active) continue;
                 if (victim.Role == Role.Wreck && (!wrecksTakeSplashOnly || victim.Id >= firstNewId)) continue;
                 if (victim == excluded || victim.Dead || victim.Carrier != 0 ||
                     !CombatDamageEligible(owner, victim, hits, friendlyFire)) continue;

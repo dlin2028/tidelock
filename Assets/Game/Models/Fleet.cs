@@ -371,7 +371,7 @@ namespace Tide
         {
             int faction = Mathf.Clamp(d.Faction, 0, 3);
             int tier = Mathf.Clamp(d.Tier, 1, 4);
-            int mounts = Mathf.Min(d.Guns?.Length ?? 0, 4);
+            int mounts = d.MainBattery != null ? d.Guns.Length : Mathf.Min(d.Guns?.Length ?? 0, 4);
             int seed = d.Debris ? (int)(((uint)id * 2654435761u) >> 29) : 0;
             var key = (d, seed);
             if (designs.TryGetValue(key, out Design design)) return design;

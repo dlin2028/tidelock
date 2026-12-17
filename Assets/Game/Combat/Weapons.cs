@@ -19,7 +19,8 @@ namespace Tide
         private Mount NewMount(Unit u, int slot)
         {
             float pitch = recenterIdleMounts ? Mount.RestPitch(u.Role, slot) : 0f;
-            return new Mount { Yaw = u.Facing, PrevYaw = u.Facing, Pitch = pitch, PrevPitch = pitch };
+            float yaw = u.Facing + (CombatGunAt(u, slot)?.Bearing ?? 0);
+            return new Mount { Yaw = yaw, PrevYaw = yaw, Pitch = pitch, PrevPitch = pitch };
         }
 
         private void CombatMounts(Unit u)
@@ -94,6 +95,7 @@ namespace Tide
 
             if (TrackDuringReload(u, index)) return;
             CombatMounts(u);
+            Unit batteryTarget = u.Def.MainBattery == null ? null : Get(u.Target);
             u.Target = 0;
             FlightState flight = null;
             if (UsesFlightState(u) && motionStates.TryGetValue(u.Id, out var state)) flight = state.Flight;
@@ -108,6 +110,9 @@ namespace Tide
             {
                 Gun gun = CombatGunAt(u, slot);
                 Mount mount = u.Mounts[slot];
+                // Carry the turret with its deck, even while reloading or disabled.
+                if (gun != null && gun.Deck.Active)
+                    mount.Yaw = Mathf.Repeat(mount.Yaw + Mathf.DeltaAngle(u.PrevFacing, u.Facing), 360);
                 mount.Cooldown = Mathf.Max(0f, mount.Cooldown - Dt);
                 mount.Returning = false;
                 if (flight != null && (flight.Mode == FlightMode.Parked || flight.Mode == FlightMode.Launch ||
@@ -134,19 +139,22 @@ namespace Tide
                 if (directed && order.Target > 0)
                 {
                     Unit commanded = Get(order.Target);
-                    if (CombatCanAttack(u, gun, commanded)) target = commanded;
+                    if (CombatCanAttack(u, gun, commanded, ignoreArc: gun.Deck.Main)) target = commanded;
                 }
 
                 if (target == null && !ground && synchronized && u.Stance != 2)
                 {
-                    int priorSlots = splitGunTargets && !runWeapon && u.Target != 0 ? slot : 0;
+                    int priorSlots = splitGunTargets && !runWeapon && !gun.Deck.Main && u.Target != 0 ? slot : 0;
                     Unit previous = Get(priorSlots > 0 ? mount.Target :
                         flight != null && flight.Enemy != 0 ? flight.Enemy : run?.Enemy ?? mount.Target);
                     // Check for new arrivals while reloading and before firing, never midway through a salvo.
                     bool reconsider = priorSlots > 0 && previous != null && mount.Burst == 0 &&
                         (mount.Cooldown <= .001f || Tick % 6 == u.Id % 6) && CombatAssignedGuns(u, priorSlots, previous.Id) > 0;
-                    target = !reconsider && CombatCanAttack(u, gun, previous) && CombatAllowsAuto(u, previous)
-                        ? previous : CombatAcquire(u, gun, priorSlots);
+                    // The main battery shares one director. Independent secondary
+                    // mounts can still distribute fire across other contacts.
+                    if (gun.Deck.Main) previous = batteryTarget ?? previous;
+                    target = !reconsider && CombatCanAttack(u, gun, previous, ignoreArc: gun.Deck.Main) && CombatAllowsAuto(u, previous)
+                        ? previous : CombatAcquire(u, gun, priorSlots, ignoreArc: gun.Deck.Main);
                 }
                 if (target == null && !ground)
                 {
@@ -156,9 +164,9 @@ namespace Tide
                     {
                         // Hold the last aim through reload, then stow at the same rate used to acquire targets.
                         float rest = Mount.RestPitch(u.Role, slot);
-                        mount.Returning = mount.Pitch != rest || Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, u.PrevFacing)) > .001f;
-                        if (mount.Returning) CombatTraverse(mount, gun, u.Facing, rest);
-                        else mount.Yaw = u.Facing;
+                        mount.Returning = mount.Pitch != rest || Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, u.PrevFacing + gun.Bearing)) > .001f;
+                        if (mount.Returning) CombatTraverse(mount, gun, u.Facing + gun.Bearing, rest);
+                        else mount.Yaw = u.Facing + gun.Bearing;
                     }
                     continue;
                 }
@@ -172,7 +180,8 @@ namespace Tide
                 else
                 {
                     point = CombatTargetPoint(gun, target);
-                    if (u.Target == 0) u.Target = target.Id;
+                    if (gun.Deck.Main) batteryTarget = target;
+                    if (u.Target == 0 || gun.Deck.Main) u.Target = target.Id;
                 }
 
                 mount.Target = target == null ? 0 : target.Id;
@@ -261,14 +270,26 @@ namespace Tide
 
         static bool AimAngles(Unit u, Mount mount, Gun gun, float yaw, float pitch)
         {
-            CombatTraverse(mount, gun, yaw, pitch);
+            if (gun.Deck.Active)
+            {
+                // Traverse in deck coordinates so a short turn across the
+                // excluded sector can never sweep the barrels through the bridge.
+                float center = u.Facing + gun.Bearing, limit = gun.Arc * .5f;
+                float local = Mathf.Clamp(Mathf.DeltaAngle(center, mount.Yaw), -limit, limit);
+                float goal = Mathf.Clamp(Mathf.DeltaAngle(center, yaw), -limit, limit);
+                float step = gun.Traverse > 0 ? gun.Traverse * Dt : 360;
+                mount.Yaw = Mathf.Repeat(center + Mathf.MoveTowards(local, goal, step), 360);
+                mount.Pitch = Mathf.MoveTowards(mount.Pitch, Mathf.Max(pitch, -gun.Deck.Depression), step);
+                if (pitch < -gun.Deck.Depression) return false;
+            }
+            else CombatTraverse(mount, gun, yaw, pitch);
             return Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, yaw)) <= 4f &&
                 Mathf.Abs(mount.Pitch - pitch) <= 4f && Mathf.Abs(pitch) <= gun.Elevation + .01f &&
                 CombatInArc(u, gun, yaw);
         }
 
         private static bool CombatInArc(Unit u, Gun gun, float yaw) =>
-            gun.Arc >= 360f || Mathf.Abs(Mathf.DeltaAngle(u.Facing, yaw)) <= gun.Arc * .5f;
+            gun.Arc >= 360f || Mathf.Abs(Mathf.DeltaAngle(u.Facing + gun.Bearing, yaw)) <= gun.Arc * .5f;
 
         private bool CombatInRange(Unit u, Gun gun, Vector2 point, bool ignoreArc = false)
         {
@@ -424,6 +445,12 @@ namespace Tide
 
         private static Vector3 CombatMuzzle(Unit u, Gun gun, Vector2 position, float height)
         {
+            if (gun.Deck.Active)
+            {
+                Vector2 pivot = position + MotionDirection(u.Facing) * (gun.Deck.Z * u.Def.Radius);
+                float water = u.Def.Layer == Layer.Amphibious ? Mathf.Max(0, height + .116f * u.Def.Radius) : 0;
+                return new Vector3(pivot.x, water + gun.Deck.Height * u.Def.Radius, pivot.y);
+            }
             Vector3 point = CombatCenter(u, position, height);
             if (u.Layer != Layer.Air && u.Layer != Layer.Sub && !(u.Def.Building && height < -.65f))
                 point.y += Mathf.Clamp(u.Def.Radius * .24f, .25f, 2.5f);

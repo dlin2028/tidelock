@@ -140,6 +140,14 @@ namespace Tide
                     size = .088f;
                     lift = .077f;
                 }
+                DeckMount seat = d.Guns[i].Deck;
+                if (seat.Active)
+                {
+                    x = 0;
+                    z = seat.Z * length * .5f;
+                    size = seat.Size;
+                    lift = Mathf.Max(.02f, seat.Height - deck - size * .65f);
+                }
                 b.Shell(x, Steel, Joint, .85f,
                     (deck - .018f, z, size * 1.09f, size * 1.15f),
                     (deck + lift * .8f, z, size * .911f, size * .96f),

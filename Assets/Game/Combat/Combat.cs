@@ -179,6 +179,11 @@ namespace Tide
 
         private static Targets CombatCategory(Unit u) => CombatCategory(u, u.Y);
 
+        // Amphibious movement follows the bed. Its ship model floats at the
+        // waterline until a Dive order actually changes the layer to Sub.
+        private static bool FloatingDeck(Unit u, float height) =>
+            u.Layer == Layer.Amphibious && u.Def.MainBattery != null && height < 0;
+
         private static Targets CombatCategory(Unit u, float height)
         {
             switch (u.Layer)
@@ -186,6 +191,7 @@ namespace Tide
                 case Layer.Air: return Targets.Air;
                 case Layer.Naval: return Targets.Sea;
                 case Layer.Sub: return Targets.Sub;
+                case Layer.Amphibious when FloatingDeck(u, height): return Targets.Sea;
                 case Layer.Amphibious: return height < -.65f ? Targets.Sub : Targets.Ground;
                 case Layer.Hover: return height <= .36f ? Targets.Sea : Targets.Ground;
                 default: return Targets.Ground;
@@ -198,6 +204,7 @@ namespace Tide
 
         private static Vector3 CombatCenter(Unit u, Vector2 position, float height)
         {
+            if (FloatingDeck(u, height)) return new Vector3(position.x, .4f, position.y);
             float offset = u.Layer == Layer.Air || u.Layer == Layer.Naval || u.Layer == Layer.Sub
                 ? 0f : Mathf.Clamp(u.Def.Radius * .48f, .35f, 4f);
             return new Vector3(position.x, height + offset, position.y);

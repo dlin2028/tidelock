@@ -149,7 +149,8 @@ namespace Tide
         static int IntelOffset(int x, int z) => z % IntelChunkWidth * IntelChunkWidth + x % IntelChunkWidth;
         static float IntelCenter(int cell) => (cell + .5f) * IntelCellWidth;
         static uint IntelRead(uint[] chunk, int offset, IntelBand band) => chunk[(int)band * IntelChunkArea + offset];
-        bool IntelSubmerged(Unit u) => u.Layer == Layer.Sub || (u.Layer == Layer.Amphibious && u.Y < -.65f && Map.Height(u.Pos) < -.65f);
+        bool IntelSubmerged(Unit u) => u.Layer == Layer.Sub ||
+            (u.Layer == Layer.Amphibious && u.Y < -.65f && !FloatingDeck(u, u.Y) && Map.Height(u.Pos) < -.65f);
 
         uint IntelLight(Vector2 pos)
         {

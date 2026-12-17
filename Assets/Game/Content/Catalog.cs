@@ -45,6 +45,9 @@ namespace Tide
                 foreach (Gun gun in spec.Guns)
                     ConfigureGunMotion(gun, spec.Role, replayVersion);
 
+            if (replayVersion >= 34)
+                foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec);
+
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
             Debris("wreck", "Wreckage", "Salvage from a destroyed unit or building.", Role.Wreck, 1.3f, 250, 135, 130);

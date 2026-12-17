@@ -96,6 +96,12 @@ Clear your selection and use **Find units** to select all your T1 or T3 scout pl
 
 T1 planes have a 580 m vision radius and 125 seconds of fuel. T3 planes see up to 820 m and carry 300 seconds of fuel. Night Braid and Needleglass evade ordinary radar while powered. Night Braid also carries radar. All scout planes are unarmed, so route patrols around air defenses.
 
+## Naval gunnery
+
+Frigates have one main turret at the bow. Destroyers and cruisers have one at each end. T3 battleships and battlecruisers carry two forward and one aft.
+
+Give an **Attack** order and leave room to turn. Frigates point their bow at the target. Larger ships turn broadside to bring all main guns to bear. Each turret holds fire until it can clear the ship. A **Move** order takes priority over lining up a shot.
+
 ## Aircraft orders
 
 Select a fighter and right-click an enemy aircraft to engage. Fighters bank into pursuit and turn back for another pass. If the enemy slips out of sight, they briefly search its last known position. Use **Guard** on a bomber to escort it or **Patrol** to keep fighters in the air.

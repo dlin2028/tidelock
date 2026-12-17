@@ -7,13 +7,13 @@ namespace Tide
         void PoseMount(Part part, Spec spec, Unit unit, Quaternion orientation, float time, Vector3 position,
             ref Vector3 pivot, out Quaternion local)
         {
-            float yaw = 0;
+            float yaw = part.Index < spec.Guns.Length ? spec.Guns[part.Index].Bearing : 0;
             float pitch = 0;
             float recoil = 0;
             bool ventral = spec.Layer == Layer.Air && part.Pivot.y < 0;
             if (unit == null)
             {
-                yaw = 19 * Mathf.Sin(time + part.Index);
+                yaw += 19 * Mathf.Sin(time + part.Index);
                 pitch = (ventral ? -1 : 1) * (9 - 8 * Mathf.Cos(time));
             }
             else if (unit.Mounts != null && part.Index < unit.Mounts.Length && unit.Mounts[part.Index] is Mount mount)
@@ -50,6 +50,13 @@ namespace Tide
                 }
             }
 
+            if (part.Index < spec.Guns.Length && spec.Guns[part.Index].Deck.Active)
+            {
+                Gun deckGun = spec.Guns[part.Index];
+                float limit = deckGun.Arc * .5f;
+                yaw = deckGun.Bearing + Mathf.Clamp(Mathf.DeltaAngle(deckGun.Bearing, yaw), -limit, limit);
+                pitch = Mathf.Max(pitch, -deckGun.Deck.Depression);
+            }
             local = Quaternion.AngleAxis(yaw, Vector3.up);
             if (part.Motion == Motion.Traverse) return;
             pivot += local * part.Axis - part.Axis;
@@ -60,7 +67,8 @@ namespace Tide
                 pitch = Mathf.Clamp(pitch, 0, 86);
             else
             {
-                float low = spec.Layer == Layer.Naval ? -2 : -5;
+                float low = part.Index < spec.Guns.Length && spec.Guns[part.Index].Deck.Active
+                    ? -spec.Guns[part.Index].Deck.Depression : spec.Layer == Layer.Naval ? -2 : -5;
                 if (spec.Layer == Layer.Naval && part.Pivot.z > 0)
                     low = Mathf.Lerp(low, 30, Mathf.InverseLerp(Catalog.BowClearance, 168, Mathf.Abs(yaw)));
                 else if (part.Index == 0 && (spec.Role == Role.Ark || spec.Role == Role.Behemoth))
