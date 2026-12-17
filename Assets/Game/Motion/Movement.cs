@@ -480,14 +480,28 @@ namespace Tide
 
             // Keep the nearer side facing the predicted contact. A moving ship
             // can cross out of a turret's arc before its rounds arrive.
+            float flight = 1;
             if (target != null && !CombatRay(main) && target.Velocity != Vector2.zero)
             {
-                Vector3 lead = CombatVelocity(main, CombatCenter(u), CombatTargetPoint(main, target), target, false);
+                Vector3 lead = CombatVelocity(main, CombatCenter(u), CombatTargetPoint(main, target), target, false, out flight);
                 toward = new Vector2(lead.x, lead.z);
             }
             if (!broadside) return toward;
             Vector2 beam = Vector2.Perpendicular(toward);
             if (Vector2.Dot(beam, MotionDirection(u.Facing)) < 0) beam = -beam;
+            if (u.Def.BowTorpedo is Gun tube && mask == Targets.Sea && CombatCategory(u) == Targets.Sea &&
+                CombatInRange(u, tube, point, ignoreArc: true))
+            {
+                // An exact broadside puts the bow tubes on their traverse stop.
+                // Split the spare arc with the stern gun, tapering the turn to
+                // zero as the target closes to the minimum broadside distance.
+                float range = Mathf.Min(Vector2.Distance(point, u.Pos), toward.magnitude * flight);
+                if (range > standoff)
+                {
+                    float spare = (main.Arc * .5f - 90) * (1 - standoff / range);
+                    beam += toward * Mathf.Tan(spare * .5f * Mathf.Deg2Rad);
+                }
+            }
             return beam;
         }
 

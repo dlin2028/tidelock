@@ -78,6 +78,8 @@ namespace Tide
 
             foreach (Gun gun in ship.Guns)
             {
+                if (replayVersion >= 37 && ship.Role == Role.Destroyer && ship.Tier == 2 && gun.Kind == ShotKind.Torpedo)
+                    ship.BowTorpedo = gun;
                 if (gun.Deck.Main || gun.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo) continue;
                 // Step the secondary directors above the guns on their own end.
                 if (ship.Role == Role.Frigate)
