@@ -268,6 +268,19 @@ namespace Tide
             if (final && finalFraction >= 1) return;
 
             float radius = look.Radius;
+            if (shot.Gun.Deck.Active && shot.Gun.DirectProjectile && detail > .03f)
+            {
+                // Keep a short, bright thread visible against water. Grow it from the muzzle
+                // and fade it as the tactical marker takes over at map zoom.
+                float span = Mathf.Min(distance - length, Mathf.Clamp(14f * pixel, 1.2f, 2.5f));
+                Vector3 tail = rear - direction * span;
+                if (span > pixel && (friendly || world.Lit(viewer, Xz(tail)) && world.Lit(viewer, Xz((point + tail) * .5f))))
+                {
+                    float width = Mathf.Max(.65f * radius, 1.6f * pixel);
+                    fx.Streak(rear, tail, width, width * .35f,
+                        Opacity(Color.Lerp(look.Tint, Ivory, .5f), .86f * detail), Opacity(look.Tint, 0));
+                }
+            }
             bool close = fleet != null && detail > .18f && pixel < radius * 2.3f;
             Color body = submerged ? Color.Lerp(look.Tint, Spindrift, .74f) : look.Tint;
             if (close)
