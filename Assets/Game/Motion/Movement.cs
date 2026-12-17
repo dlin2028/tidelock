@@ -326,9 +326,12 @@ namespace Tide
             for (int slot = 0; slot < u.Mounts.Length; slot++)
             {
                 Gun gun = CombatGunAt(u, slot);
-                if (gun == null || gun.Deck.Main || (gun.Bearing != 0 && gun != u.Def.DeckAirDefense) ||
-                    gun.Arc >= 360 || CombatManual(gun) || CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
+                if (gun == null || gun.Deck.Main || gun.Arc >= 360 || CombatManual(gun) ||
+                    CombatIntercepts(gun) || !CombatCanUseGun(u, gun))
                     continue;
+                bool deckDirector = gun == u.Def.DeckAirDefense ||
+                    gun == u.Def.SternSecondary && (gun.Hits & ~u.Def.MainBattery.Hits) != 0;
+                if (gun.Bearing != 0 && !deckDirector) continue;
 
                 // Preserve split assignments and let an unassigned gun join the primary.
                 Unit enemy = Get(u.Mounts[slot].Target) ?? primary;
@@ -341,9 +344,9 @@ namespace Tide
                 if (enemy == null || (enemy.Pos - u.Pos).sqrMagnitude < .001f) continue;
 
                 bool aligned = CombatInArc(u, gun, MotionHeading(enemy.Pos - u.Pos));
-                // Even a hovering aircraft can be outside the rack's arc when
-                // viewed from its pivot instead of the center of the ship.
-                if (aligned && (gun == u.Def.DeckAirDefense || enemy.Velocity != Vector2.zero && !CombatRay(gun)))
+                // Deck mounts can be outside their stops even on stationary
+                // contacts when measured from the pivot instead of midships.
+                if (aligned && (deckDirector || enemy.Velocity != Vector2.zero && !CombatRay(gun)))
                 {
                     Vector3 aim = CombatVelocity(gun, CombatMuzzle(u, gun), CombatTargetPoint(gun, enemy), enemy, false);
                     aligned = CombatInArc(u, gun, Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg);
@@ -469,19 +472,25 @@ namespace Tide
             if (mask == Targets.Air && u.Def.DeckAirDefense is Gun rack)
             {
                 if (rack.Bearing == 180) return -toward; // Frigate stern rack.
-                // Leave room for the cruiser's forward rack to elevate without
+                // Leave room for the forward rack to elevate without
                 // having to fire back across the bridge at an overhead target.
                 float drop = CombatMuzzle(u, rack).y - CombatTargetPoint(rack, target).y;
                 standoff = rack.Deck.Standoff(u.Def.Radius, drop, rack.Arc, false);
                 return toward;
             }
+            // The Reef Guardian can only attack shore targets with its aft jets.
+            Gun secondary = u.Def.SternSecondary;
+            if ((mask & main.Hits) == 0 && secondary != null) main = secondary;
             if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true)) return toward;
 
-            bool broadside = u.Def.Tier >= 2;
+            bool broadside = main.Deck.Main && u.Def.Tier >= 2;
+            float arc = main.Arc;
             float height = target != null ? CombatTargetPoint(main, target).y : Mathf.Max(0, Map.Height(point)) + GroundAimOffset;
             foreach (Gun gun in u.Def.Guns)
             {
-                if (!gun.Deck.Main) continue;
+                if ((gun.Hits & mask) == 0) continue;
+                if (!gun.Deck.Main && (gun != secondary || !CombatInRange(u, gun, point, ignoreArc: true))) continue;
+                arc = Mathf.Min(arc, gun.Arc);
                 float drop = CombatMuzzle(u, gun).y - height;
                 standoff = Mathf.Max(standoff, gun.Deck.Standoff(u.Def.Radius, drop, gun.Arc, broadside));
             }
@@ -494,19 +503,19 @@ namespace Tide
                 Vector3 lead = CombatVelocity(main, CombatCenter(u), CombatTargetPoint(main, target), target, false, out flight);
                 toward = new Vector2(lead.x, lead.z);
             }
-            if (!broadside) return toward;
+            if (!broadside) return main.Bearing == 180 ? -toward : toward;
             Vector2 beam = Vector2.Perpendicular(toward);
             if (Vector2.Dot(beam, MotionDirection(u.Facing)) < 0) beam = -beam;
             if (u.Def.BowTorpedo is Gun tube && mask == Targets.Sea && CombatCategory(u) == Targets.Sea &&
                 CombatInRange(u, tube, point, ignoreArc: true))
             {
                 // An exact broadside puts the bow tubes on their traverse stop.
-                // Split the spare arc with the stern gun, tapering the turn to
+                // Split the spare arc with the tightest aft gun, tapering the turn to
                 // zero as the target closes to the minimum broadside distance.
                 float range = Mathf.Min(Vector2.Distance(point, u.Pos), toward.magnitude * flight);
                 if (range > standoff)
                 {
-                    float spare = (main.Arc * .5f - 90) * (1 - standoff / range);
+                    float spare = (arc * .5f - 90) * (1 - standoff / range);
                     beam += toward * Mathf.Tan(spare * .5f * Mathf.Deg2Rad);
                 }
             }
