@@ -81,7 +81,7 @@ namespace Tide
 
         private static void ConfigureBeam(Gun gun)
         {
-            if (gun.Kind is not (ShotKind.Beam or ShotKind.Disruptor)) return;
+            if (gun.ContinuousBeam || gun.Kind is not (ShotKind.Beam or ShotKind.Disruptor)) return;
             // A heavy burst stays live through the interval after its final pulse.
             // Short optics track for the same time as their original flash.
             float seconds = gun.Sweeping ? gun.Salvo * gun.SalvoDelay : FiringPose.Sustain(gun);
@@ -165,12 +165,13 @@ namespace Tide
                 }
 
                 bool runWeapon = bomber && (gun.Kind == ShotKind.Bomb || gun.Kind == ShotKind.Torpedo);
+                bool cutting = live && gun.ContinuousBeam;
                 Unit target = null;
                 bool ground = directed && order.Target == 0 && (order.Kind == ActionKind.Ground || coordinate);
                 if (directed && order.Target > 0)
                 {
                     Unit commanded = Get(order.Target);
-                    if (CombatCanAttack(u, gun, commanded, ignoreArc: gun.Deck.Main)) target = commanded;
+                    if (CombatCanAttack(u, gun, commanded, ignoreArc: gun.Deck.Main || cutting)) target = commanded;
                 }
 
                 if (target == null && !ground && synchronized && u.Stance != 2)
@@ -186,9 +187,13 @@ namespace Tide
                     if (gun.Deck.Main) previous = batteryTarget ?? previous;
                     target = !reconsider && CombatCanAttack(u, gun, previous, ignoreArc: gun.Deck.Main) && CombatAllowsAuto(u, previous)
                         ? previous : CombatAcquire(u, gun, priorSlots, ignoreArc: gun.Deck.Main);
+                    // Prefer a clear shot, then keep sweeping while the hull turns to the next contact.
+                    if (cutting && target == null && (order == null || order.Kind is ActionKind.Attack or
+                        ActionKind.Advance or ActionKind.Patrol or ActionKind.Guard))
+                        target = CombatAcquire(u, gun, ignoreArc: true);
                 }
                 bool tracking = target != null || ground;
-                if (!tracking && (!live || u.Stance == 2))
+                if (!tracking && (!live || gun.ContinuousBeam || u.Stance == 2))
                 {
                     if (live && gun.Sweeping && mount.Burst > 0) mount.Cooldown = CombatReload(u, gun);
                     mount.Target = 0;
@@ -209,7 +214,7 @@ namespace Tide
                 if (!tracking) point = default;
                 else if (target == null)
                 {
-                    if (!CombatGroundPoint(u, gun, order.Pos, out point)) continue;
+                    if (!CombatGroundPoint(u, gun, order.Pos, out point, ignoreArc: cutting)) continue;
                 }
                 else
                 {
@@ -230,6 +235,17 @@ namespace Tide
                 else aligned = tracking && AimAt(u, mount, gun, target, origin, point, slot == 0 ? index : -1);
                 if (!synchronized) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
+
+                // Ignite once. The live ray deals damage along its actual bearing
+                // every step, including the entire turn between two targets.
+                if (gun.ContinuousBeam)
+                {
+                    if (!cutting && !aligned) continue;
+                    if (!cutting) CombatFire(u, gun, target, origin, point, gun.Damage, slot);
+                    else FiringPose.HeatBeam(mount, gun, Tick);
+                    CombatSweep(u, slot, gun, target, origin, point, aligned, gun.Damage);
+                    continue;
+                }
 
                 // Only an aligned gun can ignite. Once lit, the burst spends its
                 // remaining pulses along the bore even as the director retargets.
@@ -309,7 +325,7 @@ namespace Tide
 
         static bool AimAngles(Unit u, Mount mount, Gun gun, float yaw, float pitch)
         {
-            if (gun.Deck.Active)
+            if (gun.Deck.Active || gun.ContinuousBeam)
             {
                 // Traverse in deck coordinates so a short turn across the
                 // excluded sector can never sweep the barrels through the bridge.
@@ -318,8 +334,9 @@ namespace Tide
                 float goal = Mathf.Clamp(Mathf.DeltaAngle(center, yaw), -limit, limit);
                 float step = gun.Traverse > 0 ? gun.Traverse * Dt : 360;
                 mount.Yaw = Mathf.Repeat(center + Mathf.MoveTowards(local, goal, step), 360);
-                mount.Pitch = Mathf.MoveTowards(mount.Pitch, Mathf.Max(pitch, -gun.Deck.Depression), step);
-                if (pitch < -gun.Deck.Depression) return false;
+                float depression = gun.Deck.Active ? gun.Deck.Depression : gun.Elevation;
+                mount.Pitch = Mathf.MoveTowards(mount.Pitch, Mathf.Max(pitch, -depression), step);
+                if (pitch < -depression) return false;
             }
             else CombatTraverse(mount, gun, yaw, pitch);
             return Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, yaw)) <= 4f &&
@@ -357,10 +374,10 @@ namespace Tide
 
         private const float GroundAimOffset = .08f;
 
-        private bool CombatGroundPoint(Unit u, Gun gun, Vector2 pos, out Vector3 point)
+        private bool CombatGroundPoint(Unit u, Gun gun, Vector2 pos, out Vector3 point, bool ignoreArc = false)
         {
             point = default;
-            if (!CombatOnMap(pos) || !CombatInRange(u, gun, pos)) return false;
+            if (!CombatOnMap(pos) || !CombatInRange(u, gun, pos, ignoreArc)) return false;
             float height = Map.Height(pos);
             Targets category = height < 0f ? Targets.Sea : Targets.Ground;
             if ((gun.Hits & category) == 0 && !(height < -.65f && (gun.Hits & Targets.Sub) != 0)) return false;

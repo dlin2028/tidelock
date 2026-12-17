@@ -14,8 +14,10 @@ namespace Tide
             public float Level;
         }
 
-        private readonly BeamVoice[] beams = new BeamVoice[4];
-        private AudioClip beamLoop;
+        // Keep two voices available to the Meridian even during a mass volley.
+        private const int BurstVoices = 4;
+        private readonly BeamVoice[] beams = new BeamVoice[BurstVoices + 2];
+        private AudioClip beamLoop, meridianLoop;
 
         private void LoadBeams()
         {
@@ -31,11 +33,23 @@ namespace Tide
                 b.Strike(.032, 109, .79, 17);
                 b.Noise(.003, .41, 230, 4100, .86, .013, 7);
             });
+            Define(field, "meridianStart", .38f, .52f, 2.9f, .05f, b =>
+            {
+                b.Tone(0, .33, 68, 184, .68, .012, 6, .42);
+                b.Tone(.024, .32, 210, 736, .36, .018, 9, .29);
+                b.Noise(.013, .25, 340, 5600, 1.07, .004, 13);
+            });
+            Define(field, "meridianEnd", .56f, .44f, 2.6f, .05f, b =>
+            {
+                b.Tone(0, .48, 184, 51, .63, .004, 6, .25);
+                b.Tone(0, .26, 736, 97, .34, .004, 11);
+                b.Noise(.01, .45, 145, 2850, .82, .014, 8);
+            });
             beamLoop = Clip("Iskur beam", SoundSynthesis.BeamLoop(), 1);
+            meridianLoop = Clip("Floating Meridian laser", SoundSynthesis.BeamLoop(meridian: true), 1);
             for (int i = 0; i < beams.Length; i++)
             {
                 var loop = Source(host);
-                loop.clip = beamLoop;
                 loop.loop = true;
                 loop.priority = 105;
                 beams[i] = new BeamVoice { Loop = loop };
@@ -53,7 +67,8 @@ namespace Tide
                     voice.Started != voice.Mount.Sweep.Started)
                 {
                     if (voice.Sound.Gain > 0)
-                        PlayVoice(field["beamEnd"], voice.Sound.Gain, voice.Sound.Pan, voice.Loop.pitch, now, voice.Sound.Cutoff);
+                        PlayVoice(field[voice.Loop.clip == meridianLoop ? "meridianEnd" : "beamEnd"],
+                            voice.Sound.Gain, voice.Sound.Pan, voice.Loop.pitch, now, voice.Sound.Cutoff);
                     voice.Mount = null;
                     voice.Emitter = null;
                 }
@@ -69,8 +84,11 @@ namespace Tide
                     if (!Listen(camera, World.CombatMuzzle(source, mount.LastGun), out Heard sound) &&
                         !Listen(camera, mount.BeamPoint(game.Alpha), out sound)) continue;
                     BeamVoice voice = null;
-                    foreach (var candidate in beams)
+                    bool continuous = mount.LastGun.ContinuousBeam;
+                    int capacity = continuous ? beams.Length : BurstVoices;
+                    for (int i = 0; i < capacity; i++)
                     {
+                        var candidate = beams[i];
                         if (candidate.Mount == mount) { voice = candidate; break; }
                         if (candidate.Mount == null && candidate.Level == 0) voice = candidate;
                     }
@@ -80,12 +98,14 @@ namespace Tide
                     voice.Mount = mount;
                     voice.Emitter = source;
                     voice.Started = mount.Sweep.Started;
+                    voice.Loop.clip = continuous ? meridianLoop : beamLoop;
                     voice.Loop.pitch = source.Role == Role.Ark ? .91f : 1.09f;
                     voice.Loop.panStereo = sound.Pan;
                     voice.Loop.Play();
                     // Panning onto an existing beam or resuming a game should not replay its ignition.
                     if (voice.Started >= worldTick)
-                        PlayVoice(field["beamStart"], sound.Gain, sound.Pan, voice.Loop.pitch, now, sound.Cutoff);
+                        PlayVoice(field[continuous ? "meridianStart" : "beamStart"],
+                            sound.Gain, sound.Pan, voice.Loop.pitch, now, sound.Cutoff);
                 }
             }
 

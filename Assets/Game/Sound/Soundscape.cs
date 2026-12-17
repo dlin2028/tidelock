@@ -151,6 +151,7 @@ namespace Tide
             StopMotors();
             StopBeams();
             Destroy(beamLoop);
+            Destroy(meridianLoop);
             foreach (Voice voice in voices) voice.Source.Stop();
             foreach (Cue cue in orders.Values) Destroy(cue.Generated);
             foreach (Cue cue in field.Values)

@@ -588,7 +588,7 @@ namespace Tide
         }
 
         private void CombatSweep(Unit source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point,
-            bool aligned, float pulseDamage)
+            bool aligned, float pulseDamage = 0)
         {
             Mount mount = source.Mounts[slot];
             if (mount.BeamEnd.HasValue)
@@ -632,7 +632,8 @@ namespace Tide
                 if (pulseDamage > 0)
                 {
                     end = CombatTrace(origin, point, gun, source.Id, source.Owner, ref pulseDamage, out victim, out float fraction);
-                    mount.Sweep.Miss = victim == null && fraction >= 1f;
+                    // An aligned ground order has an impact even without a unit at its endpoint.
+                    mount.Sweep.Miss = !aligned && victim == null && fraction >= 1f;
                     if (!mount.Sweep.Miss && pulseDamage > 0)
                         CombatImpact(gun, end, pulseDamage, source.Id, source.Owner, victim, slot: slot);
                 }

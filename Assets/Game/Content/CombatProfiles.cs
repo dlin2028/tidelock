@@ -7,7 +7,7 @@ namespace Tide
         // FAF 3841. Columns follow GEU / Brigade / Iskur / Xebyll. Each pair
         // is total damage for one battery and seconds from first shot to first
         // shot. Blueprints.md lists the reference units and role substitutions.
-        static void ApplyCombatProfile(Spec d)
+        static void ApplyCombatProfile(Spec d, int replayVersion)
         {
             int F(int geu, int brigade, int iskur, int xebyll) =>
                 d.Faction switch { 0 => geu, 1 => brigade, 2 => iskur, _ => xebyll };
@@ -296,6 +296,11 @@ namespace Tide
                     main = (10000, 12.5f);
                     secondary = (3000, 6);
                     air = (2100, 6);
+                    if (replayVersion >= 42)
+                    {
+                        d.Guns[0].BeamTicks = int.MaxValue;
+                        d.Description = "Stop on open water to build ships. The center laser sweeps between surface targets without reloading. A separate disruptor and three air defense cells guard the yard.";
+                    }
                     break;
                 case "flyingcarrier4":
                     d.HP = 40000;
@@ -365,6 +370,14 @@ namespace Tide
         // successive events and beam pulses need a share of the salvo here.
         internal static void MatchCycle(Gun gun, float damage, float seconds)
         {
+            if (gun.ContinuousBeam)
+            {
+                // The interval describes a damage sample. The mount never enters a reload cycle.
+                gun.Salvo = 1;
+                gun.Reload = World.Dt;
+                gun.Damage = damage / seconds * World.Dt;
+                return;
+            }
             int ticks = (int)MathF.Round(seconds / World.Dt);
             int gaps = gun.Salvo - 1;
             int interval = (int)MathF.Ceiling((gun.SalvoDelay - .001f) / World.Dt);

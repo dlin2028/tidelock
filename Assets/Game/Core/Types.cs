@@ -53,8 +53,9 @@ namespace Tide
         public int Salvo=1;
         public bool Stationary, FriendlyFire;
         internal bool HighArc, Sweeping;
-        // Zero preserves the untimed sweeps used by older recordings.
+        // Zero preserves old untimed sweeps. A continuous beam has no burst deadline.
         internal int BeamTicks;
+        internal bool ContinuousBeam => BeamTicks == int.MaxValue;
         internal bool TracksBeam => Sweeping || BeamTicks > 0;
         // Keep shell models and impact effects independent of the flight solver.
         internal bool DirectProjectile;

@@ -51,15 +51,17 @@ namespace Tide
             mount.LastGun = gun;
             mount.BeamEnd = null;
             mount.FiredDirection = Impulse(gun.Kind) > 0 ? velocity.normalized : Vector3.zero;
-            if (gun.Kind == ShotKind.Beam)
-            {
-                float age = (tick - mount.Heated) * World.Dt;
-                mount.ResidualHeat = mount.Heated < 0 ? 0 : Cooling(mount.StoredHeat, age);
-                mount.StoredHeat = Mathf.Min(1, mount.ResidualHeat + .69f + .14f * Mathf.Clamp01(gun.Damage / 280));
-                if (mount.Primed == tick && mount.PrimeStart < tick)
-                    mount.ResidualHeat = Mathf.Max(.41f, mount.ResidualHeat);
-                mount.Heated = tick;
-            }
+            if (gun.Kind == ShotKind.Beam) HeatBeam(mount, gun, tick);
+        }
+
+        internal static void HeatBeam(Mount mount, Gun gun, int tick)
+        {
+            float age = (tick - mount.Heated) * World.Dt;
+            mount.ResidualHeat = mount.Heated < 0 ? 0 : Cooling(mount.StoredHeat, age);
+            mount.StoredHeat = Mathf.Min(1, mount.ResidualHeat + .69f + .14f * Mathf.Clamp01(gun.Damage / 280));
+            if (mount.Primed == tick && mount.PrimeStart < tick)
+                mount.ResidualHeat = Mathf.Max(.41f, mount.ResidualHeat);
+            mount.Heated = tick;
         }
 
         static float Cooling(float peak, float age) =>

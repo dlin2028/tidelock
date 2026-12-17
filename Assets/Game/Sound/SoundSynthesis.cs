@@ -81,7 +81,7 @@ namespace Tide
             }
         }
 
-        public static float[] BeamLoop()
+        public static float[] BeamLoop(bool meridian = false)
         {
             // Filter a repeating noise bed twice so the filters settle across the loop seam.
             var pcm = new float[2 * Rate];
@@ -99,6 +99,13 @@ namespace Tide
                     crackle = sample > .992 ? 1 : crackle * .986;
                     double current = .84 + .16 * Math.Sin(Turn * 97 * i / Rate);
                     double arc = (low - slow) * 2.1 + (mid - low) * .6 + (high - mid) * (.1 + .53 * crackle);
+                    if (meridian && pass == 1)
+                    {
+                        // Whole cycles across the two-second seam, with a slow beating overtone.
+                        double t = Turn * i / Rate;
+                        arc = .74 * arc + .29 * Math.Sin(184 * t) + .14 * Math.Sin(186.5 * t)
+                            + .09 * Math.Sin(736 * t + .42 * Math.Sin(7 * t));
+                    }
                     pcm[i] = (float)Limit(current * arc);
                 }
             }
