@@ -54,6 +54,52 @@ namespace Tide
             }
         }
 
+        private void BlackCalderaSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // The armored citadel joins the two raised secondary gun platforms.
+            float gallery = deck + .151f, sill = gallery + .111f, roof = sill + .044f;
+            Deckhouse(b, f.Plate, Steel, (deck - .008f, -.294f, .221f, .568f),
+                (gallery, -.299f, .194f, .511f));
+            b.Hull(Chamfer, 0, -.299f, .213f, .522f, gallery - .012f, gallery + .009f, Joint, f.Edge);
+
+            // Forward-sloping bridge glass, with an overhanging visor and wing walks.
+            Deckhouse(b, f.Plate, Steel, (gallery, -.022f, .174f, .197f),
+                (sill, -.033f, .154f, .167f));
+            Deckhouse(b, FieldGlass, Joint, (sill, -.033f, .154f, .167f),
+                (roof, -.026f, .164f, .176f));
+            b.Hull(Chamfer, 0, -.026f, .178f, .189f, roof - .002f, roof + .014f, FieldBronze, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .039f, sill, .134f), V(i * .042f, roof, .15f), .004f, .004f, Steel, 4);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GeuCatwalk(b, s * .207f, -.681f, .098f, gallery + .009f, .035f);
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(s * .154f, sill, -.033f + i * .06f),
+                        V(s * .164f, roof, -.026f + i * .063f), .004f, .004f, Steel, 4);
+            }
+
+            // One radar mast serves both the bridge and the aft observation slit.
+            Deckhouse(b, f.Plate, Steel, (gallery, -.294f, .143f, .139f),
+                (roof + .054f, -.316f, .078f, .071f));
+            GeuForemast(design, f, V(0, roof + .054f, -.316f), .118f);
+            b.Hull(Chamfer, 0, -.737f, .132f, .068f, gallery + .007f, gallery + .049f, f.Plate, Steel);
+            b.Hull(Chamfer, 0, -.737f, .128f, .067f, gallery + .048f, gallery + .076f, FieldGlass, Joint);
+            b.Hull(Chamfer, 0, -.737f, .14f, .075f, gallery + .075f, gallery + .086f, FieldBronze, f.Edge);
+
+            // Twin exhaust channels share a raked casing between the stations.
+            float lip = gallery + .157f;
+            Deckhouse(b, f.Plate, Joint, (gallery, -.546f, .157f, .111f),
+                (lip, -.581f, .124f, .081f));
+            b.Hull(Chamfer, 0, -.581f, .129f, .086f, lip - .014f, lip + .004f, f.Stripe, Steel);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(s * .055f, -.581f, .047f, .065f, lip + .003f, lip + .009f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .055f, -.581f + i * .025f, .048f, .004f, lip + .008f, lip + .015f, Steel);
+            }
+        }
+
         // Black Caldera
         static void XebyllBlackCalderaDetails(Design design, Forge b, Finish f)
         {

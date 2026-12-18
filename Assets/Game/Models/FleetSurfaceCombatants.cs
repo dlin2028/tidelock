@@ -65,6 +65,7 @@ namespace Tide
                         .052f, deck - .018f, f.Plate, f.Edge, .208f);
                 }
             }
+            bool blackCaldera = d.Id == "3.battleship3";
             bool prizeAngle = d.Id == "2.battleship3";
             bool quietThunder = d.Id == "1.battleship3";
             bool flickerwake = d.Id == "1.cruiser2";
@@ -92,6 +93,7 @@ namespace Tide
             else if (flickerwake) FlickerwakeSuperstructure(design, f, roof);
             else if (coilback) CoilbackSuperstructure(design, f, roof);
             else if (sextant) SextantSuperstructure(design, f, roof);
+            else if (blackCaldera) BlackCalderaSuperstructure(design, f, roof);
             else if (prizeAngle) PrizeAngleSuperstructure(design, f, roof);
             else if (quietThunder) QuietThunderSuperstructure(design, f, roof);
             else ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
@@ -143,7 +145,7 @@ namespace Tide
                 b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
                     (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
-            else if (!prizeAngle && !quietThunder && !flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
+            else if (!blackCaldera && !prizeAngle && !quietThunder && !flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
             {
                 // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;
@@ -160,7 +162,8 @@ namespace Tide
                 }
             }
             ShipBatteries(design, d, f, deck, roof, water, beam);
-            FitEquipment(design, d, b, f);
+            // Black Caldera integrates the aft control station into the main deckhouse.
+            if (!blackCaldera) FitEquipment(design, d, b, f);
             b.BeginCloseUp();
             DeckFittings(b, f, beam, deck, d);
         }
