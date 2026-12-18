@@ -177,6 +177,44 @@ namespace Tide
             }
         }
 
+        private void PrizeAngleSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Seat the existing flag deck on the armored citadel.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.053f, .21f, .354f),
+                (.232f, -.036f, .203f, .319f));
+
+            // Navigation bridge above the flag deck, set back from the forward launcher.
+            Deckhouse(b, f.Plate, Steel, (.303f, -.027f, .202f, .229f),
+                (.432f, -.035f, .167f, .184f));
+            b.Hull(Chamfer, 0, .025f, .212f, .14f, .42f, .441f, Joint, f.Edge);
+            Deckhouse(b, Glass, Joint, (.441f, .025f, .174f, .115f), (.485f, .033f, .185f, .126f));
+            b.Hull(Chamfer, 0, .033f, .198f, .14f, .484f, .5f, Steel, f.Plate);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .041f, .441f, .14f), V(i * .044f, .485f, .159f), .004f, .004f, f.Edge, 4);
+
+            // The rotating director sits forward of the two shoulder arrays.
+            const float mast = -.179f;
+            Deckhouse(b, f.Plate, Steel, (.396f, -.154f, .135f, .108f), (.617f, mast, .083f, .071f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(side * .09f, mast, .011f, .044f, .546f, .606f, Joint);
+                RadioWhip(b, V(side * .155f, .498f, -.034f), .143f);
+            }
+            var director = new Forge();
+            director.Hull(Chamfer, 0, 0, .089f, .044f, 0, .05f, f.Edge, f.Plate);
+            director.Box(0, .044f, .062f, .004f, .009f, .041f, Glass);
+            Articulate(design, director, V(0, .617f, mast), Motion.Sweep);
+
+            // Aft-raked uptake between the aerial stays.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.523f, .161f, .197f),
+                (.394f, -.563f, .121f, .123f));
+            b.Hull(Chamfer, 0, -.563f, .126f, .13f, .388f, .423f, Joint, Steel);
+            b.Box(0, -.563f, .096f, .098f, .422f, .426f, Dark);
+            for (int i = -3; i <= 3; i++)
+                b.Box(0, -.563f + i * .028f, .098f, .004f, .425f, .435f, Steel);
+        }
+
         static void IskurBattleshipOutfit(Forge b, Finish f)
         {
             // Flag deck wraps the tapered lower story of the navigation bridge.
@@ -199,11 +237,9 @@ namespace Tide
                 // foremast director and the uptake. The davits stay outboard.
                 float x = side * .164f;
                 const float mastZ = -.345f;
-                b.Shell(x, f.Edge, f.Plate, .49f, (.198f, -.311f, .041f, .079f),
-                    (.256f, -.311f, .054f, .083f), (.332f, -.317f, .046f, .066f));
+                b.Hull(Chamfer, x, -.317f, .054f, .083f, .198f, .332f, f.Edge, f.Plate);
                 b.Hull(Chamfer, x, -.317f, .066f, .089f, .327f, .341f, f.Stripe, f.Plate);
-                b.Shell(x, Glass, f.Carbon, .46f, (.339f, -.317f, .049f, .071f),
-                    (.381f, -.32f, .058f, .076f));
+                b.Hull(Chamfer, x, -.32f, .054f, .074f, .339f, .381f, Glass, f.Carbon);
                 b.Hull(Chamfer, x, -.32f, .067f, .084f, .379f, .395f, Steel, f.Plate);
                 for (int i = -1; i <= 1; i++)
                 {
