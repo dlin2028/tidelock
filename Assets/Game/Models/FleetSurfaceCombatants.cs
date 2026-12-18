@@ -280,6 +280,30 @@ namespace Tide
             RadioWhip(b, V(x - w * .39f, roof, z + .111f), .221f, .031f);
         }
 
+        private void SilentTenderIsland(Design design, Finish f, float x, float z, float floor)
+        {
+            var b = design.Hull;
+            // A low landing-control station faces aft below the navigation bridge.
+            b.Hull(Chamfer, x, z, .084f, .293f, floor - .012f, floor + .061f, f.Plate, Steel, .09f);
+            b.Hull(Chamfer, x, z + .069f, .073f, .203f, floor + .058f, floor + .117f, f.Plate, f.Edge);
+            GeuCab(b, f, x, z - .202f, floor + .061f, .081f, .078f, .065f);
+            float bridge = z + .153f;
+            b.Hull(Chamfer, x, bridge, .098f, .133f, floor + .102f, floor + .118f, Steel, f.Edge);
+            GeuCab(b, f, x, bridge, floor + .118f, .091f, .114f, .068f);
+            SightHead(b, f, V(x + .034f, floor + .19f, bridge + .035f), .055f);
+            RadioWhip(b, V(x - .043f, floor + .19f, bridge), .15f, .017f);
+
+            // Keep the mast between the two cabs so both ends overlook the deck.
+            float mast = z - .048f;
+            b.Hull(Chamfer, x, mast, .058f, .071f, floor + .115f, floor + .211f, f.Plate, Steel, .19f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(x + s * .059f, mast, .003f, .043f, floor + .14f, floor + .192f, Joint);
+                b.Box(x + s * .063f, mast, .002f, .037f, floor + .146f, floor + .186f, Steel);
+            }
+            GeuForemast(design, f, V(x, floor + .211f, mast), .102f);
+        }
+
         private void FlightIsland(Design design, Spec d, Finish f, float deck)
         {
             var b = design.Hull;
@@ -289,7 +313,8 @@ namespace Tide
             b.Hull(Chamfer, 0, -.044f, width, 1.937f, deck - .019f, floor - .014f, f.Plate, Steel, .05f);
             Runway(b, lane, -.044f, .319f, 1.914f, floor, f);
             float tower = f.Faction == 1 ? -.801f : f.Faction == 2 ? -.243f : .072f;
-            ShipBridge(design, f, width - .106f, tower, floor - .017f, .101f, .168f);
+            if (d.Id == "1.carrier3") SilentTenderIsland(design, f, width - .092f, tower, floor);
+            else ShipBridge(design, f, width - .106f, tower, floor - .017f, .101f, .168f);
             b.Hull(Chamfer, width, 1.192f, .079f, .218f, deck - .029f, floor + .017f, f.Edge, f.Plate);
             GeuMount(design, d, f, 0, V(width, floor + .019f, 1.192f), .132f, .268f);
             FitEquipment(design, d, b, f);
