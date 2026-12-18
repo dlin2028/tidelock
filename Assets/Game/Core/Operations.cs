@@ -102,7 +102,7 @@ namespace Tide
             PlayerPrefs.SetFloat("volume", Sounds.Volume);
             if (!Connected && Button(new Rect(x, y + 592, 356, 34), "Start a new guided match", false, "Saves this match as a replay and starts the four opening lessons.", 15))
             {
-                Begin(new Setup { Guided = true });
+                Begin(Setup.GuidedMatch());
                 return;
             }
             float left = x + 400;

@@ -162,7 +162,7 @@ MonoBehaviour:
     MaxTier: 4
     Difficulty: 1
     Mission: 0
-    Army: 1
+    Army: 0
     Fog: 1
     Share: 1
     Ranked: 0

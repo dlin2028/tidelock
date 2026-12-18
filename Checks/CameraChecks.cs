@@ -27,7 +27,7 @@ namespace Tide
                     game.CheckStrategicOrders();
                     game.CloseViews();
                 }
-                using (var skirmish = new World(new Setup()))
+                using (var skirmish = new World(new Setup { Army = 1 }))
                 {
                     game.W = skirmish;
                     game.SetupViews();

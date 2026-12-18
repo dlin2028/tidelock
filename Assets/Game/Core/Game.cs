@@ -106,7 +106,7 @@ namespace Tide
             RenderSettings.sun = light;
             Sounds = new Soundscape { Volume = PlayerPrefs.GetFloat("volume", .42f) };
             Ink.OnClick = Click;
-            Begin(new Setup { Guided = PlayerPrefs.GetInt("introComplete") == 0 });
+            Begin(PlayerPrefs.GetInt("introComplete") == 0 ? Setup.GuidedMatch() : new Setup());
             StartWindowInput();
             StartDiagnostics();
         }

@@ -108,7 +108,7 @@ namespace Tide
             Application.targetFrameRate = 40;
             for (int i = 0; i < 12; i++) yield return null;
             if (!CheckRendering()) yield break;
-            if (!InLesson) Begin(new Setup { Guided = true });
+            if (!InLesson) Begin(Setup.GuidedMatch());
             yield return new WaitForSecondsRealtime(.8f);
             var commander = Lead;
             if (commander == null) throw new Exception("Missing commander");

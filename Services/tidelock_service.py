@@ -42,7 +42,7 @@ SCENARIO = 6  # Tide.Rule.Scenario
 OK = {"Ok": True}
 SETUP_DEFAULTS = {
     "Seed": 144, "Km": 5, "Cap": 1000, "MaxTier": 4,
-    "Difficulty": 1, "Army": 1,
+    "Difficulty": 1, "Army": 0,
     "Fog": True, "Share": True, "Ranked": False, "Guided": False,
     "StartMass": 600, "StartEnergy": 3000, "Income": 1,
     "Map": 0, "Formation": 0, "Mode": 0, "Inherit": 0, "Custom": "", "Mods": "", "Scenario": "",

@@ -1,6 +1,6 @@
 # Tidelock
 
-Open **Tidelock.app** on an Apple silicon Mac. You can play the single-player game offline. In your first skirmish the enemy waits until you choose **Start battle**. Your base keeps working while you learn.
+Open **Tidelock.app** on an Apple silicon Mac. You can play the single-player game offline. Skirmishes start with just your commander by default. The guided match gives you a forward base on a 15 × 15 km map. The enemy waits until you choose **Start battle**.
 
 ## Your first four orders
 

@@ -35,7 +35,7 @@ namespace Tide
     [Serializable] public class Seat { public int Team, Faction, Spawn; public string Name; public bool AI; }
     [Serializable] public class Setup
     {
-        public int Seed=144, Km=5, Cap=1000, MaxTier=4, Difficulty=1, Army=1;
+        public int Seed=144, Km=5, Cap=1000, MaxTier=4, Difficulty=1, Army=0;
         public bool Guided, Fog=true, Share=true, Ranked=false;
         public float StartMass=600, StartEnergy=3000, Income=1;
         public MapKind Map=MapKind.Estuary;
@@ -45,6 +45,9 @@ namespace Tide
         public string[] Banned=Array.Empty<string>(), BannedFactions=Array.Empty<string>();
         public Seat[] Seats={new Seat{Name="Commander"},new Seat{Name="Kestrel",Team=1,Faction=1,Spawn=1,AI=true}};
         public string Custom="", Mods="", Scenario="";
+
+        // First Orders teaches production at a prebuilt land factory.
+        public static Setup GuidedMatch() => new Setup { Guided = true, Km = 15, Army = 1 };
     }
     [Serializable] public class Gun
     {

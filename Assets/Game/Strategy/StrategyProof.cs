@@ -15,7 +15,7 @@ namespace Tide
 
         static void CheckDeployment()
         {
-            using var world=new World(new Setup());
+            using var world=new World(new Setup { Army=1 });
             foreach (var player in world.Players)
             {
                 Require(world.Get(player.Commander)?.Facing==0,"north-facing commander");
@@ -34,13 +34,13 @@ namespace Tide
                 new Seat { Team=0, Spawn=2 },
                 new Seat { Team=1, Spawn=1, Faction=1 }
             };
-            using var share=new World(new Setup { Seats=seats, Inherit=Inheritance.FullShare });
+            using var share=new World(new Setup { Seats=seats, Inherit=Inheritance.FullShare, Army=1 });
             var unit=share.Units.Find(u=>u.Owner==0 && u.Role==Role.Engineer);
             share.Remove(share.Get(share.Players[0].Commander));
             share.Victory();
             Require(share.Players[0].Out && unit.Owner==1 && share.Winner==-1,"living ally inherits the defeated army");
 
-            using var shortShare=new World(new Setup { Seats=seats, Inherit=Inheritance.UntilDeath });
+            using var shortShare=new World(new Setup { Seats=seats, Inherit=Inheritance.UntilDeath, Army=1 });
             unit=shortShare.Units.Find(u=>u.Owner==0 && u.Role==Role.Engineer);
             shortShare.Transfer(unit,1);
             shortShare.Remove(shortShare.Get(shortShare.Players[0].Commander));
@@ -53,7 +53,7 @@ namespace Tide
             supremacy.Victory();
             Require(supremacy.Winner==0,"supremacy checks industrial capacity");
 
-            using var annihilation=new World(new Setup { Mode=Rule.Annihilation });
+            using var annihilation=new World(new Setup { Mode=Rule.Annihilation, Army=1 });
             annihilation.Remove(annihilation.Get(annihilation.Players[1].Commander));
             annihilation.Victory();
             Require(annihilation.Winner==-1,"annihilation allows play after commander loss");
@@ -76,7 +76,7 @@ namespace Tide
 
         static void CheckComputerOpening()
         {
-            var config=new Setup { Mode=Rule.Sandbox };
+            var config=new Setup { Mode=Rule.Sandbox, Army=1 };
             config.Seats[0].AI=true;
             config.Seats[1].Team=0;
             using var world=new World(config);
