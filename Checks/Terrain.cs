@@ -323,9 +323,12 @@ namespace Tide
                 $"An imported 260-unit chart preserves both authored starts, the {bed:F0} channel and the {terrace:F0} terrace");
             Spec extractor = game.Find(0, Role.Extractor);
             Spec power = game.Find(0, Role.Hydro);
-            Test.Check("26.19", game.Map.Deposits.Count == 2 && game.CanPlace(extractor, mass) && game.CanPlace(power, hydro)
-                && !game.CanPlace(extractor, mass + new Vector2(4, 0)),
-                $"Import yields {game.Map.Deposits.Count} tagged deposits, each buildable only at its authored site");
+            Vector2 massSite = new Vector2(72, 50), hydroSite = new Vector2(101, 117);
+            Test.Check("26.19", game.Map.Deposits.Count == 2 && game.Snap(extractor, mass) == massSite &&
+                game.Snap(power, hydro) == hydroSite && game.CanPlace(extractor, massSite) && game.CanPlace(power, hydroSite)
+                && !game.CanPlace(extractor, hydroSite) && !game.CanPlace(power, massSite)
+                && !game.CanPlace(extractor, massSite + new Vector2(4, 0)),
+                $"Imported deposits snap to the mass site at {massSite} and hydro site at {hydroSite}");
 
             var neutral = game.Units.Where(u => u.Owner == -1).ToList();
             bool exact = AuthoredDebris(neutral, Role.Tree, map.Trees) && AuthoredDebris(neutral, Role.Rock, map.Rocks)

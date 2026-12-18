@@ -124,14 +124,16 @@ namespace Tide
 
             foreach (var unit in world.Units) unit.Off = true;
             var radar = world.Find(0, Role.Radar);
-            for (int i = 0; i < 41; i++) world.Add(radar, 0, center + Vector2.right * i);
-            var inactive = world.Add(radar, 0, center + Vector2.right * 65);
+            Vector2 first = world.Snap(radar, center);
+            for (int i = 0; i < 41; i++) world.Add(radar, 0, first + Vector2.right * (i * BuildingGrid.Cell));
+            float left = first.x - center.x, right = left + 40 * BuildingGrid.Cell;
+            var inactive = world.Add(radar, 0, first + Vector2.right * 100);
             inactive.Off = true;
             DrawSensorNetwork(game, frame);
             var network = Points();
-            Test.Check("23.23", Mathf.Abs(network.Max(p => p.x) - radar.Radar - 40) < .001f &&
-                network.All(p => p.x < 0 || p.x > 40 || Mathf.Abs(p.y) >= radar.Radar - .01f),
-                $"With 41 active radars and one off, the outline reached {network.Max(p => p.x):F3}, expected {radar.Radar + 40}");
+            Test.Check("23.23", Mathf.Abs(network.Max(p => p.x) - radar.Radar - right) < .001f &&
+                network.All(p => p.x < left || p.x > right || Mathf.Abs(p.y - (first.y - center.y)) >= radar.Radar - .01f),
+                $"With 41 active radars and one off, the outline reached {network.Max(p => p.x):F3}, expected {radar.Radar + right}");
         }
     }
 }

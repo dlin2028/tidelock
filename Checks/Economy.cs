@@ -258,11 +258,13 @@ namespace Tide
                 && independent >= fab.MassIn * 4 - .01f,
                 $"Mass income moved from {N(territorial)} territorial to {N(localIndustry)} with the first factory, then reached {N(independent)}/s with no extractors");
             var station = Spec(w, Role.Station, 3);
-            w.Add(station, 0, new Vector2(162, 97));
-            w.Add(station, 0, new Vector2(162, 123));
             var hearth = Spec(w, Role.Reactor, 4);
+            var site = w.Snap(hearth, new Vector2(162, 110));
+            var offset = Vector2.up * w.SiteSpacing(hearth, station);
+            w.Add(station, 0, site - offset);
+            w.Add(station, 0, site + offset);
             p.Mass = 0; p.Energy = 0;
-            var foundation = Start(w, worker, hearth, new Vector2(162, 110));
+            var foundation = Start(w, worker, hearth, site);
             float initialWork = foundation?.Progress ?? 0;
             Advance(w, 930);
             Test.Check("04.14", foundation != null && foundation.Ready && initialWork > 0 && hearth.Tier == 4

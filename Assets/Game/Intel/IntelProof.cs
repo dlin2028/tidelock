@@ -12,6 +12,7 @@ namespace Tide
             Vector2 east = new Vector2(151.5f, 151.5f);
             var radar = world.Add(new Spec { Vision = 120, Radar = 145 }, 1, west);
             var building = world.Add(new Spec { Building = true, Vision = 0 }, 2, east);
+            east = building.Pos;
             var tank = world.Add(new Spec { Vision = 0 }, 2, east + Vector2.up * 3);
             var outposts = new Unit[112];
             var spotter = new Spec { Vision = 17 };

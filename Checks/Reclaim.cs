@@ -294,7 +294,7 @@ namespace Tide
             var denied = FieldResult(false);
             Test.Check("05.17 05.18 27.32", secured.recovered >= 250 && secured.tankOwner == 0 && secured.winner == 0
                 && denied.recovered == 0 && denied.rival >= 250 && denied.tankOwner == 1 && denied.winner == 1,
-                $"Defender reclaimed {secured.recovered:F0} mass and won with the funded tank. When rival took {denied.rival:F0} mass, rival trained the tank and won");
+                $"Defender reclaimed {secured.recovered:F0} mass and funded seat {secured.tankOwner}, winner {secured.winner}. Rival reclaimed {denied.rival:F0} mass and funded seat {denied.tankOwner}, winner {denied.winner}");
         }
 
         static (float recovered, float rival, int tankOwner, int winner) FieldResult(bool defenderFirst)
@@ -321,7 +321,9 @@ namespace Tide
                 Issue(world, reinforcement, ActionKind.Attack, target: opposingEngineer);
                 Until(world, () => opposingEngineer.Dead, 330);
                 Issue(world, reinforcement, ActionKind.Attack, target: opposingFactory);
-                Until(world, () => world.Winner >= 0, 850);
+                var gun = tank.Guns[0];
+                int volleys = Mathf.CeilToInt(opposingFactory.MaxHP / gun.Damage);
+                Until(world, () => world.Winner >= 0, Mathf.CeilToInt(volleys * gun.Reload / World.Dt) + 100);
             }
             return (world.Players[0].Reclaimed, world.Players[1].Reclaimed, reinforcement?.Owner ?? -1, world.Winner);
         }
@@ -456,7 +458,7 @@ namespace Tide
             Fund(world);
             var commander = Actor(world, Role.Commander, new Vector2(57, 65));
             var worker = Actor(world, Role.Engineer, new Vector2(60, 55));
-            Vector2 point = new Vector2(69, 65);
+            Vector2 point = world.Snap(world.Find(0, Role.Generator), new Vector2(69, 65));
             Issue(world, commander, ActionKind.Build, point: point, blueprint: world.Find(0, Role.Generator));
             Step(world, 3);
             var site = At(world, Role.Generator, point);
@@ -494,7 +496,7 @@ namespace Tide
             Test.Check("06.13 06.14 06.15", builder.Dead && held && outOfRange && traveled > 30 && site?.Ready == true,
                 $"Project retained {paid:P1} after builder loss. Replacement traveled {traveled * 10:F0} m and completed the foundation");
 
-            Vector2 wallPoint = new Vector2(91, 92);
+            Vector2 wallPoint = world.Snap(world.Find(0, Role.Wall), new Vector2(91, 92));
             Issue(world, helper, ActionKind.Build, point: wallPoint, blueprint: world.Find(0, Role.Wall));
             Until(world, () => At(world, Role.Wall, wallPoint)?.Ready == true, 220);
             var wall = At(world, Role.Wall, wallPoint);

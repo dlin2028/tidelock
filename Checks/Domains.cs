@@ -301,7 +301,11 @@ namespace Tide
             var power=w.Units.FirstOrDefault(u=>u.Def.Id=="0.gen1" && u.Ready);
             Test.Check("12.17",power!=null && power.Pos.x>180 && w.Players[0].EnergyRate>0,
                 $"Island construction produced {power?.Def.Name} at x={power?.Pos.x:F1} delivering {w.Players[0].EnergyRate:F0} energy per second");
-            Order(w,engineer,ActionKind.Build,new Vector2(214,69),text:"0.land1");
+            if (power != null)
+            {
+                var site = power.Pos + Vector2.right * w.SiteSpacing(power.Def, w.Specs["0.land1"]);
+                Order(w,engineer,ActionKind.Build,site,text:"0.land1");
+            }
             Until(w,320,()=>w.Units.Any(u=>u.Def.Id=="0.land1" && u.Ready));
             var islandYard = w.Units.FirstOrDefault(u=>u.Def.Id=="0.land1" && u.Ready);
             if (islandYard!=null) Order(w,islandYard,ActionKind.Train,text:"0.tank1");

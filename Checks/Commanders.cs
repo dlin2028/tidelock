@@ -337,7 +337,7 @@ namespace Tide
                 Branch source = mine ? Branch.Land : branch;
                 var plan = mine ? w.Find(faction, Role.Extractor, 2)
                     : w.Specs.Values.Single(d => d.Faction == faction && d.Factory == branch && d.Tier == 2 && d.HQ);
-                var site = mine ? w.Map.Deposits.Single().Pos : new Vector2(branch == Branch.Naval ? 275 : 135, 105);
+                var site = mine ? w.Map.Deposits.Single().Pos : w.Snap(plan, new Vector2(branch == Branch.Naval ? 275 : 135, 105));
                 var worker = w.Add(w.Find(faction, Role.Engineer, 2, source), 0, site + Vector2.up * 10);
                 var basic = w.Add(w.Find(faction, Role.Engineer, 1, source), 0, site + Vector2.up * 16);
                 var elite = w.Add(w.Find(faction, Role.Engineer, 3, source), 0, site + Vector2.up * 20);

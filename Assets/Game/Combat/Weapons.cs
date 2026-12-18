@@ -39,7 +39,6 @@ namespace Tide
         private static bool CombatIntercepts(Gun gun) => gun.Kind == ShotKind.AntiMissile ||
             gun.Kind == ShotKind.AntiTorpedo || gun.Kind == ShotKind.AntiNuke;
 
-        private const float DirectFireSpeed = 60f;
         private bool useCombatProfiles;
 
         private void ConfigureTrajectories(int replayVersion)
@@ -56,20 +55,11 @@ namespace Tide
             if (replayVersion >= 35) ConfigureBeam(combatCommanderDisruptor);
             foreach (Spec spec in Specs.Values)
             {
-                if (spec.Role is Role.Artillery or Role.Supergun)
-                {
-                    foreach (Gun gun in spec.Guns)
-                        gun.HighArc = (gun.Kind is ShotKind.Shell or ShotKind.Rocket) && (gun.Hits & Targets.Surface) != 0;
-                }
-                else if (spec.Role == Role.Behemoth && spec.Factory == Branch.Land &&
-                    spec.Guns.Length > 0 && spec.Guns[0].Kind == ShotKind.Shell)
-                    spec.Guns[0].HighArc = true;
-
-                if (replayVersion < 33) continue;
                 foreach (Gun gun in spec.Guns)
                 {
-                    if (spec.Role == Role.Battleship && gun.Kind == ShotKind.Shell) gun.HighArc = false;
-                    ConfigureDirectFire(gun);
+                    gun.HighArc = gun.UsesHighArc(spec, replayVersion);
+                    if (replayVersion < 33) continue;
+                    ConfigureDirectFire(gun, resetSpeed: replayVersion < Gun.AuthoredSpeedVersion);
                     if (replayVersion >= 35) ConfigureBeam(gun);
                 }
             }
@@ -82,11 +72,11 @@ namespace Tide
             gun.BeamTicks = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
         }
 
-        private static void ConfigureDirectFire(Gun gun)
+        private static void ConfigureDirectFire(Gun gun, bool resetSpeed = true)
         {
             if (gun.HighArc || gun.Kind is not (ShotKind.Bolt or ShotKind.Shell)) return;
             gun.DirectProjectile = true;
-            gun.Speed = DirectFireSpeed;
+            if (resetSpeed) gun.Speed = Gun.DirectFireSpeed;
         }
 
         private static bool CombatBallistic(Gun gun) => gun.Trajectory is ShotKind.Shell or ShotKind.Bomb || CombatManual(gun);

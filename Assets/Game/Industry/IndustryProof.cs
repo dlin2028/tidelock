@@ -171,6 +171,8 @@ namespace Tide
             var store = w.Add(w.Find(1, Role.MassStorage), 2, new Vector2(73, 65));
             Issue(w, engineer, ActionKind.Capture, target: store.Id);
             Step(w, 170);
+            Check(store.Owner == 2 && store.Capture > 0 && store.Capture < 1, "capture takes sustained work");
+            Step(w, 40);
             Check(store.Owner == 0 && store.Def.Faction == 1 && store.Capture == 0,
                 "capture transfers the original faction blueprint and clears capture progress");
         }

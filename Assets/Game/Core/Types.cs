@@ -74,7 +74,16 @@ namespace Tide
         internal int BeamTicks;
         internal bool ContinuousBeam => BeamTicks == int.MaxValue;
         internal bool TracksBeam => Sweeping || BeamTicks > 0;
+        internal const int AuthoredSpeedVersion = 47;
+        internal const float DirectFireSpeed = 60f;
         internal bool DirectProjectile;
+        internal bool UsesHighArc(Spec emitter, int replayVersion) => emitter.Role switch
+        {
+            Role.Artillery or Role.Supergun => (Kind is ShotKind.Shell or ShotKind.Rocket) && (Hits & Targets.Surface) != 0,
+            Role.Behemoth when emitter.Factory == Branch.Land && this == emitter.Guns[0] && Kind == ShotKind.Shell => true,
+            Role.Battleship when replayVersion >= 33 && Kind == ShotKind.Shell => false,
+            _ => HighArc
+        };
         internal ShotKind Trajectory => HighArc ? ShotKind.Shell : DirectProjectile ? ShotKind.Bolt : Kind;
         internal DeckMount Deck;
         internal Gun Copy() => (Gun)MemberwiseClone();

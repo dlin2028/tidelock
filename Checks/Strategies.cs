@@ -150,15 +150,15 @@ namespace Tide
             var tank=w.Units.Find(u=>u.Owner==0 && u.Role==Role.Tank);
             Test.Check("27.11 27.12",tank!=null && Vector2.Distance(home,tank.Pos)>160 && Vector2.Distance(enemy,tank.Pos)<Vector2.Distance(home,tank.Pos),
                 $"An engineer built a factory nearer to the opposing base and trained the first tank at {tank?.Pos}.");
-            var gen=Build(w,builder,w.Specs["0.gen1"],P(186,166));
+            var gen=Build(w,builder,w.Specs["0.gen1"],P(174,152));
             var t1=Build(w,builder,w.Specs["0.turret1"],P(192,170));
             var t2=Build(w,builder,w.Specs["0.turret1"],P(207,170));
             Test.Check("27.13",t1!=null && t2!=null && t2.Pos.x>t1.Pos.x,$"Extended the forward perimeter from {t1?.Pos} to {t2?.Pos} with two finished turrets.");
-            var shield=Build(w,builder,w.Specs["0.shield2"],P(208,180));
+            var shield=Build(w,builder,w.Specs["0.shield2"],P(208,182));
             var extra=Build(w,builder,w.Specs["0.shield2"],P(220,180));
             Test.Check("27.15",shield?.Powered==true && extra?.Powered==true && (extra.Pos-shield.Pos).magnitude<shield.Def.Bubble+extra.Def.Bubble,
                 $"Added overlapping powered cover to the new line at {shield?.Pos} and {extra?.Pos}.");
-            var arty=Build(w,builder,w.Find(0,Role.Artillery,3),P(201,191));
+            var arty=Build(w,builder,w.Find(0,Role.Artillery,3),P(201,197));
             var outpost=Add(w,"1.land1",1,202,530);
             if(arty!=null) Order(w,arty,ActionKind.Attack,outpost);
             Until(w,400,()=>outpost.HP<outpost.MaxHP);

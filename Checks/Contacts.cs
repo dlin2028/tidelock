@@ -148,7 +148,7 @@ namespace Tide
             bool retained = world.Contacts(0).Any(c => c.Id == factory.Id);
             world.Issue(Order(plane, ActionKind.Move, hidden));
             bool cleared = Until(world, () => world.Lit(0, hidden) && !world.Contacts(0).Any(c => c.Id == factory.Id), 115);
-            Test.Check("15.12", memory == Visibility.Memory && remembered.Def == factory.Def && remembered.Pos == hidden && retained && cleared,
+            Test.Check("15.12", memory == Visibility.Memory && remembered.Def == factory.Def && remembered.Pos == factory.Pos && retained && cleared,
                 $"Factory {memory} at {remembered.Pos}, ghost survived loss in fog {retained}, rescouting cleared it {cleared}");
         }
 
@@ -330,8 +330,8 @@ namespace Tide
 
         static void Reconnaissance()
         {
-            Vector2 deposit = new Vector2(446.5f, 376.5f);
-            using World world = Fixture(new Deposit { Pos = deposit, Kind = DepositKind.Mass });
+            using World world = Fixture(new Deposit { Pos = new Vector2(446.5f, 376.5f), Kind = DepositKind.Mass });
+            Vector2 deposit = world.Map.Deposits.Single().Pos;
             Spawn(world, 0, "0.radar2", Base - Vector2.right * 90);
             Unit factory = Spawn(world, 1, "1.land1", Base);
             Unit engineer = Spawn(world, 1, "1.engineer3", Base + Vector2.right * 20);

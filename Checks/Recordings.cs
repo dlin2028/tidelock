@@ -18,6 +18,7 @@ namespace Tide
             {
                 using var source = new World(new Setup
                 {
+                    Army = 1,
                     Seats = new[]
                     {
                         new Seat { Name = "Harbor Pilot", Team = 0 },

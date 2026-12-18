@@ -134,7 +134,7 @@ namespace Tide
             u.Stance = 2;
             Step(w,95);
             Test.Check("09.01", fired && left.HP < left.MaxHP && right.HP < right.MaxHP &&
-                defenders == u.Mounts[1].Sequence + u.Mounts[3].Sequence && u.Mounts[0].Sequence == 2,
+                defenders == u.Mounts[1].Sequence + u.Mounts[3].Sequence && u.Mounts[0].Sequence == 6,
                 $"Ground fire and hold fire, mount events {string.Join(",",u.Mounts.Select(m=>m.Sequence))}, flank HP {left.HP}, {right.HP}.");
         }
 
@@ -150,7 +150,7 @@ namespace Tide
             var guns = walker.Def.Guns;
             Test.Check("09.01 17.18", old.Specs[walker.Def.Id].Guns.Length == 2 && guns.Length == 3 &&
                 guns[0].Linked && guns[0].Barrels == 2 && guns[1].Kind == ShotKind.Torpedo &&
-                walker.Mounts[0].Fired >= 0 && walker.Mounts[2].Sequence == 3 &&
+                walker.Mounts[0].Fired >= 0 && walker.Mounts[2].Sequence == 12 &&
                 left.HP < left.MaxHP && right.HP == right.MaxHP,
                 $"Caldera firing forward, mount events {string.Join(",", walker.Mounts.Select(m => m.Sequence))}, " +
                 $"left and right damage {left.MaxHP-left.HP:0}/{right.MaxHP-right.HP:0}.");
@@ -190,8 +190,13 @@ namespace Tide
                 bomber.Stance = 0;
                 w.Issue(new Command { Kind=ActionKind.Attack, Player=1, Ids=new[]{bomber.Id}, Target=factory.Id, Pos=factory.Pos });
             }
-            Step(w,160);
-            Test.Check("12.11", factory.Powered && factory.Mounts[2].Sequence > 0 && factory.HP < start,
+            bool defended = false;
+            for (int i = 0; i < 160; i++)
+            {
+                w.Step(null);
+                defended |= factory.Powered && factory.Mounts[2].Sequence > 0;
+            }
+            Test.Check("12.11", defended && factory.HP < start,
                 $"Raid on unescorted Foundry, AA fired {factory.Mounts[2].Sequence}, shield {factory.Shield:0}, hull damage {start-factory.HP:0}.");
         }
 
@@ -243,9 +248,13 @@ namespace Tide
             Step(field, 50);
             bool held = battery.Mounts[0].Fired < 0;
             var distant = Add(field, "1.land1", 1200, 1270, 1);
-            for (int i = 0; i < 1800 && distant.HP == distant.MaxHP; ++i) field.Step(null);
-            Test.Check("17.10", held && close.HP == close.MaxHP && distant.HP < distant.MaxHP,
-                $"T3 artillery held at 2.9 km {held}, damage at {Vector2.Distance(battery.Pos,distant.Pos)/100:0.00} km {distant.MaxHP-distant.HP}, salvos {battery.Mounts[0].Sequence}, speed {battery.Def.Guns[0].Speed}, target {battery.Mounts[0].Target}.");
+            var cannon = battery.Def.Guns[0];
+            float distance = Vector2.Distance(battery.Pos, distant.Pos);
+            int limit = Mathf.CeilToInt(6 * cannon.Range / (cannon.Speed * .6f * World.Dt));
+            for (int i = 0; i < limit && distant.HP == distant.MaxHP; ++i) field.Step(null);
+            Test.Check("17.10", held && close.HP == close.MaxHP && distance > 1600 && distance <= cannon.Range &&
+                distant.HP < distant.MaxHP && battery.Mounts[0].Sequence <= 6,
+                $"T3 artillery held at 2.9 km {held}, damage at {distance/100:0.00} km {distant.MaxHP-distant.HP}, salvos {battery.Mounts[0].Sequence}, speed {battery.Def.Guns[0].Speed}, target {battery.Mounts[0].Target}.");
         }
 
         static void EngagementRanges()
@@ -267,12 +276,12 @@ namespace Tide
             using (var w = Plain(true))
             {
                 var tank = Add(w, "0.tank1", 200, 100);
-                var near = Add(w, "1.gen1", 200, 135, 1);
-                var far = Add(w, "1.gen1", 200, 137, 1);
+                var near = Add(w, "1.gen1", 200, 134, 1);
+                var far = Add(w, "1.gen1", 200, 138, 1);
                 Step(w, 30);
                 Test.Check("10.10 15.01", tank.Def.Guns[0].Range == 18 * 500f / 256f &&
                     w.Seen(0, far) == Visibility.Visible && near.HP < near.MaxHP && far.HP == far.MaxHP,
-                    $"Patrol gun at rest, 350 m damage {near.MaxHP-near.HP}, 370 m contact {w.Seen(0, far)}.");
+                    $"Patrol gun at rest, 340 m damage {near.MaxHP-near.HP}, 380 m contact {w.Seen(0, far)}.");
             }
 
             using var sea = Plain(true, height: -12);
@@ -304,12 +313,23 @@ namespace Tide
 
         static void Batteries()
         {
-            foreach (var data in new[] { ("0.battleship3", 150, 7, 8.95f), ("3.battleship3", 128, 6, 7.58f),
-                                         ("0.supergun4", 4000, 20, 24f), ("2.supergun4", 4000, 32, 22.29f) })
+            using (var legacy = Plain(version: 32, height: -12))
             {
-                bool ship = data.Item1.EndsWith("battleship3");
+                var ship = Add(legacy, "0.battleship3", 100, 100);
+                Order(legacy, ship, ActionKind.Ground, ship.Pos + Vector2.up * 200);
+                Step(legacy, 40);
+                var shell = legacy.Shots.FirstOrDefault(s => s.Source == ship.Id && s.Slot == 0);
+                Test.Check("17.10", shell?.Launch?.Gravity > 0 && shell.Gun.Battery && !shell.Gun.DirectProjectile,
+                    $"Version 32 battleship shells follow a high arc with gravity {shell?.Launch?.Gravity:0.00}.");
+            }
+
+            foreach (var (id, range, reload, flight) in new[] {
+                ("0.battleship3", 150, 20f, 4.66f), ("3.battleship3", 128, 4f, 3.94f),
+                ("0.supergun4", 4000, 2.9f, 24f), ("2.supergun4", 4000, 8f, 22.29f) })
+            {
+                bool ship = id.EndsWith("battleship3");
                 using var w = Plain(height:ship ? -12 : 2);
-                var u = Add(w, data.Item1, 100, 100);
+                var u = Add(w, id, 100, 100);
                 var g = u.Def.Guns[0];
                 Order(w, u, ActionKind.Ground, new Vector2(100, 100 + (ship ? g.Range : 1200)));
                 int braced = 0;
@@ -319,7 +339,8 @@ namespace Tide
                     if (u.Mounts[0].BraceStart >= 0) braced++;
                 }
                 float seconds = w.Shots.FirstOrDefault(s=>s.Source==u.Id)?.Launch?.AimTime ?? 0;
-                Test.Check("17.10", g.Range == data.Item2 * 500f / 256f && g.Reload == data.Item3 && Mathf.Abs(seconds-data.Item4)<.2f && braced==6,
+                Test.Check("17.10", g.Range == range * 500f / 256f && Mathf.Approximately(g.Reload, reload) &&
+                    Mathf.Abs(seconds - flight) < .2f && braced == (ship ? 0 : 6) && g.DirectProjectile == ship,
                     $"{u.Def.Name} {g.Range*10}m max, {braced*World.Dt:0.0}s brace, {seconds:0.00}s flight, {g.Reload}s reload.");
             }
         }
@@ -338,9 +359,10 @@ namespace Tide
                 w.Step(null);
                 if (gun.Mounts[0].Fired != w.Tick-1) continue;
                 launches.Add(w.Tick);
-                marks.Add(w.Shots.First(s=>s.Source==gun.Id).Goal);
+                marks.Add(w.Shots.Last(s => s.Source == gun.Id && s.Slot == 0).Goal);
             }
-            Test.Check("17.10",marks.Count >= 3 && launches[1]-launches[0]==100 && (marks[1]-marks[0]).magnitude > 10 &&
+            bool cadence = launches.Skip(1).Select((tick, i) => tick - launches[i]).All(delay => delay == 20);
+            Test.Check("17.10",marks.Count >= 3 && cadence && (marks[1]-marks[0]).magnitude > 10 &&
                 marks.All(m => (new Vector2(m.x,m.z)-center).magnitude < 31), $"Launch ticks {string.Join(",",launches)}, area salvo marks {string.Join(", ",marks)}.");
         }
 

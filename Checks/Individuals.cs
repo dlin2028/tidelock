@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Tide
@@ -171,8 +172,10 @@ namespace Tide
                 List<int> ticks = FireTimes(w, raider, target, 32);
                 float split = ticks.Count >= 3 ? (ticks[1] - ticks[0]) * World.Dt : 0;
                 float reload = ticks.Count >= 3 ? (ticks[2] - ticks[1]) * World.Dt : 0;
-                Test.Check("10.12", ticks.Count >= 4 && split > 0 &&
-                    Mathf.Abs(split - raider.Def.Guns[0].SalvoDelay) <= World.Dt + .001f && reload > 1 && reload > 4 * split,
+                var gun = raider.Def.Guns[0];
+                Test.Check("10.12", gun.Salvo == 2 && ticks.Count >= 4 && split > 0 && reload > split &&
+                    Mathf.Abs(split - gun.SalvoDelay) < .001f && Mathf.Abs(reload - gun.Reload) < .001f &&
+                    ticks.Skip(2).Select((tick, i) => tick - ticks[i]).All(cycle => cycle == 3),
                     $"The two-rocket raider fired at ticks {string.Join(", ", ticks)}, with {split:F2}s between rockets and {reload:F2}s between volleys");
             }
         }

@@ -183,7 +183,7 @@ namespace Tide
                 using var signals = new Signals(world);
                 signals.ProbeTrails(camera);
                 StockTransit(camera, 16, 9.57f, 3, 28);
-                StockTransit(camera, Tape.CurrentVersion, 4.93f, 5, 20.364f);
+                StockTransit(camera, Tape.CurrentVersion, 6, 4, 24);
                 view.SetActive(false);
                 var game = view.AddComponent<Game>();
                 MountedFlights(camera, game);
@@ -286,11 +286,13 @@ namespace Tide
                     if (ray)
                     {
                         float duration = FiringPose.Sustain(gun);
-                        if (gun.Salvo > 1)
+                        if (gun.Sweeping && !gun.ContinuousBeam)
+                            ok &= Mathf.Approximately(duration, gun.Salvo * gun.SalvoDelay);
+                        else if (gun.Salvo > 1)
                         {
                             bursts++;
                             float interval = Mathf.Ceil(gun.SalvoDelay / World.Dt) * World.Dt;
-                            ok &= duration >= World.Dt && duration < interval;
+                            ok &= duration >= World.Dt && duration <= interval;
                         }
                         else ok &= duration > .22f;
                         ok &= FiringPose.BeamIntensity(.5f * duration, duration) > .8f &&
@@ -937,6 +939,8 @@ namespace Tide
         {
             using var frame = new CameraFrame();
             var look = Projectile(shot.Emitter, shot.Gun, shot.Slot);
+            var path = FindFlight(shot, 0, 0, look);
+            float release = path?.MuzzleTime ?? 0;
             Vector3 last = port.Point, previous = default, endpoint = default;
             float time = 0, oldSpeed = 0, heading = 0, turn = 0, jump = 1, slip = 0, gap = 0, bend = 0;
             float furthest = last.x, reversal = 0;
@@ -948,10 +952,23 @@ namespace Tide
                 float start = final && !shot.Launch.HasValue ? tick * World.Dt : shot.Age - duration;
                 endpoint = final && !shot.Launch.HasValue
                     ? world.Flashes.First(f => f.Flight == shot).Pos : shot.Pos;
-                for (int j = 0; j < (final ? 11 : 10); j++)
+                float first = Mathf.Max(start, release);
+                if (tick == 0 && release > 0)
                 {
-                    float f = tick == 0 && j == 0 ? .002f : Mathf.Min(.9999f, j * .1f);
-                    float age = start + duration * f;
+                    frame.Begin(camera, new Rect(0, 0, 800, 800));
+                    DrawProjectile(camera, frame, shot, shot.Prev, 0, 0, 1, true, 0, -1);
+                    if (fleet.ProbeHead(look.Form) != default)
+                    {
+                        report = "Projectile visible before clearing the barrel.";
+                        return false;
+                    }
+                    time = release;
+                }
+                for (int j = 0; first < start + duration && j < (final ? 11 : 10); j++)
+                {
+                    float sample = oldSpeed == 0 ? .002f : Mathf.Min(.9999f, j * .1f);
+                    float age = Mathf.Lerp(first, start + duration, sample);
+                    float f = (age - start) / duration;
                     frame.Begin(camera, new Rect(0, 0, 800, 800));
                     DrawProjectile(camera, frame, shot, Vector3.Lerp(shot.Prev, endpoint, f),
                         age, age, 1, true, 0, final ? f : -1);
@@ -967,7 +984,7 @@ namespace Tide
                     furthest = Mathf.Max(furthest, p.x);
                     reversal = Mathf.Max(reversal, furthest - p.x);
                     float speed = Mathf.Max(.15f * shot.Gun.Speed, step.magnitude / (age - time));
-                    if (time == 0)
+                    if (oldSpeed == 0)
                     {
                         gap = step.magnitude;
                         heading = Vector3.Angle(axis, port.Direction);
@@ -997,7 +1014,9 @@ namespace Tide
             if (shot.Launch is FreeFlight arc)
             {
                 hull = Vector3.Distance(last, shot.Pos) < .5f;
-                endpoint = arc.Position(shot.Origin, time) + (port.Point - shot.Origin) * (1 - time / arc.AimTime);
+                endpoint = shot.Gun.DirectProjectile
+                    ? port.Point + (shot.Goal - port.Point).normalized * (shot.Gun.Speed * (time - release))
+                    : arc.Position(shot.Origin, time) + (port.Point - shot.Origin) * (1 - time / arc.AimTime);
             }
             float miss = Vector3.Distance(last, endpoint);
             float excess = Mathf.Max(0, bend - Vector3.Angle(port.Direction, endpoint - port.Point));
@@ -1265,12 +1284,13 @@ namespace Tide
             bool distinct = !Body("0.tank1").SequenceEqual(Body("0.heavy3")) &&
                             !Body("0.bomber1").SequenceEqual(Body("0.navalbomber2")) &&
                             !Body("1.heavy3").SequenceEqual(Body("1.heavy3", 1));
-            bool focus = SharedOptics(camera, frame, vertices, "2.heavy2", "2.destroyer2", RayLook.Shape.Focus, .2f);
+            bool focus = SharedOptics(camera, frame, vertices, "2.commander", "2.frigate1", RayLook.Shape.Focus, .2f);
+            bool pulse = SharedOptics(camera, frame, vertices, "2.heavy2", "2.destroyer2", RayLook.Shape.Sweep, .2f);
             bool sweep = SharedOptics(camera, frame, vertices, "2.ark4", "2.flyingcarrier4", RayLook.Shape.Sweep, .2f);
             bool differentRays = !samples[("2.fighter3", 0)].points.SequenceEqual(samples[("2.ark4", 0)].points) &&
                                  !samples[("2.turret1", 0)].points.SequenceEqual(samples[("2.turret2", 0)].points);
-            Test.Check("09.01 10.05", shared && distinct && focus && sweep && differentRays,
-                $"Shared missile meshes {shared}, distinct bolt, bomb and rocket shapes {distinct}. Shared focus {focus} and sweep {sweep}, distinct beam roles {differentRays}.");
+            Test.Check("09.01 10.05", shared && distinct && focus && pulse && sweep && differentRays,
+                $"Shared missile meshes {shared}, distinct bolt, bomb and rocket shapes {distinct}. Shared focus {focus}, pulse {pulse} and sweep {sweep}, distinct beam roles {differentRays}.");
             Draw(null, live.Gun, live.Slot);
             Draw(null, world.Specs["2.ark4"].Guns[0], 0);
             var bolt = samples[(live.Emitter.Id, live.Slot)];

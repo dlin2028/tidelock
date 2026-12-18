@@ -36,7 +36,8 @@ namespace Tide
             fleet.CheckSight("1.walker4", 1, -45, 19);
             fleet.CheckSight("2.ark4", 0, 0, 22);
             fleet.CheckSight("2.ark4", 1, 95, 23);
-            fleet.CheckSight("2.battleship3", 0, 180, 22);
+            fleet.CheckSight("2.battleship3", 0, 0, 35);
+            fleet.CheckSight("2.battleship3", 5, 180, 35);
             fleet.CheckSight("3.behemoth4", 0, -85, 24);
             fleet.CheckSight("2.tank2", 0, -92, 16, moving: true);
             fleet.CheckSight("2.tank2", 1, 48, 13, moving: true);
@@ -73,6 +74,8 @@ namespace Tide
             if (gun.Sweeping) CombatSweep(unit, slot, gun, target, origin, point, true);
             Tick++;
             if (mount.BeamEnd.HasValue) return mount.BeamEnd.Value;
+            if (Shots.Count == first)
+                throw new InvalidOperationException($"{unit.Def.Id} mount {slot} did not discharge at {mount.Yaw}°.");
             var shot = Shots[first];
             var flight = shot.Launch.Value;
             return shot.Origin + flight.Velocity * flight.AimTime;
@@ -217,10 +220,10 @@ namespace Tide
                     if (gun.Kind == ShotKind.AntiMissile)
                     {
                         tracking++;
-                        mount.Yaw = 20;
-                        FiringPose.TrackInterceptor(mount, gun, world.Tick - 1, 0, 24, 0);
+                        mount.Yaw = gun.Bearing + 20;
+                        FiringPose.TrackInterceptor(mount, gun, world.Tick - 1, 0, gun.Bearing + 24, 0);
                         Sample(.5f, out var half);
-                        ok &= Mathf.Abs(Mathf.DeltaAngle(half.eulerAngles.y, 12)) < .01f;
+                        ok &= Mathf.Abs(Mathf.DeltaAngle(half.eulerAngles.y, gun.Bearing + 12)) < .01f;
                     }
                     FiringPose.Fire(mount, gun, world.Tick - 1, Vector3.forward);
                     var after = Sample(.8f, out _);
@@ -374,14 +377,14 @@ namespace Tide
                 Test.Check("10.06 10.07", jump < .1f && seated && sliding == (gun.Linked ? gun.Barrels : 1),
                     $"{unit.Def.Name} changed aim by {jump:F3}° at release. Barrels in recoil {sliding}, aligned with collar {seated}.");
             }
-            if (mount.BeamEnd.HasValue && mount.Sweep == null)
+            if (mount.BeamEnd.HasValue && moving)
+            {
+                target.Pos += Vector2.up * .8f;
+                target.Facing += 30;
+            }
+            if (mount.BeamEnd.HasValue && !gun.TracksBeam)
             {
                 Vector3 contact = goal - new Vector3(target.Prev.x, target.PrevHeight, target.Prev.y);
-                if (moving)
-                {
-                    target.Pos += Vector2.up * .8f;
-                    target.Facing += 30;
-                }
                 Vector2 midpoint = (target.Prev + target.Pos) * .5f;
                 goal = new Vector3(midpoint.x, (target.Y + target.PrevHeight) * .5f, midpoint.y) +
                     Quaternion.AngleAxis((target.Facing - target.PrevFacing) * .5f, Vector3.up) * contact;

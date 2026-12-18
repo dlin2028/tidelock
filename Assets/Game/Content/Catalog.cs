@@ -72,6 +72,11 @@ namespace Tide
                 foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
             if (replayVersion >= 41)
                 foreach (Spec spec in specs.Values) ApplyCombatProfile(spec, replayVersion);
+            if (replayVersion >= Gun.AuthoredSpeedVersion)
+                foreach (Spec spec in specs.Values)
+                    foreach (Gun gun in spec.Guns)
+                        if (gun.Kind is (ShotKind.Bolt or ShotKind.Shell) && !gun.UsesHighArc(spec, replayVersion))
+                            gun.Speed = Gun.DirectFireSpeed;
             if (replayVersion >= BuildingGrid.Version) BuildingGrid.SizeBuildings(specs.Values);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);

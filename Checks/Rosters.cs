@@ -247,7 +247,7 @@ namespace Tide
                 }
                 int quick = launched.Count(s => s.Source == rain.Id);
                 int slow = launched.Count(s => s.Source == battery.Id);
-                Test.Check("18.12", quick > slow && quick >= 4 && slow == 1,
+                Test.Check("18.12", quick == 18 && slow == 4,
                     $"At 331 units, Copper Rain launched {quick} shells in 30 seconds compared with {slow} from Meridian Driver.");
             }
         }
@@ -376,7 +376,7 @@ namespace Tide
                 Step(w, 25);
                 Test.Check("19.03 19.09", kinds.SequenceEqual(new[] { "Bolt", "Rocket", "Beam", "Shell" }) && damage.All(d => d > 0),
                     $"Tier-one tanks actually fired {string.Join(", ", kinds)}, dealing first-hit damage {string.Join(", ", damage.Select(d => d.ToString("0.0")))}.");
-                Test.Check("19.04", tanks[3].MaxHP > tanks[0].MaxHP && tanks[3].HP > before + 1 && Hit(tanks[0]) == 80,
+                Test.Check("19.04", tanks[3].MaxHP == 280 && tanks[0].MaxHP == 300 && tanks[3].HP > before + 1 && Hit(tanks[0]) == 80,
                     $"Xebyll tank had {tanks[3].MaxHP:0} hull versus Murican {tanks[0].MaxHP:0} and regenerated {tanks[3].HP - before:0.0} in 2.5 seconds.");
             }
 
@@ -387,7 +387,9 @@ namespace Tide
                 float[] before = shields.Select(s => s.Shield).ToArray();
                 Step(w, 10);
                 float[] recharge = shields.Select((s, i) => s.Shield - before[i]).ToArray();
-                Test.Check("19.10", recharge[1] > recharge[0] && shields[0].Shield > shields[1].Shield &&
+                var expected = new float[] { 120, 45, 138, 153 };
+                bool rates = recharge.Select((amount, i) => Mathf.Abs(amount - expected[i])).All(error => error < .02f);
+                Test.Check("19.10", rates && shields[0].Shield > shields[1].Shield &&
                     shields[2].Def.Bubble > shields[0].Def.Bubble,
                     $"After identical depletion, recharged {string.Join(", ", recharge.Select(v => v.ToString("0")))} in one second. Iskur dome radius {shields[2].Def.Bubble:0}, Murican {shields[0].Def.Bubble:0}.");
             }
@@ -497,7 +499,8 @@ namespace Tide
                     var heavy = ready ? w.Units.First(u => u.Def.Id == i + ".heavy3" && u.Owner == i) : null;
                     elite[i] = heavy == null ? 0 : heavy.MaxHP / Mathf.Max(1, before - player.Mass);
                 }
-                Test.Check("19.17", early.All(e => e > 0) && elite.All(e => e > 0) && early[0] > early[1] && elite[3] > elite[0],
+                Test.Check("19.17", early.All(e => e > 0) && elite.All(e => e > 0) &&
+                    early[0] > early[1] && elite[1] > elite[0] && elite[0] > elite[3] && elite[3] > elite[2],
                     $"Measured hull per mass spent on light tanks: {string.Join(", ", early.Select(v => v.ToString("0.00")))}. Elite tanks: {string.Join(", ", elite.Select(v => v.ToString("0.00")))}.");
             }
         }

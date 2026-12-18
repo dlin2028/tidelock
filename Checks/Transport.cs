@@ -416,12 +416,12 @@ namespace Tide
         private static void SpawnExpansion(World world, Unit engineer)
         {
             Spec generator = world.Find(0, Role.Generator);
-            Vector2 site = new Vector2(222, 123);
+            Vector2 site = world.Snap(generator, new Vector2(222, 123));
             Send(world, engineer, ActionKind.Build, site, text: generator.Id);
             Unit built = null;
             int ticks = Wait(world, 360, () =>
             {
-                built = world.Units.FirstOrDefault(u => u.Def == generator && u.Ready && Vector2.Distance(u.Pos, site) < 1);
+                built = world.Units.FirstOrDefault(u => u.Def == generator && u.Ready && u.Pos == site);
                 return built != null;
             });
             Test.Check("14.19", built != null && built.Pos.x > 185,

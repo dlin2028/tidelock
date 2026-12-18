@@ -422,7 +422,7 @@ namespace Tide
 
             var objective = Add(w, Role.MassStorage, P(47, 49), 2);
             Send(w, crew, ActionKind.Capture, target: objective);
-            Step(w, 180, () => objective.Owner == 0);
+            Step(w, 220, () => objective.Owner == 0);
             Test.Check("21.09", objective.Owner == 0 && objective.Def.Faction == 1 && !objective.Dead,
                 $"Capture changed the live structure from seat 2 to seat {objective.Owner} and preserved its faction");
 

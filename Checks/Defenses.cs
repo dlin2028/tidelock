@@ -80,14 +80,15 @@ namespace Tide
             var nearest = Place(w, "0.shield2", 1, 80, 101);
             var farthest = Place(w, "0.shield2", 1, 80, 113);
             var hull = w.Add(Dummy("overlapping bunker", 4000), 1, new Vector2(85, 111));
-            var beam = Beam(w, 0, 85, 70, 4000);
             float total = nearest.Shield + farthest.Shield;
+            const float overflow = 400;
+            var beam = Beam(w, 0, 85, 70, total + overflow);
             Fire(w, beam, hull);
-            float damaged = hull.HP;
+            float damage = hull.MaxHP - hull.HP;
             Test.Check("16.03 16.04 16.09", nearest.Def.Building && farthest.Def.Building &&
                 Covered(nearest, hull) && Covered(farthest, hull) && Close(nearest.Shield + farthest.Shield, 0)
-                && Close(damaged, total),
-                $"Overlapping fixed domes spent {total:F0} shield points and the remaining {4000-damaged:F0} reached the bunker");
+                && Close(damage, overflow),
+                $"Overlapping fixed domes spent {total:F0} shield points and the remaining {damage:F0} reached the bunker");
             Place(w, "0.gen3", 1, 140, 150);
             Step(w, 54);
             float delay = nearest.Shield;
@@ -120,7 +121,7 @@ namespace Tide
             var plant = Place(w, "0.gen3", 1, 55, 250);
             var shield = Place(w, "0.shield2", 1, 100, 100);
             var bunker = w.Add(Dummy("raid bunker"), 1, new Vector2(105, 105));
-            var raider = Beam(w, 0, 55, 230, 2400);
+            var raider = Beam(w, 0, 55, 230, plant.MaxHP);
             var striker = Beam(w, 0, 105, 73, 170);
             Step(w, 1);
             bool powered = shield.Powered && w.Players[1].EnergyRate > shield.Def.Drain;
@@ -143,8 +144,8 @@ namespace Tide
         {
             using var w = Arena();
             var wall = Place(w, "0.wall1", 1, 88, 83);
-            var backline = w.Add(Dummy("wall bunker"), 1, new Vector2(88, 91));
-            var attacker = Beam(w, 0, 88, 66, 200);
+            var backline = w.Add(Dummy("wall bunker"), 1, wall.Pos + Vector2.up * 8);
+            var attacker = Beam(w, 0, wall.Pos.x, 65, 200);
             float wallHp = wall.HP, bunkerHp = backline.HP;
             Fire(w, attacker, backline);
             var tank = Place(w, "0.tank1", 0, 80, 83);

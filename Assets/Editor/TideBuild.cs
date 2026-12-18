@@ -63,7 +63,7 @@ public static class TideBuild
 
     static void ReplayCheck()
     {
-        var config = new Setup();
+        var config = new Setup { Army = 1 };
         using var w = new World(config);
         var tape = new Tape { Setup = config };
         var factory = w.Units.First(u => u.Owner == 0 && u.Def.Factory == Branch.Land);
@@ -120,21 +120,25 @@ public static class TideBuild
 
     static void LessonCheck()
     {
-        var config = new Setup { Guided = true };
+        var config = Setup.GuidedMatch();
         using var w = new World(config);
         var tape = new Tape { Setup = config };
         var start = w.Players[1].Count;
-        for (int i = 0; i < 450; i++)
+        const int endLesson = 99;
+        int graceTicks = Mathf.RoundToInt(60 / World.Dt);
+        for (int i = 0; i < endLesson + graceTicks + 150; i++)
         {
-            Command[] frame = i == 99 ? new[] {new Command { Kind = ActionKind.EndLesson, Player = 0 } } :
+            Command[] frame = i == endLesson ? new[] {new Command { Kind = ActionKind.EndLesson, Player = 0 } } :
                 i == 15 ? new[] { new Command { Kind = ActionKind.Ping, Player = 0, Value = 1, Text = "Meet here", Pos = new Vector2(30,30) } } :
                 Array.Empty<Command>();
             w.Step(frame);
             tape.Record(w, frame);
-            if (i == 98 && (!w.Coaching || w.Players[1].Count != start || !w.Notices.Exists(n => n.Annotation && n.Text == "Meet here")))
+            if (i == endLesson - 1 && (!w.Coaching || w.Players[1].Count != start || !w.Notices.Exists(n => n.Annotation && n.Text == "Meet here")))
                 throw new Exception("Training should hold enemy orders and allow map notes");
+            if (i == endLesson + graceTicks && (w.Coaching || w.Players[1].Count != start))
+                throw new Exception("The tutorial opponent must wait one minute after the lesson");
         }
-        if (w.Coaching || w.Players[1].Count == start) throw new Exception("Opponent stayed idle after lesson");
+        if (w.Coaching || w.Players[1].Count <= start) throw new Exception("Opponent stayed idle after lesson");
         var replay = Records.Load(Records.Save(tape, w, Path.GetFullPath(".audit/lesson.tide")));
         using var copy = new World(replay.Setup);
         int index = 0;
