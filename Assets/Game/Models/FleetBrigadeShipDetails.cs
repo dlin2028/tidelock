@@ -222,6 +222,43 @@ namespace Tide
             }
         }
 
+        private void CutwaterSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // A low, enclosed pilot house keeps the forward deck clear for the rocket mount.
+            float sill = deck + .131f, top = sill + .049f;
+            Deckhouse(b, f.Plate, Steel, (deck - .005f, .066f, .238f, .364f),
+                (sill - .004f, .047f, .191f, .277f));
+            b.Hull(Chamfer, 0, .165f, .235f, .174f, sill - .022f, sill, f.Edge, Steel);
+            Deckhouse(b, Glass, Joint, (sill, .165f, .196f, .138f),
+                (top, .177f, .196f, .145f));
+            b.Hull(Chamfer, 0, .177f, .213f, .161f, top - .002f, top + .018f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(.051f * i, sill, .303f), V(.051f * i, top, .322f), .005f, .005f, Steel, 4);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Box(s * .196f, .17f + .09f * i, .005f, .006f, sill, top, f.Plate);
+                b.Box(s * .223f, .166f, .009f, .029f, sill, sill + .012f, Lamp);
+            }
+
+            // Raked, watertight foremast housing behind the bridge.
+            Deckhouse(b, f.Plate, f.Edge, (sill - .017f, -.097f, .142f, .124f),
+                (top + .132f, -.148f, .065f, .069f));
+            b.Hull(Chamfer, 0, -.148f, .079f, .08f, top + .123f, top + .144f, Joint, Steel);
+            GeuForemast(design, f, V(0, top + .141f, -.148f), .116f);
+            SightHead(b, f, V(0, top + .018f, .201f), .066f);
+
+            // Paired exhaust shutters ahead of the aft radio room.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.505f, .181f, .191f),
+                (deck + .151f, -.587f, .138f, .137f));
+            b.Hull(Chamfer, 0, -.587f, .139f, .138f, deck + .15f, deck + .174f, f.Stripe, Steel);
+            b.Hull(Chamfer, 0, -.587f, .135f, .133f, deck + .173f, deck + .195f, Joint, Dark);
+            for (int s = -1; s <= 1; s += 2)
+                for (int i = -2; i <= 2; i++)
+                    b.Box(.062f * s, -.587f + i * .043f, .05f, .009f, deck + .194f, deck + .204f, Steel);
+        }
+
         // Cutwater
         static void BrigadeCutwaterDetails(Forge b, Finish f)
         {

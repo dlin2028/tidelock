@@ -140,15 +140,22 @@ namespace Tide
             float roof = floor + (sealedMast ? .097f : .132f);
             float yard = roof + (sealedMast ? .137f : .209f);
 
-            b.Shell(0, f.Plate, Steel, .28f, (floor - .012f, z, .153f, geu ? .081f : .123f),
-                (roof - .021f, z, .125f, .099f));
+            bool cutwater = d.Id == "1.destroyer2";
+            if (cutwater)
+                Deckhouse(b, f.Plate, Steel, (floor - .012f, z, .153f, .114f),
+                    (roof - .021f, z, .125f, .099f));
+            else
+                b.Shell(0, f.Plate, Steel, .28f, (floor - .012f, z, .153f, geu ? .081f : .123f),
+                    (roof - .021f, z, .125f, .099f));
             b.Hull(Chamfer, 0, z, .146f, .113f, roof - .025f, roof, Joint, f.Edge);
             b.Box(0, z - .103f, .078f, .006f, roof - .072f, roof - .034f, Dark);
             for (int i = -2; i <= 2; i++)
                 b.Box(.03f * i, z - .111f, .011f, .004f, roof - .066f, roof - .04f, Glass);
 
             // Enclosed telescopic trunk on Cutwater, open tripod on the escorts.
-            if (sealedMast || f.Faction == 2)
+            if (cutwater)
+                Deckhouse(b, f.Plate, f.Edge, (roof, z, .085f, .076f), (yard, z, .044f, .042f));
+            else if (sealedMast || f.Faction == 2)
                 b.Shell(0, f.Plate, f.Edge, .4f, (roof, z, .085f, .076f),
                     (yard, z, .044f, .042f));
             else
