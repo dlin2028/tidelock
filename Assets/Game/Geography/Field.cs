@@ -90,7 +90,8 @@ namespace Tide
                 teams |= 1 << seat.Team;
             }
             Clustered = Planet && allies && (config.Formation == StartFormation.Clustered ||
-                config.Formation == StartFormation.Automatic && kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia);
+                config.Formation == StartFormation.Automatic &&
+                (NavalChart || kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia));
             if (Array.IndexOf(occupiedStarts, true) < 0) occupiedStarts[0] = occupiedStarts[1] = true;
             int[] spawnOrder = ArrangeSpawns(config.Seats);
             Starts = Planet ? PlanetStarts(spawnOrder) : MakeStarts(custom?.Starts, spawnOrder);

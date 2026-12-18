@@ -68,7 +68,7 @@ namespace Tide
                 if (brain.Count(Role.Factory,Branch.Naval)==0 && brain.Coastal &&
                     Tick>(brain.Tuning?.Focus==Branch.Naval ? 75 : 250) &&
                     (player.Mass>145 || Tick>580 || Config.Map==MapKind.Islands || Config.Map==MapKind.Archipelago ||
-                     Map.Kind==MapKind.Pelagos) &&
+                     Map.Kind==MapKind.Pelagos || Map.Kind is MapKind.Neris or MapKind.Vela) &&
                     StrategyShipyard(worker,brain,anchor,enemy)) continue;
                 if (brain.Count(Role.Staging)==0 && brain.Count(Role.Factory,Branch.Air)>0 && Tick>260 &&
                     StrategyBuild(worker,brain,Role.Staging,anchor+new Vector2(18,8))) continue;

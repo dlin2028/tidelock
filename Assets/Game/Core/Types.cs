@@ -20,7 +20,8 @@ namespace Tide
     {
         Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta,
         Archipelago, Team, Survival, Asymmetric, Procedural, Custom,
-        Ares, Nix, Pelagos, Umbra, Viridia, RandomPlanet
+        Ares, Nix, Pelagos, Umbra, Viridia, RandomPlanet,
+        Neris, Vela, Kestrel, Bastion
     }
     public enum StartFormation { Automatic, Clustered, Spread }
     public enum DepositKind { Mass, Hydro }

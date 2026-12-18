@@ -340,6 +340,7 @@ namespace Tide
             int extras = Mathf.Clamp(Mathf.RoundToInt(Size / 17), 14, 136);
             if (kind == MapKind.Scarcity) extras /= 3;
             if (kind == MapKind.Bounty) extras *= 2;
+            if (NavalChart) NavalExpansions(extractor);
             int placed = 0;
             for (int i = 0; i < extras * 35 && placed < extras; i++)
             {

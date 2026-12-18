@@ -5,14 +5,15 @@ namespace Tide
 {
     public sealed partial class Field
     {
-        // A separate pool keeps every existing Procedural seed on its original chart.
+        // Keep both random pools stable for saved setups and replays.
         static readonly MapKind[] Planets =
         {
             MapKind.Ares, MapKind.Nix, MapKind.Pelagos, MapKind.Umbra, MapKind.Viridia
         };
 
         readonly bool rotatePlanet;
-        internal bool Planet => kind is >= MapKind.Ares and <= MapKind.Viridia;
+        internal bool NavalChart => kind is MapKind.Neris or MapKind.Vela or MapKind.Kestrel or MapKind.Bastion;
+        internal bool Planet => NavalChart || kind is >= MapKind.Ares and <= MapKind.Viridia;
         internal bool Clustered { get; }
 
         float PlanetTerrain(float x, float z)
@@ -27,6 +28,11 @@ namespace Tide
             float relief = Mathf.Min(1, Size / 420);
             switch (kind)
             {
+                case MapKind.Neris:
+                case MapKind.Vela:
+                case MapKind.Kestrel:
+                case MapKind.Bastion:
+                    return NavalTerrain(dx, dz, n, rough, plain, relief);
                 case MapKind.Ares:
                 {
                     // The isthmus is the only dry route between two long, deep bays.
@@ -95,21 +101,29 @@ namespace Tide
             for (int i = 0; i < starts.Length; i += 2)
             {
                 int slot = Clustered ? i / 2 : SpreadSlots[i / 2];
-                bool coastal = kind is MapKind.Nix or MapKind.Pelagos;
-                float x = (slot & 1) == 0 ? .115f : .255f;
-                float z = (slot & 2) == 0 ? .20f : .35f;
-                if (!coastal)
-                {
-                    z = Clustered ? z + .07f : z - .065f;
-                    if (kind == MapKind.Umbra) x += .025f;
-                }
-                if (slot >= 4) z = 1 - z;
-                Vector2 point = (rotatePlanet ? new Vector2(1 - z, x) : new Vector2(x, z)) * Size;
+                Vector2 point = PlanetPoint(PlanetSite(slot));
                 starts[spawnOrder[i]] = point;
                 starts[spawnOrder[i + 1]] = Vector2.one * Size - point;
             }
             return starts;
         }
+
+        Vector2 PlanetSite(int slot)
+        {
+            if (NavalChart) return NavalStarts[slot];
+            float x = (slot & 1) == 0 ? .115f : .255f;
+            float z = (slot & 2) == 0 ? .20f : .35f;
+            if (kind is not (MapKind.Nix or MapKind.Pelagos))
+            {
+                z = Clustered ? z + .07f : z - .065f;
+                if (kind == MapKind.Umbra) x += .025f;
+            }
+            if (slot >= 4) z = 1 - z;
+            return new Vector2(x, z);
+        }
+
+        Vector2 PlanetPoint(Vector2 site) =>
+            (rotatePlanet ? new Vector2(1 - site.y, site.x) : site) * Size;
 
         static int[] ClusterSpawns(SortedDictionary<int, List<int>> teams, bool[] assigned)
         {

@@ -18,7 +18,8 @@ namespace Tide
             "Cinder Desert", "The Empty March", "Nacre Frontier", "Copper Bounty",
             "Stormmouth Delta", "Kite Archipelago", "Twin Harbors", "Last Anchorage",
             "Orison Cut", "Procedural Field", "Custom Chart",
-            "Ares Causeway", "Nix Caldera", "Pelagos Reefs", "Umbra Craters", "Viridia Ranges", "Random planet"
+            "Ares Causeway", "Nix Caldera", "Pelagos Reefs", "Umbra Craters", "Viridia Ranges", "Random planet",
+            "Neris Shoals", "Vela Atolls", "Kestrel Narrows", "Bastion Gates"
         };
         static readonly string[] LobbyMapNotes =
         {
@@ -42,7 +43,11 @@ namespace Tide
             "Open ocean separates four home islands. Use the small reefs as stepping stones.",
             "Dry lunar craters shield advances. A fault cuts through the largest rim.",
             "Three jungle valleys cut across twin ridges. Hold the passes to control the ravine.",
-            "The seed selects a planet and shapes its terrain."
+            "The seed chooses from Ares, Nix, Pelagos, Umbra and Viridia.",
+            "Small islands dot the open sea. Ferry builders to the rich central shoals.",
+            "Two broken atolls shelter shipyards. Guard the lagoon entrances and take the outer cays.",
+            "A single neck of land divides two seas. Hold the crossing and contest both naval flanks.",
+            "Twin mountain passes guard each home coast. Sail through the harbor mouths to flank the gates."
         };
         static readonly string[] LobbyFormationNames = { "Map default", "Clustered", "Spread" };
         static readonly (Rule Mode, string Name, string Note)[] LobbyRules =
@@ -306,7 +311,7 @@ namespace Tide
                 var row = new Rect(body.x, y, body.width, 31);
                 Options.Formation = (StartFormation)LobbyStep(row, "Allied starts", LobbyFormationNames[formation],
                     formation, 0, LobbyFormationNames.Length - 1);
-                Ink.Tip(row, "Ares, Pelagos and Viridia group teammates by default. Spread enables manual markers.");
+                Ink.Tip(row, "All planets except Nix and Umbra group teammates by default. Spread enables manual markers.");
                 y += 37;
             }
             Options.Km = LobbyStep(new Rect(body.x, y, body.width, 31), "Map width", Options.Km + " km", Options.Km, 2, 81, Shift ? 10 : 1);
@@ -337,7 +342,7 @@ namespace Tide
             for (int i = first; i < end; i++)
             {
                 int row = (i - first) / 2, col = (i - first) % 2;
-                var rect = new Rect(body.x + col * (half + 7), y + row * 28, half, 24);
+                var rect = new Rect(body.x + col * (half + 7), y + row * 25, half, 22);
                 var selected = (MapKind)i;
                 if (!LobbyPress(rect, LobbyMapNames[i], Options.Map == selected, false, true, 12)) continue;
                 if (selected == MapKind.Custom && string.IsNullOrWhiteSpace(Options.Custom))
@@ -345,7 +350,7 @@ namespace Tide
                 else
                     Options.Map = selected;
             }
-            return y + ((end - first + 1) / 2) * 28;
+            return y + ((end - first + 1) / 2) * 25;
         }
 
         void LobbyDrawSeed(Rect body, float y)

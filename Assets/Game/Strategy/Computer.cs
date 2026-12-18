@@ -83,7 +83,7 @@ namespace Tide
                 bool naval=brain.Count(Role.Factory,Branch.Naval)>0 || brain.Sea>0 ||
                     Config.Map==MapKind.Islands || Config.Map==MapKind.Archipelago || Config.Map==MapKind.Strait ||
                     Config.Map==MapKind.Delta || Config.Map==MapKind.Estuary || Config.Map==MapKind.Custom ||
-                    Config.Map==MapKind.Procedural || Map.Kind is MapKind.Ares or MapKind.Nix or MapKind.Pelagos;
+                    Config.Map==MapKind.Procedural || Map.NavalChart || Map.Kind is MapKind.Ares or MapKind.Nix or MapKind.Pelagos;
                 if (naval && Tick>=brain.NextCoast)
                 {
                     brain.NextCoast=Tick+200;
