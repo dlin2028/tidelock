@@ -240,14 +240,36 @@ namespace Tide
         }
 
         // Stonewake
+        private void StonewakeBridge(Design design, Finish f)
+        {
+            var b = design.Hull;
+            Deckhouse(b, f.Plate, Steel, (.151f, -.069f, .224f, .364f),
+                (.29f, -.073f, .19f, .317f));
+            b.Hull(Chamfer, 0, .024f, .214f, .222f, .288f, .307f, Joint, f.Edge);
+            Deckhouse(b, f.Plate, Steel, (.305f, .023f, .171f, .196f),
+                (.352f, .016f, .161f, .185f));
+            Deckhouse(b, Glass, Joint, (.352f, .016f, .161f, .185f),
+                (.406f, .022f, .17f, .191f));
+            b.Hull(Chamfer, 0, .022f, .183f, .204f, .404f, .422f, f.Plate, f.Edge);
+            for (int i = -2; i <= 2; i++)
+                b.Box(i * .058f, .207f, .004f, .008f, .35f, .407f, f.Edge);
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = -2; i <= 2; i++)
+                    b.Box(side * .165f, .022f + i * .064f, .007f, .004f, .35f, .407f, f.Edge);
+
+            // Keep the radar aft of the optical director and above the funnel.
+            Deckhouse(b, f.Plate, Steel, (.287f, -.266f, .107f, .103f),
+                (.487f, -.284f, .053f, .054f));
+            GeuForemast(design, f, V(0, .487f, -.284f), .178f);
+        }
+
         static void GeuStonewakeDetails(Forge b, Finish f)
         {
             // A wide optical rangefinder sits over the bridge hatch, ahead of the sweeping radar.
             const float director = -.028f;
             var canvas = f.Edge.Shade(1.18f);
-            b.Hull(Circle12, 0, director, .117f, .088f, .414f, .448f, Joint, Steel, .055f);
-            b.Shell(0, f.Plate, f.Edge, .48f, (.446f, director, .092f, .069f),
-                (.483f, director, .075f, .059f), (.518f, director, .108f, .083f));
+            Deckhouse(b, f.Plate, Steel, (.42f, director, .112f, .086f),
+                (.514f, director, .088f, .071f));
             b.Hull(Chamfer, 0, director, .116f, .089f, .507f, .551f, f.Plate, Steel, .11f);
             b.Hull(Chamfer, 0, director, .099f, .077f, .548f, .592f, Glass, Joint, .025f);
             for (int i = -2; i <= 2; i++)
@@ -272,8 +294,7 @@ namespace Tide
                 b.Hull(Chamfer, eye, .027f, .054f, .036f, .575f, .59f, Joint, f.Plate, .1f);
 
                 float stack = s * .106f;
-                b.Shell(stack, f.Plate, canvas, .28f, (.461f, -.656f, .067f, .11f),
-                    (.494f, -.668f, .076f, .117f), (.529f, -.681f, .071f, .105f));
+                b.Hull(Chamfer, stack, -.666f, .072f, .104f, .459f, .529f, f.Plate, canvas, .06f);
                 b.Hull(Chamfer, stack, -.681f, .057f, .09f, .527f, .544f, Steel, Dark, .07f);
                 for (int i = -2; i <= 2; i++)
                     b.Box(stack, -.681f + i * .031f, .051f, .004f, .543f, .551f, Steel);

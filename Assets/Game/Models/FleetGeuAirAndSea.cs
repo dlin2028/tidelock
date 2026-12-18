@@ -276,17 +276,11 @@ namespace Tide
                     b.Chevrons(0, -.683f, .18f, .103f, f.Badge);
                     break;
                 case Role.Destroyer:
-                    // Machinery access and paired uptake trunks behind the bridge.
-                    b.Hull(Chamfer, 0, -.612f, .215f, .226f, .133f, .332f, Joint, f.Plate);
-                    for (int s = -1; s <= 1; s += 2)
-                    {
-                        float x = s * .106f;
-                        b.Shell(x, f.Plate, Joint, .35f, (.299f, -.603f, .081f, .148f),
-                            (.491f, -.666f, .062f, .097f), (.522f, -.681f, .063f, .093f));
-                        b.Box(x, -.681f, .046f, .074f, .522f, .525f, Dark);
-                        b.Hull(Chamfer, x, -1.145f, .096f, .264f, .159f, .236f, Joint, f.Plate);
-                        b.Panel(x, -1.153f, .069f, .201f, .242f, f);
-                    }
+                    // A raked funnel casing feeds two separately vented uptakes.
+                    Deckhouse(b, Joint, f.Plate, (.151f, -.603f, .212f, .215f),
+                        (.296f, -.597f, .194f, .183f));
+                    Deckhouse(b, f.Plate, f.Edge, (.294f, -.585f, .181f, .147f),
+                        (.463f, -.656f, .17f, .113f));
                     break;
                 case Role.Carrier:
                     // External elevator and second island leave the flight path clear.

@@ -445,6 +445,7 @@ namespace Tide
             float zBridge = barge ? (d.MainBattery == null ? -1.025f : -.232f) : patrol ? .079f : -.097f;
             bool cutter = d.Id == "0.frigate1";
             if (cutter) CrossingGuardBridge(design, f);
+            else if (d.Id == "0.destroyer2") StonewakeBridge(design, f);
             else GeuWheelhouse(design, d, f, zBridge, barge ? .261f : .178f, barge ? .414f : patrol ? .188f : .254f, barge ? .19f : .164f);
             float rail = ServiceHeight(d, design.Profile.y);
             for (int s = -1; s <= 1; s += 2)
