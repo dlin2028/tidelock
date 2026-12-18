@@ -728,15 +728,29 @@ namespace Tide
                 b.Box(side * .055f, .995f, .009f, .016f, .215f, .232f, f.Edge);
             }
 
-            b.Shell(0, f.Plate, casing, .38f, (.248f, -.47f, .083f, .188f), (.306f, -.502f, .076f, .171f));
-            b.Shell(0, Glass, Glass, .38f, (.305f, -.502f, .074f, .168f), (.35f, -.521f, .07f, .156f));
-            b.Hull(Chamfer, 0, -.521f, .078f, .167f, .349f, .367f, Joint, f.Edge);
-            b.Post(0, -.599f, .366f, .398f, .024f, Steel);
-            b.Box(0, -.427f, .057f, .018f, .366f, .37f, f.Stripe);
+            // A broad root fairs into flat sides with a fine trailing edge aft.
+            var foil = Outline(-.12f,-1, .12f,-1, .78f,-.32f, 1,.08f, 1,.65f,
+                .72f,.91f, .32f,1, -.32f,1, -.72f,.91f, -1,.65f, -1,.08f, -.78f,-.32f);
+            Vector3 Rib(int i, float y, float width, float aft, float bow)
+                => V(foil[i].x * width, y, Mathf.Lerp(aft, bow, .5f + .5f * foil[i].y));
+            Vector3 Root(int i) => Rib(i, .174f, .096f, -.81f, -.176f);
+            Vector3 Foot(int i) => Rib(i, .215f, .062f, -.733f, -.304f);
+            Vector3 Rail(int i) => Rib(i, .337f, .053f, -.696f, -.342f);
+            Vector3 Cap(int i) => Rib(i, .353f, .046f, -.686f, -.354f);
+            for (int i = 0; i < foil.Length; i++)
+            {
+                int j = (i + 1) % foil.Length;
+                var normal = Rail(i) + Rail(j) - 2 * V(0, .337f, -.52f);
+                b.Quad(Root(i), Root(j), Foot(j), Foot(i), f.Plate, normal);
+                b.Quad(Foot(i), Foot(j), Rail(j), Rail(i), casing, normal);
+                b.Quad(Rail(i), Rail(j), Cap(j), Cap(i), f.Edge, normal);
+                b.Face(Cap(i), Cap(j), V(0, .353f, -.52f), Joint, Vector3.up);
+            }
             for (int side = -1; side <= 1; side += 2)
             {
-                b.Box(side * .072f, -.539f, .006f, .016f, .302f, .352f, casing);
-                b.Box(side * .072f, -.456f, .006f, .005f, .302f, .352f, f.Edge);
+                for (int slot = 0; slot < 3; slot++)
+                    b.Box(side * .055f, -.474f + slot * .026f, .002f, .009f, .304f, .319f, Glass);
+                b.Box(side * .06f, -.463f, .002f, .031f, .231f, .246f, f.Stripe);
             }
         }
 

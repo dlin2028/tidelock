@@ -354,6 +354,7 @@ namespace Tide
         private void GeuSubmersible(Design design, Spec d, int tier, Finish f)
         {
             var b = design.Hull;
+            bool sounder = d.Id == "0.submarine1";
             bool strategic = d.Role == Role.MissileSub;
             bool twin = tier == 2;
             design.Length = strategic ? 1.714f : twin ? 1.494f : 1.327f;
@@ -377,7 +378,7 @@ namespace Tide
                 b.Hull(Chamfer, x, -l * .78f, twin ? .231f : .316f, .095f, -.026f, .023f, Steel, f.Plate);
                 b.Hull(Chamfer, x, .013f, w * .572f, l * .631f, w * .613f, w * .908f, Joint, f.Plate);
                 b.Box(x, l * .481f, w * .423f, .029f, w * .907f, w * .919f, f.Stripe);
-                b.Panel(x, -l * .458f, w * .358f, .12f, w * .927f, f);
+                if (!sounder) b.Panel(x, -l * .458f, w * .358f, .12f, w * .927f, f);
                 for (int j = 0; j < 4; j++)
                     b.Box(x, l * (.542f + .021f * j), w * .256f, .005f, w * .905f, w * .926f, Joint);
             }
@@ -386,17 +387,31 @@ namespace Tide
                 b.Hull(Chamfer, 0, -.296f, .261f, .511f, -.087f, .168f, Joint, f.Plate);
                 b.Hull(Chamfer, 0, .655f, .265f, .143f, -.054f, .102f, Joint, f.Plate);
             }
-            b.Shell(0, f.Plate, f.Edge, .49f, (w * .69f, -.404f, .088f, .224f),
-                (w + .147f, -.531f, .054f, .13f));
-            b.Post(0, -.599f, w + .141f, w + .281f, .012f, Joint);
-            b.Post(0, -.507f, w + .141f, w + .267f, .007f, Steel);
-            b.Post(0, -.507f, w + .261f, w + .308f, .013f, Joint);
-            RadioWhip(b, V(0, w + .142f, -.437f), .246f, .024f);
             var scope = new Forge();
-            scope.Hull(Chamfer, 0, .015f, .043f, .085f, -.024f, .031f, Joint, f.Plate);
-            scope.Box(0, .098f, .037f, .008f, -.014f, .018f, Glass);
-            scope.Box(0, -.021f, .035f, .014f, .03f, .035f, f.Stripe);
-            scope.Tube(V(0, .003f, .096f), V(0, .003f, .112f), .015f, .012f, Steel, 8, Lamp);
+            if (sounder)
+            {
+                // Keep the rotating optic clear of the adjacent induction mast.
+                b.Post(0, -.599f, .346f, .387f, .019f, Joint);
+                b.Post(0, -.599f, .385f, w + .281f, .009f, Steel);
+                scope.Post(0, 0, -.014f, .024f, .016f, Joint);
+                scope.Tube(V(0, .006f, .008f), V(0, .006f, .026f), .012f, .011f, Steel, 8, Glass);
+                b.Post(0, -.507f, .346f, .432f, .014f, Steel);
+                b.Post(0, -.507f, .428f, .452f, .018f, Joint);
+                RadioWhip(b, V(0, .35f, -.437f), .187f, .024f);
+            }
+            else
+            {
+                b.Shell(0, f.Plate, f.Edge, .49f, (w * .69f, -.404f, .088f, .224f),
+                    (w + .147f, -.531f, .054f, .13f));
+                b.Post(0, -.599f, w + .141f, w + .281f, .012f, Joint);
+                b.Post(0, -.507f, w + .141f, w + .267f, .007f, Steel);
+                b.Post(0, -.507f, w + .261f, w + .308f, .013f, Joint);
+                RadioWhip(b, V(0, w + .142f, -.437f), .246f, .024f);
+                scope.Hull(Chamfer, 0, .015f, .043f, .085f, -.024f, .031f, Joint, f.Plate);
+                scope.Box(0, .098f, .037f, .008f, -.014f, .018f, Glass);
+                scope.Box(0, -.021f, .035f, .014f, .03f, .035f, f.Stripe);
+                scope.Tube(V(0, .003f, .096f), V(0, .003f, .112f), .015f, .012f, Steel, 8, Lamp);
+            }
             Articulate(design, scope, V(0, w + .281f, -.599f), Motion.Sweep);
             var planes = new Forge();
             for (int side = -1; side <= 1; side += 2)
