@@ -6,7 +6,6 @@ namespace Tide
     {
         private readonly partial struct Beetle
         {
-            // Bolt-on hexagonal cooling wells with a gasket and two lifting lugs.
             void Cell(float x, float z, float radius, float top)
             {
                 float r = radius * .84f;
@@ -40,7 +39,6 @@ namespace Tide
                 float roof = d.FactoryRoof;
                 if (d.Id == "1.cell")
                 {
-                    // Paired banks of brood wells and folding relay booms.
                     for (int j = 0; j < 3; ++j)
                         Cell(.907f, .658f - .572f * j, .294f, roof + .048f + .094f * j);
                     Case(V(.768f, roof, -.452f), V(1.031f, roof + .299f, -.98f), .205f, .127f);
@@ -48,7 +46,6 @@ namespace Tide
                         V(.665f, roof + .537f, -.832f), .039f);
                     return;
                 }
-                // Keep the cooling plant outboard of the launch lane and gantry rails.
                 switch (d.Factory)
                 {
                     case Branch.Land:
@@ -58,7 +55,6 @@ namespace Tide
                             Brace(V(.816f, .537f, -.311f), V(1.196f, .763f, -.028f), V(1.102f, .079f, .627f), .161f);
                         break;
                     case Branch.Air:
-                        // A diagonal stay transfers the weight of the intake to the apron sill.
                         Vector3 intake = V(.981f, roof + .114f, .274f + tier * .056f);
                         Case(V(.743f, roof, -.334f), intake, .159f, .098f);
                         b.Tube(Place(V(.848f, .288f, .529f)), Place(intake), .048f, .037f, Steel, 6);
@@ -79,7 +75,6 @@ namespace Tide
 
                 if (d.HQ)
                 {
-                    // Opposed rams hold a louvred roof section above the plant room.
                     float h = roof + (tier == 3 ? .47f : .337f);
                     Vector3 hinge = V(.833f, h, -.708f);
                     Leg(V(.771f, roof - .064f, -.233f), hinge, V(.698f, roof, -.803f), .101f);
@@ -124,7 +119,6 @@ namespace Tide
                         else Cell(.77f, .38f, .243f, .409f);
                         break;
                     case Role.Extractor:
-                        // Multiple anchor legs brace the central rotating drill.
                         for (int j = 0; j < tier; ++j)
                         {
                             float z = (j - .5f * (tier - 1)) * .521f;
@@ -176,7 +170,6 @@ namespace Tide
                         if (tier == 2) Antenna(V(.836f, .919f, -.212f), V(.905f, 1.277f, -.478f), V(.894f, 1.671f, -.517f), .048f);
                         if (d.Id == "1.missile4")
                         {
-                            // The two cooling trunks feed the fixed receiver journals above the outriggers.
                             Case(V(.587f, .251f, -.197f), V(.803f, 1.931f, -.195f), .205f, .144f);
                             Case(V(.449f, .421f, .754f), V(.748f, 1.906f, .391f), .156f, .119f, false);
                             b.Tube(Place(V(.746f, 1.858f, .39f)), Place(V(.799f, 1.858f, -.193f)), .057f, .057f, Steel, 8);
@@ -184,13 +177,11 @@ namespace Tide
                         }
                         break;
                     case Role.Jammer:
-                        // The central housing also carries the outboard sleeve dipole.
                         for (int j = -1; j <= 1; j++)
                             Case(V(.569f, .188f, .367f * j),
                                 j == 0 ? V(1.049f, 1.046f, 0) : V(.891f, .959f, .39f * j), .179f, .143f);
                         break;
                     case Role.Stealth:
-                        // StealthOutfit clamps its reference antenna to the housing end.
                         Case(V(.513f, .179f, .468f), V(.969f, 1.532f, -.693f), .204f, .14f);
                         Case(V(.529f, .159f, -.341f), V(.802f, 1.036f, -.267f), .136f, .097f, false);
                         break;
@@ -225,7 +216,6 @@ namespace Tide
                         if (tier == 2) Brace(V(.608f, .164f, -.061f), V(1.09f, .38f, -.328f), V(.947f, .113f, -.981f), .159f);
                         break;
                     case Role.AA:
-                        // Heat exchangers lie fore and aft of the traverse, clear of the barrel sweep.
                         for (int j = -1; j <= 1; j += 2)
                         {
                             float deck = .193f + .058f * tier;
@@ -249,7 +239,6 @@ namespace Tide
                     case Role.Silo:
                         Case(V(.794f, .292f, .341f), V(.93f, .921f, -.601f), .187f, .132f);
                         Case(V(.718f, .22f, .26f), V(.874f, .451f, .718f), .172f, .148f);
-                        // The hooded inspection lamp is on a separate stanchion above the exhaust.
                         Vector3 light = Place(V(1.081f, 1.317f, -.669f));
                         b.Tube(Place(V(.93f, .906f, -.591f)), light, .068f, .043f, Steel, 8);
                         b.Tube(Place(V(.851f, .729f, -.298f)), light, .027f, .018f, f.Edge, 6);

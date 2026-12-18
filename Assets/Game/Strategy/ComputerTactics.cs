@@ -123,7 +123,6 @@ namespace Tide
             if (battle.Objective!=null) battle.Destination=battle.Objective.Pos;
             else
             {
-                // Use a remembered position as an advance goal, never as a live attack target.
                 float best=float.PositiveInfinity;
                 foreach (var memory in Contacts(player.Id))
                 {
@@ -212,8 +211,6 @@ namespace Tide
                 if (!attack || current?.Kind==ActionKind.Attack && age<24) continue;
                 if (air && battle.Objective!=null && StrategyAttack(unit,battle.Objective)) continue;
                 Vector2 goal=unit.Id%5==0 && battle.Objective==null ? flank : battle.Destination;
-                // Keep separate columns committed to the two river crossings
-                // until they reach the far bank. Local threats still take priority.
                 if (!air && Map.Bridgeheads.Count == 4 && brain.Ground >= 6 && brain.Threat == null &&
                     (home.x - home.y) * (enemy.x - enemy.y) < 0)
                 {
@@ -285,8 +282,6 @@ namespace Tide
                         friends+=cell.Strength;
                         enemies+=cell.Opposition;
                     }
-                    // Squads sample the same window in a crowded cell. Rotate through
-                    // dense formations without doing an army-by-army target scan.
                     int count=cell.Contacts.Count;
                     int start=count>8 ? (unit.Id/8*7+Tick/20)%count : 0;
                     for (int i=0;i<Mathf.Min(count,8);i++)

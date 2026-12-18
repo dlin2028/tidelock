@@ -4,7 +4,6 @@ namespace Tide
 {
     public partial class World
     {
-        // Count queued specialists too, so two factories never fill the same vacancy.
         Spec StrategySpecialist(StrategyBrain brain, Unit factory, Role choice, int sequence)
         {
             int tier = factory.Def.Tier;
@@ -15,8 +14,6 @@ namespace Tide
             {
                 if (factory.Def.Factory == Branch.Air && tier >= 2)
                 {
-                    // Count planned air screens as well as interceptors, without replacing
-                    // a surface attack request with another air-only flier.
                     if (factory.Def.Faction == 1)
                     {
                         if (choice == Role.Fighter)
@@ -100,7 +97,6 @@ namespace Tide
                     foreach (var nest in brain.Factories)
                     {
                         if (nest.Def.Id != "1.cell" || nest.Owner != unit.Owner) continue;
-                        // Assign a single Latch. Other scouts remain free to explore.
                         foreach (var other in brain.Army)
                             if (other.Def.Id == "1.scout1" && other.Id < unit.Id) return false;
                         if ((unit.Pos - nest.Pos).sqrMagnitude < 24 * 24)

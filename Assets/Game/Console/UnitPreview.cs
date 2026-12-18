@@ -33,8 +33,6 @@ namespace Tide
             GUI.color = old;
         }
 
-        // At the minimum logical width (1260) both side lanes clear the
-        // centered 510-wide message strip. Never put the card under the cursor.
         const float PreviewWidth = 342;
         static Rect PreviewBounds(float width, float bottom, float height, Vector2 pointer, Rect drawer, Rect tool)
         {

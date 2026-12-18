@@ -13,8 +13,6 @@ namespace Tide
             float fade = (1 - u) * (1 - u);
             fx.Glow(pos, size * (sweep ? 1.63f : .68f), Opacity(sweep ? Ivory : tint, tint.a * fade));
 
-            // The tractor kicks up a loose cloud that contracts into its intake
-            // stream. A sweep leaves a short-lived column at each real pulse.
             int seed = Mathf.RoundToInt(pos.x * 19 + pos.z * 41);
             int wisps = Mathf.Min(count, collapse ? 3 : sweep ? 4 : 2);
             float extent = collapse ? 1 - u * u : u * (2 - u);
@@ -44,8 +42,6 @@ namespace Tide
             fx.Glow(pos, size * (arc ? .98f : .53f), Opacity(tint, strength * .81f));
             if (!close) return;
 
-            // Secondary shorts crawl only across the struck material. Longer arcs
-            // between actual victims are drawn separately from the simulation.
             int shorts = Mathf.Min(count, arc && size > .65f ? 3 : 1);
             for (int i = 0; i < shorts; i++)
             {
@@ -61,7 +57,6 @@ namespace Tide
         {
             if (t >= .64f) return;
             fx.Glow(pos, size * .27f, Opacity(tint, .51f * (1 - Mathf.Clamp01(t * 4))));
-            // Hot specks cool in flight. Each is emitted once and drops back under gravity.
             for (int i = 0; i < Mathf.Min(count, 5); i++)
             {
                 float u = (t - .11f * Hash01(seed, i)) / (.29f + .24f * Hash01(seed + 1, i));

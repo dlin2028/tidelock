@@ -385,7 +385,6 @@ namespace Tide
             Test.Check("23.23", rings.colors.Contains(RangeInk.Radar) && rings.colors.Contains(RangeInk.Omni) &&
                 rings.colors.Contains(RangeInk.Sonar) && rings.colors.Contains(RangeInk.Vision),
                 "Radar, omni, sonar and vision colors appear in the tactical mesh");
-            // A pack can give the two secondary mounts identical reach.
             foundry.Def.Guns[2].Range = foundry.Def.Guns[1].Range;
             var shared = overlay.InterfaceOverlayGeometry(this, camera);
             Test.Check("23.24", shared.colors.Contains(RangeInk.Direct) && shared.colors.Contains(RangeInk.AntiAir),

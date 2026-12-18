@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Tide
 {
-    // The small buttons and their enlarged previews share a 24-unit drawing.
     internal static class OrderGlyph
     {
         internal static void Draw(SignalCanvas g, ActionKind kind)

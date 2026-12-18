@@ -7,13 +7,11 @@ namespace Tide
         private void PaleCurrentSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
-            // Both fast battlecruisers carry their forward launcher on this gallery.
             const float gallery = BreakPulseGallery;
             Deckhouse(b, f.Plate, Steel, (deck - .008f, .041f, .16f, .628f),
                 (gallery, .115f, .133f, .49f));
             b.Hull(Chamfer, 0, .115f, .147f, .498f, gallery - .018f, gallery, Steel, f.Edge);
 
-            // Forward-canted wheelhouse with clear views along both sides of the magazine.
             Deckhouse(b, f.Plate, Steel, (gallery, .016f, .129f, .226f),
                 (.466f, .029f, .148f, .18f));
             b.Hull(Chamfer, 0, .029f, .173f, .19f, .457f, .471f, Joint, f.Edge);
@@ -22,7 +20,6 @@ namespace Tide
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .035f, .471f, .205f), V(i * .038f, .514f, .219f), .004f, .004f, Steel, 4);
 
-            // Short integrated mast with a sweeping planar antenna.
             Deckhouse(b, f.Plate, Steel, (gallery, -.155f, .113f, .106f),
                 (.575f, -.196f, .058f, .052f));
             var array = new Forge();
@@ -30,7 +27,6 @@ namespace Tide
             array.Box(0, .028f, .087f, .003f, .007f, .039f, Steel);
             Articulate(design, array, V(0, .575f, -.196f), Motion.Sweep);
 
-            // Raked exhaust casing with two recessed grilles.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.692f, .147f, .241f),
                 (.368f, -.737f, .109f, .128f));
             b.Hull(Chamfer, 0, -.737f, .113f, .133f, .361f, .385f, Joint, Steel);
@@ -44,10 +40,8 @@ namespace Tide
             }
         }
 
-        // Pale Current
         static void IskurPaleCurrentDetails(Forge b, Finish f)
         {
-            // The wide-baseline rangefinder feeds both optical paths into the aft deck prism.
             const float prism = -.914f;
             b.Tube(V(0, .148f, prism), V(0, .169f, prism), .143f, .126f, f.Edge, 16, f.Plate);
             b.Tube(V(0, .167f, prism), V(0, .176f, prism), .106f, .098f, Steel, 16, f.Carbon);
@@ -92,10 +86,8 @@ namespace Tide
             }
         }
 
-        // Prize Angle
         static void IskurPrizeAngleDetails(Forge b, Finish f)
         {
-            // Canted shield projectors on the two insulated floats, clear of the bridge gun.
             var crystal = Glass;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -146,7 +138,6 @@ namespace Tide
         private void LongBeamIsland(Design design, Finish f, float x, float z, float floor)
         {
             var b = design.Hull;
-            // The inboard bridge wing overlooks the runway. Leave the aft end for flight control.
             float bridge = z + .127f, sill = floor + .134f, brow = sill + .043f;
             b.Hull(Chamfer, x, z + .015f, .101f, .284f, floor - .021f, floor + .079f, f.Plate, Steel);
             b.Hull(Chamfer, x, bridge, .083f, .146f, floor + .077f, sill - .016f, f.Plate, f.Edge);
@@ -156,7 +147,6 @@ namespace Tide
             for (int i = -2; i <= 2; i++)
                 b.Box(x + i * .035f, bridge + .141f, .003f, .004f, sill, brow, f.Edge);
 
-            // The aft control room's stays terminate at the foot of the radar arrays.
             float mast = z - .137f, platform = floor + .207f;
             b.Hull(Chamfer, x, mast, .079f, .103f, floor + .075f, platform, f.Plate, Steel, .23f);
             b.Hull(Chamfer, x, mast, .076f, .087f, platform - .009f, platform, Steel, f.Edge);
@@ -177,10 +167,8 @@ namespace Tide
             Articulate(design, scanner, V(x, platform + .151f, mast), Motion.Sweep);
         }
 
-        // Long Beam
         static void IskurLongBeamDetails(Spec d, Forge b, Finish f)
         {
-            // The two glide slope indicators share a sight line across the aft threshold.
             float lane = World.AircraftDeckSide(d);
             float paint = World.AircraftDeckLevel(d) + .006f;
             for (int s = -1; s <= 1; s += 2)
@@ -226,7 +214,6 @@ namespace Tide
             }
             for (int i = -4; i <= 4; i++)
             {
-                // End the approach stripe just short of the raised jet deflector.
                 float trim = i == -3 ? .03f : 0;
                 b.Box(lane, i * .2881f - trim, .008f, .078f - trim, paint + .001f, paint + .001f, f.Plate);
             }
@@ -235,7 +222,6 @@ namespace Tide
         private void SextantSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // A broad pilothouse with outward-sloping glazing and wing stations.
             const float sill = .438f, brow = .492f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .031f, .19f, .346f),
                 (sill, .024f, .154f, .286f));
@@ -254,7 +240,6 @@ namespace Tide
             }
             SightHead(b, f, V(0, .511f, .209f), .066f);
 
-            // The paired tracking galleries rig to the masthead below the sweeping bar.
             const float mast = -.177f;
             Deckhouse(b, f.Plate, Steel, (sill - .008f, -.139f, .134f, .122f),
                 (.626f, mast, .087f, .081f));
@@ -270,7 +255,6 @@ namespace Tide
                 scanner.Box(i * .046f, .036f, .021f, .002f, .012f, .048f, Steel);
             Articulate(design, scanner, V(0, .801f, mast), Motion.Sweep);
 
-            // Low, raked exhaust trunk between the two outboard radar platforms.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.535f, .163f, .207f),
                 (.464f, -.594f, .127f, .141f));
             b.Hull(Chamfer, 0, -.594f, .132f, .146f, .463f, .493f, Joint, Steel);
@@ -283,10 +267,8 @@ namespace Tide
             }
         }
 
-        // Sextant
         static void IskurSextantDetails(Forge b, Finish f)
         {
-            // The interceptor's fixed search array spans an open sextant frame on the aft deck.
             b.Hull(Chamfer, 0, -.94f, .151f, .269f, .169f, .224f, f.Edge, f.Carbon, .08f);
             b.Shell(0, f.Edge, f.Plate, .51f, (.22f, -.94f, .139f, .245f),
                 (.257f, -.94f, .132f, .229f), (.283f, -.94f, .104f, .19f));
@@ -337,7 +319,6 @@ namespace Tide
         private void ShelfWalkerSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // The forward windows lean out under the visor, clear of the bow laser.
             float sill = deck + .158f;
             float brow = sill + .056f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .183f, .163f, .427f),
@@ -358,7 +339,6 @@ namespace Tide
             }
             SightHead(b, f, V(0, brow + .018f, .461f), .069f);
 
-            // Four fixed radar faces below the rotating optical director.
             float yard = deck + .381f;
             Deckhouse(b, f.Plate, f.Edge, (sill - .005f, .027f, .126f, .164f),
                 (yard, -.024f, .082f, .092f));
@@ -375,7 +355,6 @@ namespace Tide
             director.Box(0, .057f, .038f, .004f, .013f, .039f, Glass);
             Articulate(design, director, V(0, yard + .118f, -.024f), Motion.Sweep);
 
-            // Two banks of cooling louvers run aft to the radio room.
             float vent = deck + .177f;
             Deckhouse(b, f.Plate, Steel, (deck - .005f, -.53f, .154f, .261f),
                 (vent, -.588f, .123f, .179f));
@@ -388,10 +367,8 @@ namespace Tide
             }
         }
 
-        // Shelf Walker
         static void IskurShelfWalkerDetails(Forge b, Finish f)
         {
-            // The laser's twin stacks feed swept banks of cooling vanes above the stern rails.
             b.Shell(0, f.Edge, f.Plate, .49f, (.168f, -1.032f, .144f, .282f),
                 (.226f, -1.032f, .141f, .271f), (.289f, -1.032f, .081f, .222f));
             b.Hull(Pierced, 0, -1.028f, .064f, .186f, .286f, .298f, f.Edge, f.Badge);
@@ -450,7 +427,6 @@ namespace Tide
         private void RillKnifeSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // A continuous sloping deckhouse carries both the bridge and the mast.
             Deckhouse(b, f.Plate, Steel, (deck - .008f, .155f, .207f, .409f),
                 (.508f, .143f, .159f, .324f));
             b.Hull(Chamfer, 0, .318f, .21f, .186f, .493f, .521f, f.Edge, Steel);
@@ -469,7 +445,6 @@ namespace Tide
             }
             SightHead(b, f, V(0, .604f, .38f), .077f);
 
-            // The swept blade carries a rotating flat array above the roof aerials.
             Deckhouse(b, f.Plate, f.Edge, (.505f, .001f, .109f, .137f),
                 (.806f, -.11f, .052f, .059f));
             b.Post(0, -.11f, .804f, .851f, .029f, Steel);
@@ -479,7 +454,6 @@ namespace Tide
             array.Box(0, 0, .045f, .028f, .056f, .064f, f.Stripe);
             Articulate(design, array, V(0, .849f, -.11f), Motion.Sweep);
 
-            // A low, aft-raked uptake with a recessed grille behind the mast.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.498f, .165f, .212f),
                 (.49f, -.604f, .123f, .15f));
             b.Hull(Chamfer, 0, -.604f, .128f, .155f, .488f, .516f, Joint, Dark, .04f);
@@ -487,11 +461,8 @@ namespace Tide
                 b.Box(0, -.604f + .039f * i, .106f, .006f, .515f, .527f, Steel);
         }
 
-        // Rill Knife
         static void IskurRillKnifeDetails(Forge b, Finish f)
         {
-            // Keep the wheelhouse abaft the short gun. Its flared windows
-            // sit under a projecting visor with a clear view along both rails.
             Deckhouse(b, f.Edge, f.Plate, (.13f, -1.038f, .152f, .209f),
                 (.343f, -1.059f, .126f, .155f));
             Deckhouse(b, Glass, f.Carbon, (.342f, -1.059f, .126f, .155f),
@@ -500,7 +471,6 @@ namespace Tide
             for (int i = -2; i <= 2; i++)
                 b.Tube(V(i * .051f, .341f, -.904f), V(i * .056f, .41f, -.886f), .005f, .005f, Steel, 4);
 
-            // Swept mast and a thin transverse search array above the sight.
             Deckhouse(b, f.Plate, Steel, (.432f, -1.121f, .064f, .071f),
                 (.592f, -1.173f, .028f, .031f));
             b.Box(0, -1.173f, .166f, .023f, .589f, .638f, f.Edge);
@@ -518,7 +488,6 @@ namespace Tide
                 b.Box(side * .147f, -1.018f, .008f, .047f, .414f, .429f, f.Stripe);
                 b.Box(side * .151f, -.953f, .005f, .009f, .414f, .425f, Lamp);
 
-                // Paired louvres in the machinery deck between the two banks.
                 float x = side * .088f;
                 b.Box(x, -.306f, .058f, .088f, .14f, .17f, f.Carbon);
                 for (int i = 0; i < 5; i++)
@@ -532,10 +501,8 @@ namespace Tide
             }
         }
 
-        // Low Meridian
         static void IskurLowMeridianDetails(Forge b, Finish f)
         {
-            // A pair of swept frames isolates the listening arrays from the pressure hull.
             var hydrophone = Joint;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -590,11 +557,9 @@ namespace Tide
             PressureCollar(-.539f, .101f);
         }
 
-        // Hydroline
         private void HydrolineSuperstructure(Design design, Finish f, float floor, float deck, float rail)
         {
             var b = design.Hull;
-            // Wide bridge wings overlook the transducer well and both side passages.
             float gallery = floor + .119f;
             Deckhouse(b, f.Plate, Steel, (floor - .006f, .117f, .237f, .597f),
                 (gallery, .132f, .195f, .531f));
@@ -608,7 +573,6 @@ namespace Tide
                 b.Box(side * .089f, 1.129f, .066f, .146f, deck + .026f, deck + .032f, f.Plate);
             }
 
-            // A raked mast carries the scanning bar above the fixed receiver panels.
             float yard = gallery + .178f;
             Deckhouse(b, f.Plate, Steel, (gallery, .1f, .117f, .144f),
                 (yard, .04f, .072f, .074f));
@@ -617,7 +581,6 @@ namespace Tide
                 b.Box(side * .084f, .04f, .004f, .055f, yard + .011f, yard + .065f, Steel);
             GeuForemast(design, f, V(0, yard + .078f, .04f), .121f);
 
-            // The machinery exhaust ends forward of the array winch.
             Deckhouse(b, f.Plate, Joint, (floor, -.608f, .145f, .134f),
                 (gallery + .054f, -.684f, .112f, .105f));
             for (int i = -2; i <= 2; i++)
@@ -626,7 +589,6 @@ namespace Tide
 
         static void IskurHydrolineDetails(Forge b, Finish f)
         {
-            // A three-point spider suspends the fleet relay lens inside the aft optical frame.
             Vector3 center = V(0, .445f, -.688f);
             Vector3 axis = V(0, .6f, .8f);
             Vector3 Rim(int index, float radius, float depth)
@@ -673,16 +635,13 @@ namespace Tide
             }
         }
 
-        // Blind Angle, Ghost Foil and Low Meridian
         static readonly Vector2[] IskurSailPlan = Outline(
             -.08f, -1, .08f, -1, 1, .05f, 1, .76f, .43f, 1, -.43f, 1, -1, .76f, -1, .05f);
 
         void IskurFoilSail(Design design, Finish f, float h, float sail, bool pursuit, bool missile)
         {
             Forge b = design.Hull;
-            // Ghost Foil carries a lower sail with a longer run aft into the pressure hull.
             float roof = h + (missile ? .145f : pursuit ? .108f : .129f);
-            // Low Meridian's foot ends just forward of the missile casing.
             float root = missile ? .238f : pursuit ? .322f : .256f;
             float chord = missile ? .171f : pursuit ? .194f : .152f;
             b.Hull(IskurSailPlan, 0, sail + .198f - root, .069f, root, h - .032f, h + .032f, f.Edge, f.Plate, .31f);
@@ -712,7 +671,6 @@ namespace Tide
 
         static void IskurBlindAngleDetails(Forge b, Finish f)
         {
-            // Open channels separate the passive hydrophones from the pressure hull.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float z) => V(side * x, 0, z);
@@ -762,10 +720,8 @@ namespace Tide
             }
         }
 
-        // Ghost Foil
         static void IskurGhostFoilDetails(Forge b, Finish f)
         {
-            // Swept outriggers carry the pursuit pumps clear of the hull's boundary layer.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .425f;

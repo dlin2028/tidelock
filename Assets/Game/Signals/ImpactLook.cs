@@ -9,8 +9,6 @@ namespace Tide
         ShortCircuit, EnergyFizz, Lightning, Condensation, Charge, Singularity, Mushroom
     }
 
-    // The mount supplies the impulse and fragment density. The contact surface
-    // decides whether that impulse throws sparks, loose soil or spray.
     internal readonly struct ImpactLook
     {
         public readonly PayloadCue Cue;
@@ -81,7 +79,6 @@ namespace Tide
                 case PayloadCue.Marker when gun.Splash <= 0: return Profile(Sparks, 2, .43f);
             }
 
-            // Match the payload and trajectory, including mounts shared across hulls.
             switch (kind)
             {
                 case ShotKind.Nuke:

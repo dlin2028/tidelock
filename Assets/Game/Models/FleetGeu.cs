@@ -4,7 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // GEU uses folded plate, replaceable field modules and canvas-coloured identification bars.
         private void GeuDesign(Design design, Spec d, int tier, Finish f)
         {
             if (!d.Building && !string.IsNullOrEmpty(d.ClassName)) return;
@@ -26,7 +25,6 @@ namespace Tide
 
         private static void GeuRecovery(Forge b, float y, Finish f)
         {
-            // Offset operator cab, winch drum and the two cheeks of a raised towing yoke.
             GeuCab(b, f, -.179f, .48f, y - .016f, .248f, .25f, .181f);
             GeuCase(b, f, .247f, .437f, y - .031f, .145f, .314f, .203f);
             b.Tube(V(-.389f, y + .199f, -.167f), V(.389f, y + .199f, -.167f), .162f, .162f, Joint, 10);
@@ -49,7 +47,6 @@ namespace Tide
             b.Box(0, -1.17f, .298f, .056f, y + .184f, y + .268f, Steel);
         }
 
-        // Field cases share a dark gasket, lid, two metal straps and an ID strip.
         private static void GeuCase(Forge b, Finish f, float x, float z, float y, float w, float l, float h)
         {
             b.Hull(Chamfer, x, z, w, l, y, y + h, f.Plate, Dark, .09f);
@@ -63,8 +60,6 @@ namespace Tide
             b.Box(x, z, w * .79f, l * .106f, roof + .002f, roof + .002f, f.Stripe);
         }
 
-        // Keep the window band independent of the height of the deckhouse.
-        // Wider bridges subdivide into more panes rather than using one giant windshield.
         private static void GeuCab(Forge b, Finish f, float x, float z, float y, float w, float l, float h,
             float glazing = 0)
         {
@@ -102,7 +97,6 @@ namespace Tide
 
         private void GeuTorso(Forge b, bool walker, Finish f, float rail)
         {
-            // One low command bridge spans the shoulders. The rotating scanner clears the rear lip.
             if (!walker)
             {
                 b.Hull(Chamfer, 0, .272f, .408f, .282f, 1.916f, 2.065f, f.Plate, Steel);
@@ -127,7 +121,6 @@ namespace Tide
                 b.Box(s * .72f, .207f, .079f, .011f, 2.25f, 2.257f, f.Badge);
                 if (walker) continue;
                 b.Box(s * .363f, .481f, .052f, .077f, 2.009f, 2.186f, f.Plate);
-                // Recessed steps between the lift cylinders and the bridge.
                 b.Box(s * .447f, .361f, .072f, .098f, 1.946f, 1.974f, Steel);
                 b.Post(s * .499f, .397f, 1.97f, 2.098f, .008f, Warning);
                 b.Tube(V(s * .499f, 2.098f, .397f), V(s * .499f, 2.148f, .212f), .008f, .008f, Warning, 6);
@@ -144,7 +137,6 @@ namespace Tide
             float top = size * (siege ? .734f : .501f);
             if (siege)
             {
-                // Box-backed artillery cabin. The short version has a single cupola.
                 float rear = tier == 1 ? -.429f : -.536f;
                 float roof = top * (tier == 1 ? 1.62f : 1.81f);
                 b.Hull(Chamfer, 0, rear, size * 1.08f, .24f, top * .47f, roof, f.Plate, f.Edge, .092f);
@@ -170,7 +162,6 @@ namespace Tide
             }
             if (tier == 2 && size < .46f)
             {
-                // Long sloping collar and twin air intakes on the amphibious chassis.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float x = s * .349f;
@@ -184,7 +175,6 @@ namespace Tide
             }
             if (tier == 2)
             {
-                // Squared bustle and slab cheeks give Lockplate a low, broad planform.
                 b.Hull(Chamfer, 0, -.56f, .503f, .173f, .107f, .303f, f.Plate, f.Edge, .09f);
                 GeuCab(b, f, .234f, -.467f, .276f, .135f, .119f, .213f);
                 b.Panel(-.18f, -.541f, .17f, .111f, .311f, f);
@@ -195,7 +185,6 @@ namespace Tide
                 }
                 return;
             }
-            // Keep the rear corners open for the independent escorts.
             b.Hull(Chamfer, 0, -.496f, .251f, .244f, .216f, .473f, f.Plate, f.Edge);
             GeuCab(b, f, 0, -.501f, .46f, .19f, .124f, .194f);
             b.Box(0, -.501f, .084f, .034f, .66f, .663f, f.Badge);
@@ -212,7 +201,6 @@ namespace Tide
                 switch (role)
                 {
                     case Role.Scout:
-                        // Open wheel wells, external roll cage and a raised rack.
                         b.Tube(V(s * .247f, y, .537f), V(s * .269f, y + .317f, .068f), .022f, .022f, Steel, 6);
                         b.Tube(V(s * .269f, y + .317f, .068f), V(s * .255f, y + .317f, -.422f), .022f, .022f, Steel, 6);
                         b.Post(s * .255f, -.422f, y, y + .317f, .022f, Steel);
@@ -231,7 +219,6 @@ namespace Tide
                         b.Box(x + s * .068f, .822f, .095f, .115f, .429f, .454f, f.Stripe);
                         b.Hull(Chamfer, s * .313f, 1.214f, .36f, .056f, .214f, .452f, f.Plate, f.Edge, .19f, s * 13);
                         b.Box(s * .313f, 1.214f, .213f, .044f, .451f, .46f, f.Stripe, s * 13);
-                        // The amphibious hull flares at the stern into two flotation cells.
                         b.Loft(s * .789f, Joint, f.Plate, .71f, (-1.487f, .329f, .143f, .077f),
                             (-1.132f, .31f, .233f, .171f), (-.622f, .293f, .147f, .149f));
                         b.Box(s * .82f, -1.124f, .129f, .049f, .471f, .487f, f.Stripe);
@@ -249,7 +236,6 @@ namespace Tide
                         }
                         if (tier == 2)
                         {
-                            // A squared-off skirt wraps around the forward track shoulders.
                             b.Hull(Chamfer, s * .508f, 1.054f, .246f, .216f, .231f, .501f, Joint, f.Plate, .228f, s * 11);
                             b.Box(s * .509f, 1.071f, .155f, .037f, .497f, .513f, f.Stripe, s * 11);
                             GeuCase(b, f, s * .684f, -.982f, .379f, .192f, .223f, .263f);
@@ -297,7 +283,6 @@ namespace Tide
                         }
                         break;
                     case Role.Shield:
-                        // Open gap between the outboard cells and the track guards.
                         for (int i = -1; i <= 1; i += 2)
                         {
                             float cell = x + s * .275f, z = i * .589f;
@@ -340,13 +325,11 @@ namespace Tide
                     GeuCase(b, f, x, -.708f, y - .026f, .162f, .326f, .16f + .054f * tier);
                     if (tier == 1)
                     {
-                        // Compact workshop outriggers flank the tool racks.
                         b.Tube(V(x, y + .054f, -.528f), V(s * .837f, y + .056f, -.599f), .074f, .074f, Joint, 6);
                         b.Post(s * .837f, -.599f, .159f, y + .227f, .065f, Warning);
                         b.Box(s * .837f, -.599f, .109f, .111f, .122f, .173f, Steel);
                         continue;
                     }
-                    // A continuous angled cutting edge, with one lift cylinder at each end.
                     b.Box(s * .463f, .939f, .074f, .219f, .213f, .305f, Joint);
                     StriderPiston(b, V(x, y, .55f), V(x, .326f, 1.184f), .043f);
                     b.Hull(Chamfer, s * .416f, 1.141f, .438f, .071f, .079f,
@@ -354,7 +337,6 @@ namespace Tide
                     b.Box(s * .416f, 1.16f, .438f, .077f, .063f, .123f, Steel, -s * 12);
                     if (tier == 3)
                     {
-                        // Hydraulic rams support a stowed bridge section.
                         b.Box(x, -.291f, .34f, .091f, .31f, .437f, Joint);
                         b.Hull(Chamfer, x + s * .295f, -.257f, .103f, .401f, .19f, .52f, f.Plate, f.Edge);
                         b.Box(x + s * .295f, -.257f, .104f, .084f, .517f, .527f, Warning);
@@ -375,7 +357,6 @@ namespace Tide
                     }
                     else if (tier == 2)
                     {
-                        // Flight-line hoist folds over the rear deck for travel.
                         b.Box(x, -.761f, .078f, .16f, y + .147f, y + .352f, f.Plate);
                         b.Tube(V(x, y + .287f, -.676f), V(s * .111f, y + .698f, -1.059f), .079f, .058f, Warning, 6);
                         StriderPiston(b, V(x, y + .167f, -.916f), V(s * .242f, y + .548f, -.919f), .043f);
@@ -410,7 +391,6 @@ namespace Tide
                     }
                     if (tier == 2)
                     {
-                        // Rubber fenders span the broad, low amidships working deck.
                         b.Hull(Chamfer, x + s * .176f, -.064f, .161f, .728f, .416f, .598f, f.Plate, f.Edge);
                         b.Tube(V(x + s * .347f, .467f, -.678f), V(x + s * .347f, .467f, .549f), .091f, .091f, Dark, 8);
                         b.Box(x + s * .242f, -.079f, .041f, .316f, .598f, .608f, Warning);
@@ -433,8 +413,6 @@ namespace Tide
             var b = design.Hull;
             if (marine)
             {
-                // Breakwater travels on the seabed and ashore. Run the belts
-                // outboard of the pressure hulls, clear of the stern ramp.
                 design.Width = 1.287f;
                 design.Length = 1.592f;
                 GeuBogies(design, f, 1.103f, .643f, -.683f, .683f);
@@ -443,7 +421,6 @@ namespace Tide
             {
                 if (marine)
                 {
-                    // The outer bows drop away under the landing gun's diagonal traverse.
                     b.Box(s * .936f, -.062f, .205f, .539f, .217f, .441f, Joint);
                     b.Loft(s * 1.103f, Joint, f.Plate, .65f, (-1.302f, .368f, .08f, .042f),
                         (-.862f, .395f, .148f, .091f), (.659f, .442f, .171f, .138f),
@@ -460,7 +437,6 @@ namespace Tide
                     GeuCab(b, f, s * .873f, -.452f, .679f, .134f, .195f, .138f, glazing: .024f);
                     GeuCase(b, f, s * .873f, -.912f, .679f, .128f, .192f, .131f);
                     ServiceDecks(design, d, b, f, s, 1.087f, -1.333f, -.288f, .682f, 3);
-                    // An open return from the outer gallery to the rear launch station.
                     b.Box(s * .768f, -1.347f, .346f, .018f, .66f, .682f, Steel);
                     int count = Mathf.CeilToInt(.092f * ScaleOf(d) / .019f);
                     for (int i = 0; i < count; ++i)

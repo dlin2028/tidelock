@@ -62,8 +62,6 @@ namespace Tide
                 if (t <= 0 || alpha < .025f) continue;
                 bool gust = puff.Key.kind == PuffKind.Gust;
                 float spread = gust || damage ? Mathf.Sqrt(t) : t;
-                // A fresh plume briefly follows the chassis. As it slows, buoyancy
-                // and wind carry it away from the moving source.
                 Vector3 point = puff.Origin + puff.Drift * (damage ? t / (1 + 3 * t) : spread);
                 if (damage)
                 {
@@ -83,8 +81,6 @@ namespace Tide
             if (kept < puffs.Count) puffs.RemoveRange(kept, puffs.Count - kept);
         }
 
-        // Keep the breach on the same section of the hull as the vehicle
-        // changes from damaged to burning to a cooling wreck.
         static Vector3 DamageOutlet(Spec d, int id, float yaw)
         {
             bool ship = d.Layer == Layer.Naval && !d.Building;

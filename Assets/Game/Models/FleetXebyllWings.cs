@@ -12,8 +12,6 @@ namespace Tide
             {
                 Vector3 P(float x, float y, float z) => V(s * x, y, z);
                 Vector3 side = Vector3.right * s;
-                // The front spar grows across the fixed part of the wing. Secondary
-                // fins branch off ahead of the articulated trailing edge.
                 void Spar(float root, float bow, float sweep, float width, float thickness, float rise)
                 {
                     b.Rib(P(.087f, .016f, root), P(span * .707f, rise, bow),
@@ -102,7 +100,6 @@ namespace Tide
                             .221f, .107f, f, f.Stripe);
                         break;
                     case Role.Gunship when tier == 4:
-                        // Scoriac Crown has a fluted dorsal crest between the ducts.
                         for (int i = 0; i < 4; i++)
                             b.Rib(P(.278f, .128f, .331f - i * .277f), P(.49f, .414f, .169f - i * .292f),
                                 P(.396f + i * .109f, .436f + .124f * i, -.061f - i * .391f),
@@ -150,7 +147,6 @@ namespace Tide
                 switch (role)
                 {
                     case Role.Submarine when tier == 1:
-                        // Gutter Eel has a continuous rippling dorsal keel.
                         b.Rib(P(.082f, .096f, .668f), P(.168f, .162f, .236f), P(.469f, .047f, -.178f),
                             .139f, .068f, f, f.Stripe);
                         b.Rib(P(.083f, .074f, -.244f), P(.139f, .464f, -.455f), P(.045f, .205f, -.816f),
@@ -214,7 +210,6 @@ namespace Tide
                             .17f, .107f, f, f.Stripe);
                         break;
                     case Role.Carrier:
-                        // Flared buoyancy lobes support the deck without crossing the runway.
                         b.Rib(P(.424f, .114f, -.772f), P(.97f, .211f, .224f), P(.261f, .136f, .902f),
                             .192f, .206f, f, f.Stripe, blunt: .273f);
                         for (int i = 0; i < 4; i++)

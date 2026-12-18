@@ -4,9 +4,6 @@ namespace Tide
 {
     public sealed partial class Signals
     {
-        // Mobile scanners, emitters and rotors already have powered machinery
-        // on the hull. A generic cone would also light up tankers and decoys
-        // that share a role with scouts but have no such emitter.
         static bool HasActivity(Unit unit) => unit.Def.Factory != Branch.None
             ? unit.Power > .03f
             : unit.Def.Building && unit.Role is Role.Radar or Role.Omni or Role.Sonar or Role.Stealth or Role.Jammer
@@ -50,8 +47,6 @@ namespace Tide
                 case Role.Jammer:
                 case Role.Stealth:
                 {
-                    // The receiver catches a brief glint as the array turns.
-                    // Match the rotation clock and mast heights in Fleet.
                     if (fleet != null) time = fleet.MachineryTime(unit, time);
                     bool beacon = unit.Role is Role.Jammer or Role.Stealth;
                     float phase = (unit.Facing + (beacon ? time * 52 : time * 42 + unit.Id * 37)) * Mathf.Deg2Rad;
@@ -69,7 +64,6 @@ namespace Tide
                 }
                 case Role.Staging:
                 {
-                    // Sequential approach lights stay fixed to the runway.
                     bool twin = d.Tier == 2;
                     int row = Mathf.FloorToInt(Mathf.Repeat(time * 4, 5)) - 2;
                     float z = (twin ? .052f : 0) + (twin ? .806f : .833f) * row * .36f;
@@ -81,7 +75,6 @@ namespace Tide
                 case Role.Hydro:
                 case Role.Fabricator:
                 {
-                    // Condensation rises from the two physical cooling stacks.
                     bool hydro = unit.Role == Role.Hydro;
                     for (int i = 0; i < 6; i++)
                     {
@@ -106,7 +99,6 @@ namespace Tide
                     break;
                 }
                 case Role.Factory:
-                    // Upgrade and legacy production have no animated seam.
                     for (int side = -1; side <= 1; side += 2)
                         fx.Glow(At(side * .59f, d.FactoryRoof + .036f, .12f), .12f * r,
                             Opacity(Gold, strength * (.43f + .31f * Mathf.Sin(time * 7))));

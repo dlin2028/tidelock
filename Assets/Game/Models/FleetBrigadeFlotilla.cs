@@ -23,8 +23,6 @@ namespace Tide
                 float x = side * outboard;
                 if (landing)
                 {
-                    // Shrouded crawler bogies under the amphibious hull. The belt
-                    // wraps around the end rollers and runs beneath every wheel.
                     float axle = side * .238f;
                     b.Box(axle, -.13f, .059f, 1.379f, .014f, .139f, Dark);
                     b.Box(axle, -.13f, .074f, 1.379f, .002f, .017f, Joint);
@@ -42,8 +40,6 @@ namespace Tide
                 }
                 else
                 {
-                    // Paired swept box girders carry the outboard pumps. Keep a
-                    // short solid platform under the battlecruiser's boat davits.
                     float nose = carrier ? 1.196f : d.Role == Role.Sonar ? .967f : .684f;
                     b.Loft(x, Joint, f.Plate, .46f,
                         (-1.769f, 0, .057f, .091f), (-1.15f, .008f, .078f, .118f),
@@ -54,8 +50,6 @@ namespace Tide
                             .136f, i == 0 ? .151f : .087f, .054f, .118f, f.Plate, side * 21);
                 }
 
-                // Low, aft-facing intakes share the folded louvers of Brigade's
-                // ground vehicles. Stop aft of the rescue boat and elevator.
                 float top = landing ? deck + .032f : carrier ? .196f : .182f;
                 float stern = landing ? -1.519f : -1.725f;
                 DriveBlade(b, f, side,
@@ -85,7 +79,6 @@ namespace Tide
                 (.014f, -.8f * length, .037f, .218f), (.259f, -.885f * length, .012f, .082f));
             b.Hull(Chamfer, 0, -.817f * length, span * .76f, .104f, -.019f, .018f, Steel, f.Plate);
 
-            // Hard fairings keep the fleet finish above the anechoic tiles.
             var fairing = new Finish(f.Faction, mobile: true, layer: Layer.Naval);
             float sail = strategic ? -.574f : tier == 1 ? -.19f : .364f;
             if (d.Id == "1.submarine1")
@@ -94,8 +87,6 @@ namespace Tide
                 BrigadeKeeningKnifeSail(design, h, sail, fairing);
             else if (d.Id == "1.missilesub3")
             {
-                // Black Telegram's longer sail encloses both fairwater plane roots.
-                // Keep the scope on its original axis aft of the missile deck.
                 float center = sail - .092f;
                 b.Hull(BrigadeSailFoil, 0, center, .098f, .354f, h - .044f, h + .038f, f.Plate, f.Plate, .32f);
                 b.Hull(BrigadeSailFoil, 0, center, .066f, .247f, h, h + .134f, fairing.Plate, f.Carbon, .09f);
@@ -126,8 +117,6 @@ namespace Tide
                 planes.Hull(Chamfer, x, 0, (span - root) * .5f, .098f, -.022f, .019f,
                     Joint, f.Plate, .17f);
                 planes.Box(x, 0, .012f, .074f, .019f, .022f, fairing.Edge, s * 16);
-                // The pump intakes slope into the narrowing hull behind the
-                // sail. Keep the slots clear of the aft steering surfaces.
                 float z = -length * (strategic ? .581f : .479f);
                 float hood = s * beam * .54f;
                 float y = h * (strategic ? .713f : .872f);
@@ -136,7 +125,6 @@ namespace Tide
                     (z + .112f, y, .055f, .038f), (z + .242f, y, .018f, .009f));
                 CoolingSlots(b, V(hood, y * .891f + .041f, z - .087f), V(hood, y + .038f, z + .112f),
                     Vector3.right * .026f, Vector3.right * .031f, Vector3.up * .007f);
-                // Flush flank arrays, longer on the hunter.
                 float l = tier == 2 ? .824f : .526f;
                 b.Loft(s * beam * .906f, Joint, f.Plate, .61f,
                     (-l, .018f, .018f, .024f), (-.76f * l, .02f, .047f, .057f),
@@ -153,8 +141,6 @@ namespace Tide
             BrigadePorts(design, d, strategic ? 1 : 0, V(0, -.012f, length + .022f), Vector3.forward, .056f, f);
         }
 
-        // The engines sit in the catamaran hulls. Keep the cooling panels and
-        // identification bars visible outboard of the working deck.
         private static void BrigadePontoon(Forge b, Finish f, float x, float length, float w)
         {
             b.Loft(x, f.Carbon, f.Plate, .42f,
@@ -194,8 +180,6 @@ namespace Tide
                 for (int i = 0; i < 6; i++)
                     b.Box(edge, -1.356f + i * .104f, .019f, .008f, deck - .019f, deck - .011f, Warning);
             }
-            // Put the rack on a starboard gallery so even its rotating parts
-            // stay outside the marked deck and the moving factory equipment.
             b.Hull(Chamfer, gallery, .677f, .193f, .269f, .096f, deck + .021f, f.Plate, Joint);
             BrigadeRack(design, d, 0, V(gallery, deck + .17f, .677f), .042f, f, deck + .021f);
             if (d.Id == "1.carrier4")
@@ -255,8 +239,6 @@ namespace Tide
             if (foil) BrigadeHydrofoil(design, f);
             else if (amphibious)
             {
-                // Sealed landing hull between two driven tracks. The lower half
-                // of the tracks and the keel ride below water when afloat.
                 GroundFrame frame = GroundFrame.For(Role.Heavy, tier, 1);
                 Treads(design, frame, d, f);
                 design.Width = cordon ? .94f : frame.Axle + frame.Belt + .069f;
@@ -272,7 +254,6 @@ namespace Tide
                     BrigadeWaterjet(b, s * .177f, .214f, -length * .916f, .092f);
                     b.Panel(s * w * .659f, -.643f, .085f, .26f, deck + .009f, f);
                     if (!cordon) continue;
-                    // Outboard buoyancy tanks support the heavier blockade deck.
                     b.Loft(.822f * s, Joint, f.Plate, .56f,
                         (-1.309f, .329f, .079f, .097f), (-.972f, .302f, .118f, .157f),
                         (.591f, .302f, .118f, .157f), (1.171f, .376f, .052f, .067f));
@@ -322,7 +303,6 @@ namespace Tide
             }
             if (!carrier)
             {
-                // Offset the bridge on pickets with an all-around bow rack.
                 float offset = screen ? -.367f : d.Role == Role.Frigate ? -.225f : 0;
                 ShipIsland(design, V(offset, deck, listener ? -.324f : .009f),
                     amphibious ? .145f : screen ? .099f : .116f,
@@ -330,7 +310,6 @@ namespace Tide
             }
             if (screen)
             {
-                // The port radome balances the independent starboard mount.
                 b.Hull(Chamfer, -.316f, -.413f, .172f, .217f, .143f, .282f, f.Plate, Joint);
                 b.Shell(-.316f, f.Plate, f.Edge, .94f, (.276f, -.413f, .141f, .141f),
                     (.398f, -.413f, .133f, .133f), (.481f, -.413f, .074f, .074f));
@@ -357,8 +336,6 @@ namespace Tide
                     Vector3 pivot = i switch
                     {
                         0 => V(0, deck + (cordon ? .294f : .213f), length * .501f),
-                        // Seat the side pods on the pontoon crossbeam and
-                        // starboard hull, clear of the bow assembly's full turn.
                         1 when cordon => V(-.693f, deck + .407f, .438f),
                         1 when screen => V(.316f, deck + .209f, -.413f),
                         2 when cordon => V(0, deck + .469f, -.496f),

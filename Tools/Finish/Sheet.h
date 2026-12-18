@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-// Linear material data, in byte units until the final quantization.
-// Armour maps store value, relief, accent and exposed substrate.
 constexpr int N = 2048;
 struct Ink { float r, g, b, a; };
 struct Pt { float x, y; };
@@ -53,7 +51,6 @@ struct Sheet {
         line(cx,cy,cx,cy,2*r,color,alpha);
     }
 
-    // Even-odd scan conversion with four vertical samples and analytic horizontal coverage.
     void poly(const std::vector<Pt>& points, Ink color, float alpha = 1) {
         if (points.size()<3) return;
         float low=points[0].y, high=low, left=points[0].x, right=left;

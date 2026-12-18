@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Blue Static
         static void BrigadeBlueStaticDetails(Forge b, Finish f)
         {
-            // Three fixed antenna sectors share the fairing above the dorsal receiver.
             const float station = -.19f;
             b.Shell(0, Joint, f.Edge, 1,
                 (.208f, station, .115f, .194f), (.237f, station, .342f, .342f),
@@ -49,10 +47,8 @@ namespace Tide
             }
         }
 
-        // Brisk
         static void BrigadeBriskDetails(Forge b, Finish f)
         {
-            // Wide-baseline survey cameras sit at the two bends in the leading edge.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .354f;
@@ -82,10 +78,8 @@ namespace Tide
             }
         }
 
-        // Night Braid
         static void BrigadeNightBraidDetails(Forge b, Finish f)
         {
-            // Canted relay arrays mount beyond the ends of the moving elevons.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * 1.612f;
@@ -140,10 +134,8 @@ namespace Tide
             }
         }
 
-        // Cricket
         static void BrigadeCricketDetails(Forge b, Finish f)
         {
-            // The low-flying Cricket draws air through broad dust separators ahead of the wing.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .369f;
@@ -165,10 +157,8 @@ namespace Tide
             }
         }
 
-        // Seamripper
         static void BrigadeSeamripperDetails(Forge b, Finish f)
         {
-            // Folded intake lips feed the buried engines from above the fixed wing.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -220,10 +210,8 @@ namespace Tide
             }
         }
 
-        // Breathknife
         static void BrigadeBreathknifeDetails(Forge b, Finish f)
         {
-            // Forward-swept canards carry the pursuit optics at their reinforced roots.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Foil(float span, float chord, float rise = 0)
@@ -255,10 +243,8 @@ namespace Tide
             }
         }
 
-        // Black Stitch
         static void BrigadeBlackStitchDetails(Forge b, Finish f)
         {
-            // Swept braces tie the tracking mast to each duct above the moving fan.
             var enamel = f.Plate.Shade(1.56f);
             b.Tube(V(0, .264f, 0), V(0, .313f, 0), .118f, .161f, f.Edge, 12);
             b.Tube(V(0, .311f, 0), V(0, .453f, 0), .158f, .143f, enamel, 12, Joint);
@@ -298,10 +284,8 @@ namespace Tide
             }
         }
 
-        // Splinterwing
         static void BrigadeSplinterwingDetails(Forge b, Finish f)
         {
-            // Each pair of adjacent lift ducts carries a swept panel of the radar veil.
             for (int side = -1; side <= 1; side += 2)
             for (int bay = -1; bay <= 1; bay += 2)
             {
@@ -342,10 +326,8 @@ namespace Tide
             }
         }
 
-        // Needle Rain
         static void BrigadeNeedleRainDetails(Forge b, Finish f)
         {
-            // Overlapping access covers bridge the canted stabilizers.
             b.Loft(0, Joint, f.Carbon, .59f,
                 (-1.055f, .058f, .045f, .035f), (-.766f, .093f, .129f, .076f),
                 (-.39f, .111f, .141f, .078f), (-.12f, .108f, .121f, .049f),
@@ -391,10 +373,8 @@ namespace Tide
             }
         }
 
-        // Black Skimmer
         static void BrigadeBlackSkimmerDetails(Forge b, Finish f)
         {
-            // Swept foreplanes carry a pair of low-altitude ranging optics at their roots.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Foil(float span, float chord, float lift)
@@ -432,10 +412,8 @@ namespace Tide
             }
         }
 
-        // Hookwing
         static void BrigadeHookwingDetails(Forge b, Finish f)
         {
-            // The wingtip curls forward to brace the sonar fairing above the fixed wing.
             for (int side = -1; side <= 1; side += 2)
             {
                 (Vector3 nose, Vector3 ridge, Vector3 tail, Vector3 keel) Section(
@@ -471,10 +449,8 @@ namespace Tide
             }
         }
 
-        // Quickstow
         static void BrigadeQuickstowDetails(Forge b, Finish f)
         {
-            // Paired sling winches sit between the fan ducts, directly above the cable pickups.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Drum(float z) => V(side * .576f, .051f, z);
@@ -491,10 +467,8 @@ namespace Tide
             }
         }
 
-        // Pathfold
         static void BrigadePathfoldDetails(Forge b, Finish f)
         {
-            // Five swept yokes carry the cradle's tie-downs up to a common load beam.
             b.Loft(0, f.Carbon, f.Plate, .45f,
                 (-1.032f, .077f, .038f, .034f), (-.871f, .193f, .087f, .066f),
                 (-.535f, .216f, .104f, .069f), (.214f, .216f, .104f, .069f),

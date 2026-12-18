@@ -79,7 +79,6 @@ namespace Tide
             b.Stance = 2;
             float range = Vector2.Distance(a.Pos, b.Pos);
             Order(w, a, ActionKind.Attack, b.Pos, b.Id);
-            // Release gates for bombs and torpedoes use the approach vector from movement.
             if (a.Role is Role.Bomber or Role.TorpedoBomber) Until(w, 200, () => b.HP < b.MaxHP);
             else for (int i = 0; i < 180 && b.HP == b.MaxHP; i++, w.Tick++) w.Combat();
             Test.Check(ids, (b.HP < b.MaxHP) == expectHit,

@@ -6,8 +6,6 @@ namespace Tide
 {
     public partial class World
     {
-        // Work on a private copy between simulation ticks. The visible units, intel
-        // and interpolation endpoints stay unchanged until Step receives its orders.
         enum Preparation { None, Positions, Vision, Orders, Steering, Ready }
         Preparation prepared;
         World preview;
@@ -15,8 +13,6 @@ namespace Tide
 
         readonly HashSet<int> exploredThisTick;
 
-        // The normal input path calls Issue from Step, after the worker has joined.
-        // Direct edits between frames must also stop reading the old positions.
         void CancelPreparation()
         {
             if (prepared == Preparation.None) return;
@@ -30,9 +26,6 @@ namespace Tide
             preparing = null;
         }
 
-        // Only immutable definitions and terrain, and read-only player data, are
-        // shared. Step joins the worker before AI, commands or combat can mutate
-        // anything. Navigation scratch is used only by movement and then by AI.
         World(World source)
         {
             Config = source.Config;
@@ -48,7 +41,6 @@ namespace Tide
             SiegeRules = source.SiegeRules;
             TieredRanges = source.TieredRanges;
             intelTileThreshold = source.intelTileThreshold;
-            // Preserve the legacy preview path for old recordings.
             UnitClasses = FieldSupport && source.UnitClasses;
             UseCenterAim = source.UseCenterAim;
             bomberRuns = source.bomberRuns;
@@ -70,8 +62,6 @@ namespace Tide
 
         internal void PrepareMovement()
         {
-            // On small maps a second copy costs more than the work it overlaps.
-            // Keep Unity job scheduling on the main thread between worker stages.
             if (Units.Count < 1000 || prepared == Preparation.Ready || preparing?.IsCompleted == false) return;
             FinishPreparation();
             switch (prepared)
@@ -116,8 +106,6 @@ namespace Tide
             var done = prepared;
             prepared = Preparation.None;
             if (!ready) return false;
-            // Fewer presentation frames than stages? Finish synchronously at the
-            // exact tick boundary. Never skip a step or defer an incoming command.
             if (done == Preparation.Ready) combatAim = preview.combatAim;
             if (done < Preparation.Vision && Config.Fog) preview.IntelPaintVision();
             if (done < Preparation.Orders)
@@ -161,8 +149,6 @@ namespace Tide
             (intelSides, source.intelSides) = (source.intelSides, intelSides);
             (intelCoverage, source.intelCoverage) = (source.intelCoverage, intelCoverage);
             (intelObservations, source.intelObservations) = (source.intelObservations, intelObservations);
-            // Coverage is transient. Only the visual and omni bits add terrain
-            // to the explored map, including when an earlier preview was discarded.
             foreach (int key in source.exploredThisTick)
             {
                 var cells = intelCoverage[key];
@@ -266,7 +252,6 @@ namespace Tide
                 }
                 else motionStates.Remove(u.Id);
 
-                // Movement may refresh a tracked destination or reclamation target.
                 if (to.First != null && (to.Role == Role.Fighter ||
                     to.First.Kind is ActionKind.Attack or ActionKind.Coordinate or ActionKind.Ground or ActionKind.AreaReclaim))
                 {
@@ -278,7 +263,6 @@ namespace Tide
             yieldingUnits.Clear();
             foreach (Unit u in source.yieldingUnits)
                 if (Get(u.Id) is Unit active) yieldingUnits.Add(active);
-            // A pull can have moved a unit since the last spatial rebuild.
             foreach (int key in occupied) cells[key].Clear();
             occupied.Clear();
             foreach (int key in source.occupied)
@@ -333,9 +317,6 @@ namespace Tide
             }
         }
 
-        // Targeting and order checks remain authoritative. Reuse only the pure
-        // angles and traversal when the exact inputs still match after industry
-        // and earlier attacks, including changes to height and velocity.
         bool TrackDuringReload(Unit u, int index)
         {
             if (combatAim == null || index >= combatAim.Length || u.Mounts?.Length != 1 ||

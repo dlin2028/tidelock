@@ -1,4 +1,3 @@
-// Offline authoring only. The player loads the checked-in maps directly.
 #include "Sheet.h"
 #include "Field.h"
 #include "Carapace.h"
@@ -32,7 +31,7 @@ void bake(const std::string& path, void (*draw)(Sheet&)) {
     Bytes rows;
     rows.reserve((N*4+1)*N);
     for (int y=N-1; y>=0; --y) {
-        rows.push_back(1); // PNG Sub, no gamma conversion or alpha premultiplication.
+        rows.push_back(1);
         std::array<int,4> prev{};
         for (int x=0; x<N; ++x) {
             Ink p=s.at(x,y);

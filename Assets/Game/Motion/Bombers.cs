@@ -4,7 +4,6 @@ namespace Tide
 {
     public partial class World
     {
-        // Keep two seconds of straight flight on each side of the crossing.
         private const float BomberLegSeconds = 2f;
 
         private sealed class BomberRun
@@ -17,13 +16,10 @@ namespace Tide
         private bool UsesBomberRuns(Unit u) => bomberRuns && u.Layer == Layer.Air &&
             (u.Role == Role.Bomber || u.Role == Role.TorpedoBomber);
 
-        // A faster transit must still leave room for the drop within the existing
-        // release range. Use the same speed to plan and fly both legs of the pass.
         private float BomberPassThrottle(Unit u) => bankedFlight && u.Role == Role.Bomber ? .84f : 1;
 
         private bool BomberKeepRun(Unit u, MotionState state)
         {
-            // The computer refreshes its orders more often than a pass takes.
             Order next = u.First;
             if (next == null) return false;
             if (state.Run.Course != Vector2.zero && u.Owner >= 0 && Players[u.Owner].Seat.AI &&
@@ -37,7 +33,6 @@ namespace Tide
             BomberRun run = state.Run;
             if (run != null && run.Course != Vector2.zero)
             {
-                // Finish the pass even if the target disappears on impact.
                 float cruise = MotionCruise(u, BomberPassThrottle(u));
                 float past = Vector2.Dot(u.Pos - run.Crossing, run.Course);
                 if (past < BomberLegSeconds * cruise && (past < 0 || CombatOnMap(u.Pos + run.Course * cruise * Dt)))
@@ -49,7 +44,6 @@ namespace Tide
                 state.Orbit = u.Pos;
             }
 
-            // Explicit attacks use MotionAttack's visibility and target checks.
             if (u.First != null && u.First.Kind != ActionKind.Advance && u.First.Kind != ActionKind.Patrol &&
                 u.First.Kind != ActionKind.Guard) return false;
 
@@ -85,14 +79,12 @@ namespace Tide
             float turn = Mathf.Abs(Mathf.DeltaAngle(u.Facing, MotionHeading(offset)));
             if (distance > .01f && distance <= speed * BomberLegSeconds && turn <= u.Def.Turn * Dt)
             {
-                // Lock both the crossing point and the heading before releasing.
                 run.Crossing = point;
                 run.Course = offset / distance;
                 u.Facing = MotionHeading(run.Course);
             }
             else if (distance < speed * 1.3f && (turn > 35f || distance <= .01f))
             {
-                // Too close to line up. Fly clear before trying another approach.
                 Vector2 forward = MotionDirection(u.Facing);
                 if (!CombatOnMap(u.Pos + forward * speed))
                 {
@@ -106,7 +98,6 @@ namespace Tide
             else
             {
                 u.Goal = point;
-                // Bleed off transit speed ahead of the straight leg.
                 MotionAirStep(u, point, false, distance <= speed * (BomberLegSeconds + .5f) ? throttle : 1);
                 return true;
             }

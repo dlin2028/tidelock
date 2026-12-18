@@ -294,7 +294,6 @@ namespace Tide
             float a = frame.Axle + w * .34f;
             if (heavy)
             {
-                // Keep the hinged skirt close to the belt and expose the road wheels.
                 float skirt = w * (d.Tier == 3 ? .28f : .21f);
                 for (int i = 0; i < 3; i++)
                 {
@@ -311,7 +310,6 @@ namespace Tide
             switch (d.Faction)
             {
                 case 1:
-                    // A removable drive cover sits directly over the rear sprocket.
                     b.Hull(Chamfer, x, -.817f * l, w, .18f * l, y * .85f, y + .066f, Joint, f.Plate);
                     b.Panel(x, -.817f * l, .63f * w, .114f * l, y + .07f, f);
                     b.Box(x, .797f * l, w * .67f, .035f, y * .935f, y + .013f, f.Edge);
@@ -677,7 +675,6 @@ namespace Tide
                     top * 1.015f, top * 1.067f, i == 2 ? Warning : Steel);
             b.Hull(Chamfer, x, depth * .071f, w * .787f, depth * .171f,
                 top * .793f, top * .962f, f.Plate, f.Stripe, .11f);
-            // A guard spans the cooler without rising into the loader's path.
             float crest = x + side * w * 1.026f;
             StriderArch(b, V(x + side * w * .58f, top * .69f, depth * .22f),
                 V(x + side * w * .52f, top * .654f, -depth * .83f),
@@ -737,7 +734,6 @@ namespace Tide
                         (depth * sweep, size * .647f, rise * .729f, size * tipWidth, rise * .428f));
                 if (siege && tier >= 2)
                 {
-                    // The recuperator returns to a sleeve on the rear of the cradle.
                     Vector3 sleeve = V(s * size * 1.055f, rise * .916f, -depth * 1.103f);
                     mount.Tube(V(x, rise * .51f, -depth * .49f),
                         sleeve, size * .192f, size * .135f, f.Carbon, 8, f.Conduit);
@@ -777,8 +773,6 @@ namespace Tide
                 mount.Tube(V(x, top, -depth * .46f), V(x, top, -depth * .024f),
                     size * .024f, size * .024f, Steel, 5);
             }
-            // Open the front of the housing around a pair of exposed trunnions.
-            // The cradle stays level as the tubes elevate together between its sides.
             var hinge = V(0, rise * .905f, depth * .797f);
             var axle = Vector3.right * size * (twin ? .748f : .613f);
             mount.Tube(hinge - axle, hinge + axle, rise * .38f, rise * .38f, Joint, 12, Steel);
@@ -792,7 +786,6 @@ namespace Tide
                 mount.Tube(pin + outer * .107f, pin + outer * .135f, size * .128f, size * .11f, Steel, 10, f.Stripe);
                 if (supergun)
                 {
-                    // These long cheek braces travel with the turret instead of crossing its swept path.
                     Vector3 high = V(side * size * 1.18f, rise * 1.49f, -depth * .61f);
                     SiteBus(mount, f, heel, high, Vector3.up, size * .175f);
                     SiteBus(mount, f, high, V(side * size * .57f, rise * .65f, -depth),
@@ -819,7 +812,6 @@ namespace Tide
             float span = length - hinge.z;
             float projection = tier >= 3 ? (slot == 0 ? .544f : .35f) : tier == 2 ? .164f : 0;
             Vector3 extension = Vector3.forward * (span * projection);
-            // The breech, round and moving loading tray all use the same gauge.
             float authoredRadius = Mathf.Min(bore, size * .157f) * .68f;
             float widthLimit = size * (twin ? faction == 2 ? .11f : .127f : .22f);
             float r = Mathf.Min(widthLimit, authoredRadius * (tier == 4 ? 2.08f : tier == 3 ? 1.56f : tier == 2 ? 1.22f : 1));
@@ -915,7 +907,6 @@ namespace Tide
                 }
                 if (tier >= 3)
                 {
-                    // Keep the inner gap of a twin mount clear as each side recoils separately.
                     for (int side = -1; side <= 1; side += 2)
                     {
                         if (twin && x * side < 0) continue;
@@ -923,7 +914,6 @@ namespace Tide
                         FlightRail(barrels, At(.28f) + V(rail, r * .69f, 0),
                             Forward(.26f) + V(rail * (tier == 4 ? 2.33f : 1.94f), r * .84f, 0),
                             Forward(.97f) + V(rail * 1.52f, r * .11f, 0), r * .63f, r * 1.03f, faction, f);
-                        // Keep the guide rails behind the actual muzzle.
                         if (faction != 2) continue;
                         for (int fork = -1; fork <= 1; fork += 2)
                         {
@@ -1050,7 +1040,6 @@ namespace Tide
             switch (f.Faction)
             {
                 case 1:
-                    // Vented shrouds stop short of the forward tube collars.
                     BrigadeCooler(b, f, side, V(Mathf.Abs(x), .093f, length * .782f),
                         V(Mathf.Abs(x) + .26f * width, height, -.071f * length), width * .871f);
                     break;
@@ -1060,8 +1049,6 @@ namespace Tide
                     IskurOptics(b, f, At(.15f, height, -.021f), Vector3.forward, width * .197f);
                     break;
                 case 3:
-                    // Two ceramic skins close over the feed, with a narrow
-                    // inspection window down the centre of the rack.
                     b.Loft(x, Joint, f.Plate, .81f,
                         (-.11f * length, .073f, width * .58f, .033f),
                         (.169f * length, .083f, width, height - .083f),
@@ -1084,7 +1071,7 @@ namespace Tide
             {
                 float side = (slot & 1) == 1 ? -1 : 1;
                 Gun gun = spec.Guns[slot];
-                if (gun.OffHand) continue; // Already built at the strider's elbow.
+                if (gun.OffHand) continue;
                 if (gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.AntiTorpedo)
                 {
                     bool walker = spec.Role == Role.Walker;

@@ -127,8 +127,6 @@ namespace Tide
             }
             else if (game.SurfaceHeight(P(position.x, position.z)) < 0)
             {
-                // A dive command changes layer before the hull clears the surface.
-                // Follow the rendered depth in both directions, including launches.
                 if (u.Launch != null && position.y > .15f) return;
                 if (position.y < -design.Draft * scale - .15f)
                 {
@@ -150,8 +148,6 @@ namespace Tide
                 distance <= .35f * scale + 1.7f * u.Def.Speed * dt;
             if (kind == Plume.Step)
             {
-                // Night Estuary can pivot or side-step without advancing its odometer.
-                // Use the two actual landing positions instead of a forward offset.
                 if (!tracks.TryGetValue(u, out var walker) || walker.Estuary == null) return;
                 foreach (Leg pad in walker.Estuary.Pads)
                 {
@@ -172,7 +168,6 @@ namespace Tide
                 bool rolling = kind == Plume.Tread || kind == Plume.Tire;
                 if (rolling && u.Def.Tier == 4 && u.Def.Faction == 0 && trailClock >= source.VentTime)
                 {
-                    // Matching louvered stacks on the Marching Foundry and Breakwater.
                     source.VentTime = trailClock + .21f;
                     float top = u.Role == Role.Ark ? .847f : .938f;
                     for (int side = -1; side <= 1; side += 2)
@@ -209,8 +204,6 @@ namespace Tide
                         Quaternion attitude = default;
                         if (kind == Plume.Mist)
                         {
-                            // Interpolate the whole airframe so each puff starts
-                            // at its own outlet as the wings roll into a turn.
                             if (source.NextExhaust >= design.Exhausts.Count) source.NextExhaust = 0;
                             var outlet = design.Exhausts[source.NextExhaust++];
                             attitude = Quaternion.Slerp(source.Attitude, orientation, f);

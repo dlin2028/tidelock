@@ -108,7 +108,6 @@ namespace Tide
             }
             var list=distribute?source:savedOrders;
             if(list.Count==0){ Toast("No orders"); return; }
-            // Send one command per destination, preserving normal multi-unit move spacing.
             var eligible = new List<Unit>();
             foreach (var unit in hudSelected)
                 if (unit.Owner == Local && unit.CanPlan) eligible.Add(unit);
@@ -270,7 +269,6 @@ namespace Tide
             LoadChords();
             return true;
         }
-        // A factory and a builder can share the same key. Global actions cannot.
         static int HotContext(string name) => name switch
         {
             "Factories" or "Power" or "Extraction" or "Ground defenses" or "Air defenses" or "Coastal defenses"

@@ -437,7 +437,6 @@ namespace Tide
                 Size = map.Size, Resolution = map.Resolution, Heights = map.Heights, Starts = map.Starts,
                 Trees = map.Trees, Rocks = map.Rocks, Ruins = map.Ruins
             });
-            // Ship-shaped authored entries are explicit here so probe serialization cannot silently omit them.
             string prefix = json.Substring(0, json.Length - 1);
             if (prefix.EndsWith(",\"Deposits\":[]", StringComparison.Ordinal))
                 prefix = prefix.Substring(0, prefix.Length - ",\"Deposits\":[]".Length);

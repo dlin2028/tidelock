@@ -4,9 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // A curved pressure jacket with two titanium sockets and an inspection
-        // strip between ceramic cheeks. Parallel sections keep the inside of
-        // the bend open even where the jacket returns sharply to the housing.
         private static void XebyllJacket(Forge b, Finish f, Vector3 root, Vector3 bend, Vector3 end,
             float width, float depth, Vector3 outward, bool glazed = false)
         {
@@ -17,7 +14,6 @@ namespace Tide
             bend += span * (Mathf.Clamp(along, .18f, .82f) - along);
             Vector3 Center(float t) => Vector3.Lerp(root, end, t) + (bend - (root + end) * .5f) * (2 * t * (1 - t));
 
-            // Shared edge positions keep the glazing flush with the casing.
             Vector3 Point(float t, float x, float y)
             {
                 float radius = .76f + .94f * t * (1 - t);
@@ -91,7 +87,6 @@ namespace Tide
                     XebyllWorks(b, d, tier, f);
                     return;
                 case Role.Extractor:
-                    // Pressure lines return to the stationary collar outside the rotary head.
                     if (tier == 1) XebyllManifold(b, f, 4, .92f, 1.126f, .398f, .982f, .055f, .354f, .19f, .5f);
                     else if (tier == 2) XebyllManifold(b, f, 6, .746f, 1.252f, .447f, 1.099f, .181f, .286f, .196f);
                     else
@@ -110,7 +105,6 @@ namespace Tide
                     }
                     return;
                 case Role.Reactor:
-                    // The Living Hearth's three tall flutes bracket the turning core.
                     XebyllManifold(b, f, 3, .697f, 1.468f, .682f, 2.38f, .267f, .456f, .249f);
                     XebyllManifold(b, f, 6, .908f, 1.001f, .512f, 1.561f, -.432f, .287f, .14f, .5f);
                     return;
@@ -122,7 +116,6 @@ namespace Tide
                     XebyllManifold(b, f, 3, .827f, .937f, .328f, .762f, .486f, .267f, .163f);
                     return;
                 case Role.MassStorage:
-                    // Broad paired saddles enclose the four square storage bins.
                     for (int s = -1; s <= 1; s += 2)
                     {
                         XebyllJacket(b, f, V(.526f * s, .216f, -.664f), V(1.264f * s, 1.094f, -.124f),
@@ -213,7 +206,6 @@ namespace Tide
                                 P(.094f, 1.528f, -.647f), .127f, .084f, Vector3.forward);
                         break;
                     case Role.Jammer:
-                        // The sleeve dipoles bolt to the outer return pipes.
                         b.Tube(P(.816f, .64f, -.356f), P(.989f, .718f, -.567f), .048f, .039f, Joint, 8, BroodBronze);
                         for (int i = 0; i < 3; i++)
                             XebyllJacket(b, f, P(.566f, .105f, .564f - .435f * i), P(1.196f, .54f, .49f - .47f * i),
@@ -274,8 +266,6 @@ namespace Tide
             {
                 Vector3 P(float x, float y, float z) => V(s * x, y, z);
                 Vector3 side = Vector3.right * s;
-                // Keep the pressure lines outside the launch mechanisms and
-                // terminate both ends on the plant or the foundation slab.
                 switch (d.Factory)
                 {
                     case Branch.Land:
@@ -292,7 +282,6 @@ namespace Tide
                         break;
                 }
 
-                // The rear return curves around the service access to the roof fans.
                 float rear = d.Factory == Branch.Naval ? -.617f : -.551f;
                 Vector3 outlet = P(.396f, roof + .068f, rear - .134f);
                 Vector3 foot = P(.717f, roof + .041f, rear - .225f);
@@ -301,8 +290,6 @@ namespace Tide
                     .084f, .068f, Vector3.up, d.Support);
                 if (tier == 1) continue;
 
-                // A ceramic bow and two tension lines brace each end of the
-                // front gantry back to its own post, outboard of the fans.
                 Vector3 hub = P(.857f, roof - .121f, -.245f);
                 Vector3 pin = P(.851f, tier == 3 ? .974f : .786f, .141f);
                 XebyllJacket(b, f, hub, P(1.164f, pin.y + .173f, -.133f), pin,

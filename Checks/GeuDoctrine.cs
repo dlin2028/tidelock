@@ -96,7 +96,6 @@ namespace Tide
                 if (unit.Faction != 0 || unit.Building || unit.Debris) continue;
                 Spec old = legacy.Specs[unit.Id];
                 count++;
-                // Wingrail traded part of its air-to-air armament for the squadron jammer.
                 float minimum = unit.Id == "0.fighter2" ? .61f : .89f;
                 intact &= Sustained(unit) <= Sustained(old) * 1.001f && Sustained(unit) >= Sustained(old) * minimum;
                 intact &= !string.IsNullOrEmpty(unit.ClassName) && string.IsNullOrEmpty(old.ClassName) &&

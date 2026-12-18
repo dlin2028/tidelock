@@ -76,8 +76,6 @@ namespace Tide
             mobileRepairs = replayVersion >= 44;
             SiegeRules = replayVersion >= 28;
             TieredRanges = replayVersion >= 32;
-            // Even one extended sight disc can require thousands of terrain rays.
-            // Preserve the original switch to tiled sight for recorded matches.
             intelTileThreshold = replayVersion >= 31 ? 1 : 100;
             sandboxSides = replayVersion >= SandboxSidesVersion;
             Config = config;
@@ -122,7 +120,6 @@ namespace Tide
             Players = new Player[PlayerCount(config, replayVersion)];
             for (int i = 0; i < Players.Length; i++)
             {
-                // A solo sandbox needs a hostile owner, but no extra base, AI or lobby slot.
                 Seat s = i < config.Seats.Length ? config.Seats[i] : new Seat
                 {
                     Name = "Sandbox enemy", Team = config.Seats[0].Team == 0 ? 1 : 0,
@@ -223,8 +220,6 @@ namespace Tide
             foreach (var u in Nearby(p, radius)) yield return u;
         }
 
-        // The combat and movement loops make thousands of queries per tick. Use a
-        // value iterator there, keeping Near's public enumerable API for callers.
         NearbyUnits Nearby(Vector2 p, float radius) => new NearbyUnits(this, p, radius);
 
         struct NearbyUnits
@@ -268,7 +263,6 @@ namespace Tide
                     if (x > x1) { x = x0; y++; }
                     if (y > y1 || x0 > x1) return false;
                     cell = world.cells[y * world.across + x++];
-                    // Damage may insert wrecks. Snapshot each bin's count when entered.
                     index = 0;
                     count = cell?.Count ?? 0;
                 }
@@ -369,7 +363,6 @@ namespace Tide
         {
             FinishPreparation();
             if (Winner != -1) return;
-            // Keep the older, still-visible explosions in tick order without extending every tracer.
             int old = 0, kept = 0;
             while (old < Flashes.Count && Flashes[old].Tick + 20 < Tick)
             {
@@ -398,7 +391,6 @@ namespace Tide
                     if (m.Sweep != null)
                     {
                         m.Sweep.Previous = m.BeamEnd;
-                        // A live beam must trace a new contact each step, including during traverse.
                         m.BeamEnd = null;
                     }
                 }

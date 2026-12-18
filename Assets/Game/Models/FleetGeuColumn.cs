@@ -14,8 +14,6 @@ namespace Tide
 
         private void GeuMobile(Design design, Spec d, int tier, Finish f)
         {
-            // Planforms are local to the model. A long deck or a narrower track
-            // stance must not change navigation, selection radius or construction cost.
             design.Profile = d.Role switch
             {
                 Role.Fighter when d.Layer == Layer.Air => V(.955f, .86f, 1.076f),
@@ -42,10 +40,8 @@ namespace Tide
                 Crawler(design, d, 0, f);
                 if (d.Role == Role.Behemoth)
                 {
-                    // The side towers overlook the factory equipment and central siege mount.
                     if (d.Guns.Length > 3)
                     {
-                        // Reuse the patrol gun at its actual size above each track sponson.
                         float ratio = .936f / ScaleOf(d);
                         for (int side = -1; side <= 1; side += 2)
                             GeuMount(design, d, f, side < 0 ? 1 : 3, V(side * .96f, .68f, -.67f),
@@ -60,13 +56,9 @@ namespace Tide
             else GeuColumn(design, d, tier, f);
         }
 
-        // The same exposed driver station sits in the buggy, patrol vehicle
-        // and heavy crawler. Keep its world height when changing chassis scale.
         private static float GeuCabHeight(Design design, Spec d) =>
             Mathf.Clamp(.137f / (d.Radius * design.Profile.y), .075f, .26f);
 
-        // The stepped seat is fixed to the deck. The fork turns on the seat and
-        // the open space between its arms lets the rack pitch on its cross shaft.
         private void GeuMount(Design design, Spec d, Finish f, int slot, Vector3 root, float size,
             float length, bool inverted = false, float rise = 0)
         {
@@ -103,7 +95,6 @@ namespace Tide
             float y = size * (inverted ? -.78f : rack ? .91f : mortar ? .885f : .632f);
             float w = size * (rack ? 1.28f : .91f);
             float spacing = w * (rack ? 1.72f : 1.21f) / count;
-            // Keep the articulated assemblies compact, with a long tapered silhouette.
             length *= inverted ? .88f : rack ? 1.02f : mortar ? 1.26f : ship ? 1.17f : 1.235f;
             float r = Mathf.Min(spacing * .267f, size * (mortar ? .105f : rack ? .159f : .073f));
             var cradle = new Forge();
@@ -115,8 +106,6 @@ namespace Tide
                 cradle.Box(0, -size * .28f, w * .59f, size * .055f, y * .65f, y * .69f, f.Stripe);
                 cradle.Hull(Chamfer, -w * .58f, -size * .63f, w * .23f, size * .21f, y * .59f, y * 1.14f, Joint, f.Plate);
                 cradle.Box(-w * .58f, -size * .412f, w * .139f, size * .019f, y * .91f, y * 1.07f, Glass);
-                // The armored cheeks flank a central opening for the elevating
-                // mantlet. A low rear bustle carries the radio and sight drives.
                 float halfBreech = (count - 1) * .5f * spacing + r * 1.84f;
                 float cheek = (w - halfBreech) * .5f;
                 for (int s = -1; s <= 1; s += 2)
@@ -152,7 +141,6 @@ namespace Tide
                 Vector3 joint = axis + s * axle;
                 if (rack)
                 {
-                    // Avoid the swept volume below the pitching tail.
                     cradle.Tube(V(s * size * .51f, .07f * size, 0), V(s * fork, .32f * size, axis.z),
                         size * .21f, size * .14f, f.Plate, 6);
                     cradle.Box(s * fork, axis.z, .105f * size, .184f * size, .267f * size, y, f.Plate);
@@ -177,7 +165,6 @@ namespace Tide
                         RadioWhip(cradle, V(w * .69f, y * .857f, -size * .655f), 1.013f * size, .225f);
                     if (!rack && d.Role is (Role.Tank or Role.Heavy))
                     {
-                        // A small bank of outward-canted smoke dischargers on each flank.
                         for (int s = -1; s <= 1; s += 2)
                         for (int j = 0; j < 3; j++)
                         {
@@ -216,8 +203,6 @@ namespace Tide
                 }
                 else
                 {
-                    // The collar elevates on the cross shaft. Only the inner tube slides.
-                    // Keep its heel inside the collar throughout the recoil stroke.
                     housing.Tube(At(-.08f), At(.19f), r * 1.68f, r * 1.48f, f.Plate, 10, Steel);
                     housing.Tube(At(.17f), At(.216f), r * 1.54f, r * 1.48f, Joint, 10, Steel);
                     head.Tube(At(.08f), At(.41f), r * 1.17f, r, Steel, 10, Joint);
@@ -248,8 +233,6 @@ namespace Tide
                 {
                     var axle = new Forge();
                     float x = s * span, edge = width * s;
-                    // Keep the tire circular after the hull is profiled. The fixed
-                    // flare follows the same radius with room for suspension travel.
                     Vector3 Arch(int i, float scale, float lateral)
                     {
                         float a = i * Mathf.PI / 8;
@@ -265,7 +248,6 @@ namespace Tide
                     }
                     b.Box(x, z - along * 1.18f, width * 1.19f, radius * .039f, h * .387f, h * 1.203f, Dark);
                     Vector3 At(float k) => V(edge * k, 0, 0);
-                    // Keep the tread crests at the rolling radius used by Motion.Wheel.
                     axle.Tube(At(-1), At(.86f), radius * .97f, radius * .97f, Dark, 16);
                     axle.Tube(At(.85f), At(1.05f), radius * .97f, radius * .86f, Dark, 16);
                     for (int i = 0; i < 18; i++)
@@ -286,7 +268,6 @@ namespace Tide
             }
         }
 
-        // Separate sprung bogies leave a visible break between the moving belts.
         private void GeuBogies(Design design, Finish f, float span, float length, params float[] rows)
         {
             var b = design.Hull;
@@ -340,7 +321,6 @@ namespace Tide
                 screw.Tube(V(0, 0, -1.02f), V(0, 0, 1.02f), .167f, .167f, Joint, 16);
                 Vector3 Edge(int i, float radius)
                 {
-                    // Five radians per unit, matching the odometer in Motion.Auger.
                     float theta = i * (5f / 24f) * s;
                     return V(Mathf.Cos(theta) * radius, Mathf.Sin(theta) * radius, i / 24f);
                 }
@@ -362,8 +342,6 @@ namespace Tide
             }
         }
 
-        // A short wheelbase leaves enough clearance for the Waymark's tight turns.
-        // The mast slews above the protective frame and the rear power pack.
         private void GeuScout(Design design, Spec d, Finish f)
         {
             var b = design.Hull;
@@ -407,7 +385,6 @@ namespace Tide
 
         private void GeuCarrier(Design design, Spec d, Finish f)
         {
-            // Marshline runs on the seabed. The low side rails leave the load bay clear.
             var b = design.Hull;
             GeuBogies(design, f, .619f, .563f, -.589f, .589f);
             GeuFoldedDeck(b, f, 0, .126f, .44f, .651f, .493f, -1.19f, 1.196f, .419f, -1.139f, .796f);
@@ -431,8 +408,6 @@ namespace Tide
             GeuMount(design, d, f, 0, V(0, .666f, .375f), .289f, .855f);
         }
 
-        // The Rivet family shares a sealed cab and tool pivots. Airworks delivers a
-        // land vehicle too, so the distinguishing gear lives on the load deck.
         private void GeuWorkshop(Design design, Spec d, int tier, Finish f)
         {
             var b = design.Hull;
@@ -505,8 +480,6 @@ namespace Tide
                 case "0.tank1":
                     GeuAxles(design, f, .541f, .231f, -.824f, -.343f, .271f, .765f);
                     GeuFoldedDeck(b, f, 0, .156f, .343f, .557f, .438f, -1.062f, 1.096f, .384f, -.966f, .714f);
-                    // The crew cell continues the slope of the glacis up to
-                    // the driver's vision blocks, below the line of the guns.
                     b.Loft(0, f.Plate.Shade(.91f), f.Plate, .29f,
                         (.132f, .541f, .361f, .038f), (.314f, .597f, .368f, .081f),
                         (.552f, .585f, .342f, .075f), (.967f, .462f, .337f, .019f));
@@ -521,7 +494,6 @@ namespace Tide
                         float x = s * .534f;
                         b.Hull(Chamfer, x, -.017f, .174f, 1.032f, .467f, .539f, Joint, f.Plate);
                         GeuCase(b, f, s * .492f, -.756f, .535f, .136f, .207f, .119f);
-                        // Armored stowage and a recessed crew step between the axle pairs.
                         b.Hull(Chamfer, s * .522f, -.036f, .127f, .116f, .196f, .478f, Joint, f.Plate);
                         b.Box(.651f * s, -.036f, .008f, .103f, .255f, .415f, f.Plate);
                         b.Box(.657f * s, -.036f, .008f, .081f, .285f, .312f, Dark);
@@ -532,7 +504,6 @@ namespace Tide
                         GeuLightGuard(b, f, x, .982f, .496f);
                         b.Tube(V(.232f * s, .257f, .977f), V(.232f * s, .257f, 1.12f), .049f, .047f, Joint, 8, Steel);
                     }
-                    // Clear the driver's hatch as the bank traverses over the bow.
                     b.Shell(0, f.Plate, Joint, .36f, (.493f, -.13f, .414f, .464f),
                         (.608f, -.155f, .347f, .365f), (.645f, -.135f, .281f, .282f));
                     GeuMount(design, d, f, 0, V(0, .645f, -.135f), .35f, 1.147f, rise: .019f);
@@ -553,8 +524,6 @@ namespace Tide
                         b.Box(x, 1.243f, .433f, .037f, .531f, .546f, Warning, s * -17);
                     }
                     GeuMount(design, d, f, 0, V(0, .51f, .124f), .49f, 1.57f);
-                    // Independent cupola concentric with the main turret. The old
-                    // rear seat fired into the plow or engine deck when traversing.
                     GeuMount(design, d, f, 1, V(0, .646f, .124f), .154f, .426f, rise: .344f);
                     break;
                 case "0.heavy3":
@@ -583,8 +552,6 @@ namespace Tide
             bool halfTrack = d.Role == Role.AA && tier == 2;
             if (d.Role == Role.Jammer)
             {
-                // Keep the tracking heads over the fenders and below the
-                // interceptor's traverse, with a clear view over the cab.
                 design.Length = 1.472f;
                 design.Width = CrosswireHeadOffset + .093f;
                 GeuAxles(design, f, .385f, .177f, -1.134f, -.727f, .686f, 1.102f);
@@ -615,8 +582,6 @@ namespace Tide
             }
             if (d.Role == Role.Artillery && !train)
             {
-                // The Barrow's wide rear cradle tapers down to a single-seat
-                // driving pod. Folded spades trail the two separate bogies.
                 design.Width = 1.031f;
                 design.Length = 1.211f;
                 GeuAxles(design, f, .498f, .226f, .726f);
@@ -694,7 +659,6 @@ namespace Tide
                 if (battery)
                 {
                     GeuMount(design, d, f, 1, V(.259f, y, .766f), .21f, .521f, rise: .379f);
-                    // A low two-sided scanner clears the rails on an aft shot.
                     b.Post(0, -1.068f, y, .661f, .065f, Joint);
                     var scanner = new Forge();
                     scanner.Hull(Chamfer, 0, 0, .389f, .07f, -.065f, .096f, f.Plate, f.Edge);

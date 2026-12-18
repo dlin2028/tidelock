@@ -19,8 +19,6 @@ namespace Tide
         void PoseVessel(Unit u, Design design, Vector2 p, float scale, float time, float movement, float launch,
             ref float y, ref float pitch, ref float roll)
         {
-            // The simulation tracks a point above the surface. Hulls are built
-            // around their waterline, except landing craft whose origin is the tread.
             bool landing = u.Def.Layer == Layer.Amphibious;
             float bed = landing || u.Def.CanDive ? world.Map.Height(p) : 0;
             float draft = design.Draft * scale;
@@ -31,8 +29,6 @@ namespace Tide
             float trim = 0;
             if (u.Def.CanDive)
             {
-                // A change of layer is instantaneous. Ease the hull through the
-                // water even for Cutwater, whose simulation returns straight to the bed.
                 float bottom = Mathf.Min(surface, bed + .06f - Mathf.Min(0, design.Body.Bounds.min.y) * scale);
                 if (u.Diving) target = Mathf.Max(bottom, Mathf.Min(y, -design.Height * scale - .31f));
                 var tank = ballast.GetOrCreateValue(u);
@@ -462,8 +458,6 @@ namespace Tide
             b.Hull(plan, x, roof, width * .996f, width * .814f, top - .242f * h, top - .038f * h, f.Plate, f.Carbon, .042f);
             float sill = top - .178f * h;
             b.Hull(plan, x, roof, width * 1.004f, width * .822f, sill, top - .086f * h, Glass, f.Carbon, .011f);
-            // The bridge follows the deck outline. Use the actual polygon so
-            // the mullions meet the glass on the curved as well as tapered bows.
             for (int i = 0; i < plan.Length; i++)
             {
                 Vector2 a = plan[i], c = plan[(i + 1) % plan.Length];

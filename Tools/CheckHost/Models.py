@@ -52,7 +52,6 @@ def similar_pairs(masks):
     pairs = {}
     for i, (name, area, mask) in enumerate(masks):
         for other, other_area, other_mask in masks[:i]:
-            # Intersection over union cannot exceed the ratio of mask areas.
             if min(area, other_area) < .90 * max(area, other_area):
                 continue
             shared = ImageChops.darker(mask, other_mask).histogram()[255]
@@ -72,8 +71,6 @@ for (name, other), overlap in sorted(closest.items(), key=lambda item: -item[1])
 if any(overlap > .95 for overlap in closest.values()):
     raise SystemExit("Over 95% overlap. Inspect the closest designs side by side.")
 
-# Older captures only have guide portraits. New players also export the
-# overhead view so a common foundation can be distinguished from a duplicate.
 if (directory / "plan").is_dir():
     plan = read_masks(directory / "plan")
     overhead = similar_pairs(plan)

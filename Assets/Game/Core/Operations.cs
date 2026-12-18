@@ -498,7 +498,6 @@ namespace Tide
             }
             string Title(string name)
             {
-                // Retain the saved key names even though slots now follow the visible page.
                 for (int i = 0; i < deckSlots.Length; i++)
                     if (name == deckSlots[i].Name) return "Grid slot " + (i + 1).ToString("00");
                 foreach (var build in hotBuildTools)

@@ -15,8 +15,6 @@ namespace Tide
             float pixel = camera.orthographicSize * 2 / Mathf.Max(1, camera.pixelHeight);
             if (pose.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo)
             {
-                // An airborne drop has no tube wash. Keep this under the water
-                // and local to the visible port. The flight renderer owns the wake.
                 if (unit.Layer != Layer.Air && !unit.Cloaked && port.Point.y < 0 && pose.Age < .19f && pose.Kick > 0)
                     DrawTubeWash(frame.Submerged, port, Projectile(unit.Def, gun, port.Slot), pose.Age, seed, pixel, opacity);
                 return;
@@ -24,8 +22,6 @@ namespace Tide
 
             bool fresh = pose.Age <= World.Dt && (pose.Kick > 0 || pose.Rock != 0);
             if (!fresh && pose.Focus <= .04f && pose.Heat <= .035f) return;
-            // An escort gun and a main battery can share a chassis. Size each
-            // response from the ammunition or optic at this opening.
             bool ray = pose.Kind is ShotKind.Beam or ShotKind.Disruptor or ShotKind.Tractor;
             var round = ray ? default : Projectile(unit.Def, gun, port.Slot);
             float radius = ray ? Ray(unit.Def, gun, port.Slot, out _).Width : round.Radius;
@@ -43,8 +39,6 @@ namespace Tide
         static void DrawFocus(CameraFrame frame, Fleet.Outlet port, Gun gun, float focus, float size,
             float opacity, Color tint)
         {
-            // Only use the simulation's priming interval. The beam and flight
-            // renderers take over at ignition, including the actual light cast.
             float power = focus * opacity;
             if (gun.Linked) power /= Mathf.Sqrt(Mathf.Max(1, gun.Barrels));
             bool pull = gun.Kind == ShotKind.Tractor;
@@ -56,8 +50,6 @@ namespace Tide
             frame.Lights.Add(center, tint, size * (sweep || pull ? 1.65f : .91f), power * .24f);
             if (!(sweep || pull || discharge) || fx.Count >= 4096) return;
 
-            // Sweep optics fill across their width. The tractor instead draws
-            // light inward, and the disruptor's charge bridges its narrow gap.
             Vector3 edge = WakeNormal(port.Direction);
             if (discharge) edge = Vector3.Cross(edge, port.Direction);
             edge *= size * (pull ? .47f - .32f * focus : sweep ? .13f + .26f * focus : .13f);
@@ -103,14 +95,10 @@ namespace Tide
 
         void ReleaseGust(Fleet.Outlet port, Unit unit, FiringPose pose, Mount mount, float size, int seed, PayloadCue cue)
         {
-            // Linked openings share one disturbance. Keep it on the terrain
-            // below the rendered outlet after the chassis moves away.
             int stamp = mount.Fired * 16;
             if (emissions.Contains((unit.Id, port.Slot, PuffKind.Gust, stamp))) return;
             if (world.SiegeRules && mount.LastGun?.Battery == true)
             {
-                // One low pressure front per volley. The gusts stay on the
-                // ground at the firing position even if the vehicle pulls away.
                 if (mount.PreviousFired >= 0 && mount.Fired - mount.PreviousFired < 6) return;
                 bool afloat = Fleet.Waterborne(unit);
                 for (int i = 0; i < 16; i++)
@@ -139,8 +127,6 @@ namespace Tide
                 ShotKind.Bolt => .095f + .16f * pose.Force,
                 _ => .15f + .17f * pose.Force
             };
-            // On an elevated siege battery the kick travels through the
-            // carriage, lifting dust at the supports rather than below the tip.
             if (siege)
             {
                 point = unit.Pos;

@@ -13,8 +13,6 @@ namespace Tide
             else BrigadeVehicle(design, d, tier, f);
         }
 
-        // Light escorts share the relay rover's axles. Heavy loads and the
-        // slower littoral crews get continuous belts for soft ground.
         private static bool BrigadeWheeled(Spec d) => d.Role switch
         {
             Role.Scout or Role.Radar or Role.Jammer => true,
@@ -28,8 +26,6 @@ namespace Tide
         {
             GroundFrame frame = GroundFrame.For(d.Role, tier, 1);
             bool wheels = BrigadeWheeled(d);
-            // The pack shares a low centre of gravity. Allow more beam under
-            // the battery and elevated receivers, and length for the pier gear.
             design.Profile = d.Role switch
             {
                 Role.Engineer when d.MadeAt == Branch.Naval => V(.808f, .833f, 1.113f),
@@ -58,8 +54,6 @@ namespace Tide
                 (length * .827f, deck - .148f, beam * .96f, .113f),
                 (bow, deck - .117f, beam * (marine ? .492f : .73f), .055f));
             b.Hull(Chamfer, 0, -.06f * length, beam, .71f * length, deck - .099f, deck, f.Plate, f.Plate);
-            // The wedge follows the falling bow, with a shallow vision slot
-            // and two narrow identification strips along its shoulders.
             b.Loft(0, Joint, f.Plate, .38f,
                 (.417f * length, deck - .016f, beam * .56f, .024f),
                 (.684f * length, deck - .014f, beam * .69f, .063f),
@@ -67,8 +61,6 @@ namespace Tide
                 (1.014f * length, deck - .076f, beam * .48f, .013f));
             b.Box(0, .766f * length, beam * .46f, .017f, deck + .034f, deck + .069f, Joint);
             b.Box(0, .766f * length + .017f, beam * .395f, .005f, deck + .046f, deck + .061f, Glass);
-            // Two recovery pins pass through the lower glacis clear
-            // of the spray guard and the Threaders' working blades.
             if (d.Role != Role.Engineer && !(d.Role == Role.Tank && marine))
             {
                 float span = beam * (marine ? .338f : .49f);
@@ -119,8 +111,6 @@ namespace Tide
             }
             for (int i = 0; i < d.Guns.Length; i++)
             {
-                // Stagger the smaller mount outboard. The rear air screen
-                // must also clear the top of the broad three-port bank.
                 (float x, float z, float lift, float size) = d.Role switch
                 {
                     Role.Artillery when tier == 2 => (0, -.16f, .498f, .114f),
@@ -148,8 +138,6 @@ namespace Tide
             }
         }
 
-        // Swing-out radiator cassettes. The forward end beds into the guard,
-        // the tapered aft end rises above it to exhaust behind the wheel.
         private static void BrigadeRadiator(Forge b, Finish f, int side, Vector3 front, Vector3 aft, float width)
         {
             Vector3 across = Vector3.right * (side * width);
@@ -191,22 +179,17 @@ namespace Tide
                 float x = s * axle;
                 if (d.Tier == 2)
                 {
-                    // Ghost Ram screens the pack, with a broad sloped glacis
-                    // and a stand-off panel over each track.
                     b.Loft(x, Joint, f.Plate, .35f,
                         (-1.204f, deck - .042f, .146f, .097f), (-.613f, deck, .183f, .131f),
                         (.608f, deck, .197f, .131f), (1.277f, deck - .071f, .16f, .084f));
                     b.Hull(Chamfer, x, .279f, .146f, .304f, deck + .092f, deck + .148f, Joint, f.Plate);
                     b.Box(x, .43f, .13f, .041f, deck + .147f, deck + .154f, f.Stripe);
-                    // Keep the intakes aft of both escort turntables.
                     BrigadeRadiator(b, f, s, V(axle, deck + .125f, -.694f), V(axle + .051f, deck + .19f, -1.21f), .136f);
                     BrigadeRail(b, d, x + .101f * s, deck + .148f, .026f, .318f);
                     b.Hull(Chamfer, x * .69f, 1.133f, .353f, .106f, .201f, deck, Joint, f.Plate, .23f, s * 15);
                 }
                 else
                 {
-                    // Each of Raker's three closed cargo bays spans the hull.
-                    // Paired side doors leave the centreline clear for both mounts.
                     for (int i = -1; i <= 1; i++)
                     {
                         float z = i * .793f;
@@ -231,7 +214,6 @@ namespace Tide
         private void BrigadeThreader(Design design, Spec d, int tier, float deck, float bow, Finish f)
         {
             var b = design.Hull;
-            // Rear cab leaves the operator a sight line along the working booms.
             float cab = GeuCabHeight(design, d);
             float sill = deck + .119f, roof = sill + cab * .59f;
             b.Shell(0, Joint, f.Plate, .33f, (deck - .064f, -.41f, .298f, .407f),
@@ -253,7 +235,6 @@ namespace Tide
             if (dock) BrigadeDockGear(design, tier, deck, f);
             if (d.MadeAt == Branch.Air && tier == 3)
             {
-                // The larger tug carries a tow beam between its rear lugs.
                 b.Hull(Chamfer, 0, -1.273f, .649f, .104f, deck - .243f, deck - .077f, Joint, Warning);
                 b.Box(0, -1.273f, .409f, .073f, deck - .082f, deck - .065f, f.Plate);
             }
@@ -270,7 +251,6 @@ namespace Tide
             {
                 if (d.MadeAt == Branch.Air)
                 {
-                    // A compact ground tug with visible rear recovery points.
                     b.Hull(Chamfer, .386f * s, -.538f, .128f, .422f, deck - .126f, deck + .09f,
                         Joint, f.Plate, .14f, -s * 10);
                     BrigadeRadiator(b, f, s, V(.313f, deck + .109f, -.085f),
@@ -280,8 +260,6 @@ namespace Tide
                 }
                 else
                 {
-                    // The triple boom needs a wider clearing blade and more
-                    // counterweight behind the cabin.
                     bool heavy = tier == 3;
                     float reach = heavy ? 1.412f : bow + .067f;
                     float span = heavy ? .422f : .33f;
@@ -308,8 +286,6 @@ namespace Tide
         private static void BrigadeDockGear(Design design, int tier, float deck, Finish f)
         {
             var b = design.Hull;
-            // The single boom only needs short flotation tanks. The longer
-            // outboard pontoons carry the twin rig and the heavy lifting frame.
             float span = tier == 1 ? .603f : tier == 2 ? .742f : .865f;
             float width = tier == 1 ? .119f : .159f;
             float length = tier == 1 ? .714f : 1.279f;
@@ -369,9 +345,6 @@ namespace Tide
             b.Box(0, .051f, .141f, .022f, deck + .102f, deck + .109f, f.Stripe);
             for (int s = -1; s <= 1; s += 2)
             {
-                // Set the heat exchangers between the mast bases on False
-                // Flag, behind the hydrophones on Latch, and along the tracks
-                // below the full-size scanner or field coils.
                 bool jammer = d.Role == Role.Jammer;
                 float fore = scout ? -.306f : jammer ? .287f : -.028f;
                 float aft = jammer ? -.309f : -.98f;
@@ -380,7 +353,6 @@ namespace Tide
                 BrigadeRadiator(b, f, s, V(.33f, deck + .126f, fore), V(.458f, deck + .194f, aft), .126f);
                 if (d.Role == Role.Shield)
                 {
-                    // Tie the central coil journal into the suspension beam.
                     Vector3 pivotSeat = V(s * .677f, deck + .639f, 0);
                     b.Tube(V(s * .513f, deck - .036f, 0), pivotSeat, .079f, .054f, f.Plate, 8);
                     b.Tube(V(s * .637f, deck + .47f, 0), pivotSeat, .061f, .059f, f.Edge, 8);
@@ -417,7 +389,6 @@ namespace Tide
             if (d.Role == Role.Shield) ScannerHead(design, pivot, .391f, f, true);
             else
             {
-                // The scout's relay and the tall radar use the same flat array.
                 float span = d.Role == Role.Radar ? .748f : scout ? .291f : .22f;
                 var head = new Forge();
                 head.Hull(Circle8, 0, 0, .088f, .088f, -.037f, .048f, Joint, f.Stripe);
@@ -431,16 +402,12 @@ namespace Tide
             }
         }
 
-        // Night Estuary keeps the pressure hull clear of the seabed. Broad pads
-        // provide a four-point stance on shore and each diagonal pair lifts together.
         private static readonly Vector3 EstuaryHip = V(.479f, .887f, .531f);
         private static readonly Vector3 EstuaryKnee = V(1.267f, 1.013f, .896f);
         private static readonly Vector3 EstuaryFoot = V(1.33f, .142f, 1.116f);
         private static readonly float EstuaryReach = (EstuaryKnee - EstuaryHip).magnitude + (EstuaryFoot - EstuaryKnee).magnitude;
         private const float EstuaryStride = .354f, EstuaryLift = .263f, EstuaryPadWidth = .206f, EstuaryPadLength = .32f;
 
-        // Project the swept footprint at both extremes of lift. Fitting the
-        // complete stride keeps the inspector camera still as the pads move.
         private static float EstuaryViewSpan(Quaternion inverse, Vector3 center, float distance, float aspect)
         {
             float span = 0;
@@ -471,7 +438,6 @@ namespace Tide
             }
             else
             {
-                // The studio walks on a level treadmill without a persistent unit.
                 if (movement <= 0) return;
                 float cycle = Mathf.Repeat(travel / (4 * EstuaryStride) + (corner.x == corner.z ? 0 : .5f), 1);
                 float swing = Mathf.Min(1, cycle * 2);
@@ -498,8 +464,6 @@ namespace Tide
             Vector3 rest = Vector3.Scale(EstuaryFoot, corner);
             Vector3 hip = Vector3.Scale(EstuaryHip, corner);
             Vector3 knee = Vector3.Scale(EstuaryKnee, corner);
-            // A steep bank can lift a pad clear of the ground. Keep the
-            // two rigid links connected and suppress its footprint there.
             Vector3 leg = pad.Foot - hip;
             if (leg.sqrMagnitude > EstuaryReach * EstuaryReach || leg.sqrMagnitude < .01f)
             {
@@ -518,8 +482,6 @@ namespace Tide
             pad.Shin = Quaternion.FromToRotation(rest - knee, pad.Foot - pad.Knee);
         }
 
-        // One folded splash guard per ram, open below the wiper seal so
-        // the polished lower piston can run all the way into the ankle.
         static void EstuaryGreave(Forge shin, Vector3 ankle, int side, int end, Finish f)
         {
             Vector3 down = ankle.normalized;
@@ -553,7 +515,6 @@ namespace Tide
                 shin.Quad(At(t, -.143f, .084f), At(t, .143f, .084f),
                     At(t, .106f, -.006f), At(t, -.106f, -.006f), Dark, normal);
             }
-            // Pressed stiffeners follow the taper of the guard.
             for (int s = -1; s <= 1; s += 2)
                 shin.Tube(At(.241f, s * .061f, .159f), At(.496f, s * .061f, .159f), .009f, .007f, Joint, 5);
         }
@@ -587,7 +548,6 @@ namespace Tide
                     (-1.136f, .885f, .167f, .178f), (-.729f, .939f, .117f, .19f));
                 for (int i = 0; i < 5; i++)
                     b.Box(x, -1.119f + i * .068f, .087f, .014f, 1.011f, 1.087f + i * .013f, i == 0 ? f.Edge : Joint);
-                // Narrow identification band inset from the chine.
                 Vector3 Deck(float u, float z) => V(s * (u - .139f * (z - .691f)),
                     1.141f - .109f * (z - .691f) / (face - .691f), z);
                 b.Quad(Deck(.21f, .702f), Deck(.268f, .702f), Deck(.268f, .931f),
@@ -647,7 +607,6 @@ namespace Tide
                 shin.Tube(ankle * .552f, ankle * .594f, .114f, .11f, Joint, 12, Dark);
                 shin.Tube(ankle * .852f, ankle, .096f, .112f, Joint, 12);
                 StriderPiston(shin, V(-s * .121f, 0, 0), ankle + V(-s * .065f, 0, 0), .037f);
-                // Hoses and their split collars stay in the articulated shin frame.
                 for (int line = -1; line <= 1; line += 2)
                 {
                     Vector3 socket = V(.123f * s, 0, line * .032f);
@@ -696,8 +655,6 @@ namespace Tide
             RadioWhip(upper, V(-.261f, 1.839f, -.537f), .716f);
             RadioWhip(upper, V(.268f, 1.839f, -.534f), .493f, .21f);
             SightHead(upper, f, V(-.307f, 1.841f, .043f), .164f);
-            // The main pod can depress over the visor. The lower optic
-            // travels around the waist on its own ring, clear of the hull.
             BrigadeRack(design, d, 0, V(0, 2.072f, .472f), .097f, f, 1.813f, upper);
             BrigadeRack(design, d, 1, V(0, 1.544f, 1.227f), .072f, f, 1.31f, upper, 1.227f);
             ModelDetails(design, d, upper, f);

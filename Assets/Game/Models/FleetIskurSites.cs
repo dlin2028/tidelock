@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // A ceramic fairing protects the exposed chord. The rear chord and
-        // alternating titanium diagonals stay open, as on the survey frames.
         private static void IskurSupport(Forge b, Finish f, Vector3 root, Vector3 tip, Vector3 heel,
             float width, Vector3 normal = default)
         {
@@ -21,8 +19,6 @@ namespace Tide
             }
         }
 
-        // Salt and abrasive fines collect on the lower bearings. A removable
-        // ceramic boot covers each one, with a drain just above the sole.
         private static void IskurBearingBoot(Forge b, Finish f, Vector3 root, float angle, float high)
         {
             Vector3 outward = Quaternion.Euler(0, angle, 0) * Vector3.forward;
@@ -41,8 +37,6 @@ namespace Tide
                 return;
             }
 
-            // Split cooling cages: each tier changes the footprint and the orientation
-            // of the baffles. The rotating plant and service hatch stay clear at center.
             void Cage(int count, float radius, float height, float twist, float width, bool rim = false)
             {
                 for (int i = 0; i < count; i++)
@@ -57,8 +51,6 @@ namespace Tide
                         IskurBearingBoot(b, f, root, angle, .255f + .168f * tier);
                     else if (d.Role == Role.Turret)
                     {
-                        // Transfer the traverse load to the slab through a short
-                        // inclined damper instead of terminating in a free fin.
                         Vector3 pad = turn * V(twist * .76f, 0, radius * .923f);
                         b.Hull(Chamfer, pad.x, pad.z, .131f, .149f, -.072f, .059f, Joint, f.Plate,
                             .13f, angle);
@@ -84,7 +76,6 @@ namespace Tide
                     else if (tier == 2) Cage(3, 1.018f, 1.387f, .369f, .263f, true);
                     else
                     {
-                        // Two inclined transfer chutes feed a shared unloading head.
                         for (int s = -1; s <= 1; s += 2)
                         {
                             Vector3 head = V(.36f * s, 1.674f, -.727f);
@@ -118,7 +109,6 @@ namespace Tide
                     Cage(3, .942f, 1.647f, -.543f, .224f);
                     return;
                 case Role.Radar when tier == 4:
-                    // Triangulated optical baseline supported by the three outer pylons.
                     for (int i = 0; i < 3; i++)
                     {
                         Quaternion turn = Quaternion.Euler(0, 120 * i, 0);
@@ -213,8 +203,6 @@ namespace Tide
                         IskurSpar(b, f, At(.703f, .227f, -.13f), At(.987f, .191f, .918f), .198f, .114f, .091f);
                         break;
                     case Role.Interceptor:
-                        // Route both braces below the turning table, then rise
-                        // alongside the fixed scanner mast behind its sweep.
                         Vector3 brace = At(.513f, .393f, -1.045f);
                         IskurSupport(b, f, At(.575f, .167f, .377f), brace, At(.759f, .143f, -.776f), .176f, side);
                         IskurSpar(b, f, brace, At(.102f, 1.11f, -1.1f), .116f, .066f, .052f, Vector3.forward);
@@ -242,7 +230,6 @@ namespace Tide
         private static void IskurHangar(Forge b, Spec d, int tier, Finish f)
         {
             float rail = ServiceHeight(d);
-            // Leave the central lane and the deck equipment clear all the way out.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 At(float x, float y, float z) => V(x * s, y, z);
@@ -267,11 +254,8 @@ namespace Tide
                         if (tier == 3)
                             IskurSupport(b, f, At(.927f, .25f, .211f), At(1.144f, .361f, .758f),
                                 At(.814f, .207f, .758f), .136f);
-                        // Opposite the main control room on the runway side.
                         if (s < 0)
                         {
-                            // The survey cabin uses the same pane height and
-                            // sill spacing as the factory hall below.
                             float h = d.FactoryRoof + .34f + tier * .127f;
                             float x = -.811f, z = -.421f;
                             IskurSupport(b, f, At(.669f, .39f, -.511f), V(x, h, z),
@@ -297,7 +281,6 @@ namespace Tide
                 }
                 if (d.HQ)
                 {
-                    // Command buildings have outboard, elevated optical baselines.
                     Vector3 tip = tier == 3 ? At(.785f, 1.867f, -1.124f) : At(1.034f, 1.251f, -.953f);
                     IskurSupport(b, f, At(.809f, .611f, -.792f), tip, At(.402f, .431f, -.897f),
                         .136f, side);

@@ -16,8 +16,6 @@ namespace Tide
         RayLook(Shape profile, float width, float endWidth, Color tint, ImpactLook impact, float opening)
         {
             Profile = profile;
-            // Fit the bright core to its lens while retaining the shared
-            // optical profile, target spot and bloom of each beam family.
             Width = opening > 0 ? Mathf.Min(width, opening * .84f) : width;
             EndWidth = endWidth;
             Tint = tint;
@@ -29,8 +27,6 @@ namespace Tide
         {
             int faction = emitter?.Faction ?? 0;
             var impact = ImpactLook.For(emitter, gun);
-            // Pick up the copper-red Brigade optics, Iskur's violet glass
-            // and the green-blue inserts on the Xebyll swivels.
             Color glass = faction switch
             {
                 1 => new Color(1, .4f, .21f),
@@ -41,8 +37,6 @@ namespace Tide
 
             if (impact.Cue == PayloadCue.Corrosive) glass = new Color(.84f, .93f, .32f);
 
-            // Radii at the opening and at contact. Different platforms carrying the
-            // same optics share a profile, even when mounted above or below the hull.
             RayLook Style(Shape shape, float source, float target) =>
                 new RayLook(shape, source, target, Color.Lerp(glass, impact.Accent(glass), .35f), impact, opening);
 
@@ -67,8 +61,6 @@ namespace Tide
                 return Style(Shape.Designator, .021f, .031f);
             if (gun?.Hits == Targets.Air || gun?.Reload <= .6f)
             {
-                // The forward fighter optic puts one pulse into a narrow spot.
-                // Large tracking mounts on the sky nursery cover a much wider angle.
                 if (output >= 360 && gun.Arc < 180) return Style(Shape.Pulse, .048f, .019f);
                 return output >= 360 ? Style(Shape.Flash, .089f, .052f) : Style(Shape.Flash, .033f, .022f);
             }
@@ -79,7 +71,6 @@ namespace Tide
 
     public sealed partial class Signals
     {
-        // A single wandering filament. The endpoints stay fixed, even on very short contacts.
         static void Lightning(FlightMesh fx, Camera camera, Vector3 start, Vector3 end, float width,
             float endWidth, Color color, float power, int seed)
         {
@@ -111,7 +102,6 @@ namespace Tide
             foreach (Unit victim in hit.ArcTargets)
             {
                 if (victim == null || age < 0) break;
-                // Dead units drop out of intel immediately. Keep their last pose only in open view.
                 if (victim.Dead ? world.Config.Fog && !Friendly(game.Viewer, victim.Owner)
                     : world.Seen(game.Viewer, victim) != Visibility.Visible) continue;
                 Vector3 end = Pose(victim, game.Alpha) + Vector3.up * (.58f * victim.Def.Radius);
@@ -123,8 +113,6 @@ namespace Tide
             }
         }
 
-        // A white cutting line inside a wider, violet optical path. The outer light
-        // converges just beyond the lens and spreads toward the moving contact.
         static void DrawSweep(FlightMesh fx, Vector3 start, Vector3 end, float aperture, float spot, Color energy,
             float power, float age, float detail, bool sourceVisible, bool contact)
         {
@@ -144,8 +132,6 @@ namespace Tide
                 Opacity(blue, target * detail * .21f));
         }
 
-        // The field is widest at the picked-up material. Flecks accelerate
-        // inward, converge on the collector and disappear into the opening.
         static void DrawTractor(FlightMesh fx, Vector3 start, Vector3 end, float aperture, float spot, Color energy,
             float power, float age, float detail, float pixel, int seed, bool sourceVisible, bool contact)
         {
@@ -182,7 +168,6 @@ namespace Tide
         static void DrawRayContact(CameraFrame frame, Camera camera, Vector3 start, Vector3 end,
             float targetRadius, RayLook look, Color energy, float power, float age, float detail, float pixel, int shotSeed)
         {
-            // Bias only in depth so the hull can't bury the visible contact.
             bool pull = look.Profile == RayLook.Shape.Tractor;
             bool mark = look.Profile == RayLook.Shape.Designator;
             bool sweep = look.Profile == RayLook.Shape.Sweep;
@@ -194,7 +179,6 @@ namespace Tide
             fx.Glow(center, Mathf.Max(pixel * 4, size * 1.67f), Opacity(energy, power * (pull ? .51f : .86f)));
             if (mark)
             {
-                // The illuminated spot stays put on the marked hull. No ejection or blast.
                 fx.Glow(center, Mathf.Max(pixel * 6, size * 2.7f), Opacity(energy, power * .33f));
                 return;
             }
@@ -204,8 +188,6 @@ namespace Tide
             Vector3 incoming = (end - start).normalized;
             if (sweep)
             {
-                // Localized flash vapor at the moving cut. The larger release
-                // happens only on simulation hits, not while traversing between them.
                 Vector3 plume = Vector3.up * (size * .59f) - incoming * (size * .32f);
                 fx.Puff(center + plume, size * 1.29f, Opacity(Vapor, power * detail * .48f),
                     shotSeed, .41f + .18f * Mathf.Sin(age * 8));
@@ -249,14 +231,11 @@ namespace Tide
             bool contact = targetVisible && targetRadius.HasValue;
             float life = Mathf.Clamp01(age / Mathf.Max(.01f, duration));
             float ignition = 1 - Mathf.SmoothStep(0, 1, age / (look.Heavy ? .13f : .075f));
-            // An air pulse opens bright and fades rapidly. The sustained optics
-            // keep tracking the mount, including sweeps lasting several reloads.
             float hold = pulse ? 1 - .81f * Mathf.SmoothStep(0, 1, life * 2.83f)
                 : flash ? 1 - .55f * Mathf.SmoothStep(0, 1, life * 1.95f) : 1;
             int stamp = shotSeed + Mathf.FloorToInt(age * 18);
             if (arc) hold *= .81f + .19f * Hash01(stamp, 0);
             float strength = hold * power;
-            // The pixel footprint keeps the heavy-light distinction at play zoom.
             float footprint = (sweep || pull ? 1.85f : look.Heavy ? 1.13f : .86f) * pixel;
             float radius = Mathf.Sqrt(footprint * footprint + look.Width * look.Width * hold);
             float endRadius = Mathf.Sqrt(footprint * footprint + look.EndWidth * look.EndWidth * hold);

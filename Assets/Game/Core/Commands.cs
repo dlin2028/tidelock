@@ -58,7 +58,6 @@ namespace Tide
                 case ActionKind.Spawn:
                     if (Config.Mode != Rule.Sandbox || !Specs.TryGetValue(text, out var prototype) ||
                         prototype.Debris || !Allowed(prototype)) return;
-                    // Zero keeps the issuer as owner. Enemy seats are one-based so seat 0 is selectable.
                     int owner = c.Player;
                     if (sandboxSides && c.Value != 0)
                     {

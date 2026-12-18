@@ -6,7 +6,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // Preserve production slots, costs and build prerequisites from the base roster.
         internal static void IskurDoctrine(Dictionary<string, Spec> specs)
         {
             var vane = specs["2.tank1"];
@@ -15,7 +14,6 @@ namespace Tide
             vane.Guns[0].Damage = 26;
             vane.Guns[0].Range = 35;
 
-            // The single hunter in a reconnaissance flotilla must cover both observers.
             var hunter = specs["2.submarine1"];
             hunter.Sonar = 57;
             hunter.HP *= 1.12f;
@@ -74,8 +72,6 @@ namespace Tide
 
     public partial class World
     {
-        // Index only the cells each observer could see. Rebuild before movement and
-        // combat so the preview world uses the same inputs. All entries are derived.
         readonly Dictionary<(int x, int y), List<Unit>> iskurEyes = new();
         readonly Stack<List<Unit>> iskurBins = new();
         readonly List<Unit>[] iskurRelays = new List<Unit>[16];
@@ -103,8 +99,6 @@ namespace Tide
                     int team = Players[u.Owner].Seat.Team;
                     (iskurRelays[team] ??= new List<Unit>()).Add(u);
                 }
-                // The current optical network consumes the team's existing sight map.
-                // Only v24 needs the separate spatial index and observer ray tests.
                 if (UnitClasses || !IskurObserver(u.Def)) continue;
                 float radius = Mathf.Clamp(u.Def.Vision, 0, Size);
                 int xmax = OpticalBin(u.Pos.x + radius), ymax = OpticalBin(u.Pos.y + radius);
@@ -128,8 +122,6 @@ namespace Tide
             return false;
         }
 
-        // A fog contact or an allied building's vision cannot replace the observer.
-        // Test the observer's own terrain ray, including in games with fog disabled.
         bool IskurLink(Unit receiver, Vector2 origin, Unit target, Vector2 point, bool marine)
         {
             if (target != null && (Seen(receiver.Owner, target) != Visibility.Visible || IntelSubmerged(target))) return false;
@@ -158,12 +150,9 @@ namespace Tide
 
         static bool TrussSet(Unit u) => u.Velocity.sqrMagnitude < .04f && u.PrevVelocity.sqrMagnitude < .04f;
 
-        // Plan for the reach available once stopped. A Rule of Three order waits at
-        // its normal standoff distance while the observer gets into position.
         float IskurRange(Unit u, Gun gun, Unit target, Vector2 point, bool planning = true, Vector2? at = null)
         {
             float max = CombatRange(u, gun);
-            // Radar fixes suffice at short range. The outer envelope needs optical identification.
             if (FieldSupport && PrecisionBattery(u.Def) && (gun == u.Def.Guns[0] || gun.Deck.Main) &&
                 (target == null || Seen(u.Owner, target) != Visibility.Visible)) return max / 1.12f;
             if (UnitClasses || !Doctrines || u.Def.Faction != 2 || u.Def.Guns.Length == 0 || u.Def.Guns[0] != gun) return max;

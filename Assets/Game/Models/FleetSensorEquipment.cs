@@ -6,8 +6,6 @@ namespace Tide
     {
         static void OmniOutfit(Spec d, Forge b, Finish f)
         {
-            // A fixed direction-finding array rides above the scanner. Only the
-            // central shaft passes through the rotating head's bearing.
             float pivot = 1.03f + .21f * d.Tier;
             float feed = pivot + .588f;
             var (count, radius, cant) = f.Faction switch
@@ -32,7 +30,6 @@ namespace Tide
                 b.Tube(hub, socket, .036f, .021f, f.Edge, 6);
                 b.Tube(hub - Vector3.up * .12f, socket - radial * .072f, .014f, .013f, Dark, 6);
                 b.Post(socket.x, socket.z, feed - .043f, feed + .043f, .046f, Joint);
-                // Insulated, centre-fed dipoles with a clear gap above the blades.
                 Vector3 axis = Vector3.up * .151f + radial * cant;
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -48,8 +45,6 @@ namespace Tide
         {
             if (d.Building)
             {
-                // A fixed microwave link carries tracks back to the command network.
-                // Keep its drum and cable run below the rotating search antenna.
                 float height = d.Tier == 1 ? .74f : d.Tier == 2 ? 1.06f : 1.48f;
                 float radius = d.Tier == 1 ? .147f : .196f;
                 const float rear = -.906f;
@@ -80,7 +75,6 @@ namespace Tide
 
             if (d.Layer == Layer.Air)
             {
-                // Side-looking receiver fairings taper into the forward fuselage.
                 var (beam, station) = f.Faction switch
                 {
                     0 => (.161f, .59f),
@@ -104,7 +98,6 @@ namespace Tide
                 return;
             }
 
-            // Bolt a finned preamplifier to the back of each fixed receiver.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck;
             var (span, yoke, back) = f.Faction switch
             {
@@ -130,8 +123,6 @@ namespace Tide
 
         static void StealthOutfit(Forge b, Finish f)
         {
-            // Fixed reference antennas sample the signal outside the rotating crown.
-            // Clamp them to the side pylons, crossed braces, fork tips or vane heels.
             if (f.Faction == 3)
             {
                 for (int i = 0; i < 7; i++)
@@ -179,7 +170,6 @@ namespace Tide
 
         static void JammerOutfit(Spec d, Forge b, Finish f)
         {
-            // A sleeve dipole with a central insulator and a short coax feed.
             void Dipole(Vector3 root, Vector3 offset)
             {
                 Vector3 hub = root + offset;
@@ -199,7 +189,6 @@ namespace Tide
             {
                 if (d.Faction == 2)
                 {
-                    // Follow the three twisted spars below the prism lenses.
                     for (int i = 0; i < 3; i++)
                     {
                         var turn = Quaternion.Euler(0, 60 + i * 120, 0);
@@ -224,7 +213,6 @@ namespace Tide
             {
                 if (d.Faction == 0)
                 {
-                    // Heat sinks on the rear face of Crosswire's tracking bar.
                     float x = s * .24f;
                     b.Box(x, .292f, .142f, .014f, .678f, .749f, Joint);
                     for (int i = -3; i <= 3; i++)
@@ -232,7 +220,6 @@ namespace Tide
                 }
                 else if (d.Faction == 1)
                 {
-                    // Coil spring bases and feed loops on the four reflector masts.
                     for (int end = -1; end <= 1; end += 2)
                     {
                         float x = s * .459f, z = end * .462f;
@@ -248,7 +235,6 @@ namespace Tide
                 }
                 else if (d.Faction == 2)
                 {
-                    // Hydraulic tilt cylinders on the outer reflector hinges.
                     for (int end = -1; end <= 1; end += 2)
                     {
                         Vector3 foot = V(.456f * s, .478f, end > 0 ? .45f : -.818f);
@@ -259,7 +245,6 @@ namespace Tide
                 }
                 else
                 {
-                    // Replaceable filters on the grazer's stationary rear shoulders.
                     float x = .483f * s, y = deck + .33f;
                     b.Post(x, -.966f, y - .015f, y + .182f, .089f, Steel);
                     b.Post(x, -.966f, y + .097f, y + .131f, .096f, f.Stripe);

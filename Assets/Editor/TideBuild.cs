@@ -171,7 +171,6 @@ public static class TideBuild
         var timer = System.Diagnostics.Stopwatch.StartNew();
         for (int tick = 0; tick < ticks; tick++)
         {
-            // Stagger expiry so flight integration stays busy throughout the run.
             while (w.Shots.Count < (ticks == 4 ? 2500 : 2700))
             {
                 int i = serial++ % 2500;

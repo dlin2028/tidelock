@@ -6,8 +6,6 @@ namespace Tide
     {
         private readonly partial struct Beetle
         {
-            // Unclassified frames already have wings or lift fans. Fit the
-            // same vented service panels as the fleet's purpose-built craft.
             public void Air(Role role, int tier)
             {
                 bool lift = role is Role.Transport or Role.Gunship or Role.FlyingCarrier;
@@ -17,7 +15,6 @@ namespace Tide
                 BrigadeCooler(b, f, side, V(x, y, .243f), V(x + w, y + .019f * tier, -.692f), w);
             }
 
-            // Side floats for stationary infrastructure.
             void Float(float x, float z, float reach, float width)
             {
                 b.Loft(x * side, f.Carbon, f.Plate, .64f,
@@ -26,8 +23,6 @@ namespace Tide
                 Case(V(x, .153f, z - reach * .76f), V(x, .087f, z + .97f * reach), width, .076f);
             }
 
-            // Legacy and unclassified vessels already have complete hulls,
-            // working decks and control surfaces from Ship or Diver.
             public void Sea(Role role, int tier, float length)
             {
                 if (role is Role.Submarine or Role.MissileSub)

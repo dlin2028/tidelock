@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Tide
 {
-    // The tests exercise legal actions from reproducible mid-match positions.
     public static class Strategies
     {
         static Vector2 P(float x, float z) => new Vector2(x,z);

@@ -17,8 +17,6 @@ namespace Tide
         Camera studio;
         Material studioMetal;
         RenderTexture stage, comparison;
-        // Orthographic world units. Keep this projection identical across the entire catalogue.
-        // Allow the diving carrier to rotate across the short axis at 55 degrees.
         internal const float ComparisonWidth = 56, ReferenceX = -22, SubjectX = 2.5f, FloorDrop = 2;
 
         internal RenderTexture Portrait(Spec spec)
@@ -112,7 +110,6 @@ namespace Tide
                     Vector3 sign = new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1);
                     Vector3 corner = b.center + Vector3.Scale(b.extents, sign);
                     bounds.Encapsulate(inverse * (rest + corner));
-                    // Fit posed stills without making the live camera follow every footstep.
                     if (fitPose) bounds.Encapsulate(inverse * (offset + orientation * corner));
                 }
             }

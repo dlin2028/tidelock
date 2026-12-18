@@ -49,7 +49,6 @@ namespace Tide
             }
         }
 
-        // The first two rows also define which shortcuts need Alt over Build.
         static readonly HudOrder[] primaryOrders =
         {
             new HudOrder(ActionKind.Move, HudIcon.Move, "Move", "Click a destination to move there. Shift-click to add waypoints."),
@@ -190,7 +189,6 @@ namespace Tide
             }
             else if (highestBuildTier != previousTier || !BuildTierAvailable(hudTier))
             {
-                // The selection may gain or lose a builder without changing its lead.
                 hudTier = highestBuildTier;
                 hudCategory = default;
                 hudPage = 0;
@@ -292,7 +290,6 @@ namespace Tide
             }
         }
 
-        // The corner is part of the HUD for hit testing, even in split view.
         Rect HudCorner => new Rect(8, 67, 213, 70);
 
         void HudCornerTools()

@@ -67,9 +67,7 @@ namespace Tide
                     new Seat { Spawn = 2 }, new Seat { Spawn = 3, Team = 2, Faction = 2 } }
             }, version);
             foreach (Unit unit in world.Units) world.Remove(unit);
-            // Start with blank exploration, independent of the opening commanders' sight ranges.
             world.Config.Fog = true;
-            // Dynamic probe assemblies can omit nested JSON entries. Use the same authored sites in either runner.
             if (world.Map.Deposits.Count != deposits.Length)
             {
                 world.Map.Deposits.Clear();
@@ -157,7 +155,6 @@ namespace Tide
         static void MassedVision()
         {
             using World all = Fixture();
-            // Compare the tiled result with the direct sight kernel on the same terrain.
             using World first = FixtureAt(30);
             using World second = FixtureAt(30);
             var scout = new Spec { Role = Role.Scout, Vision = 58 };

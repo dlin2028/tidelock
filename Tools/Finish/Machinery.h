@@ -1,5 +1,3 @@
-// Dark backing structure. Valve blocks and manifolds sit below the ribs.
-// Channels have deeper, oil-darkened walls than ordinary expansion joints.
 void BakeMachinery(Sheet& s)
 {
     const Ink pit{55,38,12,0}, black{73,78,78,3}, iron{111,121,123,12},
@@ -31,8 +29,6 @@ void BakeMachinery(Sheet& s)
             a=b;
         }
     };
-    // The long profiles cross both texture boundaries. Stagger changes in
-    // elevation to avoid a uniform horizontal register on the belly of a hull.
     joint({{0,275},{289,275},{357,207},{942,207},{1017,282},{1255,282},{1377,160},
            {1566,160},{1681,275},{N,275}},1);
     joint({{0,854},{418,854},{590,682},{1215,682},{1360,827},{1733,827},
@@ -48,8 +44,6 @@ void BakeMachinery(Sheet& s)
     joint({{608,1620},{608,1081}},1);
     joint({{1264,1753},{1264,1067}},.8f);
 
-    // A stepped lightening cutout, with a milled outer edge and a second
-    // recessed ledge. Leave a mechanical land for fasteners at each end.
     auto socket = [&](float x,float y,float w,float h,float chamfer){
         auto inset = [&](float d, Ink ink) {
             float l=x+d, b=y+d, r=x+w-d, t=y+h-d, c=chamfer-.58f*d;
@@ -62,8 +56,6 @@ void BakeMachinery(Sheet& s)
                 bolt(x+(i?w-8:8),y+(j?h-chamfer-12:chamfer+12),4.8f);
     };
 
-    // Hydraulic bundles follow two different doglegs. Layered sweeps round
-    // the tubes. Crimp sleeves and retaining straps project above the jackets.
     auto conduit = [&](float x,float y,float width,int count,float offset) {
         float height=84+count*25+std::abs(offset);
         socket(x,y,width,height,33);
@@ -123,8 +115,6 @@ void BakeMachinery(Sheet& s)
     radiator(1726,-200,226,374,1,25);
     radiator(696,1151,161,377,1,13);
 
-    // A split casting has reinforced seats, retaining ring, grease nipples
-    // and a pinion with the teeth sunk into the surrounding oil bath.
     auto bearing = [&](float x,float y,float r,int teeth) {
         s.disc(x,y,r+7,black); s.disc(x,y,r+2,rolled);
         s.disc(x,y,r-2,web); s.disc(x,y,r-8,iron);
@@ -151,7 +141,6 @@ void BakeMachinery(Sheet& s)
     bearing(1114,1322,93,24);
     bearing(1139,8,69,15);
 
-    // Deep pressed ribs in welded doublers interrupt the runs of dark steel.
     auto rib = [&](float x,float y,float w,float h) {
         s.line(x,y,x+w,y+h,55,black,.48f);
         s.line(x,y,x+w,y+h,42,rolled);
@@ -166,7 +155,6 @@ void BakeMachinery(Sheet& s)
     rib(435,1356,0,192); rib(318,1356,0,192);
     rib(961,1466,205,88);
     rib(1502,926,317,0);
-    // Short alignment keys, locking tabs and pairs of inspection holes.
     auto key = [&](float x,float y,int slots) {
         float w=slots*18+60;
         s.line(x,y,x+w,y,37,black);
@@ -192,7 +180,6 @@ void BakeMachinery(Sheet& s)
             s.disc(x,p.y,6,pit);
         }
     }
-    // Small variations in finish from separate passes of the rolling mill.
     for(int y=0;y<N;++y) {
         float band=(pick(49)-24)*.09f;
         for(int x=0;x<N;++x){
@@ -203,7 +190,6 @@ void BakeMachinery(Sheet& s)
             p.a+=5+5*std::cos(7*v+.6f*std::sin(8*u));
         }
     }
-    // Narrow lubricating streaks accumulate at a few low points of the slots.
     for (int i=0; i<4200; ++i) {
         int x=pick(N),y=pick(N);
         if(s.at(x,y).g>88 || s.at(x,y-13).g<107) continue;

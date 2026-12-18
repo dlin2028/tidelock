@@ -7,7 +7,6 @@ namespace Tide
     {
         internal const int LeftWelder = -2, RightWelder = -3, WeldPoint = -4;
 
-        // A moving factory draws before its products. Only use decks visible to this camera.
         readonly Dictionary<int, UnityEngine.Pose> deckPoses = new();
 
         readonly struct FactoryCycle
@@ -19,8 +18,6 @@ namespace Tide
             {
                 Product = product;
                 Open = Mathf.Max(hold, Mathf.SmoothStep(0, 1, progress / .14f));
-                // Raise the welders, follow the assembly seam, then fold away
-                // from the product before driving the carriages back to park.
                 Assembly = Mathf.InverseLerp(.08f, .84f, progress);
                 Work = Mathf.SmoothStep(0, 1, progress / .08f) *
                     Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.84f, .91f, progress));
@@ -30,8 +27,6 @@ namespace Tide
 
             public static FactoryCycle Preview(float time)
             {
-                // The inspector runs one forward build, holds for departure,
-                // then closes the empty bay without replaying assembly backwards.
                 float t = Mathf.Repeat(time, 5.6f);
                 if (t < 4.4f) return new FactoryCycle(null, t / 4.4f, 0);
                 return new FactoryCycle(null, 0, Mathf.SmoothStep(1, 0, Mathf.InverseLerp(4.85f, 5.5f, t)));
@@ -40,10 +35,7 @@ namespace Tide
 
         FactoryCycle ProductionCycle(Unit factory)
         {
-            // A new queue item can start while the previous load is still on the ramp.
             float remaining = (factory.DoorOpenUntil - world.Tick + 1 - PoseAlpha) * World.Dt;
-            // DoorOpenUntil is the last tick of the launch. A quick scout can
-            // still be on the ramp .38 seconds before that tick.
             float hold = factory.DoorOpenUntil > 0 ? Mathf.SmoothStep(1, 0, -remaining / .38f) : 0;
             if (factory.Project > 0 && factory.Upgrade.Length == 0 && factory.Enhancing == Enhancement.None &&
                 factory.Queue.Count > 0 && world.Specs.TryGetValue(factory.Queue[0], out var product) &&
@@ -63,8 +55,6 @@ namespace Tide
                     pivot.x += part.Index * cycle.Open * .32f * part.TravelScale;
                     return true;
                 case Motion.Hoist:
-                    // Cross the assembly line while it is being welded. Clear
-                    // the centre before the next vehicle reaches the ramp.
                     float across = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.06f, .5f, cycle.Assembly));
                     float park = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.63f, .91f, cycle.Assembly));
                     pivot.x += -2 * part.Pivot.x * across * park;
@@ -73,12 +63,11 @@ namespace Tide
                     pivot += part.Axis * cycle.Carriage;
                     local = Quaternion.AngleAxis(part.Index * Mathf.Lerp(-73, 12, cycle.Work), Vector3.forward);
                     return true;
-                case Motion.Tool: // The shipyard cranes slew over the slip, then park alongside it.
+                case Motion.Tool:
                     float sweep = 48 - 22 * cycle.Assembly + 6 * Mathf.Sin(22 * cycle.Assembly);
                     local = Quaternion.Euler(8 + cycle.Work * 13, -Mathf.Sign(pivot.x) * sweep * cycle.Work, 0);
                     return true;
                 case Motion.Ramp:
-                    // The deck extension slides out of a pocket before its outer edge drops.
                     float extension = Mathf.SmoothStep(0, 1, cycle.Release / .55f);
                     pivot.z += part.Axis.z * extension;
                     pivot.y -= .045f * (1 - extension);
@@ -118,8 +107,6 @@ namespace Tide
             Bounds bounds = design.SelectionBounds;
             if (product.Layer == Layer.Air) bounds.Encapsulate(V(0, -.32f - GearDrop(product), 0));
 
-            // A tilted cutting plane exposes the chassis first, then sweeps toward the nose.
-            // Share one world plane across the body, articulated parts, landing gear and shadows.
             Vector3 point = Vector3.Lerp(bounds.min, bounds.max, cycle.Assembly);
             point.x = 0;
             Vector3 seam = pose.position + pose.rotation * (point * bay.Scale);
@@ -139,7 +126,6 @@ namespace Tide
 
         static void DepartureAttitude(Unit unit, float t, ref float y, ref float pitch, ref float roll, ref float gear)
         {
-            // Begin hover lift and wave motion as the completed unit starts moving.
             float free = Mathf.SmoothStep(0, 1, t / .34f);
             y = Mathf.Lerp(unit.Launch.Deck, y, free);
             pitch *= free;
@@ -148,8 +134,6 @@ namespace Tide
             {
                 float rotate = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.4f, .67f, t));
                 gear = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.57f, .94f, t));
-                // Planes rotate for liftoff. Lift fans clear the deck level
-                // and tip forward as they start accelerating.
                 pitch = unit.Def.FixedWing
                     ? Mathf.Lerp(-12 * rotate, pitch, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.69f, 1, t)))
                     : pitch * rotate;
@@ -172,7 +156,6 @@ namespace Tide
             Unit factory = world.Get(launch.FactoryId);
             var bay = new World.FactoryBay(factory, unit.Def, PoseAlpha);
             var cradle = DeckPose(factory, bay, deck);
-            // Follow the moving deck at release. Blend out its contribution as the unit gains speed.
             float contact = Mathf.SmoothStep(1, 0, t / .65f);
             Vector3 travel = V(position.x - launch.Start.x, position.y - launch.Deck, position.z - launch.Start.y);
             if (world.Tick - 1 == unit.Birth) travel = Vector3.zero;
@@ -229,8 +212,6 @@ namespace Tide
                 var head = new Forge();
                 float arm = carrier ? .086f : .165f;
                 head.Tube(V(0, 0, -.057f), V(0, 0, .057f), .028f, .028f, Joint, 8, f.Edge);
-                // Two open struts support a compact carriage. The tool still
-                // travels the full length of the original assembly track.
                 for (int j = -1; j <= 1; j += 2)
                 {
                     head.Box(0, j * .024f, .014f, .008f, 0, arm, f.Plate);
@@ -239,8 +220,6 @@ namespace Tide
                 head.Hull(Chamfer, 0, 0, .035f, .043f, arm - .008f, arm + .031f, Steel, f.Stripe);
                 if (!d.Building)
                 {
-                    // Paired polished rods, rubber sleeves and an amber traveling
-                    // light make each weld head visible against the dark launch bed.
                     for (int j = -1; j <= 1; j += 2)
                     {
                         float z = .039f * j;
@@ -300,7 +279,6 @@ namespace Tide
             }
             if (rear)
             {
-                // Guide strips lead from the rising chassis down the hinged ramp.
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float x = side * .184f;

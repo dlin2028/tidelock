@@ -6,11 +6,9 @@ namespace Tide
     {
         static void ScoutOutfit(Spec d, Forge b, Finish f)
         {
-            // Mount on the fixed survey fairings so the moving optics stay clear.
             Alloy trim = d.Faction == 3 ? FieldBronze : Steel;
             if (d.Layer != Layer.Air)
             {
-                // Spaced navigation antennas resolve heading even while stationary.
                 Vector3 seat = d.Faction switch
                 {
                     0 => V(.432f, .602f, .535f),
@@ -32,8 +30,6 @@ namespace Tide
                 return;
             }
 
-            // Side-looking mapping arrays hang below the fixed wing, each with
-            // a dielectric window outboard and a cooling inlet at the nose.
             bool light = d.Tier == 1;
             Vector3 mount = d.Faction switch
             {
@@ -67,7 +63,6 @@ namespace Tide
             {
                 if (d.Faction == 0 && light)
                 {
-                    // Drop shackles pinned through the recovery roller brackets.
                     float x = side * .202f;
                     b.Tube(V(x - .068f, .218f, 1.249f), V(x + .068f, .218f, 1.249f), .024f, .024f, Steel, 8, Warning);
                     for (int arm = -1; arm <= 1; arm += 2)
@@ -79,7 +74,6 @@ namespace Tide
                 }
                 else if (d.Faction == 0)
                 {
-                    // Return plumbing from the ballast end caps to the flotation cells.
                     float x = side * .643f;
                     var elbow = V(x, .638f, -1.119f);
                     b.Tube(V(x, .638f, -1.025f), V(x, .638f, -1.066f), .068f, .061f, Steel, 10, Joint);
@@ -91,7 +85,6 @@ namespace Tide
                 }
                 else if (d.Faction == 1)
                 {
-                    // Smoke dischargers on the flank fairings or the spray guard hinges.
                     float x = side * (light ? .412f : .494f);
                     float z = light ? .157f : 1.218f;
                     float y = light ? .5f : .483f;
@@ -106,7 +99,6 @@ namespace Tide
                 }
                 else if (d.Faction == 2)
                 {
-                    // Lift duct probes on Vane, hydraulic trim links on Foil.
                     var root = light ? V(side * .843f, .224f, .144f) : V(side * .235f, .413f, -.779f);
                     var tip = light ? V(side * .886f, .228f, .395f) : V(side * .419f, .551f, -1.08f);
                     var axis = tip - root;
@@ -118,7 +110,6 @@ namespace Tide
                 }
                 else
                 {
-                    // Sealed bearing housings on the bow roller, with external grease caps.
                     var frame = GroundFrame.For(d.Role, d.Tier, d.Faction);
                     float z = 1.037f * frame.Length + (light ? .233f : 0);
                     float x = side * frame.Axle * 1.03f * (light ? .756f : .567f);
@@ -144,7 +135,6 @@ namespace Tide
             {
                 case 0:
                 {
-                    // A transverse recovery winch sits between the rear bogies.
                     float z = -.962f * length, y = deck - .084f;
                     float span = large ? .256f : .201f;
                     b.Box(0, z + .083f, span + .056f, .068f, y - .109f, y + .035f, Joint);
@@ -165,7 +155,6 @@ namespace Tide
                 }
                 case 1:
                 {
-                    // Recessed anti-slip steps and folding grab rails for the rear deck.
                     float z = -.989f * length, y = deck - .041f;
                     float span = large ? .253f : .174f;
                     for (int s = -1; s <= 1; s += 2)
@@ -186,7 +175,6 @@ namespace Tide
                 }
                 case 2:
                 {
-                    // Coolant return pipes wrap around the rear heat exchanger.
                     float z = -.935f * length, y = deck - .062f;
                     float span = large ? .302f : .244f;
                     b.Hull(Chamfer, 0, z, span, .092f, y - .123f, y + .048f, Joint, f.Plate);
@@ -205,7 +193,6 @@ namespace Tide
                 }
                 case 3:
                 {
-                    // Replaceable filters with a shared feed line below the dorsal hatches.
                     float z = -.949f * length, y = deck - .093f;
                     int count = large ? 3 : 2;
                     b.Box(0, z + .022f, .121f * count, .053f, y - .11f, y + .072f, Joint);
@@ -228,8 +215,6 @@ namespace Tide
 
         static void EngineerOutfit(Design design, Spec d, Forge b, Finish f)
         {
-            // The registered booms already have their profile scale. Build the
-            // stationary hydraulic manifolds in the hull's unscaled coordinates.
             Vector3 scale = design.Profile;
             foreach (var part in design.Parts)
             {
@@ -240,7 +225,6 @@ namespace Tide
                 b.Box(x, z + .047f, .117f, .073f, y - .093f, y - .046f, Joint);
                 b.Hull(Chamfer, x, z, .124f, .053f, y - .051f, y + .011f, Steel, f.Edge);
 
-                // Paired pressure and return lines feed the fixed swivel base.
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float port = x + side * .082f;
@@ -253,13 +237,11 @@ namespace Tide
 
                 if (d.MadeAt == Branch.Naval)
                 {
-                    // Sealed cover with a raised centre latch.
                     b.Hull(Chamfer, x, z, .133f, .061f, y + .007f, y + .061f, Joint, f.Plate);
                     b.Box(x, z - .054f, .024f, .012f, y - .014f, y + .065f, Warning);
                 }
                 else if (d.MadeAt == Branch.Air)
                 {
-                    // Bonding lead on a flanged reel for airfield servicing.
                     b.Post(x, z, y + .01f, y + .023f, .049f, Steel);
                     b.Post(x, z, y + .023f, y + .066f, .038f, Dark);
                     b.Post(x, z, y + .066f, y + .076f, .049f, f.Plate);
@@ -267,7 +249,6 @@ namespace Tide
                 }
                 else
                 {
-                    // Guard hoop protects the exposed couplings from debris.
                     for (int side = -1; side <= 1; side += 2)
                         b.Post(x + side * .106f, z - .024f, y, y + .074f, .011f, Steel);
                     b.Tube(V(x - .112f, y + .074f, z - .024f), V(x + .112f, y + .074f, z - .024f),
@@ -280,8 +261,6 @@ namespace Tide
         {
             if (d.Building)
             {
-                // Ready rounds stand in individual sockets behind the turntable.
-                // The open back of the cradle leaves the retaining bar accessible.
                 int count = f.Faction switch { 0 => 4, 1 => 2, _ => 3 };
                 float spacing = count == 2 ? .254f : .191f;
                 float width = count * spacing * .5f;
@@ -310,8 +289,6 @@ namespace Tide
                 return;
             }
 
-            // Two sectional aiming stakes clipped across the stern. The Barrow's
-            // spades extend well past its hull and the Rail Cart has a separate bed.
             var frame = GroundFrame.For(d.Role, d.Tier, f.Faction);
             float rear = f.Faction switch
             {
@@ -343,7 +320,6 @@ namespace Tide
             int tier = d.Tier;
             if (d.Building)
             {
-                // Weatherproof power cabinets with flexible feeds into the rear of the plinth.
                 float spacing = f.Faction switch { 1 => .49f, 2 => .41f, 3 => .55f, _ => .35f };
                 float height = .248f + .038f * tier;
                 for (int s = -1; s <= 1; s += 2)
@@ -370,8 +346,6 @@ namespace Tide
                 return;
             }
 
-            // Paired passive warning receivers. The drone carries its pair below
-            // the transponder sweep, at the narrowing shoulders of the nose.
             bool drone = d.Layer == Layer.Air;
             GroundFrame frame = GroundFrame.For(d.Role, tier, f.Faction);
             Vector3 foot = f.Faction switch
@@ -407,7 +381,6 @@ namespace Tide
             {
                 if (d.Building)
                 {
-                    // Oil-cooled transformers on the rear foundation, below the moving crown.
                     float yaw = side * (f.Faction switch { 0 => 135f, 1 => 120f, 2 => 144f, _ => 150f });
                     Quaternion turn = Quaternion.Euler(0, yaw, 0);
                     Vector3 At(float x, float y, float z) => turn * V(x, y, z);
@@ -441,7 +414,6 @@ namespace Tide
 
                 if (f.Faction == 0)
                 {
-                    // Quartermaster's twin winch falls and clevis pins.
                     float x = side * .221f;
                     b.Tube(V(x, 1.153f, -1.254f), V(x, .869f, -1.254f), .017f, .017f, Steel, 6);
                     b.Post(x, -1.254f, .846f, .921f, .038f, Warning);
@@ -453,7 +425,6 @@ namespace Tide
 
                 if (f.Faction == 3)
                 {
-                    // Feed the nurse's two reciprocating pumps from the rear rack.
                     float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .08f;
                     float x = side * .087f;
                     b.Post(x, -.414f, deck + .196f, deck + .431f, .068f, FieldGlass);
@@ -466,7 +437,6 @@ namespace Tide
                     continue;
                 }
 
-                // Paired coolant lines loop below the Silkdome and Facet coil bearings.
                 bool silk = f.Faction == 1;
                 float hub = silk ? GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .713f : .852f;
                 float reach = silk ? .802f : .511f;

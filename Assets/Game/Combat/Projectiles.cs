@@ -22,15 +22,11 @@ namespace Tide
         {
             if (gun.HighArc && flight > 0f)
             {
-                // Rise one quarter of the nominal travel distance above the sight line at mid-flight.
-                // Limit the height of map-spanning shots and use the same acceleration through impact.
                 float rise = Mathf.Min(100f, ArtilleryHorizontalSpeed(gun) * flight * .25f);
                 return 8f * rise / (flight * flight);
             }
             switch (gun.Kind)
             {
-                // Keep the missile arcs and interception windows at the same heights.
-                // At a fixed range, rise scales with gravity times flight time squared.
                 case ShotKind.Nuke:
                     float gravity = scaledProjectiles ? 9f : 25f;
                     return flight > 0f ? Mathf.Min(gravity, 1280f / (flight * flight)) : gravity;
@@ -81,8 +77,6 @@ namespace Tide
             {
                 Vector3 lead = new Vector3(target.Velocity.x, 0f, target.Velocity.y);
                 if (free && target.Layer == Layer.Air) lead.y = (target.Y - target.PrevHeight) / Dt;
-                // Movement has already run. A newly fired round and its target sweep
-                // the same interval this tick. Manual launches can precede movement.
                 float elapsed = free && !CombatManual(gun) ? Dt : 0f;
                 bool planar = trajectory is ShotKind.Shell or ShotKind.Tactical;
                 if (trajectory == ShotKind.Tactical) minimumFlight = 1f;
@@ -90,8 +84,6 @@ namespace Tide
                 float maxLead = free || leadArc ? Mathf.Max(4f, 2f * flight) : 4f;
                 if (planar || !ballistic)
                 {
-                    // Shell speed is horizontal. Solve the vertical component below,
-                    // once we know the time and height of the predicted contact.
                     Vector3 bearing = free ? offset - lead * elapsed : offset;
                     Vector3 motion = lead;
                     if (planar) bearing.y = motion.y = 0f;
@@ -104,8 +96,6 @@ namespace Tide
                 if (CombatCategory(target) == Targets.Ground)
                     forecast.y += Map.Height(planarPoint) - Map.Height(target.Pos);
                 offset = new Vector3(planarPoint.x, forecast.y, planarPoint.y) - origin;
-                // Keep the configured speed even when the forecast reaches a map
-                // boundary or a faster target has no positive intercept.
                 if (leadArc || free && planar)
                     flight = Mathf.Max(minimumFlight, new Vector2(offset.x, offset.z).magnitude / speed);
                 else if (free && !ballistic)
@@ -194,7 +184,6 @@ namespace Tide
             Vector3 side = Vector3.zero;
             if (barrels > 1 && !gun.Deck.Active)
                 side = Vector3.Cross(Vector3.up, point - origin).normalized * (u.Def.Radius * .48f / (barrels - 1));
-            // One mount advances its cycle once, even when several rounds leave this tick.
             for (int i = 0; i < count; i++)
             {
                 int barrel = first + i;
@@ -210,7 +199,6 @@ namespace Tide
             Vector3 localOffset = default;
             if (gun.Kind == ShotKind.Bomb && UsesBomberRuns(u))
             {
-                // A dropped bomb carries the plane's velocity. Don't lead the target a second time.
                 float fall = BombFallTime(gun, origin.y - point.y);
                 point.x = origin.x + u.Velocity.x * fall;
                 point.z = origin.z + u.Velocity.y * fall;
@@ -225,8 +213,6 @@ namespace Tide
             }
             if (gun.Deck.Active)
             {
-                // A random point on a large target may lie outside the clear
-                // sector even when its center was a valid firing solution.
                 Vector3 aim = CombatVelocity(gun, origin, point, target, false);
                 if (!DeckClear(u, gun, aim))
                 {
@@ -248,7 +234,6 @@ namespace Tide
                     mount.BeamVictim = victim?.Id ?? 0;
                     if (!gun.TracksBeam && victim != null)
                     {
-                        // Keep the visual contact on the hull we struck, even if the mount retargets.
                         var center = new Vector3(victim.Pos.x, victim.Y, victim.Pos.y);
                         mount.BeamLocalOffset = Quaternion.AngleAxis(-victim.Facing, Vector3.up) * (contact - center);
                     }
@@ -264,7 +249,6 @@ namespace Tide
             Vector3 velocity = CombatVelocity(gun, origin, point, target, true, out float flight);
             if (gun.Deck.Active && !DeckClear(u, gun, velocity))
             {
-                // Dispersion is applied at release. Never scatter into the next turret.
                 point = nominal;
                 localOffset = default;
                 velocity = CombatVelocity(gun, origin, point, target, false, out flight);
@@ -277,7 +261,6 @@ namespace Tide
             else
                 Fx("fire", origin, 1f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def, barrel: barrel);
 
-            // Preserve a visual sight on the launch tangent, including lead and elevation.
             if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity, origin + velocity * flight);
             float life = CombatBallistic(gun) ? flight : Mathf.Max(.2f, Mathf.Max(flight, CombatRange(u, gun) / Mathf.Max(1f, gun.Speed)) * 1.19f + .12f);
             FreeFlight? launch = null;
@@ -289,8 +272,6 @@ namespace Tide
                 point = path.Position(origin, flight);
                 if (gravity > 0f && !CombatManual(gun))
                 {
-                    // A missed shell continues past the predicted contact. Allow it to
-                    // descend below the waterline before retiring it without a blast.
                     float fall = Mathf.Sqrt(Mathf.Max(0f, velocity.y * velocity.y + 2f * gravity * (origin.y + .1f)));
                     life = Mathf.Max(flight, (velocity.y + fall) / gravity) + Dt;
                 }
@@ -348,9 +329,6 @@ namespace Tide
                 if (!shot.Dead && CombatIntercepts(shot.Gun)) CombatAdvanceInterceptor(shot, flights[i], flights);
             }
             combatThreatFlights.Clear();
-            // After interception, only damage and shield absorption can change the
-            // trace. Resolve both in shot order, rechecking a victim killed earlier.
-            // Legacy replays can introduce solid wrecks and always trace serially.
             bool batch = wrecksTakeSplashOnly && count >= 512;
             if (batch) FindContacts(flights, count);
             for (int i = 0; i < count; i++)
@@ -444,8 +422,6 @@ namespace Tide
                 if (Shots[i].Launch.HasValue) contacts[i].Sweep = flights[i].Seconds / Dt;
             }
 
-            // Keep the same managed float operations on every peer. Burst float
-            // reductions can round sphere intersections differently from Mono.
             const int batch = 128;
             Parallel.For(0, (count + batch - 1) / batch, slice =>
             {
@@ -605,8 +581,6 @@ namespace Tide
                 fraction * interceptorPortion <= terrain)
             {
                 interceptor.Dead = threat.Dead = true;
-                // Both shots retire before the normal projectile pass. Preserve their
-                // final segments for interpolation, including same-tick launches.
                 threat.Prev = threat.Pos;
                 threat.Pos = Vector3.Lerp(threat.Prev, threatEnd, fraction);
                 threat.Velocity = CombatVector(threatFlight.Velocity);
@@ -625,7 +599,6 @@ namespace Tide
             Mount mount = source.Mounts[slot];
             if (mount.BeamEnd.HasValue)
             {
-                // Only a real discharge can ignite the beam. Later pulses keep the same animation clock.
                 mount.Sweep ??= new BeamSweep();
                 mount.Sweep.Miss = false;
                 if (!mount.Sweep.Previous.HasValue || gun.BeamTicks > 0 &&
@@ -644,7 +617,6 @@ namespace Tide
                 }
                 else if (!UseCenterAim && target != null)
                 {
-                    // Follow the same spot on a moving target until the next pulse.
                     Vector3 offset = CombatAimOffset(mount.Fired, source.Id, slot, gun, target, origin, point);
                     if (!gun.Deck.Active || DeckClear(source, gun, point + offset - origin)) point += offset;
                 }
@@ -657,14 +629,11 @@ namespace Tide
                     if (Vector3.Dot(aim, point - origin) <= 0 || !DeckClear(source, gun, point - origin)) return;
                 }
 
-                // Resolve a pulse against the first thing the moving beam actually
-                // crosses. Between pulses the same trace is purely visual.
                 Vector3 end;
                 Unit victim;
                 if (pulseDamage > 0)
                 {
                     end = CombatTrace(origin, point, gun, source.Id, source.Owner, ref pulseDamage, out victim, out float fraction);
-                    // An aligned ground order has an impact even without a unit at its endpoint.
                     mount.Sweep.Miss = !aligned && victim == null && fraction >= 1f;
                     if (!mount.Sweep.Miss && pulseDamage > 0)
                         CombatImpact(gun, end, pulseDamage, source.Id, source.Owner, victim, slot: slot);
@@ -699,7 +668,6 @@ namespace Tide
                         !CombatDamageEligible(owner, candidate, gun.Hits, gun.FriendlyFire)) continue;
                     float radius = Mathf.Max(.35f, candidate.Def.Radius);
                     Vector3 body = CombatCenter(candidate);
-                    // In the moving body's frame its sphere is stationary for the tick.
                     Vector3 relativeStart = start, relativeEnd = end;
                     if (sweep > 0f)
                     {
@@ -778,8 +746,6 @@ namespace Tide
 
         private enum ShotPath { Unavailable, Obstructed, Clear }
 
-        // Trace the nominal shot, without consuming any of the salvo's random spread.
-        // Guided shots steer back to the contact. Shells follow the same chords as the flight job.
         private ShotPath CombatShotPath(Vector3 origin, Gun gun, Unit target)
         {
             Vector3 point = CombatTargetPoint(gun, target);
@@ -811,7 +777,6 @@ namespace Tide
                 float terrain = CombatTerrainFraction(start, end, gun, TerrainTraceSpacing);
                 if (terrain < 1f)
                 {
-                    // A hit on the near face of the hull, or within splash reach, is still effective.
                     float radius = Mathf.Max(.35f, target.Def.Radius);
                     if (gun.Splash > 0f) radius = Mathf.Max(radius, gun.Splash + .7f * target.Def.Radius);
                     return (Vector3.Lerp(start, end, terrain) - center).sqrMagnitude < radius * radius
@@ -905,7 +870,6 @@ namespace Tide
         {
             if (victim != null) return null;
             float height = Map.Height(new Vector2(point.x, point.z));
-            // Ground orders end just above the surface. Allow for flight integration rounding only there.
             if (groundAim) height += GroundAimOffset + .001f;
             return point.y <= height ? point : null;
         }
@@ -931,7 +895,6 @@ namespace Tide
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             if (gun.Splash > 0f)
             {
-                // Keep the visual chain on actual splash victims, even when the shot kills them.
                 Unit[] arcs = gun.Kind == ShotKind.Disruptor && emitter?.Tier >= 3
                     ? new Unit[emitter.Tier == 4 ? 5 : 3] : null;
                 Fx(gun.Kind == ShotKind.Nuke ? "nuke" : "blast", contact, gun.Splash, owner, flight: flight, gun: gun,
@@ -964,7 +927,6 @@ namespace Tide
         {
             Vector2 center = new Vector2(point.x, point.z);
             int arcCount = 0;
-            // A moving victim can leave a wreck in a cell this blast hasn't visited yet.
             int firstNewId = nextId;
             foreach (Unit victim in Nearby(center, radius + combatLargestRadius + 2.5f))
             {

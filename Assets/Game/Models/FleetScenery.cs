@@ -22,7 +22,6 @@ namespace Tide
         private static void Saltwood(Design design, int seed)
         {
             Forge b = design.Hull;
-            // Crown included, the eight silhouettes span roughly 2.5–3.6 local units.
             bool tall = seed == 1 || seed == 4 || seed == 7;
             float height = (tall ? 2.82f : 2.18f) + seed * .065f;
             float breadth = tall ? .94f : 1.12f + (seed % 3) * .067f;

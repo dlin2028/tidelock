@@ -2,8 +2,6 @@ namespace Tide
 {
     public partial class Game
     {
-        // Blueprint IDs stay stable for existing recordings, saved queues and mods.
-        // Show the new jobs only in worlds that actually simulate them.
         (string Role, string Order, string Risk) DoctrineCard(Spec d)
         {
             if (!string.IsNullOrEmpty(d.ClassName)) return (ClassRole(d), ClassOrder(d), ClassRisk(d));

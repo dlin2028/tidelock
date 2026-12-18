@@ -67,8 +67,6 @@ namespace Tide
             _ => HudName(d.Role.ToString())
         };
 
-        // Several factions use the same production slot for very different jobs.
-        // Only use these names for the corresponding class and service rules.
         string ClassRole(Spec d) => d.Id switch
         {
             "0.tank2" => "Troop carrier",

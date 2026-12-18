@@ -27,8 +27,6 @@ namespace Tide
                 _ when tier == 3 => (.232f, .124f, 1.401f),
                 _ => (.17f, .117f, 1.266f)
             };
-            // The survey drone houses its single engine in the tail. Larger
-            // aircraft blend paired intakes into the shoulders of the wing.
             bool survey = d.Role == Role.Scout && tier == 1;
             float tail = survey ? -.826f : d.Role == Role.Radar ? -1.28f : -1.115f;
             bool chinLaser = d.Role == Role.Fighter && d.Guns.Length > 0 && d.Guns[0].Kind == ShotKind.Beam;
@@ -89,8 +87,6 @@ namespace Tide
             Socket(design, 0, tips, forward ? Vector3.forward : Vector3.down);
         }
 
-        // The turning cheek plates sit beyond the nose taper so the focusing head
-        // can follow aircraft below the wing while the interceptor is banking.
         private void IskurNoseLens(Design design, Finish f, float nose)
         {
             Vector3 pivot = V(0, -.045f, nose - .111f);
@@ -112,7 +108,6 @@ namespace Tide
             Articulate(design, optic, pivot + hinge, Motion.Gun, axis: hinge, tip: tip);
         }
 
-        // Flush intake lip, removable ceramic cowling and a dark, recessed exit.
         private static void IskurNacelle(Forge b, Finish f, float x, float y, float tail, float front, float r)
         {
             Vector3 At(float z) => V(x, y, z);
@@ -125,8 +120,6 @@ namespace Tide
                 (front, y - .046f * r, .924f * r, .808f * r));
             b.Tube(At(tail + .158f * length), At(tail), .748f * r, .616f * r, Steel, 12, f.Carbon);
             b.Tube(At(tail + .102f * length), At(tail + .084f * length), .726f * r, .719f * r, Joint, 12);
-            // Seat the stators inside the ceramic lip. Every blade is located
-            // from the actual intake, including the smaller outboard engines.
             b.Tube(At(front - .18f * r), At(front + .03f * r), .84f * r, .79f * r, Joint, 16, Dark);
             b.Tube(At(front), At(front + r * .24f), .24f * r, .11f * r, Steel, 10);
             for (int vane = 0; vane < 10; vane++)
@@ -154,31 +147,23 @@ namespace Tide
             design.Length = carrier ? 1.738f : light ? 1.407f : decoy ? 1.079f : cargo ? 1.328f : 1.26f;
             if (carrier)
             {
-                // The two side girders carry all six lift units. The deck stays
-                // clear at the centerline used by the factory and refueling slots.
                 b.Loft(0, f.Edge, f.Plate, .52f, (-1.707f, .107f, .248f, .099f),
                     (-1.263f, .058f, .304f, .191f), (-.519f, .02f, .468f, .229f),
                     (.771f, .02f, .461f, .228f), (1.738f, .157f, .26f, .077f));
                 Runway(b, 0, 0, .321f, 1.628f, World.AircraftDeckLevel(d), f);
                 ShipIsland(design, V(-.51f, .191f, -.22f), .111f, .164f, 2, f, true);
                 VentralMount(design, V(0, -.208f, .583f), .189f, false, f, tier, 2);
-                // At altitude the air screen frequently tracks below deck.
-                // The keel puts the launcher below the six fans and forward laser.
                 b.Shell(0, f.Edge, f.Plate, .58f, (-.605f, -.078f, .15f, .162f),
                     (-.458f, -.098f, .201f, .239f), (-.165f, -.13f, .234f, .351f));
                 IskurBank(design, d, 1, f, V(0, -.605f, -.078f), .155f, .305f);
             }
             else if (decoy)
             {
-                // Isofoil hovers. The two moving false contacts are represented
-                // by a double-ended transponder above the launch cradle.
                 b.Loft(0, f.Edge, f.Plate, .62f, (-.991f, .017f, .141f, .083f),
                     (-.543f, .006f, .332f, .151f), (.31f, 0, .349f, .17f),
                     (.792f, -.03f, .198f, .093f), (1.079f, -.036f, .089f, .046f));
                 IskurBank(design, d, 0, f, V(0, -.171f, .033f), .241f, .481f);
                 IskurBank(design, d, 1, f, V(0, .136f, -.423f), .128f, .284f);
-                // The transponder's full sweep must clear the rear mount even
-                // when that mount tracks straight ahead.
                 const float mastZ = .53f;
                 b.Post(0, mastZ, .084f, .271f, .054f, Steel);
                 var array = new Forge();
@@ -190,8 +175,6 @@ namespace Tide
             else if (cargo)
             {
                 design.Skids = true;
-                // Stop the light ferry's cabin ahead of the tail fan. The heavy
-                // crane stretches the hold between the fore and aft lift beams.
                 float width = light ? .251f : .323f;
                 float tail = light ? -.801f : -1.248f;
                 b.Loft(0, f.Edge, f.Plate, .52f, (tail, -.013f, width * .77f, .132f),
@@ -235,7 +218,6 @@ namespace Tide
                         IskurDuct(design, f, At(.961f, .033f, z), .331f, At(.46f, .045f, z), illuminatedHub: true);
                         b.Box(s * .534f, z, .059f, .038f, .197f, .227f, f.Stripe);
                     }
-                    // Split the ferry hold around the ventral turret.
                     int bays = (d.Capacity + (s > 0 ? 1 : 0)) / 2;
                     for (int i = 0; i < bays; i++)
                     {
@@ -279,8 +261,6 @@ namespace Tide
 
         private void IskurWing(Design design, Role role, int tier, float beam, float nose, Finish f)
         {
-            // Long, lightly tapered wings for the observers, clipped deltas for
-            // the interceptors, and a deep center section over the strike bays.
             (float span, float kink, float root, float elbow, float aft, float sweep, float chord, float rise) =
                 (role, tier) switch
                 {
@@ -321,8 +301,6 @@ namespace Tide
                 Airfoil(b, a, mid, corner, foot, scout ? .04f : heavy ? .087f : .062f, .032f, f, false);
                 Airfoil(b, mid, end, last, corner, .032f, .009f, f, true);
 
-                // The flap clears both the nacelles and the paired underside
-                // bays. Ailerons rotate about the swept outer panel's hinge.
                 Vector3 start = At(flapStart, 0, aft);
                 Vector3 tab = At(kink - .013f, 0, aft);
                 Airfoil(flap, start - flapAxis, tab - flapAxis,
@@ -345,14 +323,12 @@ namespace Tide
                 else if (!scout)
                     FlightFin(b, s, jet, .061f, -.671f, role == Role.Fighter ? .31f : .254f, 2, f);
 
-                // Bridge the thin wing skin to the main gear pivots on approach.
                 if (single || role == Role.Radar || role == Role.TorpedoBomber)
                     b.Loft(s * .308f, Joint, f.Plate, .56f, (-.416f, -.009f, .027f, .022f),
                         (-.34f, -.016f, .049f, .043f), (-.146f, -.004f, .036f, .022f));
 
                 if (role == Role.TorpedoBomber)
                 {
-                    // Endurance pods on the outer panels, away from the bays.
                     b.Loft(s * span, f.Edge, f.Plate, .72f, (last.z - .117f, rise, .017f, .027f),
                         (last.z, rise, .073f, .067f), (end.z, rise, .073f, .068f),
                         (end.z + .153f, rise, .026f, .028f));
@@ -362,7 +338,6 @@ namespace Tide
                         At(.499f, .104f, -1.012f), At(.039f, .042f, -.966f), .028f, .011f, f, false);
             }
             Articulate(design, flap, flapAxis, Motion.Flap);
-            // A dorsal intake clears the narrow survey fuselage.
             if (single) IskurNacelle(b, f, 0, .081f, -.917f, -.243f, .071f);
             if (scout || role == Role.Radar)
             {
@@ -374,7 +349,6 @@ namespace Tide
             }
             if (role == Role.Radar)
             {
-                // The sweeping antenna is enclosed in a low-profile radome.
                 b.Shell(0, f.Edge, f.Plate, .64f, (.073f, -.154f, .11f, .27f),
                     (.243f, -.185f, .056f, .156f), (.32f, -.192f, .059f, .11f));
                 var array = new Forge();

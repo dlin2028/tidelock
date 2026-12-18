@@ -21,7 +21,6 @@ namespace Tide
         private float combatLargestRadius;
         private float combatLargestStep;
 
-        // Visual profile only. CombatResolveExplosions applies the commander's existing death damage.
         private readonly Gun commanderCore = new Gun { Kind = ShotKind.Nuke, Damage = 0 };
 
         private readonly Gun combatCommanderTorpedo = new Gun
@@ -200,8 +199,6 @@ namespace Tide
 
         private static Targets CombatCategory(Unit u) => CombatCategory(u, u.Y);
 
-        // Amphibious movement follows the bed. Its ship model floats at the
-        // waterline until a Dive order actually changes the layer to Sub.
         private static bool FloatingDeck(Unit u, float height) =>
             u.Layer == Layer.Amphibious && u.Def.MainBattery != null && height < 0;
 
@@ -303,14 +300,11 @@ namespace Tide
             bool debris = u.Def.Debris;
             bool aircraft = u.Layer == Layer.Air;
             bool wasCarried = u.Carrier != 0;
-            // Show the core going critical even if the match ends here or the rig was aboard a transport.
             if (u.Role == Role.Commander)
                 Fx("nuke", position, u.Def.DeathBlast > 0 ? u.Def.DeathBlast : 25f, u.Owner,
                     gun: commanderCore, emitter: u.Def, terrainImpact: wasCarried ? null : position);
             if (!wasCarried && u.Role == Role.Wreck)
             {
-                // A second shell can destroy the wreck while the hull is still moving.
-                // Emit the breakup at its current pose, not its eventual salvage marker.
                 Ruin hull = u.Ruin;
                 float age = hull == null ? 0 : (Tick - hull.Tick) * Dt;
                 if (hull != null) hull.IntegrityAtBreak = Mathf.Clamp01((previousHP ?? u.HP) / u.MaxHP);

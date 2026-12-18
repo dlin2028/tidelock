@@ -6,8 +6,6 @@ namespace Tide
     {
         static void FighterOutfit(Spec d, Forge b, Finish f)
         {
-            // Leading-edge missile warning receivers sit inboard of the tip
-            // equipment. Keep the dispenser behind each eye ahead of the hinge.
             Vector3 seat = (d.Faction, d.Tier) switch
             {
                 (0, 1) => V(.678f, .037f, .029f),
@@ -38,7 +36,6 @@ namespace Tide
                 b.Tube(eye + axis * .022f, eye + axis * .039f, .028f, .019f, Glass, 10, FieldGlass);
                 b.Box(x, z + .016f, .039f, .012f, y + .041f, y + .054f, f.Stripe);
 
-                // Replaceable twin-column flare magazine with dark cartridge caps.
                 float half = rows * .017f;
                 b.Box(x, z - .035f - half, .039f, half + .005f, y + .032f, y + .055f, rim);
                 for (int row = 0; row < rows; row++)
@@ -50,8 +47,6 @@ namespace Tide
 
         static void BomberOutfit(Spec d, Forge b, Finish f)
         {
-            // Midpoint of each fixed outer panel's leading edge, clear of the
-            // engine pylons, floats and the Black Skimmer's outboard receivers.
             Vector3 station = d.Id switch
             {
                 "0.bomber1" => V(1.049f, -.012f, .167f),
@@ -71,7 +66,6 @@ namespace Tide
             };
             if (station == Vector3.zero) return;
 
-            // Paired warning receivers with removable dielectric nose caps.
             bool maritime = d.Tier == 2;
             float radius = d.Tier >= 3 ? .054f : .041f;
             for (int side = -1; side <= 1; side += 2)
@@ -86,14 +80,12 @@ namespace Tide
                 b.Tube(At(1.86f), At(2.7f), radius, radius * .71f, Dark, 10, Joint);
                 if (maritime)
                 {
-                    // Glazed forward searchlight inside a projecting bezel.
                     b.Tube(At(2.68f), At(2.89f), radius * .73f, radius * .68f, Steel, 10, Glass);
                     b.Tube(At(2.88f), At(2.98f), radius * .48f, radius * .32f, Glass, 10, f.Core);
                 }
                 else
                     b.Tube(At(2.69f), At(3.02f), radius * .71f, radius * .32f, Dark, 10);
 
-                // Outboard access cover and its two captive fasteners.
                 float edge = x + side * radius;
                 b.Box(edge, z + .023f, .004f, .036f, y - .014f, y + .014f, Joint);
                 for (int end = -1; end <= 1; end += 2)
@@ -106,8 +98,6 @@ namespace Tide
 
         static void GunshipOutfit(Spec d, Forge b, Finish f)
         {
-            // Forward missile-warning receivers sit on the cheeks below the glazing.
-            // Black Stitch and Splinterwing share Needle Rain's nose section.
             (float beam, float station, float size) = d.Id switch
             {
                 "0.gunship2" => (.143f, .911f, .89f),
@@ -131,7 +121,6 @@ namespace Tide
                     (station + .035f * size, -.017f, .079f * size, .064f * size),
                     (station + .092f * size, -.021f, .037f * size, .039f * size));
 
-                // Splay the optical axes outboard to cover both forward quarters.
                 Vector3 axis = size * V(side * .707f, 0, .707f);
                 Vector3 seat = At(.047f, 0, .045f);
                 Vector3 Ring(float distance) => seat + axis * distance;
@@ -140,7 +129,6 @@ namespace Tide
                     f.Faction == 3 ? FieldBronze : Steel, 10, Joint);
                 b.Tube(Ring(.052f), Ring(.066f), .035f * size, .028f * size, Glass, 10, FieldGlass);
 
-                // Removable upper cover with two captive screws.
                 b.Hull(Chamfer, x, station - .013f * size, .049f * size, .061f * size,
                     origin.y + .044f * size, origin.y + .069f * size, Joint, f.Edge);
                 for (int end = -1; end <= 1; end += 2)
@@ -151,9 +139,6 @@ namespace Tide
 
         static void TorpedoBomberOutfit(Spec d, Forge b, Finish f)
         {
-            // A single Leigh light under the starboard wing for night patrol.
-            // Stations follow each outer panel's sweep and dihedral, inboard of
-            // the receiver pods and forward of the aileron hinges.
             Vector3 station = d.Faction switch
             {
                 0 => V(1.06f, -.011f, .069f),
@@ -174,7 +159,6 @@ namespace Tide
             b.Tube(At(-.068f), At(-.046f), .061f, .062f, rim, 12);
             b.Tube(At(.115f), At(.145f), .067f, .069f, f.Stripe, 12);
 
-            // The reflector looks slightly down past the leading edge.
             Vector3 axis = V(0, -.2f, .98f);
             Vector3 face = At(.23f) + axis * .053f;
             b.Tube(At(.209f), face, .074f, .081f, rim, 12, Joint);
@@ -184,8 +168,6 @@ namespace Tide
 
         static void TransportOutfit(Design design, Spec d, Forge b, Finish f)
         {
-            // Mount the landing lights forward of the sling rails, below the cockpit sill.
-            // The Kingspan's cargo box extends almost to the nose.
             var (beam, station) = d.Faction switch
             {
                 0 when d.Tier == 4 => (.329f, 1.093f),
@@ -204,8 +186,6 @@ namespace Tide
                     .116f, .103f, -.093f, .037f, Joint, f.Plate);
                 b.Box(x, station, .018f, .079f, .035f, .043f, f.Stripe);
 
-                // A fork carries the lamp on a transverse pin. Aim the beam down
-                // and out toward the edges of the landing zone.
                 for (int end = -1; end <= 1; end += 2)
                     b.Box(side * (beam + .103f + end * .052f), station + .062f,
                         .011f, .036f, -.158f, -.076f, rim);
@@ -217,7 +197,6 @@ namespace Tide
                 b.Tube(pivot + axis * .03f, pivot + axis * .052f, .049f, .049f, rim, 10, Joint);
                 b.Tube(pivot + axis * .051f, pivot + axis * .056f, .037f, .034f, Glass, 10, Lamp);
 
-                // Aft-facing load camera on the larger lifters.
                 if (d.Tier < 2) continue;
                 Vector3 eye = At(.093f, -.092f, -.063f);
                 Vector3 view = V(side * .25f, -.6f, -.76f);
@@ -229,8 +208,6 @@ namespace Tide
         static void FlyingCarrierOutfit(Spec d, Forge b, Finish f)
         {
             float deck = World.AircraftDeckLevel(d);
-            // A fueling station just forward of each berth on the starboard girder.
-            // Stow the couplings inboard, clear of the fan intakes.
             for (int berth = -1; berth <= 1; berth++)
             {
                 float z = .94f * berth + .126f;
@@ -255,7 +232,6 @@ namespace Tide
                 b.Box(elbow.x, z + .054f, .019f, .009f, y - .056f, y - .018f, Joint);
             }
 
-            // Aft-facing optical landing aid with a vertical lens stack and datum lights.
             const float port = -.506f;
             b.Hull(Chamfer, port, -1.238f, .066f, .055f, .156f, deck, f.Edge, f.Plate);
             b.Box(port, -1.265f, .119f, .017f, deck, deck + .038f, Joint);

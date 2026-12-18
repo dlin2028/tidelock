@@ -14,7 +14,6 @@ namespace Tide
                 design.Hull.Tube(V(0, height, z), hub, .043f, .024f, Joint, 8);
             else
             {
-                // Leave the upper coaxial shaft exposed above the first hub.
                 if (!upper)
                     design.Hull.Shell(0, f.Plate, Joint, .45f, (.039f, z, .175f, .26f),
                         (height - .16f, z, .119f, .198f), (height - .096f, z, .085f, .094f));
@@ -73,7 +72,6 @@ namespace Tide
                     {
                         float z = j * .791f;
                         float span = j == 0 ? 1.127f : .905f;
-                        // Tie each duct into the cargo spine without crossing the rotor.
                         b.Hull(Chamfer, 0, z, span - .265f, .136f, -.052f, .063f, Joint, f.Plate);
                         for (int s = -1; s <= 1; s += 2) LiftFan(design, span * s, z, .32f, 0, f);
                     }
@@ -110,14 +108,11 @@ namespace Tide
                     {
                         GeuRotor(design, f, .089f, .447f, design.Width, 1, 3, upper: true);
                         GeuAircraft(b, d.Role, tier, f);
-                        // Place the chin swivel far enough forward to swing behind
-                        // either skid without putting the muzzle through the strut.
                         GeuMount(design, d, f, 0, V(0, -.111f, 1.07f), .139f, .362f, true);
                     }
                     else
                     {
                         GeuRotor(design, f, -1.494f, .362f, .219f, 1, 4, tail: true);
-                        // Twin load hooks and a shallow sling frame between skids.
                         for (int s = -1; s <= 1; s += 2)
                         {
                             float z = s * .281f;
@@ -126,8 +121,6 @@ namespace Tide
                         }
                     }
                 }
-                // The skid tube's outer surface meets the same contact plane
-                // as the wheels on the other aircraft.
                 const float skidY = -.32f + .019f;
                 for (int s = -1; s <= 1; s += 2)
                 {
@@ -146,8 +139,6 @@ namespace Tide
             float height = tanker ? .18f : d.Role == Role.Scout ? .084f : fighter ? .098f : .121f;
             design.Length = (nose + (tanker ? 1.713f : 1.14f)) * .5f;
             FlightBody(b, beam, height, nose, false, 0, f);
-            // Flush pitot bases on the forebody, a swept dorsal radio blade
-            // and a second, shorter transponder aft of it.
             if (!wing)
             {
                 for (int s = -1; s <= 1; s += 2)
@@ -178,7 +169,6 @@ namespace Tide
                     FlightPod(b, s * .716f, -.126f, -.353f, .126f, .819f, 0, f);
                     for (int i = 0; i < 6; i++)
                         b.Box(s * beam * .94f, .443f - i * .119f, .009f, .021f, .039f, .068f, Glass);
-                    // The refuelling hose reels sit outboard, clear of the engines.
                     b.Loft(s * 1.254f, Joint, f.Plate, .88f, (-.47f, -.027f, .051f, .052f),
                         (-.219f, -.03f, .086f, .093f), (.193f, .018f, .037f, .034f));
                     b.Tube(V(s * 1.254f, -.027f, -.446f), V(s * 1.254f, -.139f, -.869f), .016f, .011f, Joint, 6);
@@ -189,8 +179,6 @@ namespace Tide
             {
                 if (fighter && d.Guns[slot].Kind == ShotKind.Bolt)
                 {
-                    // Vigil tracks a separate close contact with the swivelling
-                    // nose cannon. Its underwing missile rails remain fixed.
                     b.Loft(0, f.Plate, Joint, .61f, (nose - .215f, -.052f, .079f, .064f),
                         (nose - .071f, -.053f, .064f, .061f), (nose + .012f, -.068f, .035f, .038f));
                     GeuMount(design, d, f, slot, V(0, -.102f, nose), .11f, .322f, true);
@@ -226,8 +214,6 @@ namespace Tide
             b.Loft(x, f.Plate.Shade(.76f), f.Plate, .38f, (rear, -.012f, w * .879f, .146f),
                 (rear + l * .136f, -.037f, w, .172f), (rear + l * .659f, -.046f, w, .181f),
                 (rear + l * .855f, -.025f, w * .73f, .162f), (bow, .032f, w * .052f, .129f));
-            // A broad transom for deck work, a narrow raised nose and a rubbing
-            // strip along each side. Twin-hull barges use two of these modules.
             b.Loft(x, f.Edge, f.Plate, .24f,
                 (rear, .137f, w * .89f, .027f), (rear + l * .136f, .137f, w, .027f),
                 (rear + l * .659f, .137f, w, .027f), (rear + l * .855f, .137f, w * .74f, .027f),
@@ -238,7 +224,6 @@ namespace Tide
                 b.Box(edge, rear + l * .409f, .011f, l * .266f, .063f, .087f, Dark);
                 b.Box(edge, rear + l * .62f, .014f, .054f, .053f, .104f, f.Stripe);
                 b.Box(x + s * w * .86f, rear + l * .373f, .008f, l * .28f, .161f, .17f, f.Edge);
-                // The rubbing strip and loading marks break up the slab sides at water level.
                 for (int i = 0; i < 4; i++)
                     b.Box(edge, rear + l * .216f, .005f, i % 2 == 0 ? .024f : .013f,
                         .021f + i * .023f, .028f + i * .023f, f.Badge);
@@ -251,14 +236,12 @@ namespace Tide
         private void ListeningPostBridge(Design design, Spec d, Finish f)
         {
             var b = design.Hull;
-            // The survey cabin ends short of the cable drum. A rear window overlooks the tow.
             Deckhouse(b, f.Plate, Steel, (.186f, .264f, .222f, .435f),
                 (.318f, .264f, .211f, .427f));
             b.Box(0, -.162f, .127f, .006f, .253f, .298f, Glass);
             b.Box(0, -.168f, .006f, .004f, .25f, .301f, f.Edge);
             b.Hull(Chamfer, 0, .264f, .236f, .445f, .317f, .337f, Joint, f.Edge);
 
-            // Forward-raked glazing beneath the projecting sun visor.
             Deckhouse(b, f.Plate, Steel, (.336f, .496f, .182f, .178f),
                 (.381f, .496f, .178f, .176f));
             Deckhouse(b, Glass, Joint, (.381f, .496f, .178f, .176f),
@@ -278,7 +261,6 @@ namespace Tide
                 for (int i = 0; i < 5; i++)
                     b.Box(s * .217f, .197f + i * .088f, .006f, .033f, .257f, .294f, Glass);
 
-                // Paired louvred intakes flank the mast on the aft gallery.
                 b.Hull(Chamfer, s * .132f, .026f, .048f, .088f, .336f, .412f, Steel, f.Plate);
                 b.Box(s * .132f, .026f, .034f, .069f, .411f, .415f, Dark);
                 for (int i = -2; i <= 2; i++)
@@ -307,8 +289,6 @@ namespace Tide
             GeuForemast(design, f, V(0, roof + .069f, mast - .041f), width);
         }
 
-        // Open lattice carries two levels of antennas. Keep both yardarms
-        // below the sweep of the rotating surface-search antenna.
         private void GeuForemast(Design design, Finish f, Vector3 foot, float width)
         {
             var b = design.Hull;
@@ -390,7 +370,6 @@ namespace Tide
             var scope = new Forge();
             if (d.Id == "0.missilesub3")
             {
-                // Telescoping optic, induction head and radio aerial along the sail spine.
                 b.Post(0, -.599f, .468f, .498f, .019f, Joint);
                 b.Post(0, -.599f, .496f, w + .281f, .009f, Steel);
                 scope.Post(0, 0, -.014f, .024f, .016f, Joint);
@@ -401,7 +380,6 @@ namespace Tide
             }
             else if (sounder || d.Id == "0.submarine2")
             {
-                // Keep the rotating optic clear of the adjacent induction mast.
                 float baseHeight = sounder ? .346f : .375f;
                 b.Post(0, -.599f, baseHeight, .387f, .019f, Joint);
                 b.Post(0, -.599f, .385f, w + .281f, .009f, Steel);
@@ -466,7 +444,6 @@ namespace Tide
                 for (int s = -1; s <= 1; s += 2)
                 {
                     GeuKeel(b, f, s * x, -l, l, x * .424f);
-                    // Box girders connect the deck to both hulls.
                     b.Box(s * x * .718f, dock ? .44f : 0, x * .274f, dock ? .929f : l * .719f, .106f, .185f, Joint);
                 }
                 if (dock)
@@ -476,7 +453,6 @@ namespace Tide
                     GeuTender(b, f, ServiceHeight(d, design.Profile.y), fleetTender);
                     if (fleetTender) GeuForemast(design, f, V(0, .698f, .746f), .162f);
                     else GeuForemast(design, f, V(-.049f, .774f, 1.099f), .223f);
-                    // Fleet repairs originate at the head of the aft crane.
                     b.Post(.417f, -.821f, .807f, .831f, .047f, Steel);
                     b.Post(.417f, -.821f, .829f, .844f, .036f, f.Core);
                     Socket(design, -1, V(.417f, .844f, -.821f), Vector3.up);
@@ -561,22 +537,17 @@ namespace Tide
                 GeuMount(design, d, f, 0, V(0, .161f, .831f), .229f, .385f, rise: .274f);
                 GeuMount(design, d, f, 1, V(0, .171f, -.562f), .139f, .232f);
                 GeuTubes(design, d, 2, l + .021f, .18f);
-                // The independent close-defense head needs an unobstructed
-                // forward line above the bridge wings.
                 GeuMount(design, d, f, 3, V(0, .409f, .012f), .139f, .367f, rise: .224f);
                 return;
             }
             if (cutter)
             {
-                // The folded gun deck carries both turntables at their original pivot heights.
                 GeuMount(design, d, f, 0, V(0, .455f + .128f, .764f), .147f, .372f);
                 GeuMount(design, d, f, 1, V(0, .347f + .056f, .187f), .109f, .253f);
                 return;
             }
             if (patrol)
             {
-                // The cutter fires through a full circle, so step the forecastle
-                // above the low wheelhouse and its close-defense rack.
                 b.Shell(0, f.Plate, f.Edge, .38f, (.15f, .714f, .295f, .388f),
                     (.336f, .719f, .218f, .327f), (.459f, .764f, .173f, .187f));
                 GeuMount(design, d, f, 0, V(0, .455f, .764f), .147f, .372f, rise: .128f);

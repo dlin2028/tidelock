@@ -128,7 +128,6 @@ namespace Tide
                 impulse += (direction * .77f + Vector2.up * .43f) * (force * envelope * Mathf.Sin(41 * pose.Age));
                 energy += force * envelope;
             }
-            // Keep massed salvos bounded and let a distant gun's impact move only the view that saw it.
             Vector2 shock = Vector2.zero;
             if (!Paused)
                 foreach (var (point, age, strength) in signals.Impacts)
@@ -136,7 +135,6 @@ namespace Tide
                     float falloff = strength * Proximity(point, out float side) * Mathf.Exp(-9 * age);
                     Vector2 offset = new Vector2(-side * Mathf.Sin(52 * age), Mathf.Sin(37 * age)) * (7.5f * falloff);
                     if (offset.sqrMagnitude > shock.sqrMagnitude) shock = offset;
-                    // A short push followed by a weaker rebound. Overlapping impacts never stack.
                     float pulse = .026f * falloff * Mathf.Sin(2 * Mathf.PI * age / .32f);
                     if (Mathf.Abs(pulse) > Mathf.Abs(chart.ShockZoom)) chart.ShockZoom = pulse;
                 }

@@ -5,8 +5,6 @@ namespace Tide
 {
     public partial class World
     {
-        // Reservations are derived from live shots, only during weapon assignment.
-        // A miss or an intercepted round releases its claim next tick.
         readonly Dictionary<(int team, int target), float> salvos = new();
         bool assigningSalvos;
 
@@ -34,14 +32,12 @@ namespace Tide
 
         static bool BombardMount(Unit u, Gun gun, int slot, Targets surface)
         {
-            if (gun.OffHand) return false; // Keep covering the flank during ground fire.
+            if (gun.OffHand) return false;
             if (slot == 0 || gun.Battery || u.Def.Guns.Length == 0) return true;
             Gun main = u.Def.Guns[0];
             return !main.Battery || (main.Hits & surface) == 0;
         }
 
-        // A deterministic spiral keeps each solution still while its turret traverses.
-        // Try another bearing at a shoreline, at map edges or on a range boundary.
         Vector2 BombardPoint(Unit u, Gun gun, Mount mount, Order order, int slot)
         {
             int index = mount.Sequence + 3 * slot;
@@ -65,8 +61,6 @@ namespace Tide
                 if (unit.Role is Role.Heavy or Role.Battleship) return damage * .45f;
             }
             if (unit.Def.Tier != 4 || damage < unit.MaxHP * .018f || damage >= unit.HP) return damage;
-            // Heavy penetrations cycle through the exposed systems. Hits fully
-            // absorbed by shields never reach this point.
             int system = unit.Strikes++ % (unit.Mounts.Length + 1);
             if (system == unit.Mounts.Length) unit.DriveOfflineUntil = Tick + 45;
             else unit.Mounts[system].DisabledUntil = Tick + 65;
@@ -85,8 +79,6 @@ namespace Tide
                 if ((IntelRead(chunk, offset, IntelBand.Jam) & IntelPlayerBit(shot.Owner)) == 0)
                     seen |= IntelRead(chunk, offset, IntelBand.Radar);
             }
-            // Require consecutive observations. Report a coarse origin sector
-            // without revealing the gun, granting a lock, or predicting impact.
             uint fresh = seen & shot.Observers & ~shot.Reported & ~IntelPlayerBit(shot.Owner);
             shot.Observers = seen;
             if (fresh == 0) return;

@@ -5,8 +5,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // Internal roles still select factories, targeting and order handling. Classes describe
-        // the field jobs of these machines, including how they help the rest of the swarm.
         internal static void BrigadeClasses(Dictionary<string, Spec> specs)
         {
             Spec Caste(string id, string name, string use)
@@ -17,8 +15,6 @@ namespace Tide
                 return unit;
             }
 
-            // Price a new firing cycle against the inherited tier budget. Reload starts on
-            // the last round of a burst. Linked outlets share that round's damage.
             float Cycle(Gun gun) => MathF.Ceiling(gun.Reload / World.Dt) +
                 (gun.Salvo - 1) * MathF.Ceiling(gun.SalvoDelay / World.Dt);
 
@@ -134,7 +130,6 @@ namespace Tide
                 "Fast-turning pursuit craft. Alternating trackers catch individual aircraft at close range.");
             Rack(knife, 0, 2, false, 24, 0, .7f).Arc = 138;
             knife.Turn = 128;
-            // The Aerie trades high-tier pursuit for mobile fleet protection.
             Spec black = Caste("fighter2", "Sky trap",
                 "Hovers over the column. A rotating pair of tracking pods slows aircraft. A separate interceptor swats incoming missiles.");
             black.Role = Role.Gunship;

@@ -77,7 +77,6 @@ namespace Tide
                 bool smooth = signals.ProbePath(camera, shot, port, out var report);
                 Test.Check("09.01", moved && smooth, $"{label}. {report}");
             }
-            // Close launches, elevated racks, a moving target, broadside AA and direct fire.
             Launch("1.walker4", 0, 10, Layer.Land);
             Launch("1.walker4", 0, 12, Layer.Land);
             Launch("1.walker4", 0, 16, Layer.Land);
@@ -183,13 +182,11 @@ namespace Tide
                 camera.transform.SetPositionAndRotation(new Vector3(48, 50, 60), Quaternion.Euler(90, 0, 0));
                 using var signals = new Signals(world);
                 signals.ProbeTrails(camera);
-                // Preserve pre-V17 transit, then check current projectile speed and GEU salvo damage.
                 StockTransit(camera, 16, 9.57f, 3, 28);
                 StockTransit(camera, Tape.CurrentVersion, 4.93f, 5, 20.364f);
                 view.SetActive(false);
                 var game = view.AddComponent<Game>();
                 MountedFlights(camera, game);
-                // Keep the previous marker, spore and disruptor effects covered for replays.
                 foreach (int version in new[] { 25, Tape.CurrentVersion })
                 {
                     using var battle = Fixture(replayVersion: version);
@@ -304,7 +301,6 @@ namespace Tide
                     if (ray) rays++; else projectiles++;
                 }
             }
-            // Exercise the live catalog, including all secondary and independent mounts.
             Test.Check("09.01", slots == w.Specs.Values.Sum(d => d.Guns.Length) && slots > 0 && rays > 0 && projectiles > 0 && pairedBanks > 0 && bursts > 0 && fail == 0,
                 $"Checked {slots} mounts including {rays} rays ({bursts} pulsed) and {projectiles} projectile mounts ({pairedBanks} multi-barrel bolts). {fail} incorrect firing or rest poses.");
 
@@ -913,7 +909,6 @@ namespace Tide
             return TryOutlet(shot.Source, shot.Slot, shot.Barrel, out port);
         }
 
-        // Read the instance submitted by DrawProjectile, including the model's facing.
         internal Matrix4x4 ProbeHead(ProjectileForm form)
         {
             if (!flightBodies.TryGetValue(form, out var batch)) return default;
@@ -927,8 +922,6 @@ namespace Tide
 
         internal Mesh ProbeFlightBody(ProjectileForm form) => flightBodies.TryGetValue(form, out var body) ? body.Mesh : null;
 
-        // Finish uploads the mesh and releases CPU data. Inspect the same geometry before upload,
-        // ignoring tint, instance scale, vertex order and duplicated vertices at material seams.
         private sealed partial class Forge
         {
             public Vector3[] FlightPoints() => vertices.Distinct().OrderBy(v => v.x).ThenBy(v => v.y).ThenBy(v => v.z).ToArray();
@@ -948,8 +941,6 @@ namespace Tide
             float time = 0, oldSpeed = 0, heading = 0, turn = 0, jump = 1, slip = 0, gap = 0, bend = 0;
             float furthest = last.x, reversal = 0;
 
-            // Mirror the live flight and contact passes. Ten intervals per tick resolve turns
-            // hidden between simulation steps, including the transition onto the last segment.
             for (int tick = 0; tick < 30; tick++)
             {
                 bool final = shot.Dead;
@@ -959,7 +950,6 @@ namespace Tide
                     ? world.Flashes.First(f => f.Flight == shot).Pos : shot.Pos;
                 for (int j = 0; j < (final ? 11 : 10); j++)
                 {
-                    // A zero-length round and a completed hit deliberately have no visible body.
                     float f = tick == 0 && j == 0 ? .002f : Mathf.Min(.9999f, j * .1f);
                     float age = start + duration * f;
                     frame.Begin(camera, new Rect(0, 0, 800, 800));
@@ -974,11 +964,8 @@ namespace Tide
                         return false;
                     }
                     var step = p - last;
-                    // All these targets are east of the emitter. A close rocket must not
-                    // fly past the hull on one step, then reverse to reach the contact.
                     furthest = Mathf.Max(furthest, p.x);
                     reversal = Mathf.Max(reversal, furthest - p.x);
-                    // Ignore tiny speed variations once a round is easing to a stop at contact.
                     float speed = Mathf.Max(.15f * shot.Gun.Speed, step.magnitude / (age - time));
                     if (time == 0)
                     {
@@ -1001,8 +988,6 @@ namespace Tide
                 if (final) break;
                 world.Step(null);
             }
-            // A torpedo meets a surface contact below the waterline. A ballistic shot is
-            // offset from the simulation until aim time and can strike a hull before then.
             if (shot.Gun.Kind == ShotKind.Torpedo)
             {
                 endpoint.y = Mathf.Min(shot.Prev.y, endpoint.y);
@@ -1022,8 +1007,6 @@ namespace Tide
                 jump < 1.45f && slip < 8 && (shot.Gun.Kind != ShotKind.Rocket || excess < 30 && reversal < .02f);
         }
 
-        // Draw shared optics both free-standing and fitted to the two actual
-        // lenses. Only the second pass may differ, and only for unequal cores.
         bool SharedOptics(Camera camera, CameraFrame frame, List<Vector3> vertices, string a, string b,
             RayLook.Shape profile, float? contact)
         {
@@ -1076,8 +1059,6 @@ namespace Tide
                     Goal = to + Vector3.right * 20, Life = 1 };
             }
 
-            // Compare the generated trails at player zoom on the same segment. This catches
-            // profiles that differ only in the studio mesh or by a palette swap.
             var missing = new List<string>();
             Vector3[] Trace(string id, int slot, PayloadCue expected, Gun extra = null)
             {
@@ -1085,7 +1066,6 @@ namespace Tide
                 frame.Begin(camera, screen);
                 DrawProjectile(camera, frame, s, to, s.Age, s.Age, 1, true, 0, -1);
                 var look = Projectile(s.Emitter, s.Gun, slot);
-                // The driver's pressure trail narrows. Indirect shells leave expanding shoulders.
                 float Width(float end) => parameters.Where(v => v.z >= vapor && v.y == end)
                     .Select(v => Mathf.Abs(v.x)).DefaultIfEmpty().Max();
                 bool plume = parameters.Where((v, i) => v.z >= vapor && colors[i].a > 0).Any();
@@ -1107,7 +1087,7 @@ namespace Tide
             Trace("0.breakwater4", 0, PayloadCue.Breakwater);
             Trace("0.battleship3", 0, PayloadCue.Broadside);
             Trace("0.battleship3", 3, PayloadCue.Broadside);
-            Trace("1.battleship3", 0, PayloadCue.Standard); // Quiet Thunder carries a rocket salvo.
+            Trace("1.battleship3", 0, PayloadCue.Standard);
             Trace("1.walker4", 0, PayloadCue.EstuarySalvo);
             bool support = world.FieldSupport;
             Trace("2.arty1", 0, support ? PayloadCue.Standard : PayloadCue.Marker);
@@ -1144,7 +1124,6 @@ namespace Tide
             ProjectileLook Round(string id, int slot) => Projectile(world.Specs[id], world.Specs[id].Guns[slot], slot);
             var screenTorpedo = Round("1.carrier4", 1);
             var heavyTorpedo = Round("0.breakwater4", 1);
-            // Equivalent ammunition retains the firing faction's own casing finish.
             var walkerTorpedo = Round("1.walker4", 2);
             bool heavy = heavyTorpedo.Cue == PayloadCue.HeavyTorpedo && walkerTorpedo.Cue == heavyTorpedo.Cue &&
                 walkerTorpedo.Form.Shape == heavyTorpedo.Form.Shape && walkerTorpedo.Form.Cap == heavyTorpedo.Form.Cap &&
@@ -1167,8 +1146,6 @@ namespace Tide
             bool motion = !sweep.SequenceEqual(Beam("2.ark4", age: .22f));
             if (support)
             {
-                // The crawler now fires spines. The two corrosive optics
-                // differ in cadence, but both leave a short contact puff.
                 var spine = Round("3.behemoth4", 0);
                 var dart = Round("2.arty1", 0);
                 bool models = world.Specs["3.behemoth4"].Guns[0].Kind == ShotKind.Bolt &&
@@ -1200,8 +1177,6 @@ namespace Tide
             Test.Check("09.01 10.05", motion && optics,
                 $"Zoom 30 preserves shared and distinct beam profiles {optics}. Moving optics follow the active unit profiles {motion}.");
 
-            // Fill the normal flight budget first, including rounds from the same emitter.
-            // Strategic warnings and siege fire still need to reach the player.
             game.W = world;
             game.Alpha = .75f;
             world.Step(null);
@@ -1230,7 +1205,6 @@ namespace Tide
         internal void ProbeOrdnance(Camera camera, Shot live)
         {
             using var frame = new CameraFrame();
-            // Resolve even the T1 frigate's .00365-wide shell as a mesh in this model check.
             camera.orthographicSize = Mathf.Min(12, .0015f * Mathf.Max(1, camera.pixelHeight));
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var vertices = (List<Vector3>)typeof(FlightMesh).GetField("positions", flags).GetValue(frame.Flight);
@@ -1286,7 +1260,6 @@ namespace Tide
                 return geometry[Projectile(emitter, emitter.Guns[slot], slot).Form];
             }
 
-            // Equivalent mounts reuse a model. Distinct payloads still differ with size and tint removed.
             bool shared = samples[("0.aa3", 0)].body == samples[("0.aaturret3", 0)].body &&
                           samples[("1.aa2", 0)].body == samples[("1.fighter2", 0)].body;
             bool distinct = !Body("0.tank1").SequenceEqual(Body("0.heavy3")) &&
@@ -1424,7 +1397,6 @@ namespace Tide
         internal static bool ProbeFlight(Shot shot, Vector3 contact)
         {
             Vector3 tip = shot.Origin + new Vector3(2, .18f, .35f);
-            // A free bolt crosses the collision point. Only the flash is projected to the visible hull.
             bool free = shot.Launch.HasValue;
             if (free && shot.Dead) contact = shot.Pos;
             var outlet = new Fleet.Outlet(0, tip, free ? (contact - tip).normalized : Vector3.right);

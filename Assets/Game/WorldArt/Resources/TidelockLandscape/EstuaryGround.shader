@@ -139,7 +139,6 @@ Shader "Tide/Estuary Ground"
                 half2 soilBump = SAMPLE_TEXTURE2D(_SoilNormal, sampler_SoilNormal, soilUV).rg * 2 - 1;
                 half2 sandBump = SAMPLE_TEXTURE2D(_BeachNormal, sampler_BeachNormal, sandUV).rg * 2 - 1;
 
-                // Break up the repetition of exposed wet sand on long riverbanks.
                 float2 crossUV = EstuaryRotate(xz + basin.rg * 2.7) * .223;
                 half blend = smoothstep(.2, .8, cover.b) * .67 + .18;
                 sand = lerp(sand, SAMPLE_TEXTURE2D(_Beach, sampler_Beach, crossUV).rgb, blend);
@@ -192,14 +191,12 @@ Shader "Tide/Estuary Ground"
                 half cliff = smoothstep(.037, .177, slope + erosion);
                 if (_Alpine > .5)
                 {
-                    // Broad, cooler moss beds grade into warm grass and wind-scoured scree.
                     half4 zone = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, xz * .00179 + basin.ga * .047);
                     half lush = smoothstep(.36, .66, zone.g * .54 + basin.r * .32 + cover.g * .14);
                     half moss = smoothstep(.34, .71, cover.g * .47 + zone.r * .29 + grit.r * .24);
                     half3 turf = lerp(half3(1.21,1.10,.81), half3(.62,.94,.88), lush);
                     turf *= lerp(half3(.91,.93,.99), half3(1.07,1.03,.92), moss);
                     ground *= lerp(turf, half3(1.06,1.04,.97), coast);
-                    // A second rotated sample breaks up repeated field patterns on large flats.
                     float2 humusUV = EstuaryRotate(xz + cover.rg * .12) * .42;
                     half3 humus = SAMPLE_TEXTURE2D(_Soil, sampler_Soil, humusUV).rgb;
                     half2 gritBump = SAMPLE_TEXTURE2D(_SoilNormal, sampler_SoilNormal, humusUV).rg * 2 - 1;
@@ -208,7 +205,6 @@ Shader "Tide/Estuary Ground"
                     half3 pebble = humus * lerp(half3(.84,.79,.69),half3(.55,.62,.62),wet);
                     ground = lerp(ground + (humus.g-.52)*.25,pebble,.52*shingle);
                     bump += half2(.866*gritBump.x+.5*gritBump.y, .866*gritBump.y-.5*gritBump.x)*(.33+.56*shingle);
-                    // Shallow, damp seams follow the waterline.
                     float contour = world.y * 14 + (cover.g-.5)*3 + (grit.r-.5)*1.52;
                     half tide = (1-smoothstep(.07,.81,abs(world.y))) * (.5+.5*cos(contour));
                     ground *= 1 - tide*.19;
@@ -224,7 +220,6 @@ Shader "Tide/Estuary Ground"
                 half3 relief = lerp(half3(bump.x, 0, bump.y), rock.relief, cliff);
                 if (_Alpine > .5)
                 {
-                    // Snow stays on shelves and in gullies. Near-vertical walls stay exposed.
                     float snowHeight = world.y + (basin.g-.5)*28 + (cover.g-.5)*12 + (grit.r-.5)*7
                                      + hollow*8 + (rock.color.r-.39)*10;
                     half ice = smoothstep(35,58,snowHeight) * smoothstep(.30,.82, up.y+.11*cover.a);
@@ -248,7 +243,6 @@ Shader "Tide/Estuary Ground"
                 half damage = EstuaryScar(xz) * smoothstep(.016, .14, world.y);
                 if (damage > 0)
                 {
-                    // Disturbed earth, a broken lip and a charred bowl follow the terrain's own lighting.
                     half depthInScar = damage * (.79 + .42 * grit.b);
                     half disturbed = smoothstep(.015, .24, depthInScar);
                     half charred = smoothstep(.26, .64, depthInScar);

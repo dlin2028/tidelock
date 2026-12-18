@@ -160,7 +160,6 @@ namespace Tide
         {
             using var w = Plain();
             var gun = Add(w, "0.bastion4", 150, 150);
-            // Keep the main battery trained forward while testing the stern gap.
             Order(w, gun, ActionKind.Ground, new Vector2(150, 325));
             var flanker = Add(w, "0.tank1", 150, 135, 1);
             Step(w, 32);

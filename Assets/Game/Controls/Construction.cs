@@ -229,8 +229,6 @@ namespace Tide
 
             if (layout != null)
             {
-                // Move a template as one piece. A resource anchor can pull the entire
-                // layout to a deposit, but individual extractors must not slide around.
                 bool grid = W.Map.GridPlacement;
                 if (grid)
                 {
@@ -593,7 +591,6 @@ namespace Tide
             _ => "Choose a construction plan"
         };
 
-        // In a mixed layout explain the blocked site closest to the pointer.
         ConstructionSite ConstructionFocus(Vector2 pointer)
         {
             ConstructionSite focus = default;

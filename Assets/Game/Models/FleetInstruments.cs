@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Dimensions are local to the host. Keep the insulator buried slightly in
-        // its mounting plate, and taper the steel rod down to its flexible tip.
         static void RadioWhip(Forge b, Vector3 foot, float height, float rake = .14f)
         {
             Vector3 At(float t) => foot + V(0, t, -rake * t * t) * height;
@@ -15,8 +13,6 @@ namespace Tide
             b.Tube(At(.575f), At(1), height * .009f, height * .004f, Joint, 5);
         }
 
-        // A recessed thermal lens and smaller daylight optic share a sunshade.
-        // Fit these on the stationary cheek of a pitching gun or a cab roof.
         static void SightHead(Forge b, Finish f, Vector3 foot, float h)
         {
             Vector3 At(float x, float y, float z) => foot + V(x, y, z) * h;
@@ -29,7 +25,6 @@ namespace Tide
             b.Tube(At(.216f, .68f, .36f), At(.216f, .68f, .419f), .116f * h, .097f * h, Joint, 8, Warning);
         }
 
-        // The trunnions turn with the turret and stay level during recoil.
         static void TurretInstruments(Forge cradle, Finish f, Vector3 left, Vector3 right, float height, bool aerial)
         {
             cradle.BeginCloseUp();

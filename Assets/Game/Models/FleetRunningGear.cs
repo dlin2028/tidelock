@@ -5,11 +5,9 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Steering and roll act around the hub, never the midpoint of a shared axle.
         void MountWheel(Design design, Forge tire, Vector3 hub, float cap, Finish f)
         {
             float radius = hub.y - .012f;
-            // One painted lug stays readable when the repeated tread pattern aliases at speed.
             tire.Tube(V(cap, radius * .06f, 0), V(cap, radius * .41f, 0),
                 radius * .077f, radius * .097f, f.Badge, 6);
             design.Hubs ??= new List<Vector3>(8);
@@ -25,8 +23,6 @@ namespace Tide
             {
                 float along = forward - hub.x * turn;
                 float across = lateral + hub.z * turn;
-                // Straighten for a skid turn. A sliding chassis must not snap its wheels
-                // around each time an inside tire crosses through zero speed.
                 float speed = Mathf.Abs(forward);
                 float angle = Mathf.Atan2(across * Mathf.Sign(forward), Mathf.Max(Mathf.Abs(along), elapsed * .15f));
                 float target = Mathf.Clamp(angle * Mathf.Rad2Deg, -18, 18) * Mathf.Clamp01(speed / (elapsed * .5f));
@@ -51,8 +47,6 @@ namespace Tide
                 drive.Tires[i].Advance(design.Hubs[i], forward, lateral, turn, elapsed);
         }
 
-        // Spring travel is measured in model space. Normalize acceleration by the
-        // available drive force so a slow crawler still settles on its rear bogies.
         static void SpringChassis(Odometer wheel, Spec spec, Design design, float scale, float heading,
             float movement, float elapsed)
         {
@@ -65,7 +59,6 @@ namespace Tide
             Vector3 target = V(-load * (scale > 3 ? .97f : 1.65f), lateral * 1.72f, compression);
             Vector3 state = V(wheel.Pitch, wheel.Roll, wheel.Compression);
             float frequency = Mathf.Lerp(14, 6, Mathf.InverseLerp(.85f, 4.5f, scale));
-            // Integrate only once per distinct visual time, including split cameras.
             int steps = Mathf.CeilToInt(elapsed * 60);
             float dt = elapsed / steps;
             for (int i = 0; i < steps; i++)
@@ -87,7 +80,6 @@ namespace Tide
                 TirePose wheel = drive.Tires[part.Index];
                 steer = wheel.Steer;
                 travel = wheel.Distance;
-                // Let the suspension take up the body lean instead of lifting a row of wheels.
                 hub.y += drive.Compression + (hub.z * drive.Pitch - hub.x * drive.Roll) * Mathf.Deg2Rad;
             }
             return Quaternion.Euler(travel * Mathf.Rad2Deg / radius, steer, 0);

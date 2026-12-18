@@ -4,12 +4,8 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // FAF 3841 uses 256 map units per 5 km. Tidelock uses 500.
-        // Keep the ratios exact, including on maps larger than 5 km.
         internal const float MapScale = 500f / 256f;
 
-        // Values below are in FAF map units. Each Mount follows the finished
-        // blueprint's gun order, including secondary guns and interceptors.
         static void ApplyRanges(Spec d)
         {
             int F(int geu, int brigade, int iskur, int xebyll) =>
@@ -38,7 +34,6 @@ namespace Tide
                     if (d.Faction == 1) d.Description = "Amphibious builder and sonar picket. Paired rockets cover the landing. Can dive.";
                     break;
 
-                // Economy, production and support
                 case "wall1": case "mex1": case "gen1": case "hydro1": case "fab2":
                 case "massstore1": case "energystore1": case "tidal2": case "staging1": case "staging2":
                     Intel(0); break;
@@ -54,7 +49,6 @@ namespace Tide
                         sonar: d.Sonar == 0 ? 0 : d.Tier == 1 ? 16 : d.Tier == 2 ? 24 : 36);
                     break;
 
-                // Fixed sensors and defenses
                 case "radar1": Intel(20, 116); break;
                 case "radar2": Intel(24, 200); break;
                 case "omni3": Intel(30, 600, omni: 200); break;
@@ -75,7 +69,6 @@ namespace Tide
                 case "silo3": Intel(28); Mount(20000); break;
                 case "antinuke3": Intel(20); Mount(90); break;
 
-                // Land forces
                 case "scout1": Intel(24, F(44, 44, 48, 40), sonar: F(0, 32, 0, 0)); break;
                 case "tank1": Intel(20); Mount(F(18, 18, 26, 18)); break;
                 case "tank2":
@@ -130,7 +123,6 @@ namespace Tide
                     }
                     break;
 
-                // Aircraft. Bombers still time their release for a crossing pass.
                 case "airscout1": Intel(42, 64, 28); break;
                 case "airradar2":
                     Intel(d.Faction == 2 ? 60 : 42, F(152, 148, 148, 148), sonar: F(0, 0, 0, 60));
@@ -164,7 +156,6 @@ namespace Tide
                 case "transport1": Intel(32); break;
                 case "transport2": Intel(32, sonar: F(0, 0, 0, 44)); break;
 
-                // Fleets
                 case "frigate1": Intel(32, 80, 16, underwater: 16); Mount(F(28, 28, 33, 28)); Mount(48); break;
                 case "submarine1": Intel(32, sonar: 60, underwater: 32); Mount(32); break;
                 case "submarine2":
@@ -194,7 +185,6 @@ namespace Tide
                     if (d.Faction == 2) Mount(32, 10);
                     break;
 
-                // Experimental weapons and support platforms
                 case "bastion4":
                     Intel(32, underwater: 32); Mount(100); Mount(45); Mount(55); Mount(45);
                     d.Description = "Stop to assemble vehicles. Scout ahead for the twin siege guns. Side autocannons leave the stern exposed.";

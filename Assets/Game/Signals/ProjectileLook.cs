@@ -12,8 +12,6 @@ namespace Tide
         Wash, Foam, Vee, Bubbles, Fall
     }
 
-    // Shared by the outlet, flying body, trail and contact. Secondary mounts on
-    // the same chassis may fire entirely different classes of ammunition.
     internal enum PayloadCue : byte
     {
         Standard, Overcharge, CopperRain, MeridianDriver, FoundrySiege, Breakwater,
@@ -88,7 +86,6 @@ namespace Tide
             Role? role = emitter?.Role;
             bool fixedSite = emitter?.Building == true;
             bool strategic = kind is ShotKind.Nuke or ShotKind.AntiNuke or ShotKind.Tactical;
-            // Linked mounts split their damage across all rounds in the volley.
             float load = (gun?.Damage ?? 0) / (gun?.Linked == true ? Mathf.Max(1, gun.Barrels) : 1);
             float scale = strategic ? 1.6f : Mathf.Clamp(.66f + .034f * Mathf.Sqrt(Mathf.Max(0, load)), .72f, 1.32f);
             if (!strategic && emitter != null && !fixedSite) scale *= Catalog.MobileScale;
@@ -131,24 +128,17 @@ namespace Tide
                 _ => Color.Lerp(metal, impact.Accent(metal), .35f)
             };
 
-            // Match the casing's section and finish to the firing faction.
-            // The opening sets instance size, so matching rounds still share
-            // a mesh across units, tiers and fixed installations.
             ProjectileLook Round(FlightShape shape, FlightCap cap, TrailStyle trail, float length,
                 float radius, float reach, float width)
             {
                 if (impact.Cue == PayloadCue.Marker) cap = Lens;
                 if (impact.Cue == PayloadCue.Corrosive) cap = Ampoule;
                 var form = new ProjectileForm(shape, cap, faction, radius / length);
-                // Keep clearance around the silhouette at launch. Wide bays
-                // can carry smaller rounds, so limit enlargement to 20%.
                 float fit = opening > 0 ? Mathf.Min(scale * 1.2f, .86f * opening / radius) : scale;
                 return new ProjectileLook(form, trail, fit, length * fit, radius * fit,
                     reach, width, tint, impact);
             }
 
-            // Dimensions are the length and half-width before per-round scaling.
-            // Leave room inside each outlet, including linked shots from one bank.
             switch (impact.Cue)
             {
                 case PayloadCue.Overcharge: return Round(Capacitor, Spike, Rails, 1.21f, .106f, 2.42f, 1.4f);
@@ -170,8 +160,6 @@ namespace Tide
                     return Round(Dart, Lens, VaporJet, .78f, .055f, .65f, .57f);
             }
 
-            // Equivalent ammunition keeps the same mesh whether fired from
-            // one barrel, a rack or a fixed site.
             switch (kind)
             {
                 case ShotKind.Bolt:
@@ -221,8 +209,6 @@ namespace Tide
                 case ShotKind.Rocket:
                     if (faction == 2 && role == Role.Radar && gun.Hits != Targets.Air)
                         return Round(Dart, Point, VaporJet, .78f, .055f, .65f, .57f);
-                    // Light point defense, tracking pods and area defense are
-                    // shared by land batteries, aircraft and naval escorts.
                     if (gun.Hits == Targets.Air)
                     {
                         if (faction == 3)

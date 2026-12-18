@@ -13,7 +13,6 @@ namespace Tide
         public readonly Vector2 Velocity;
         public readonly Vector3 Start, Impact, Land;
         public readonly bool Sinks;
-        // Preserve the last visible amount of a partially reclaimed hull during breakup.
         internal float IntegrityAtBreak = 1;
         public int ImpactTick => Tick + Mathf.CeilToInt(Drop / World.Dt);
         public Vector3 Marker => new Vector3(Land.x, Mathf.Max(0, Land.y) + .2f, Land.z);
@@ -136,7 +135,6 @@ namespace Tide
 
     public static class Spectacle
     {
-        // Only oversized blasts outlive the ordinary two-second effects window.
         public static float LargeBlastDuration(in Flash flash)
         {
             if (flash.Kind == "nuke") return 9;

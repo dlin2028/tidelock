@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Rebuild the original stereo effects in Assets/Game/Sound with Python 3 and NumPy."""
 
 from pathlib import Path
 import wave
@@ -9,7 +8,6 @@ import numpy as np
 
 RATE = 48000
 BANK = Path(__file__).resolve().parents[1] / 'Assets/Game/Sound/Resources'
-# Seconds and target level over the loudest 100 ms, before soft limiting.
 COMBAT = {
     'bolt': (.45, .155), 'heavybolt': (.75, .175), 'shell': (1.04, .18),
     'siege': (1.72, .19), 'colossus': (1.96, .21), 'antimissile': (.48, .17),
@@ -22,7 +20,6 @@ COMBAT = {
     'collapse': (2.24, .21), 'fall': (2.24, .21), 'splash': (1.1, .18),
     'torpedo': (.97, .17), 'antitorpedo': (.58, .17),
 }
-# Drive, selection and order lengths, pulse rate, housing resonance.
 SYSTEMS = {
     'command': (3.811, .485, .262, 39, 179), 'armor': (3.136, .395, .219, 54, 257),
     'scout': (2.788, .309, .164, 114, 622), 'engineer': (3.587, .386, .227, 77, 395),
@@ -73,7 +70,6 @@ class Take:
         self.add(at, gain * noise * envelope(t, attack, decay, hold))
 
     def strike(self, at, gain, body, decay):
-        # A short contact excites unevenly spaced, independently damped modes.
         self.burst(at, gain, body * .6, body * 4, .009)
         self.burst(at, gain * .8, 1100, 7600, .003, .0001)
         t = self.t[:round(6 * decay * RATE)]
@@ -87,7 +83,6 @@ class Take:
         self.add(at, .58 * gain * modes)
 
     def report(self, at, gain, size):
-        # Asymmetric front, short broadband crack, then progressively darker air.
         t = self.t[:round(.05 * RATE)]
         u = t / (.00165 * size)
         self.add(at, gain * 3 * (1 - u) * np.exp(-u))
@@ -132,7 +127,6 @@ class Take:
             self.burst(.016, .53, 83, 650, .175, .021)
             self.burst(.018, .25, 650, 3470, .118, .031)
         elif cue in ('beam', 'heavybeam', 'lance', 'overcharge', 'disruptor', 'tractor', 'scorch'):
-            # Irregular arc strikes and hot gas, with a separate low body for each emitter.
             body = dict(beam=212, heavybeam=128, lance=94, overcharge=78,
                         disruptor=290, tractor=108, scorch=467)[cue] * size
             duration = self.seconds * .31
@@ -152,7 +146,6 @@ class Take:
             self.burst(.002, .58, 106, 341, .041)
             self.scatter(.017, .41, .25, 18)
         elif cue in ('blast', 'eruption', 'detonation', 'collapse', 'fall'):
-            # Soundscape starts aircraft contact playback at exactly 640 ms.
             at = .64 if cue == 'fall' else .33 if cue == 'collapse' else 0
             if at:
                 self.burst(0, .36, 115, 2020, .1, .018, at * .76)
@@ -185,7 +178,6 @@ class Take:
             raise ValueError(cue)
 
     def drive(self, family, rate, body):
-        # Whole cycles, circular filtering and wrapped impacts keep the loop continuous.
         phase = 2 * np.pi * round(rate * self.seconds) * self.t / self.seconds
         phase += .42 * self.noise(.3, 3)
         pulses = (.5 + .5 * np.cos(phase))**4
@@ -219,7 +211,6 @@ class Take:
         return .48 * np.tanh(stereo * .237 / stereo.std())
 
     def response(self, body, order):
-        # Relay contact, narrow-band radio noise, then release of the switch.
         release = self.seconds * (.45 if order else .33)
         self.strike(0, .83 if order else 1, body, .027)
         self.strike(.012, .41, body * 2.2, .015)
@@ -231,7 +222,6 @@ class Take:
             self.strike(release + .027, .34, body * 1.69, .025)
 
     def reflections(self, level):
-        # Keep the attack centered. Only the early reflections and diffuse tail spread.
         close = self.name.endswith(('Select', 'Order'))
         life = self.seconds * (.064 if close else .113)
         dry = band(self.dry, 77 if close else 35, 12400)
@@ -247,7 +237,6 @@ class Take:
             wet = np.fft.irfft(source * np.fft.rfft(impulse, size), size)
             stereo[:, channel] = dry + wet[:len(dry)]
         fade = np.minimum(1, self.t / .00023) * np.minimum(1, self.t[::-1] / (life * .79))
-        # The aircraft impact is also played on its own, starting inside the file.
         if self.name.startswith('fall'):
             fade *= np.minimum(1, abs(self.t - .64) / .00023)
         stereo *= fade[:, None]

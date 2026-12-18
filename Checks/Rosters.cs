@@ -209,7 +209,6 @@ namespace Tide
                     $"Scoriac Crown damaged heavy armor by {Hit(victim):0.0} and regenerated {gunship.HP - before:0.0} hull in {w.Tick} ticks.");
             }
 
-            // Historic Kingspan payload. GeuDoctrine covers the v24 heavy lift.
             using (var w = Fixture(version: 23))
             {
                 var bomber = Add(w, "0.bomber4", 124, 105);

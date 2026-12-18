@@ -18,7 +18,6 @@ namespace Tide
             };
         }
 
-        // Only look for obscured contacts when no mount already has a usable target.
         private Unit MotionSeekContact(Unit u, MotionState state)
         {
             if (Tick < state.NextFiringSearch || Tick % 6 != u.Id % 6) return null;
@@ -32,7 +31,6 @@ namespace Tide
             return null;
         }
 
-        // Ignore hull bearing here. The unit can turn in place once it has a clear shot.
         private ShotPath MotionShotPathAt(Unit u, Unit target, Vector2 position, float height)
         {
             ShotPath result = ShotPath.Unavailable;
@@ -63,7 +61,6 @@ namespace Tide
                 return false;
             }
 
-            // Keep the detour while it works, even if a bend takes us briefly outside weapon range.
             ShotPath current = MotionShotPathAt(u, target, u.Pos, u.Y);
             if (state.FiringTarget != 0)
             {
@@ -81,7 +78,6 @@ namespace Tide
             detourPath.Clear();
             if (!motionDetourGrid.FindFiringPosition(this, u, target, automatic, detourPath)) return false;
 
-            // Install the verified path without changing the order or its queued successors.
             MotionResetRoute(u, state);
             u.Route.AddRange(detourPath);
             MotionStartRoute(u, state, u.Route[u.Route.Count - 1]);

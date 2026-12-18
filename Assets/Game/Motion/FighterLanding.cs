@@ -78,7 +78,6 @@ namespace Tide
 
         private static float PlaneGlideDistance(Unit u) => Mathf.Max(u.Def.Speed * 1.1f, u.Def.Altitude / .4f);
 
-        // Follow the same slope before and after a final move order leaves the queue.
         private float PlaneGlideHeight(Unit u, float ground, float distance)
         {
             float terrain = Mathf.Max(0, Map.Height(u.Pos));

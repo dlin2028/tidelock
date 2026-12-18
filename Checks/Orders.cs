@@ -342,7 +342,7 @@ namespace Tide
                 $"Directed fire on hold-fire stance changed the targeted structure from {hp:F0} to {victim.HP:F0} HP");
             Send(w, shooter, ActionKind.Stop);
 
-            w.Remove(victim); // Keep the first target out of the attack-move corridor.
+            w.Remove(victim);
             var assault = Add(w, Role.Tank, P(32, 108));
             var intercept = Add(w, Role.MassStorage, P(118, 108), 2);
             var far = P(138, 108);

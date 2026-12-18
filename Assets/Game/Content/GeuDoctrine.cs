@@ -24,7 +24,7 @@ namespace Tide
             Spec recovery = specs["0.mobileshield2"];
             recovery.Name = "Quartermaster";
             recovery.Shield = recovery.Bubble = recovery.Recharge = recovery.Drain = 0;
-            recovery.Capacity = 3; // One tow, up to the weight of a Stone Regiment.
+            recovery.Capacity = 3;
             recovery.Speed = 6.6f;
             recovery.Accel = recovery.Speed * 1.65f;
             recovery.Description = "Load one damaged combat vehicle. It returns to the nearest parked Rivet I, or use Unload to choose a destination.";
@@ -40,7 +40,6 @@ namespace Tide
             tender.Support = false;
             tender.Description = "Anchor with no orders to repair one ship at a time within 240 m. Bring damaged ships out of fire for 3 seconds.";
 
-            // A mobile factory must survive the crossing before it can start production.
             var forge = specs["0.breakwater4"];
             forge.HP *= 1.36f;
             forge.Guns[0].Damage *= 1.24f;
@@ -67,7 +66,6 @@ namespace Tide
 
     public partial class World
     {
-        // Derived each step. Never used as an iteration order for simulation decisions.
         private readonly HashSet<int> geuCompany = new HashSet<int>();
         private readonly HashSet<int> geuRepairing = new HashSet<int>();
         private readonly List<Unit> geuWorkshops = new List<Unit>();
@@ -92,8 +90,6 @@ namespace Tide
                 if (UnitClasses)
                 {
                     if (u.Launch != null) continue;
-                    // A single group move keeps the workshops with the column. Idle
-                    // workshops still provide fixed destinations for explicit tows.
                     if (u.Role == Role.Engineer)
                     {
                         bool shore = u.Def.MadeAt == Branch.Naval;
@@ -180,7 +176,6 @@ namespace Tide
 
         private void GeuReturn(Unit tow)
         {
-            // Only an automatic unload carries a workshop target. Leave manual orders alone.
             if (tow.First != null)
             {
                 Unit stop = Get(tow.First.Target);
@@ -189,8 +184,6 @@ namespace Tide
                 tow.Orders.RemoveAt(0);
                 if (tow.First != null) return;
             }
-            // A nearer workshop may be on a different island. Check the actual route end
-            // before assigning a tow and stagger retries when no stop is accessible.
             Unit nearest = null;
             float best = float.PositiveInfinity;
             foreach (Unit shop in geuWorkshops)
@@ -206,7 +199,6 @@ namespace Tide
                 nearest = shop;
                 best = distance;
             }
-            // An isolated recovery truck can unload locally and service the vehicle itself.
             if (nearest == null && !UnitClasses) return;
             tow.Orders.Add(new Order
             {

@@ -20,8 +20,6 @@ namespace Tide
         Ogive, Chisel, Piston, Crown, Lens, Ampoule
     }
 
-    // A key describes the actual surface, independent of launcher identity,
-    // player color and world dimensions. Modded mounts can share a batch.
     internal readonly struct ProjectileForm : IEquatable<ProjectileForm>
     {
         public readonly FlightShape Shape;
@@ -49,8 +47,6 @@ namespace Tide
         readonly Dictionary<ProjectileForm, Batch> flightBodies = new();
         readonly HashSet<Batch> activeFlightBodies = new();
 
-        // The model builders have already applied the chassis profile. Sample
-        // each opening now, before Finish releases the mesh's CPU-side data.
         static void MeasureFixedOutlets(Design design)
         {
             foreach (var socket in design.Fixed)
@@ -62,8 +58,6 @@ namespace Tide
             if (slot < 0) return;
             if (design.OutletRadii == null || slot >= design.OutletRadii.Length)
                 Array.Resize(ref design.OutletRadii, Mathf.Max(4, slot + 1));
-            // Independently animated parts can share an unfinished tip array.
-            // Keep the smallest opening actually found on any part of this bank.
             float radius = design.OutletRadii[slot];
             for (int i = 0; i < (tips?.Length ?? 1); i++)
             {
@@ -95,7 +89,6 @@ namespace Tide
                     2 when spec.Faction == 3 => ChestPortRadius,
                     _ => 0
                 };
-                // Fit inside the narrowest edge of the profiled torso socket.
                 return radius * Mathf.Cos(Mathf.PI / CommanderPortSides) * StriderWidth(false) * ScaleOf(spec);
             }
             var radii = GetDesign(spec, 0).OutletRadii;
@@ -104,8 +97,6 @@ namespace Tide
 
         internal bool CheckProjectileFit(Spec[] roster)
         {
-            // Check the outermost vertex, including any fins outside the main
-            // body. Run in the art review, independent of camera visibility.
             var forms = new Dictionary<ProjectileForm, float>();
             int count = 0, rays = 0, errors = 0;
             foreach (var spec in roster)
@@ -148,8 +139,6 @@ namespace Tide
             activeFlightBodies.Add(batch);
             direction.Normalize();
             var rotation = Quaternion.LookRotation(direction, Mathf.Abs(direction.y) > .98f ? Vector3.right : Vector3.up);
-            // Reveal the full-sized mesh at the release plane. Uniformly
-            // scaling it by the distance travelled made it inflate in flight.
             Vector4 state = new Vector4(1, 0, 1, 1);
             Vector4 plane = default;
             if (visibleLength < length)
@@ -173,14 +162,11 @@ namespace Tide
             flightBodies.Clear();
         }
 
-        // Each section has a different plan view. The broad flats of Brigade
-        // housings and the fluted Xebyll skin survive the loss of surface color.
         static readonly Vector2[] BrigadeSection = Outline(1,0, .62f,.68f, -.62f,.68f, -1,0, -.62f,-.68f, .62f,-.68f);
         static readonly Vector2[] IskurSection = Outline(1,0, .88f,.38f, .45f,.71f, 0,.8f, -.45f,.71f, -.88f,.38f,
             -1,0, -.88f,-.38f, -.45f,-.71f, 0,-.8f, .45f,-.71f, .88f,-.38f);
         static readonly Vector2[] XebyllSection = Outline(1,0, .72f,.41f, .48f,.83f, 0,.77f, -.48f,.83f, -.72f,.41f,
             -1,0, -.72f,-.41f, -.48f,-.83f, 0,-.77f, .48f,-.83f, .72f,-.41f);
-        // The driver and Caldera have tall, narrow sockets.
         static readonly Vector2[] DriverSection = Outline(.72f,0, .39f,1.17f, 0,1.38f, -.39f,1.17f,
             -.72f,0, -.39f,-1.17f, 0,-1.38f, .39f,-1.17f);
         static readonly Vector2[] CalderaSection = Outline(1,0, .79f,.54f, .6f,1.17f, 0,1.42f, -.6f,1.17f,
@@ -188,9 +174,6 @@ namespace Tide
 
         private sealed partial class Forge
         {
-            // Tube, Hull and the faceted collars all end in triangle fans.
-            // Measure the distance from the centre to their closest rim edge.
-            // On flat bay doors a pair of triangles spans a centred rectangle.
             public float OpeningRadius(Vector3 center, Vector3 axis)
             {
                 float depth = .25f, radius = 0, bay = 0;
@@ -232,12 +215,8 @@ namespace Tide
                 return Mathf.Sqrt(outer);
             }
 
-            // Armor instances assume uniform scaling. Bake the proportions and
-            // inverse-transpose normals once, including any swept surfaces.
             public void FlightProportions(float radius)
             {
-                // Include projecting fins, crowns and flutes in the fitted
-                // diameter, even if the round rotates as it leaves the port.
                 radius /= FlightRadius();
                 for (int i = 0; i < vertices.Count; i++)
                 {
@@ -245,16 +224,12 @@ namespace Tide
                     var n = normals[i];
                     vertices[i] = V(p.x * radius, p.y * radius, p.z);
                     normals[i] = V(n.x, n.y, n.z * radius).normalized;
-                    // The sign tags a casing for Armor.shader. Keep the paint
-                    // and AO channels available for the normal mesh bake.
                     var surface = marks[i];
                     surface.w = -Mathf.Min(surface.w, .197f);
                     marks[i] = surface;
                 }
             }
 
-            // Only the ends are capped. Adjacent sections meet at the same ring
-            // but keep separate normals and materials at machined edges.
             public void FlightSection(Vector2[] section, float back, float front, float r0, float r1, Alloy coat)
             {
                 int start = vertices.Count;
@@ -285,8 +260,6 @@ namespace Tide
                 }
             }
 
-            // A recessed root at each end keeps the shoulder attached to the
-            // central body. The exposed ridge can be a casing rail or a scute.
             public void FlightPlates(int count, float back, float lift, float shoulder, float front,
                 float r, float width, Alloy outer, Alloy bevel, float height = 1)
             {
@@ -327,8 +300,6 @@ namespace Tide
             var mark = new Alloy(.693f, .653f, .531f, .63f, metal: .39f, roughness: .38f);
             if (form.Faction == 0)
             {
-                // Smooth gunmetal and a narrow olive band replace the full
-                // size field camouflage pattern on small machined surfaces.
                 plate = new Alloy(.455f, .459f, .427f, metal: .74f, roughness: .24f);
                 mark = new Alloy(.304f, .395f, .222f, metal: .24f, roughness: .31f);
             }
@@ -344,8 +315,6 @@ namespace Tide
             bool marine = form.Shape is FlightShape.Duct or FlightShape.Spindle or FlightShape.Tube
                 or FlightShape.Dive or FlightShape.Decoy or FlightShape.Screen or FlightShape.Swimmer;
 
-            // The origin is always the contact point. The silhouette behind it
-            // runs from the tail face to a shoulder, then the load marking and cap.
             float z = -1, radius = 0;
             Alloy face = edge;
             void Tail(float r, Alloy coat)
@@ -356,8 +325,6 @@ namespace Tide
                     model.FlightEnd(section, z, radius, coat, true);
                     return;
                 }
-                // Hollow-looking rear face, matching the coloured centre and
-                // dark rim visible on the parent pod. Swimmers have no flame.
                 var core = marine ? (form.Faction == 3 ? BroodTeal : Steel)
                     : form.Faction == 0 ? Hot : form.Faction == 3 ? BroodVein : finish.Core;
                 model.FlightEnd(section, z, radius * .51f, core, true);
@@ -377,32 +344,25 @@ namespace Tide
                 Tail(tail, finish.Carbon);
                 To(-.94f, lip, rear);
                 To(depth, joint, edge);
-                // Echo the originating housing in the body, even for common
-                // shapes such as the short-range interceptor and water decoy.
                 switch (form.Faction)
                 {
                     case 1:
-                        // Brigade's short stepped pods and opposing hinged cheeks.
                         To(-.68f, waist * .82f, plate); To(-.65f, waist, edge);
                         To(-.58f, waist, copper); To(-.54f, waist * .74f, Joint);
                         To(-.42f, waist * .82f, plate);
                         model.FlightPlates(2, -.94f, -.84f, -.63f, -.31f, 1.12f, .25f, plate, edge);
                         break;
                     case 2:
-                        // Two ceramic leaves over a narrow glowing violet channel.
                         To(-.71f, waist * .72f, plate); To(-.64f, waist * .6f, Joint);
                         To(-.57f, waist * .58f, finish.Core); To(-.42f, waist * .81f, plate);
                         model.FlightPlates(2, -.92f, -.67f, -.47f, -.23f, 1.18f, .18f, plate, Steel);
                         break;
                     case 3:
-                        // Sockets grown into the carapace have overlapping bronze
-                        // lips and a soft green seam beneath the top layer.
                         To(-.68f, waist, BroodBronze); To(-.63f, waist * .73f, BroodMuscle);
                         To(-.56f, waist * .81f, BroodTeal); To(-.42f, waist, plate);
                         model.FlightPlates(3, -.94f, -.81f, -.65f, -.49f, 1.12f, .29f, plate, BroodBronze);
                         break;
                     default:
-                        // GEU's rolled sleeves and thin identification band.
                         To(-.66f, waist, plate); To(-.64f, waist * .96f, Steel);
                         To(-.61f, waist * .96f, mark); To(-.42f, waist, plate);
                         if (jet || marine)
@@ -413,8 +373,6 @@ namespace Tide
 
             switch (form.Shape)
             {
-                // The plough's coupled emitters throw matching short, broad
-                // slugs. The smaller independent station keeps a fine pin.
                 case FlightShape.Breach:
                     Tail(.84f, Steel);
                     To(-.93f, .98f, copper); To(-.81f, .98f, plate); To(-.78f, .73f, Joint);
@@ -422,23 +380,18 @@ namespace Tide
                     To(-.39f, .85f, Joint);
                     model.FlightPlates(4, -.89f, -.76f, -.58f, -.42f, .96f, .16f, edge, Steel);
                     break;
-                // Amber cage on the Brigade snare and dust-drop pods.
                 case FlightShape.Snare:
                     Tail(.36f, Joint);
                     To(-.82f, .57f, plate); To(-.76f, .76f, edge); To(-.69f, .75f, copper);
                     To(-.63f, .61f, Joint); To(-.46f, .72f, finish.Core); To(-.4f, .9f, plate);
                     model.FlightPlates(6, -.91f, -.68f, -.46f, -.22f, 1, .14f, edge, plate, .73f);
                     break;
-                // ISKUR supplies its smaller faceted batteries with a floating
-                // violet core between two halves of a long ceramic shoe.
                 case FlightShape.Prism:
                     Tail(.49f, finish.Core);
                     To(-.86f, .76f, Steel); To(-.77f, .74f, plate); To(-.68f, .43f, edge);
                     To(-.46f, .39f, finish.Core); To(-.41f, .71f, plate);
                     model.FlightPlates(2, -.97f, -.84f, -.47f, -.18f, 1, .23f, plate, edge);
                     break;
-                // A hooked chitin barb and a broad, ribbed sea creature share
-                // the characteristic teal channel of the Xebyll vents.
                 case FlightShape.Quill:
                     Tail(.29f, BroodTeal);
                     To(-.81f, .42f, BroodBronze); To(-.63f, .68f, plate); To(-.55f, .73f, BroodVein);
@@ -457,8 +410,6 @@ namespace Tide
                             .85f + .11f * i, .264f, plate, BroodVein, .82f);
                     }
                     break;
-                // Paired copper jackets on a broad drum, versus the Driver's
-                // long, exposed lattice between two white ceramic shoes.
                 case FlightShape.Copper:
                     Tail(.77f, Hot);
                     To(-.91f, 1, Steel); To(-.82f, 1, copper); To(-.8f, .91f, Joint);
@@ -492,8 +443,6 @@ namespace Tide
                     model.FlightPlates(4, -.91f, -.74f, -.46f, -.31f, .96f, .19f, plate, Steel);
                     break;
 
-                // A low, wide salvo body fits the stacked cells. Its swept
-                // shoulders expose the hot central motor between the cheek plates.
                 case FlightShape.Salvo:
                     Tail(.54f, Hot);
                     To(-.92f, .63f, Joint); To(-.84f, .53f, copper); To(-.58f, .61f, plate);
@@ -512,8 +461,6 @@ namespace Tide
                     To(-.43f, .48f, edge);
                     break;
 
-                // The Caldera's tall twin ports carry overlapping layers of
-                // grown armor. Furnace launches shorter, open-sided hot spines.
                 case FlightShape.Caldera:
                     Tail(.4f, Hot);
                     To(-.89f, .73f, BroodBronze); To(-.71f, .78f, energy);
@@ -569,8 +516,6 @@ namespace Tide
                 case FlightShape.Glider: Body(.64f, .85f, .92f, 1, -.88f, Joint); break;
                 case FlightShape.Booster: Body(.83f, .74f, 1, 1, -.89f, Steel); break;
                 case FlightShape.Counter: Body(.82f, .97f, .96f, .69f, -.8f, finish.Carbon); break;
-                // A silo has room for a stepped carrier and its outer fairings.
-                // Underwater magazines use a flush, sealed cylinder instead.
                 case FlightShape.Strategic:
                     Tail(.52f, Hot);
                     To(-.93f, .6f, Joint); To(-.88f, .89f, Steel); To(-.79f, .89f, plate);
@@ -594,8 +539,6 @@ namespace Tide
                 case FlightShape.Tube: Body(.51f, .61f, .92f, .93f, -.82f, Steel); break;
                 case FlightShape.Decoy: Body(.59f, .63f, .95f, .85f, -.91f, finish.Carbon); break;
             }
-            // The slow-effect pair on Stitch and Black Stitch share an
-            // amber cage, distinct from the single utility pods behind them.
             if (form.Faction == 1 && form.Shape == FlightShape.Rack && form.Cap == FlightCap.Lens)
                 model.FlightPlates(6, -.82f, -.73f, -.41f, -.21f, 1.04f, .113f, copper, edge, .77f);
             if (form.Faction == 3 && form.Shape is FlightShape.Strategic or FlightShape.SubLaunch)
@@ -641,8 +584,6 @@ namespace Tide
             }
             model.FlightEnd(section, 0, radius, face, false);
 
-            // Fixed, swept shoulders distinguish the long gliding rounds.
-            // Dropped payloads have a much shorter pair at the tail.
             bool glide = form.Shape == FlightShape.Glider;
             if (glide || form.Shape is FlightShape.Drop or FlightShape.Strike)
             {

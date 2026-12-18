@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // A replaceable optical cassette is buried in each wing. Its forward
-        // window sits inside a copper bezel, beneath the ceramic upper lip.
         static void XebyllWingSensor(Forge b, Finish f, Vector3 front, float r, float length)
         {
             float x = front.x, y = front.y, z = front.z;
@@ -25,11 +23,8 @@ namespace Tide
             b.Box(x, z - .389f * length, r * .167f, .108f * length, y + .88f * r, y + .93f * r, BroodTeal);
         }
 
-        // Brine Seer
         static void XebyllBrineSeerDetails(Forge b, Finish f)
         {
-            // The two fixed listening arrays project from the wing shoulders.
-            // Keep their dorsal covers below the rotating search antenna.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .894f;
@@ -44,10 +39,8 @@ namespace Tide
             }
         }
 
-        // Ember Kite
         static void XebyllEmberKiteDetails(Forge b, Finish f)
         {
-            // Wingtip infrared cameras are small enough to sit on the fixed tips.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * 1.404f;
@@ -57,10 +50,8 @@ namespace Tide
             }
         }
 
-        // Ash Moth
         static void XebyllAshMothDetails(Forge b, Finish f)
         {
-            // Flush multispectral windows follow the cranked leading edge.
             for (int side = -1; side <= 1; side += 2)
             {
                 XebyllWingSensor(b, f, V(side * .831f, .041f, .264f), .084f, .498f);
@@ -78,11 +69,8 @@ namespace Tide
             }
         }
 
-        // Whelk
         static void XebyllWhelkDetails(Forge b, Finish f)
         {
-            // Three sealed culture cartridges share the rear fairing. The
-            // shallow inspection covers line up with the ventral release bay.
             b.Loft(0, Joint, f.Plate, .71f,
                 (-.89f, .071f, .044f, .027f), (-.558f, .088f, .161f, .078f),
                 (.063f, .096f, .205f, .077f), (.258f, .115f, .084f, .032f));
@@ -91,11 +79,8 @@ namespace Tide
                     .158f - i * .013f, .102f, .042f, f);
         }
 
-        // Pitch Comet
         static void XebyllPitchCometDetails(Forge b, Finish f)
         {
-            // Each culture tank sits under three retaining bands. Short canted
-            // stabilizers attach to the aft ends of the tank fairings.
             Alloy nacre = BroodBronze;
             Alloy pitch = BroodTeal;
             for (int side = -1; side <= 1; side += 2)
@@ -153,10 +138,8 @@ namespace Tide
             }
         }
 
-        // Kiln Swift
         static void XebyllKilnSwiftDetails(Forge b, Finish f)
         {
-            // Splitter plates run aft from the intake lips into the engine roots.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .211f;
@@ -168,11 +151,8 @@ namespace Tide
             }
         }
 
-        // Ember Wren
         static void XebyllEmberWrenDetails(Forge b, Finish f)
         {
-            // The salvage tank sits between the four ducts. The paired
-            // strainers lead aft to the intakes beneath the belly.
             b.Loft(0, Joint, f.Plate, .86f,
                 (-1.056f, .053f, .058f, .041f), (-.72f, .089f, .194f, .079f),
                 (-.419f, .096f, .232f, .117f), (-.128f, .102f, .231f, .094f),
@@ -190,11 +170,8 @@ namespace Tide
             }
         }
 
-        // Sun Ash
         static void XebyllSunAshDetails(Forge b, Finish f)
         {
-            // A pair of low culture reservoirs occupies the broad, fixed
-            // inner panels, inside the hinge line and clear of the intakes.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .518f;
@@ -210,11 +187,8 @@ namespace Tide
             }
         }
 
-        // Pumice Finch
         static void XebyllPumiceFinchDetails(Forge b, Finish f)
         {
-            // The forward arms tie into the stationary rim, leaving the fan
-            // clear. Both downward-looking sensors sit ahead of the blades.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -225,10 +199,8 @@ namespace Tide
             BroodCell(b, V(0, .165f, -.23f), .118f, .314f, .063f, f);
         }
 
-        // Brine Moth
         static void XebyllBrineMothDetails(Forge b, Finish f)
         {
-            // Streamlined salt filters follow the low points of the gull wing.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .862f;
@@ -245,11 +217,8 @@ namespace Tide
             BroodCell(b, V(0, .153f, -.249f), .127f, .301f, .074f, f);
         }
 
-        // Nacre Kite
         static void XebyllNacreKiteDetails(Forge b, Finish f)
         {
-            // Downward receivers are recessed into the shoulders, outboard of
-            // the intakes and clear of the paired torpedo bays.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .716f;
@@ -262,10 +231,8 @@ namespace Tide
             BroodCell(b, V(0, .126f, -.28f), .104f, .314f, .052f, f);
         }
 
-        // Kelpwing
         static void XebyllKelpwingDetails(Forge b, Finish f)
         {
-            // A swept load beam joins each sling bay to the rear duct wall.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -278,10 +245,8 @@ namespace Tide
             BroodCell(b, V(0, .218f, -.224f), .147f, .343f, .068f, f);
         }
 
-        // Soot Whale
         static void XebyllSootWhaleDetails(Design design, Spec d, Forge b, Finish f)
         {
-            // Each sling bay has a pair of load-bearing ribs and a glazed valve on the spine.
             Alloy nacre = FieldBronze;
             float ValveHeight(int i) => .367f - .011f * i * i - .006f * i;
             b.Loft(0, f.Carbon, FieldBronze.Shade(.74f), .78f,

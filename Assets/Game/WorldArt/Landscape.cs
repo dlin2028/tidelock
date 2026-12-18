@@ -8,7 +8,6 @@ using UnityEngine.Rendering;
 
 namespace Tide
 {
-    // The relief chart and playable surface use the same elevation bands.
     internal readonly struct TerrainPalette
     {
         internal readonly Color Deep, Shelf, Beach, Lowland, Highland, Summit;
@@ -160,7 +159,6 @@ namespace Tide
             }
         }
 
-        // Accumulate once per impact, independent of the camera, effect budget and flash lifetime.
         void UpdateScars(float clock, Signals signals)
         {
             int through = Mathf.Min(world.Tick - 1, Mathf.FloorToInt((clock - Signals.ContactTime) / World.Dt));
@@ -186,8 +184,6 @@ namespace Tide
             scarTick = through;
             if (marks.Length == 0) return;
 
-            // A volley can touch hundreds of thousands of texels. Keep writes in order
-            // so overlapping marks share a single texture update without atomics.
             using var changed = new NativeArray<byte>(1, Allocator.TempJob);
             new ScarJob
             {
@@ -222,7 +218,6 @@ namespace Tide
 
             void Stamp(Scar mark)
             {
-                // Keep sub-texel hits visible without clearing a full crater on large maps.
                 float footprint = mark.Radius * Scale;
                 float radius = Mathf.Max(1, footprint);
                 float splashRadius = mark.SplashRadius * Scale;
@@ -241,14 +236,12 @@ namespace Tide
                     if (d2 >= reach2) continue;
                     if (splashRadius > 0)
                     {
-                        // Clip the scar to the blast sphere at each texel, including slopes and shorelines.
                         float ground = Geometry.Height(new Vector2((x + .5f) / Scale, (z + .5f) / Scale), Terrain);
                         if (ground <= WaterLevel) continue;
                         float dy = (mark.Origin.y - ground) * Scale;
                         reach2 = Mathf.Min(reach2, splashRadius * splashRadius - dy * dy);
                         if (d2 >= reach2) continue;
                     }
-                    // The ground rim and vegetation fade both follow this normalized depth.
                     float depth = 1 - Mathf.Sqrt(d2 / reach2) * (1 + .32f * Hash(x, z, mark.Tick));
                     int index = z * Width + x;
                     int value = Mathf.RoundToInt(depth * strength * 255);

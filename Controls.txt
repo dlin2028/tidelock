@@ -1,1 +1,0 @@
-Assets/Game/Controls/Resources/Tide/ControlsGuide.txt

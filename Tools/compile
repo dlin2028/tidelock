@@ -7,7 +7,6 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 assemblies=Library/ScriptAssemblies
 if [ ! -f "$assemblies/Unity.RenderPipelines.Universal.Runtime.dll" ]; then
-    # Resolve packages in isolation on a fresh checkout or during an editor reimport.
     mkdir "$tmp/Assets"
     cp -R Packages ProjectSettings "$tmp/"
     "$unity" -batchmode -nographics -quit -projectPath "$tmp" -logFile "$tmp/compile.log" || {

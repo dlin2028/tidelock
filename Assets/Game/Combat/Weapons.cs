@@ -39,7 +39,6 @@ namespace Tide
         private static bool CombatIntercepts(Gun gun) => gun.Kind == ShotKind.AntiMissile ||
             gun.Kind == ShotKind.AntiTorpedo || gun.Kind == ShotKind.AntiNuke;
 
-        // One world unit is ten metres. Apply the shared speed after all blueprint and mod overrides.
         private const float DirectFireSpeed = 60f;
         private bool useCombatProfiles;
 
@@ -51,7 +50,6 @@ namespace Tide
                 Catalog.MatchCycle(combatCommanderTorpedo, 900, 4);
                 Catalog.MatchCycle(combatCommanderMissile, 6000, 5.1f);
                 Catalog.MatchCycle(combatCommanderDisruptor, 100, 1);
-                // Use the minimum overcharge yield for our fixed energy cost.
                 Catalog.MatchCycle(combatOvercharge, 1250, 3.3f);
             }
             if (replayVersion >= 33) ConfigureDirectFire(combatOvercharge);
@@ -63,7 +61,6 @@ namespace Tide
                     foreach (Gun gun in spec.Guns)
                         gun.HighArc = (gun.Kind is ShotKind.Shell or ShotKind.Rocket) && (gun.Hits & Targets.Surface) != 0;
                 }
-                // The Marching Foundry carries a siege battery alongside its direct-fire mounts.
                 else if (spec.Role == Role.Behemoth && spec.Factory == Branch.Land &&
                     spec.Guns.Length > 0 && spec.Guns[0].Kind == ShotKind.Shell)
                     spec.Guns[0].HighArc = true;
@@ -71,7 +68,6 @@ namespace Tide
                 if (replayVersion < 33) continue;
                 foreach (Gun gun in spec.Guns)
                 {
-                    // Battleship batteries inherit their old siege profiles before this pass.
                     if (spec.Role == Role.Battleship && gun.Kind == ShotKind.Shell) gun.HighArc = false;
                     ConfigureDirectFire(gun);
                     if (replayVersion >= 35) ConfigureBeam(gun);
@@ -82,8 +78,6 @@ namespace Tide
         private static void ConfigureBeam(Gun gun)
         {
             if (gun.ContinuousBeam || gun.Kind is not (ShotKind.Beam or ShotKind.Disruptor)) return;
-            // A heavy burst stays live through the interval after its final pulse.
-            // Short optics track for the same time as their original flash.
             float seconds = gun.Sweeping ? gun.Salvo * gun.SalvoDelay : FiringPose.Sustain(gun);
             gun.BeamTicks = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
         }
@@ -131,14 +125,12 @@ namespace Tide
             {
                 Gun gun = CombatGunAt(u, slot);
                 Mount mount = u.Mounts[slot];
-                // Carry the turret with its deck, even while reloading or disabled.
                 if (gun != null && gun.Deck.Active)
                     mount.Yaw = Mathf.Repeat(mount.Yaw + Mathf.DeltaAngle(u.PrevFacing, u.Facing), 360);
                 mount.Cooldown = Mathf.Max(0f, mount.Cooldown - Dt);
                 mount.Returning = false;
                 bool live = gun?.BeamTicks > 0 && mount.LastGun == gun && mount.Sweep?.Previous != null &&
                     Tick - mount.Sweep.Started < gun.BeamTicks;
-                // A disabled or unpowered mount forfeits the rest of the burst.
                 if (gun?.BeamTicks > 0 && gun.Sweeping && mount.Burst > 0 &&
                     (!live || !u.Powered || !CombatCanUseGun(u, gun) || mount.DisabledUntil > Tick))
                 {
@@ -156,8 +148,6 @@ namespace Tide
                     flight.Mode == FlightMode.Approach))
                 {
                     mount.Target = mount.Burst = 0;
-                    // Fighters scan in FighterStep. Other aircraft still need a contact to
-                    // launch automatically, but cannot fire before clearing the ground.
                     if (u.Role != Role.Fighter && u.Target == 0 && u.First == null && u.Powered && !u.Paused &&
                         u.Stance != 2 && gun != null && !CombatManual(gun) && !CombatIntercepts(gun))
                         u.Target = CombatAcquire(u, gun, ignoreArc: bomber)?.Id ?? 0;
@@ -188,24 +178,18 @@ namespace Tide
                     int priorSlots = splitGunTargets && !runWeapon && !gun.Deck.Main && u.Target != 0 ? slot : 0;
                     Unit previous = Get(priorSlots > 0 ? mount.Target :
                         flight != null && flight.Enemy != 0 ? flight.Enemy : run?.Enemy ?? mount.Target);
-                    // Check for new arrivals while reloading and before firing, never midway through a salvo.
                     bool reconsider = priorSlots > 0 && previous != null && mount.Burst == 0 &&
                         (mount.Cooldown <= .001f || Tick % 6 == u.Id % 6) && CombatAssignedGuns(u, priorSlots, previous.Id) > 0;
                     if (SiegeRules && gun.Battery && mount.Burst == 0)
                     {
-                        // Throttle empty searches across kilometre-scale batteries.
-                        // Recheck reservations at release, including a simultaneous friendly launch.
                         if (previous == null && Tick > u.Birth && Tick % 5 != u.Id % 5 &&
                             mount.BraceStart < 0) continue;
                         if (previous != null && (CoveredBySalvo(u, previous) || Tick % 10 == u.Id % 10))
                             reconsider = true;
                     }
-                    // The main battery shares one director. Independent secondary
-                    // mounts can still distribute fire across other contacts.
                     if (gun.Deck.Main) previous = batteryTarget ?? previous;
                     target = !reconsider && CombatCanAttack(u, gun, previous, ignoreArc: gun.Deck.Main) && CombatAllowsAuto(u, previous)
                         ? previous : CombatAcquire(u, gun, priorSlots, ignoreArc: gun.Deck.Main);
-                    // Prefer a clear shot, then keep sweeping while the hull turns to the next contact.
                     if (cutting && target == null && (order == null || order.Kind is ActionKind.Attack or
                         ActionKind.Advance or ActionKind.Patrol or ActionKind.Guard))
                         target = CombatAcquire(u, gun, ignoreArc: true);
@@ -219,7 +203,6 @@ namespace Tide
                     mount.Burst = 0;
                     if (recenterIdleMounts && mount.Cooldown == 0f && gun.Kind is not (ShotKind.Bomb or ShotKind.Torpedo))
                     {
-                        // Hold the last aim through reload, then stow at the same rate used to acquire targets.
                         float rest = Mount.RestPitch(u.Role, slot);
                         mount.Returning = mount.Pitch != rest || Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, u.PrevFacing + gun.Bearing)) > .001f;
                         if (mount.Returning) CombatTraverse(mount, gun, u.Facing + gun.Bearing, rest);
@@ -269,8 +252,6 @@ namespace Tide
                 if (!synchronized && !covering) continue;
                 if (gun.Stationary && u.Velocity.sqrMagnitude > .25f) continue;
 
-                // Ignite once. The live ray deals damage along its actual bearing
-                // every step, including the entire turn between two targets.
                 if (gun.ContinuousBeam)
                 {
                     if (!cutting && !aligned) continue;
@@ -280,8 +261,6 @@ namespace Tide
                     continue;
                 }
 
-                // Only an aligned gun can ignite. Once lit, the burst spends its
-                // remaining pulses along the bore even as the director retargets.
                 float sweepDamage = 0;
                 if ((aligned || live && gun.Sweeping && mount.Burst > 0) && mount.Cooldown <= .001f)
                 {
@@ -322,7 +301,6 @@ namespace Tide
             float ahead = Vector2.Dot(run.Crossing - u.Pos, run.Course);
             if (ahead <= 0) return false;
 
-            // Center the whole salvo on the crossing, rounding to the closest simulation step.
             float fall = gun.Kind == ShotKind.Bomb ? BombFallTime(gun, height) : 1f;
             float interval = Mathf.Max(1, Mathf.CeilToInt(gun.SalvoDelay / Dt)) * Dt;
             float lead = fall + .5f * (gun.Salvo - 1) * interval;
@@ -367,8 +345,6 @@ namespace Tide
         {
             if (gun.Deck.Active || gun.ContinuousBeam)
             {
-                // Traverse in deck coordinates so a short turn across the
-                // excluded sector can never sweep the barrels through the bridge.
                 float center = u.Facing + gun.Bearing, limit = gun.Arc * .5f;
                 float local = Mathf.Clamp(Mathf.DeltaAngle(center, mount.Yaw), -limit, limit);
                 float goal = Mathf.Clamp(Mathf.DeltaAngle(center, yaw), -limit, limit);
@@ -387,8 +363,6 @@ namespace Tide
         private static bool CombatInArc(Unit u, Gun gun, float yaw)
         {
             if (gun.Arc >= 360f) return true;
-            // The off hand rides the turning torso. Keep its fire on the free
-            // side of the primary barrels, even when the legs face elsewhere.
             float heading = gun.OffHand && u.Mounts?[0] is { Tracking: true } primary
                 ? primary.Yaw : u.Facing;
             return Mathf.Abs(Mathf.DeltaAngle(heading + gun.Bearing, yaw)) <= gun.Arc * .5f;
@@ -405,8 +379,6 @@ namespace Tide
                 (ignoreArc || gun.Arc >= 360f || distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
         }
 
-        // Shared live sensor contacts can direct guns, but direct fire still
-        // needs an unobstructed trajectory and precision weapons still need sight.
         private bool CombatHasContact(Gun gun, Visibility visible) =>
             visible == Visibility.Visible || (TieredRanges || CombatKnownContact(gun)) && visible >= Visibility.Unknown;
 
@@ -475,7 +447,6 @@ namespace Tide
                             candidate.Def.Building ? 0 : candidate.Velocity.sqrMagnitude < .25f ? 1 : 2;
                 }
                 if (score > bestScore) continue;
-                // Within the chosen priority, spread fire before breaking ties by distance and ID.
                 int assigned = priorSlots == 0 ? 0 : CombatAssignedGuns(u, priorSlots, candidate.Id);
                 if (score == bestScore && assigned > bestAssigned) continue;
                 float range = (candidate.Pos - u.Pos).sqrMagnitude;

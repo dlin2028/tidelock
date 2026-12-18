@@ -6,7 +6,6 @@ namespace Tide
     {
         static void GeuGroundTackle(Design design, Spec d, Forge b, Finish f)
         {
-            // Each catamaran keeps its fairlead on the outside of its own bow.
             float keel = d.Role switch
             {
                 Role.Battleship or Role.Carrier => .472f,
@@ -20,8 +19,6 @@ namespace Tide
                 BowAnchor(b, f, s, keel, beam, .17f, .761f * bow, .85f * bow, .678f * beam / (.29f * bow));
         }
 
-        // Stockless anchor stowed against the flare. The two flukes lie along
-        // the local hull tangent and the shank leads into a lined hawsepipe.
         static void BowAnchor(Forge b, Finish f, int side, float keel, float beam, float deck,
             float winchZ, float pipeZ, float taper)
         {
@@ -42,7 +39,6 @@ namespace Tide
                 b.Tube(heel, tip, .017f * k, .003f * k, Joint, 5, Steel);
             }
 
-            // Wildcat and brake drum. Raised studs pick out the links on deck.
             float top = deck + .048f * k;
             b.Post(x, winchZ, deck - .019f, deck + .014f * k, .039f * k, Steel);
             b.Post(x, winchZ, deck, top, .023f * k, Dark);
@@ -72,7 +68,6 @@ namespace Tide
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = wing * side;
-                // Cantilevered lookouts with braced floors and shielded running lights.
                 b.Hull(Chamfer, x, z, .063f, .103f, floor - .021f, floor, Steel, f.Edge);
                 b.Tube(V(x * .62f, floor - .087f, z), V(x, floor - .012f, z), .013f, .009f, Joint, 5);
                 float rim = x + side * .056f;
@@ -81,7 +76,6 @@ namespace Tide
                 b.Box(rim + side * .012f, z + .045f, .003f, .018f, floor + .016f, floor + .03f,
                     side < 0 ? Hot : Lamp);
 
-                // Port satellite terminal and starboard searchlight on a fork mount.
                 b.Post(x, z, floor, floor + .049f, .021f, Joint);
                 if (side < 0)
                 {
@@ -106,8 +100,6 @@ namespace Tide
                 b.Tube(eye, V(0, yard, mast), .0035f, .0025f, Steel, 5);
             }
 
-            // Leave the cutter's engineer ramp clear. Other patrol hulls stow a
-            // transverse rigid inflatable on chocks above the stern locker.
             if (cutter) return;
             const float stern = -1.746f;
             for (int side = -1; side <= 1; side += 2)
@@ -129,13 +121,11 @@ namespace Tide
 
         static void DestroyerOutfit(Design design, Spec d, Forge b, Finish f)
         {
-            // The tier-three Brigade battleship also travels as a destroyer.
             if (d.Tier != 2) return;
             bool geu = f.Faction == 0;
             bool sealedMast = d.Layer == Layer.Amphibious;
             bool twinFunnel = f.Faction == 3;
             float floor = geu ? .332f : design.Draft + .169f + .255f * .369f;
-            // Black Spume puts its radio room between the bridge and first uptake.
             float z = geu ? -.89f : twinFunnel ? -.166f : -.945f;
             float roof = floor + (sealedMast ? .097f : .132f);
             float yard = roof + (sealedMast ? .137f : .209f);
@@ -152,7 +142,6 @@ namespace Tide
             for (int i = -2; i <= 2; i++)
                 b.Box(.03f * i, z - .111f, .011f, .004f, roof - .066f, roof - .04f, Glass);
 
-            // Cutwater and Shelf Walker carry the yard on a plated trunk.
             if (angularTrunk)
                 Deckhouse(b, f.Plate, f.Edge, (roof, z, .085f, .076f), (yard, z, .044f, .042f));
             else if (sealedMast || f.Faction == 2)
@@ -179,7 +168,6 @@ namespace Tide
                 b.Tube(Vector3.Lerp(stay, tip, .68f), Vector3.Lerp(stay, tip, .81f),
                     .009f, .009f, f.Edge, 6);
 
-                // Outward-canted chaff mortars on braced wings beside the radio room.
                 float x = s * .192f;
                 b.Hull(Chamfer, x, z, .069f, .089f, floor + .023f, floor + .042f, Steel, f.Plate);
                 b.Tube(V(s * .136f, floor - .006f, z), V(s * .239f, floor + .026f, z),
@@ -203,7 +191,6 @@ namespace Tide
             const float roof = .169f + .255f * .369f;
             for (int side = -1; side <= 1; side += 2)
             {
-                // Outboard chaff and flare mortars clear the paired sensor housings.
                 float x = side * (geu ? .306f : .276f);
                 float deck = geu ? .271f : roof;
                 float z = geu ? .319f : -.194f;
@@ -220,8 +207,6 @@ namespace Tide
 
                 if (geu)
                 {
-                    // Channel Bastion carries a centerline array. Brace its upper yard
-                    // and run the feeder down the aft leg of the open radar gantry.
                     const float mast = -1.185f;
                     b.Tube(V(0, .912f, mast), V(side * .117f, .81f, mast), .003f, .003f, Joint, 5);
                     b.Tube(V(side * .106f, .747f, mast - .082f), V(side * .119f, .805f, mast),
@@ -232,7 +217,6 @@ namespace Tide
                     continue;
                 }
 
-                // The raked tracking pedestals carry a service gallery below each face.
                 const float center = -.489f;
                 const float floor = roof + .194f;
                 b.Hull(Chamfer, x, center, .081f, .124f, floor - .018f, floor, Joint, f.Edge);
@@ -247,7 +231,6 @@ namespace Tide
                 b.Tube(V(x, floor, center), V(x, roof + .239f, center), .051f, .051f, Steel, 10);
                 b.Tube(V(x, floor + .012f, center), V(x, floor + .021f, center), .053f, .053f, f.Stripe, 10);
 
-                // Tiled phased array, identification strip and aft cable trunk.
                 for (int row = 0; row < 2; row++)
                 for (int col = -1; col <= 1; col++)
                 {
@@ -259,7 +242,6 @@ namespace Tide
                 b.Tube(V(x, roof + .29f, center - .1f), V(x, floor, center - .116f), .009f, .009f, Joint, 6);
                 b.Tube(V(x, floor, center - .116f), V(x, roof, center - .12f), .009f, .009f, Joint, 6);
 
-                // Signal halyards terminate on the bridge mast below the rotating antenna.
                 Vector3 peak = V(0, f.Faction == 2 ? .76f : .738f, f.Faction == 2 ? -.177f : -.146f);
                 Vector3 eye = V(x, roof + .388f, center + .057f);
                 Vector3 bend = (peak + eye) * .5f - Vector3.up * .028f;
@@ -283,7 +265,6 @@ namespace Tide
             float deck = foil ? .164f : .209f;
             float rail = ServiceHeight(d, design.Profile.y);
 
-            // Enclose the tall forward missile pedestal in a plotting room.
             b.Hull(Chamfer, 0, forward, .15f, .159f, deck - .012f, .286f, f.Plate, Joint);
             b.Hull(Chamfer, 0, forward, .157f, .163f, .284f, .299f, Steel, f.Edge);
             b.Shell(0, f.Plate, Steel, .53f, (.298f, forward, .126f, .131f),
@@ -292,7 +273,6 @@ namespace Tide
 
             if (foil)
             {
-                // Funnel between the turbine intake hoods.
                 b.Shell(0, f.Plate, Steel, .42f, (.142f, -.456f, .13f, .142f),
                     (.396f, -.496f, .094f, .085f));
                 b.Hull(Chamfer, 0, -.496f, .099f, .09f, .38f, .409f, Joint, Steel);
@@ -300,7 +280,6 @@ namespace Tide
                     b.Post(.046f * i, -.496f, .406f, .422f, .039f, Dark);
             }
 
-            // Aft steering station, open signal gallery and optical director.
             b.Hull(Chamfer, 0, aft, .146f, .137f, deck - .014f, .26f, f.Plate, Joint);
             b.Hull(Chamfer, 0, aft, .178f, .143f, .254f, .273f, Steel, f.Edge);
             GeuCab(b, f, 0, aft, .272f, .124f, .109f, .086f, .032f);
@@ -319,7 +298,6 @@ namespace Tide
 
             for (int s = -1; s <= 1; s += 2)
             {
-                // Paired end optics and signal halyards led outside the hot uptakes.
                 float x = s * .146f;
                 b.Hull(Chamfer, x, aft, .028f, .038f, .408f, .471f, f.Plate, f.Edge);
                 b.Tube(V(x, .44f, aft - .035f), V(x, .44f, aft - .052f),
@@ -334,7 +312,6 @@ namespace Tide
                 b.Tube(head, sag, .003f, .003f, Dark, 4);
                 b.Tube(sag, V(tip, yard, mast), .003f, .003f, Dark, 4);
 
-                // Louvered cooling ducts and wing-mounted signal lamps.
                 b.Box(s * .15f, forward, .006f, .076f, .222f, .276f, Dark);
                 for (int i = 0; i < 3; i++)
                     b.Box(s * .157f, forward, .006f, .07f, .229f + i * .017f, .235f + i * .017f, Steel);
@@ -350,7 +327,6 @@ namespace Tide
         {
             for (int s = -1; s <= 1; s += 2)
             {
-                // The outriggers carry rescue boats on cradles with two lifting falls.
                 float boat = s * (f.Faction == 1 ? .341f : .38f);
                 b.Loft(boat, Joint, f.Edge, .55f, (-1.131f, .251f, .038f, .046f),
                     (-.946f, .245f, .054f, .055f), (-.815f, .272f, .009f, .04f));
@@ -379,7 +355,6 @@ namespace Tide
             bool twin = d.Tier == 4;
             for (int i = 0; i < (twin ? 2 : 1); i++)
             {
-                // Recessed catapult race and shuttle ahead of the assembly carriage.
                 float x = (i == 0 ? lane : -lane) + (i == 0 ? -.055f : .055f);
                 b.Box(x, 1.106f, .019f, .558f, deck, deck + .006f, Dark);
                 for (int s = -1; s <= 1; s += 2)
@@ -390,7 +365,6 @@ namespace Tide
 
             if (twin)
             {
-                // Flush pressure hatches between the recovery lanes, with locking bars.
                 for (int i = 0; i < 2; i++)
                 {
                     float z = -1.47f + .362f * i;
@@ -411,7 +385,6 @@ namespace Tide
             float tower = f.Faction == 1 ? -.801f : f.Faction == 2 ? -.243f : .072f;
             float xPod = edge - .032f;
             float zPod = tower - .397f;
-            // Aft aviation control room with a projecting roof and satellite terminal.
             b.Hull(Chamfer, xPod, zPod, .082f, .149f, deck - .049f, deck + .092f, f.Plate, Steel);
             b.Hull(Chamfer, xPod, zPod, .09f, .138f, deck + .092f, deck + .14f, Glass, Joint);
             b.Hull(Chamfer, xPod, zPod, .098f, .146f, deck + .14f, deck + .157f, Steel, f.Edge);
@@ -426,7 +399,6 @@ namespace Tide
                     V(edge - .106f, deck + .204f, tower - .137f), .004f, .004f, Joint, 5);
             }
 
-            // Port landing signal platform. The datum lamps face incoming aircraft.
             float port = -edge - .018f;
             b.Hull(Chamfer, port, -1.108f, .097f, .169f, deck - .087f, deck - .012f, Joint, f.Edge);
             b.Box(port, -1.108f, .076f, .023f, deck - .012f, deck + .071f, Steel);
@@ -437,7 +409,6 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
                 b.Box(port + s * .043f, -1.14f, .024f, .004f, deck + .027f, deck + .035f, f.Core);
 
-            // Liferaft canisters in deck-edge cradles, clear of both elevator openings.
             for (int i = 0; i < 4; i++)
             {
                 float z = -.592f + .35f * i;
@@ -453,7 +424,6 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .417f;
-                // Towing wire feeds over a stern roller on each side of the open slip.
                 b.Tube(V(x - .079f, .498f, -1.311f), V(x + .079f, .498f, -1.311f), .067f, .067f, Steel, 12);
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -479,7 +449,6 @@ namespace Tide
         {
             if (d.Building)
             {
-                // Project the hydrophones beyond the flotation ring, clear of the scanner.
                 bool deep = d.Tier == 2;
                 float spread = deep ? .328f : .237f;
                 float top = deep ? .493f : .384f;
@@ -498,7 +467,6 @@ namespace Tide
                         float y = .184f - i * .078f;
                         b.Post(x, 1.083f, y - .027f, y, .092f, Steel);
                     }
-                    // Separate signal lead with a service loop below the boom.
                     Vector3 bend = V(x * .81f, top - .172f, .843f);
                     b.Tube(V(x * .64f, top - .109f, .51f), bend, .014f, .014f, Dark, 5);
                     b.Tube(bend, elbow, .014f, .014f, Dark, 5);
@@ -506,7 +474,6 @@ namespace Tide
                 return;
             }
 
-            // GEU pays out over a low stern roller. The other vessels use a high gantry.
             bool catamaran = f.Faction == 0;
             float reelZ = catamaran ? -.423f : -1.407f;
             float axle = catamaran ? .337f : .278f;
@@ -537,7 +504,6 @@ namespace Tide
             b.Tube(crown, guide, .009f, .009f, Dark, 6);
             b.Tube(guide, V(0, -.062f, -2.132f), .009f, .009f, Dark, 6);
 
-            // Ready-use sonobuoy tubes and the operator's weatherproof console.
             b.Hull(Chamfer, 0, -.741f, .195f, .156f, .251f, .343f, Joint, f.Edge);
             int count = f.Faction == 2 ? 4 : 3;
             for (int i = 0; i < count; i++)
@@ -556,8 +522,6 @@ namespace Tide
         {
             bool attack = d.Tier == 2;
             float length = design.Length;
-            // Route the towed sonar array through the upper rudder, clear of
-            // the pump jet. Lockjaw carries the reel in its starboard hull.
             float x = f.Faction == 0 && attack ? .245f : 0;
             (float station, float height) = f.Faction switch
             {
@@ -579,7 +543,6 @@ namespace Tide
             b.Tube(V(x, height, z - .176f), V(x, height, z - .181f), .018f, .018f, Joint, 8, f.Carbon);
 
             if (!attack) return;
-            // Aft-firing acoustic decoys sit on the fixed stern planes.
             (float offset, float plane) = f.Faction switch
             {
                 0 => (.382f, .78f),
@@ -602,8 +565,6 @@ namespace Tide
 
         private static void MissileSubOutfit(Design design, Forge b, Finish f)
         {
-            // Seat the rescue bell on the curved foredeck, ahead of the sail or magazine.
-            // The towed array pays out above the pump jet through the rudder cap.
             var (bow, deck, stern, fin) = f.Faction switch
             {
                 0 => (1.23f, .272f, -.862f, .264f),

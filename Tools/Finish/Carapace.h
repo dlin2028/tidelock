@@ -1,5 +1,3 @@
-// Interleaved wing cases. Kinks in adjacent skins deliberately miss each other.
-// Each course has its own stagger, pitch, and direction of overlap.
 void BakeCarapace(Sheet& s)
 {
     struct Course {
@@ -38,8 +36,6 @@ void BakeCarapace(Sheet& s)
         s.line(x-1,y+1,x+1,y-1,1.3f,recess);
     };
 
-    // Cast shell, shaded down into the underlap. Measure in pixels along
-    // the edge to keep the seal and contact lip independent of sheet size.
     for (int row=0; row<rows; ++row) {
         const auto& keys = cases[row].joints;
         int count = int(keys.size()), rake = cases[row].rake;
@@ -78,8 +74,6 @@ void BakeCarapace(Sheet& s)
         }
     }
 
-    // Vents, pivots, hinges, stamps, and bleed channels. Leave some skin
-    // clear and avoid repeating the same hardware along either axis.
     const char* fittings[] = {"h.vc", "sp.h", "cvc.p", "h.pcV", ".vsh", "Vh.c.", "p.vhc"};
     for (int row=0; row<rows; ++row) {
         const auto& keys=cases[row].joints;
@@ -95,7 +89,6 @@ void BakeCarapace(Sheet& s)
                 rivet(u,fold(row,u)+17, f<.12f && (j%2==1));
             }
             if ((row+j)%3==0) {
-                // Over-centre clips pass through the gasket into the next skin.
                 int clips=2+roll(3);
                 for(int k=0;k<clips;k++) {
                     float u=x0+(x1-x0)*.39f+k*25;
@@ -110,8 +103,6 @@ void BakeCarapace(Sheet& s)
 
             char type=fittings[row][j];
             if (type=='v' || type=='V') {
-                // Radiator cassette: tapered shell, recessed channel and
-                // a dark gap under each individually tipped folding vane.
                 int fins=type=='V' ? 7 : 10+roll(4);
                 float w=fins*8, h=std::min(55.f,(b-a)*.16f);
                 auto pod=[&](float d,Ink fill){
@@ -131,7 +122,6 @@ void BakeCarapace(Sheet& s)
                 }
                 rivet(x-w-16,y); rivet(x+w+16,y);
             } else if (type=='h') {
-                // Split hinge bridging two socketed bases.
                 y+=.06f*(b-a);
                 s.line(x-63,y,x+63,y,44,seat);
                 s.line(x-63,y,x+63,y,38,gunmetal);
@@ -155,7 +145,6 @@ void BakeCarapace(Sheet& s)
                     s.line((l+r)*.5f-6,z,(l+r)*.5f+6,z,4,k==0?bronze:gunmetal);
                 }
             } else if (type=='p') {
-                // Recessed rotary fastener and retaining ears.
                 for (int sign : {-1,1}) {
                     float u=x+sign*43;
                     s.line(x,y,u,y,28,recess);
@@ -169,7 +158,6 @@ void BakeCarapace(Sheet& s)
                 s.line(x-8,y+hand*8,x+8,y-hand*8,6,recess);
                 s.line(x,y-27,x,y-14,3,bright);
             } else if (type=='s') {
-                // Directional stamps cross the fold in three stepped teeth.
                 for (int k=0; k<3; ++k) {
                     float l=x+hand*(k-1)*24;
                     s.poly({{l-15,y-34},{l+1,y-34},{l+16,y},{l-3,y+13}},k==0?bronze:bevel);

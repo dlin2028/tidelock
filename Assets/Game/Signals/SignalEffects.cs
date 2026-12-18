@@ -11,14 +11,10 @@ namespace Tide
 
         static float NavalFireSize(in Flash hit, in Impact impact)
         {
-            // Include amphibious vessels and the experimental carrier. A beam pulse
-            // has a gun and an emitter but no projectile. Strategic blasts draw separately.
             var ship = hit.Emitter;
             if (ship == null || (ship.MadeAt != Branch.Naval && ship.Role != Role.Carrier) ||
                 hit.Gun == null || hit.Gun.Kind == ShotKind.Nuke) return 0;
 
-            // Narrow rays and split salvos can deliver the same punch as one large
-            // round. Set a floor for each battery, leaving flak and interceptors small.
             float floor = ship.Tier == 1 ? .24f : .43f;
             if (hit.Gun.Deck.Main)
                 floor = ship.Role switch
@@ -27,7 +23,6 @@ namespace Tide
                     Role.Cruiser => .45f,
                     Role.Battlecruiser => 1.14f,
                     Role.Destroyer when ship.Tier == 2 => 1.5f,
-                    // The Brigade battleship uses the destroyer movement role.
                     Role.Battleship or Role.Destroyer => 2.5f,
                     _ => floor
                 };
@@ -50,7 +45,6 @@ namespace Tide
 
             float t = age / duration;
             int seed = NavalHitSeed(hit);
-            // Keep an incandescent core and tint the expanding rim to match the weapon.
             (Color flame, Color rim) = hit.Emitter.Faction switch
             {
                 1 => (new Color(1f, .19f, .055f), new Color(1f, .62f, .17f)),
@@ -64,8 +58,6 @@ namespace Tide
 
             if (submerged)
             {
-                // Keep the hot gas below the water. The pressure front reaches the
-                // surface a little later, even when the hull hides the flash.
                 fx.Glow(hit.Pos, size * (1 + .45f * expansion), Opacity(flame, burning * .8f));
                 fx.Glow(hit.Pos, size * .66f, Opacity(Ivory, ignition));
                 float ripple = (age + hit.Pos.y * .025f) / (.38f + .12f * size);
@@ -84,7 +76,6 @@ namespace Tide
                 frame.Lights.Add(core, flame, size * 3.1f, burning * 1.25f);
                 fx.Glow(core, size * (.92f + .55f * expansion), Opacity(flame, burning));
                 fx.Glow(core, size * .72f, Opacity(Ivory, ignition));
-                // Several expanding tongues give the fireball an uneven, incandescent rim.
                 for (int i = 0; i < 5; i++)
                 {
                     Vector3 direction = Radial(i * 2.4f + Hash01(seed, i) * Mathf.PI);
@@ -95,7 +86,6 @@ namespace Tide
                 }
             }
 
-            // Leave gaps between repeated pulses and rapid salvos.
             int puffs = hit.Flight == null || hit.Gun.Salvo > 3 || hit.Emitter.Tier == 1 ? 2 : 5;
             BurstCloud(fx, pos, size * .92f, t, seed, flame, false, puffs);
         }
@@ -143,7 +133,6 @@ namespace Tide
 
             if (water && !deep) DrawPressureRing(fx, pos, size, t, angle);
 
-            // Stagger the jets so the crown breaks up as the fragments cool.
             int count = kind == ShotKind.Shell || torpedo ? 8 : 5;
             for (int i = 0; i < count; i++)
             {
@@ -172,8 +161,6 @@ namespace Tide
         }
 
         const int FlashLimit = 180, FlightLimit = 560;
-        // The last sixteen slots in each pass are for strategic exchanges.
-        // Use the same allowance when a round moves into its contact frame.
         static int SalvoReserve(Gun gun, Spec emitter) => gun?.Kind switch
         {
             ShotKind.Nuke or ShotKind.AntiNuke => 32,
@@ -199,12 +186,10 @@ namespace Tide
             int extraSearch = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
-            // A sweep can outlast the entire flash history while traversing. Draw one ray per active mount.
             foreach (var (source, slot) in world.SweepingBeams)
             {
                 if (!source.Powered) continue;
                 Mount mount = source.Mounts[slot];
-                // A commander may have used the same mount for overcharge this tick.
                 if (!mount.BeamEnd.HasValue) continue;
                 Gun gun = mount.LastGun;
                 var beam = new Flash
@@ -216,7 +201,6 @@ namespace Tide
                 if (!frame.Canvas.InView((beam.Pos + beam.End) * .5f, (beam.End - beam.Pos).magnitude * .5f + 10)) continue;
                 float age = Age(game, mount.Sweep.Started);
                 float duration = gun.BeamTicks > 0 ? FiringPose.Sustain(gun) : float.PositiveInfinity;
-                // Keep a heavy beam bright through its final pulse, then fade the last two ticks.
                 float power = FiringPose.BeamIntensity(age, gun.Sweeping ? float.PositiveInfinity : duration);
                 if (gun.Sweeping && gun.BeamTicks > 0)
                     power *= Mathf.SmoothStep(0, 1, (duration - age) / (2 * World.Dt));
@@ -225,8 +209,6 @@ namespace Tide
             }
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
-                // Tactical hits can be too small for LastLargeFlash. Search a
-                // bounded run of recent events for them before jumping back.
                 if (ordinaryFlashes >= FlashLimit && i > world.LastLargeFlash && ++extraSearch > 512)
                 {
                     i = world.LastLargeFlash;
@@ -285,8 +267,6 @@ namespace Tide
                         {
                             float previous = shot.Launch.HasValue ? shot.Age - delay :
                                 Mathf.Floor((shot.Age - .0001f) / World.Dt) * World.Dt;
-                            // A very short flight can finish before its first rendered frame.
-                            // Stop its sampling clock at contact so the flash still starts at release.
                             float sampled = Mathf.Min(age, delay);
                             DrawProjectile(camera, frame, shot, head, previous + sampled,
                                 clock - (age - sampled), detail, friendly, viewer, fraction);
@@ -298,8 +278,6 @@ namespace Tide
                 }
                 if (flash.Kind == "crash" && flash.Ruin != null) continue;
                 bool contact = flash.Kind == "hit" || flash.Kind == "blast" && flash.Gun != null;
-                // Contact effects with a fixed origin can be culled before resolving the
-                // projectile profile. Attached flashes still need their moving outlet.
                 bool fixedContact = contact && flash.Source == 0 && flash.Ruin == null;
                 float margin = Mathf.Max(4, flash.Radius * 1.6f);
                 if (fixedContact && !frame.Canvas.InView(flash.Pos, margin)) continue;
@@ -461,7 +439,6 @@ namespace Tide
             Vector3 end = endVisible ? flash.End : Vector3.Lerp(flash.Pos, flash.End, .16f);
             RayLook ray = Ray(flash.Emitter, flash.Gun, flash.Slot, out var energy);
             float? targetRadius = mount?.Sweep?.Miss == true ? null : victim?.Def.Radius ?? 0;
-            // Scatter belongs to the firing event, independent of camera and interpolated pose.
             int shotSeed = unchecked(flash.Source * 97 + flash.Slot * 17 + (mount?.Sweep?.Started ?? flash.Tick) * 59);
             DrawRay(frame, camera, start, end, targetRadius, intensity, energy, startVisible, endVisible, ray, age, duration, shotSeed);
             return true;
@@ -493,8 +470,6 @@ namespace Tide
             switch (flash.Kind)
             {
                 case "shield":
-                    // A contact glints where the field absorbed it. Keep this
-                    // legible even on the last hit that exhausts the shield.
                     float size = Mathf.Max(7 * pixel, Mathf.Clamp(radius * .075f, .53f, 1.73f));
                     float flare = brightness * brightness;
                     fx.Glow(pos, size, Opacity(Blue, flare));
@@ -508,7 +483,6 @@ namespace Tide
                     break;
 
                 case "build":
-                    // Also used by field repairs and brood production.
                     Vector3 seam = pos + Vector3.up * (.71f * radius);
                     fx.Glow(seam, Mathf.Max(7 * pixel, radius * .61f), Opacity(Teal, .79f * brightness));
                     if (detail > .2f)
@@ -516,8 +490,6 @@ namespace Tide
                     break;
 
                 case "teleport":
-                    // Both ends are culled independently. Never draw toward
-                    // the other end of a jump through unexplored terrain.
                     fx.Glow(pos, Mathf.Max(pixel * 9, radius * .72f), Opacity(Violet, brightness));
                     if (detail <= .16f) break;
                     for (int i = 0; i < 6; i++)
@@ -600,7 +572,6 @@ namespace Tide
                         ca, cb, cc, cd);
                 }
             }
-            // One stationary footprint marks the actual protection radius.
             GroundWave(mesh, camera, Xz(center), radius, .105f, Opacity(tint, alpha * (.24f + .2f * alert)), 42);
         }
 
@@ -638,8 +609,6 @@ namespace Tide
                 end = next.Ruin.Center(clock - next.Ruin.Tick * World.Dt) + Vector3.up * (.3f * next.Ruin.Radius * Mathf.Sqrt(Mathf.Clamp01(next.HP / next.MaxHP)));
                 DrawSalvage(frame, start, end, next, clock, detail);
             }
-            // The tool traces one line. A short travelling highlight shows
-            // which way material moves, including reclaim of intact units.
             var fx = frame.Flight;
             float width = Mathf.Clamp(frame.Canvas.UnitsPerPixel(end) * 1.08f, .029f, .092f);
             float power = detail * (.78f + Mathf.Sin(clock * 15 + builder.Id) * .12f);
@@ -677,8 +646,6 @@ namespace Tide
             }
         }
 
-        // Each hot chip follows one ballistic arc. Both endpoints are sampled
-        // on that arc so the tip leads on the descent as well as on the rise.
         static void WeldingSparks(FlightMesh fx, Vector3 origin, float span, float t, int seed, float strength)
         {
             for (int i = 0; i < 4; i++)

@@ -15,8 +15,6 @@ namespace Tide
             {
                 var kind = hit.Gun?.Kind ?? ShotKind.Bolt;
                 bool air = hit.Gun?.Hits == Targets.Air;
-                // Tier bonuses widen gameplay splash even for small secondary mounts.
-                // Bound the visible burst by the round's radius or ray's width and its per-shot damage.
                 float power = Mathf.Sqrt(Mathf.Max(0, damage));
                 float limit = kind switch
                 {
@@ -96,13 +94,10 @@ namespace Tide
             var look = impact.Look;
             var cue = look.Cue;
             var kind = hit.Gun?.Kind ?? ShotKind.Bolt;
-            // The designator already keeps its marker on the moving target.
             if (kind == ShotKind.Beam && hit.Gun.Debuff == Debuff.Expose) return;
             var fx = frame.Flight;
             bool breach = cue is PayloadCue.CopperRain or PayloadCue.MeridianDriver or PayloadCue.FoundrySiege
                 or PayloadCue.Caldera or PayloadCue.Furnace or PayloadCue.EstuarySalvo or PayloadCue.Scoriac;
-            // Scale heavy impacts between the physical round and its real splash.
-            // Cap the contribution of a wide area, especially on repeated salvos.
             float size = breach ? Mathf.Clamp(.74f * Mathf.Sqrt(impact.Size * hit.Radius), impact.Size, 1.84f * impact.Size)
                 : impact.Size * .8f;
             float t = age / impact.Duration;
@@ -118,19 +113,15 @@ namespace Tide
             int seed = (hit.Tick * 31 + hit.Slot * 71 + (hit.Flight?.Source ?? hit.Source) * 43
                 + (hit.Flight?.Barrel ?? hit.Barrel) * 89 + Mathf.RoundToInt(pos.x * 12 + pos.z * 7)) & 65535;
 
-            // The final flight segment is still present when a contact is interpolated.
-            // Steep drops and rays without a segment get one stable, irregular lean.
             Vector3 incoming = hit.Flight == null ? Vector3.zero : hit.Flight.Pos - hit.Flight.Prev;
             incoming.y = 0;
             Vector3 axis = incoming.sqrMagnitude > .0001f ? incoming.normalized : Radial(Hash01(seed, 73) * 2 * Mathf.PI);
             Vector3 side = Vector3.Cross(Vector3.up, axis);
 
-            // Splash carries its original position even when the visible hit was fitted to a hull.
             float ground = world.Map.Height(Xz(pos));
             bool contact = hit.TerrainImpact is Vector3 point && (hit.Kind == "hit" || (point - hit.Pos).sqrMagnitude < .001f);
             bool water = ground < -.05f && (hit.Pos.y <= .15f || contact && hit.Pos.y < .4f
                 || hit.Gun?.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo);
-            // Use the original contact depth before the surface pass lifts it above the water.
             if (water && hit.Pos.y < -.65f && kind is (ShotKind.Torpedo or ShotKind.AntiTorpedo))
             {
                 if (detail > .03f && frame.Submerged.Count < 2048)
@@ -162,8 +153,6 @@ namespace Tide
             if (world.SiegeRules && hit.Gun?.Battery == true && heavy && burst < .9f &&
                 ground > -.05f && pos.y - ground < size * 1.5f && fx.Count < 3000)
             {
-                // The pressure front outruns the debris, flattening into a low
-                // rolling dust ring as the detonation vents upwards.
                 float spread = Mathf.Sqrt(burst / .9f);
                 float reach = size * (.25f + 2.53f * spread);
                 float fade = 1 - spread;
@@ -188,8 +177,6 @@ namespace Tide
             }
             else
             {
-                // The simulated contact can sit just inside an armor panel. Emit outward
-                // along the last segment so the first glint and chips clear the panel.
                 bool hull = !contact && hit.Flight != null && hit.Gun?.Hits is not (Targets.Air or Targets.None);
                 if (hull)
                 {
@@ -199,8 +186,6 @@ namespace Tide
                 float heat = 1 - Mathf.Clamp01(age / (.046f + .016f * size));
                 if (heat > 0 && !aerosol && !breach)
                 {
-                    // Only the inner quarter of the soft sprite reads as a hot spot.
-                    // Hold that core near one pixel at play zoom, with a world-space cap.
                     float glint = hull ? Mathf.Min(.34f, 4.5f * pixel) : 0;
                     frame.Lights.Add(pos, hot, Mathf.Max(glint, size * 1.22f), heat * (.26f + .26f * impact.Pressure));
                     if (!energy) fx.Glow(pos, Mathf.Max(glint, size * (explosive ? .61f : .39f)), Opacity(hot, .76f * heat));
@@ -224,7 +209,6 @@ namespace Tide
                 }
                 if (!aerosol && (explosive || !soil && close && cue != PayloadCue.Marker))
                 {
-                    // A dense, low pocket of smoke expands behind the fragment fan and lifts as it thins.
                     float drift = Hash01(seed, 28) - .5f;
                     Vector3 rise = Vector3.up * (.64f * look.Rise) + side * (.48f * drift);
                     if (cue == PayloadCue.MeridianDriver) rise += Vector3.up;
@@ -240,7 +224,6 @@ namespace Tide
                 if (close && (cue != PayloadCue.Standard || kind is ShotKind.Tactical or ShotKind.AntiNuke
                     or ShotKind.Bomb or ShotKind.Disruptor))
                     DrawPayload(fx, pos, axis, side, size, age, t, seed, look, kind, ground, soil, dust, hot);
-                // Composite the escaping jets last, on the outside of the smoke.
                 if (breach) DrawBreach(frame, pos, axis, side, size, age, seed, cue, hot, close);
             }
             if (burst >= 1) return;
@@ -277,14 +260,11 @@ namespace Tide
             float flare = 1 - t * t;
             float expansion = Mathf.Sqrt(t);
             float lean = Hash01(seed, 29) - .5f;
-            // Release from the entry side of the plate. Lift the vent as the front
-            // breaks through the panel so it clears raised equipment on the deck.
             var up = Vector3.up;
             var vent = pos + (up * (.15f + .24f * expansion) - axis * (salvo ? .33f : .12f)) * size;
             var basePoint = pos - up * (.12f * size);
             var flame = Color.Lerp(hot, Ivory, driver ? .64f : .23f);
             var fx = frame.Flight;
-            // Linked rounds can reach the same part of the hull on the same tick.
             float strength = cue is PayloadCue.Scoriac or PayloadCue.Caldera or PayloadCue.FoundrySiege ? .67f : .9f;
             float flash = strength * flare * flare;
             frame.Lights.Add(vent, flame, size * (salvo ? 3 : 3.7f), flash * (salvo ? .95f : 1.65f));
@@ -300,8 +280,6 @@ namespace Tide
             var end = vent + thrust * (size * (.67f + expansion));
             fx.Flame(basePoint, end, size * (driver ? .46f : .74f), Opacity(hot, strength * flare), seed, t);
             if (!close || driver) return;
-            // A hot lip opens out across the surface on the siege shells. The
-            // fluted jacket sheds longer, curling strips under the same pressure.
             int count = salvo ? 1 : 2;
             for (int i = 0; i < count; i++)
             {
@@ -314,8 +292,6 @@ namespace Tide
             }
         }
 
-        // Accelerate material out of one vent, then let it lose momentum and expand.
-        // Two samples along its path keep the column connected as the tip lifts away.
         static void ImpactJet(FlightMesh fx, Vector3 origin, Vector3 travel, float width, Color material,
             int seed, float t)
         {
@@ -333,8 +309,6 @@ namespace Tide
             var cue = look.Cue;
             if (kind == ShotKind.AntiNuke)
             {
-                // A successful intercept breaks up in the air. Cooling pieces fall away
-                // separately, with no warhead detonation or terrain effect.
                 for (int i = 0; i < 3; i++)
                 {
                     float u = t * (1 + .3f * Hash01(seed, i));
@@ -350,7 +324,6 @@ namespace Tide
             }
             if (look.Style == ImpactStyle.Lightning && size > .96f)
             {
-                // Only the contact steams here. DrawChain owns all arcs to secondary victims.
                 ImpactJet(fx, pos, (Vector3.up - axis * .3f) * size, .36f * size, Vapor, seed, age * 3.4f);
                 return;
             }
@@ -370,8 +343,6 @@ namespace Tide
                 return;
             }
 
-            // Momentum drives direct fire across a plate. A plunging round vents
-            // upwards, from a narrow bore for the driver or a broader siege blast.
             bool driver = cue == PayloadCue.MeridianDriver;
             bool siege = driver || cue is PayloadCue.CopperRain or PayloadCue.FoundrySiege
                 || kind == ShotKind.Tactical || kind == ShotKind.Bomb && size > 1.4f;
@@ -401,7 +372,6 @@ namespace Tide
         static void WaterContact(FlightMesh fx, Vector3 pos, Vector3 axis, Vector3 side, float size, float t,
             ImpactLook look, int seed, bool close)
         {
-            // Fine mist briefly follows the rising spray. Broken surface foam lingers underneath.
             float lift = t * (1 - t);
             var crest = pos + size * (Vector3.up * (lift * 2.65f * look.Rise) + axis * (.5f * t));
             fx.Puff(crest, size * (.19f + .51f * Mathf.Sqrt(t)), Opacity(Spindrift, .87f * (1 - t)), seed, t);
@@ -409,8 +379,6 @@ namespace Tide
             if (look.Cue is PayloadCue.HiveScreen or PayloadCue.HeavyTorpedo)
             {
                 bool screen = look.Cue == PayloadCue.HiveScreen;
-                // The linked slowing screen displaces a broad sheet of water.
-                // A single heavy charge sends up a tall column with a broken crown.
                 for (int i = 0; i < 2; i++)
                 {
                     float height = (screen ? .46f : 1.8f) * (.76f + Hash01(seed, i) * .5f);
@@ -430,7 +398,6 @@ namespace Tide
         static void ContactFragments(CameraFrame frame, Vector3 pos, Vector3 axis, Vector3 side, float size, float streakWidth,
             float t, ImpactLook look, int seed, int count, bool water, bool soil, Color dust, Color hot)
         {
-            // Chips ricochet back off armor. Loose material carries forward along the incoming path.
             if (!water && !soil) axis = -axis;
             var cue = look.Cue;
             bool shear = !water && cue is PayloadCue.Overcharge or PayloadCue.Breakwater;
@@ -455,7 +422,6 @@ namespace Tide
                 Vector3 tip = pos + size * (path * u + Vector3.up * (4 * lift * u * (1 - u)));
                 if (casing && (i & 1) == 0)
                 {
-                    // Hot strips of the fluted jacket peel back, tumble and cool into dark slivers.
                     Vector3 tangent = path + Vector3.up * (4 * lift * (1 - 2 * u));
                     Vector3 seam = Vector3.Cross(side, tangent) * (size * .035f);
                     Vector3 root = tip - tangent * (size * Mathf.Min(u, .16f));

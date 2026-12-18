@@ -140,7 +140,6 @@ namespace Tide
                 $"One Blind Angle discharge launched {linked.Length} torpedoes sharing {hunter.Def.Guns[0].Damage} damage");
         }
 
-        // The remaining fixtures exercise the original observer locks in old recordings.
         static void Roster()
         {
             using var old = Fixture(23);

@@ -118,7 +118,7 @@ namespace Tide
             yield return Capture(directory, "shortcuts");
             ResumeMatch();
             OpenGuide(commander.Def);
-            yield return null; // Let the studio render the requested portraits.
+            yield return null;
             yield return Capture(directory, "guide");
             guideQuery = "recon buggy";
             guideDirty = true;
@@ -313,7 +313,6 @@ namespace Tide
             Debug.Log("TIDE PASS Sandbox enemy placement");
             CancelTool();
             Selected.Clear();
-            // The estuary puts sea, land and sensor coverage in the same view.
             Selected.Add(W.Add(W.Specs["0.frigate1"], 0, new Vector2(250, 250)).Id);
             Selected.Add(W.Add(W.Specs["0.submarine1"], 0, new Vector2(295, 310)).Id);
             Selected.Add(W.Add(W.Specs["0.arty1"], 0, new Vector2(320, 230)).Id);

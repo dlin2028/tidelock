@@ -130,7 +130,6 @@ namespace Tide
                 Unit eligible = Add(w, "1.heavy3", 1, 60, 86);
                 w.Step(new[] { Order(eligible, ActionKind.Stance, 1, value: 2) });
                 int acquired = gun.Mounts[0].Target;
-                // The high-arc mount must finish elevating after acquisition.
                 for (int i = 0; i < 10 && w.Shots.Count == 0; i++) w.Step(null);
                 int shotTarget = w.Shots.Count > 0 && w.Shots[0].Source == gun.Id ? w.Shots[0].Target : 0;
                 Test.Check("10.09", rejected == 0 && shotsBefore == 0 && shotTarget == eligible.Id,
@@ -384,8 +383,6 @@ namespace Tide
             return new Vector3(pitch, offset.y, offset.z);
         }
 
-        // Compare the tilted model at each release with the actual shot sight.
-        // Use the rendered opening to account for off-center mounts.
         internal int ProbeWeaponParts(Unit unit, float[] alignment)
         {
             Design design = GetDesign(unit.Def, unit.Id);

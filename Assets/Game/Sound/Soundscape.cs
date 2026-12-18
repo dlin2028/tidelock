@@ -168,8 +168,6 @@ namespace Tide
             scene.Clear();
         }
 
-        // Schedule from the free-flight clock. Listen on the ground under the
-        // descent, even when a close camera clips the shell overhead.
         void Incoming(Camera camera, double now, float speed)
         {
             Cue whistle = field["incoming"];
@@ -218,8 +216,6 @@ namespace Tide
                             ? Mathf.Max(0, Signals.ContactDelay(flash.Flight) - elapsed) / speed : 0;
                         if (flash.Kind is "blast" or "nuke" or "crash" or "splash")
                         {
-                            // Measure from the camera's ground focus, so strategic
-                            // zoom doesn't push every sound into the same long delay.
                             Ray ray = camera.ViewportPointToRay(new Vector3(.5f,.5f,0));
                             if (ray.direction.y < -.001f)
                             {
@@ -342,7 +338,7 @@ namespace Tide
 
         private void Consider(Flash flash, Camera camera, double now, int index, float contactDelay)
         {
-            if (flash.Gun?.Sweeping == true) return; // The live mount owns the sound, including its contact.
+            if (flash.Gun?.Sweeping == true) return;
             if (flash.Kind == "crash" && flash.Ruin != null && flash.Ruin.Drop < .2f) return;
             if (flash.Kind == null || flash.Kind == "tracer" ||
                 !field.TryGetValue(FieldSound(flash), out Cue cue) || now < cue.NextPlay) return;

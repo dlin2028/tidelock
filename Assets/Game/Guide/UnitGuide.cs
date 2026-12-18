@@ -259,7 +259,6 @@ namespace Tide
 
         void ComparisonGrid(Rect stage, Spec subject)
         {
-            // One game unit is ten metres. Match the camera's letterboxed orthographic projection.
             float step = Mathf.Min(stage.width, stage.height * inspection.width / inspection.height) / Fleet.ComparisonWidth;
             float depth = step * Mathf.Sin(viewTilt * Mathf.Deg2Rad);
             float floor = stage.center.y + Fleet.FloorDrop * step;

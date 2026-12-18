@@ -50,8 +50,6 @@ namespace Tide
             else IskurChassis(design, d, f);
         }
 
-        // The whole yoke slews. The emitter bank pitches about the cross shaft,
-        // with one physical opening and one attachment per simulated tube.
         private void IskurBank(Design design, Spec d, int slot, Finish f, Vector3 pivot, float r, float length)
         {
             if (slot >= d.Guns.Length) return;
@@ -60,8 +58,6 @@ namespace Tide
             bool lens = gun.Kind is ShotKind.Beam or ShotKind.Disruptor;
             bool pod = gun.Kind is ShotKind.Rocket or ShotKind.AntiMissile;
             var yoke = new Forge();
-            // Keep the center open at full elevation. Invert only the support
-            // under an aircraft so that the port order stays the same.
             r *= .817f;
             bool underside = d.Layer == Layer.Air && pivot.y < 0;
             float rise = underside ? -r : r;
@@ -82,7 +78,6 @@ namespace Tide
                 yoke.Tube(axis + across * 1.015f, axis + across * 1.041f, .109f * r, .091f * r, Steel, 10, f.Stripe);
                 if (slot == 0 && d.Layer is Layer.Hover or Layer.Land)
                 {
-                    // Tie the exposed elevation bearing back to the moving bed.
                     var pin = axis + across * 1.027f;
                     var anchor = V(.764f * side, .236f, -.914f) * r;
                     IskurSpar(yoke, f, anchor, pin, .153f * r, .081f * r, .073f * r, across);
@@ -95,9 +90,6 @@ namespace Tide
                     .411f * r, d.Layer != Layer.Naval);
             Articulate(design, yoke, pivot, Motion.Traverse, slot);
 
-            // A ripple moves one sleeve at a time. Keep linked openings on a
-            // single carriage, but give each alternating sleeve its own slide
-            // and effect origin on the same cross shaft.
             bool separate = count > 1 && !gun.Linked;
             var bank = new Forge();
             var tips = separate ? null : new Vector3[count];
@@ -132,19 +124,14 @@ namespace Tide
             if (!separate) Articulate(design, bank, pivot + axis, Motion.Gun, slot, axis: axis, tips: tips);
         }
 
-        // Open annular lift duct. Three swept stators hold the hub below the spinning vanes.
         private void IskurDuct(Design design, Finish f, Vector3 p, float r, Vector3 root, bool illuminatedHub = false)
         {
             var b = design.Hull;
-            // The rotor turns at uniform scale. Undo the hull's stretch around the
-            // shaft so the blade tips clear the inlet by the same gap all around.
             Vector3 profile = design.Profile;
             Vector3 At(Vector3 point) => p + V(point.x, point.y * profile.x / profile.y,
                 point.z * profile.x / profile.z) * r;
             Vector3 Radial(float i) => Quaternion.AngleAxis(i * 20, Vector3.up) * Vector3.forward;
             Vector3 Rim(float i, float w, float h) => At(Radial(i) * w + Vector3.up * h);
-            // Opposite shafts counter-rotate. Mirror the blade pitch so the
-            // raised edge leads on both sides and both fans push air down.
             int shaft = p.x < 0 ? 0 : 1;
             Vector3 Blade(float i) => Radial(shaft == 0 ? i : -i);
             var rotor = new Forge();
@@ -153,7 +140,6 @@ namespace Tide
                 Vector3 outward = Radial(i + .5f);
                 void Band(float w0, float y0, float w1, float y1, Alloy paint, Vector3 axis) =>
                     b.Quad(Rim(i, w0, y0), Rim(i + 1, w0, y0), Rim(i + 1, w1, y1), Rim(i, w1, y1), paint, axis);
-                // Rolled ceramic intake lip and a replaceable dark abrasion liner.
                 Alloy ceramic = i % 9 == 1 ? f.Stripe : f.Plate;
                 Band(.922f, -.214f, 1, -.074f, f.Edge, outward);
                 Band(1, -.074f, .997f, -.038f, f.Carbon, outward);
@@ -171,7 +157,6 @@ namespace Tide
                         i == 0 ? f.Stripe : Steel, Vector3.up);
             }
             rotor.Tube(Vector3.down * (.156f * r), Vector3.up * (.121f * r), .186f * r, .134f * r, f.Edge, 10, Steel);
-            // Leave the raised spinner clear of the intake screen.
             for (int j = -3; j <= 3; j++)
             {
                 if (j == 0 && illuminatedHub) continue;
@@ -182,8 +167,6 @@ namespace Tide
             }
             if (illuminatedHub)
             {
-                // Sunline's bearing caps turn with the shaft. The index stroke
-                // on the sloping face makes counter-rotation visible at idle.
                 rotor.Post(0, 0, .035f, .05f, .029f, Steel);
                 rotor.Shell(0, f.Edge, f.Plate, 1,
                     (.047f, 0, .058f, .058f), (.062f, 0, .067f, .067f), (.094f, 0, .037f, .037f));
@@ -195,7 +178,6 @@ namespace Tide
             IskurSpar(b, f, root, At(support * .913f), r * .418f, r * .256f, r * .176f);
         }
 
-        // Every axle is paired. Keep the tyre radius tied to the pivot used by Motion.Wheel.
         private void IskurAxles(Design design, GroundFrame frame, int rows, float radius, Finish f)
         {
             var b = design.Hull;
@@ -230,8 +212,6 @@ namespace Tide
             }
         }
 
-        // Mark the joints between the sloping nose panels. Both surface heights
-        // come from the loft stations so the inlay follows each deck's rake.
         private static void IskurNosePanels(Forge b, Finish f, float width, float z0, float y0, float z1, float y1)
         {
             Vector3 At(float t, float across) => V(across * width, Mathf.Lerp(y0, y1, t) + .003f, Mathf.Lerp(z0, z1, t));
@@ -245,8 +225,6 @@ namespace Tide
             b.Quad(At(.741f, -.356f), At(.741f, .356f), At(.76f, .356f), At(.76f, -.356f), Joint, Vector3.up);
         }
 
-        // A sealed, faceted optical window follows the rake of the nose. The
-        // carbon gasket sits partly below the ceramic skin along both edges.
         private static void IskurScanWindow(Forge b, float w, float z0, float y0, float z1, float y1)
         {
             Vector3 At(float t, float x, float lift) => V(w * x * (1 - .53f * t),
@@ -271,8 +249,6 @@ namespace Tide
             Pane(.947f, 1, Joint);
         }
 
-        // A load-bearing keel under a sloping ceramic deck. The road chassis has a
-        // common mudguard over each wheel row. Tracked units carry their own skirts.
         private float IskurRoadDeck(Design design, Spec d, Finish f)
         {
             GroundFrame frame = GroundFrame.For(d.Role, d.Tier, 2);
@@ -299,8 +275,6 @@ namespace Tide
                         (length * 1.042f, y - .141f, belt * .612f, .03f));
                     b.Panel(x, -.51f * length, belt * .64f, .142f, y + .023f, f);
                     b.Box(x, .489f * length, belt * .67f, .033f, y + .021f, y + .027f, f.Stripe);
-                    // The folded return and the triangular suspension supports
-                    // join the otherwise thin mudguard to the pressure hull.
                     for (int gap = 0; gap < rows - 1; gap++)
                     {
                         float pitch = length * 1.36f / (rows - 1);
@@ -331,8 +305,6 @@ namespace Tide
                 (-length * .727f, y - .097f, axle * .96f, .097f),
                 (length * .513f, y - .097f, axle * .96f, .097f),
                 (nose, y * .664f, w * .82f, .044f));
-            // Road vehicles have a short, broad windshield set back from the
-            // bow apron. Leave the forward third clear for the access seam.
             float sill = y * .664f + .044f, shoulder = length * .513f;
             IskurNosePanels(b, f, w, shoulder, y, nose, sill);
             float front = tracks ? .47f : .65f;
@@ -350,9 +322,6 @@ namespace Tide
             return y + .016f;
         }
 
-        // The lift ducts sit against the central hull on short, enclosed plenums.
-        // Balance light skaters on a forward pair and a single aft fan.
-        // Heavier rigs spread their load over two pairs, leaving the deck free.
         private void IskurSkirt(Design design, Finish f, float w, float length, float deck,
             float radius, float front, float rear, bool singleAft)
         {
@@ -388,8 +357,6 @@ namespace Tide
                 void Fan(float z)
                 {
                     IskurDuct(design, f, V(x, y, z), radius, V(s * .53f * w, .214f, z * .78f));
-                    // A sealed mounting saddle sits at the tangent. Forward
-                    // and rear webs carry pitch loads through the rim only.
                     b.Hull(Chamfer, s * w * .89f, z, radius * .326f, ductLength * .716f,
                         .143f, .247f, Joint, f.Plate);
                     for (int end = -1; end <= 1; end += 2)
@@ -415,8 +382,6 @@ namespace Tide
             }
         }
 
-        // A triangulated ceramic jib carries the twin measuring jaws. Keep the
-        // return hose between the members so it clears the reels during slew.
         private void IskurJib(Design design, Finish f, Vector3 pivot, float reach)
         {
             var arm = new Forge();
@@ -459,8 +424,6 @@ namespace Tide
                 float rear = tier == 1 ? -.98f : air ? -.729f : -.572f - .047f * tier;
                 IskurSkirt(design, f, .307f + tier * .022f, length, deck, radius, front, rear, tier == 1);
             }
-            // Dock tenders carry sealed sonar housings. Airfield crews carry
-            // longer booms with service tanks behind the turntable.
             float toolZ = air ? .363f : dock && tier == 2 ? .447f : .249f;
             float top = deck + .092f;
             IskurCover(b, f, 0, -.294f, .303f, .404f, deck - .078f, top);
@@ -469,8 +432,6 @@ namespace Tide
             {
                 if (dock)
                 {
-                    // The T2's short wide sonar array sits on a crossmember.
-                    // The heavier T3 carries full-length housings along the tracks.
                     float x = s * (tier == 1 ? .452f : tier == 2 ? .878f : .665f);
                     float z = tier == 2 ? .263f : tier == 3 ? -.038f : .38f;
                     float width = tier == 2 ? .138f : .055f + .049f * tier;
@@ -529,7 +490,6 @@ namespace Tide
             head.Hull(Circle8, 0, 0, .187f, .187f, -.059f, .068f, f.Edge, Joint);
             if (radar)
             {
-                // One wide, continuous panel with glass beneath the upper lip.
                 head.Hull(Chamfer, 0, 0, .683f, .073f, .017f, .241f, f.Edge, f.Plate);
                 for (int i = -4; i <= 4; i++)
                 {
@@ -540,7 +500,6 @@ namespace Tide
             }
             else
             {
-                // The decoy projector sits low on a broad sealed rotating base.
                 head.Hull(Chamfer, 0, 0, .45f, .27f, .017f, .208f, f.Edge, f.Plate);
                 for (int s = -1; s <= 1; s += 2)
                 {
@@ -566,8 +525,6 @@ namespace Tide
                         (.126f, .397f, .156f, .121f), (.817f, .328f, .079f, .043f));
                     b.Loft(0, f.Carbon, Glass, .74f, (.198f, .461f, .097f, .051f),
                         (.394f, .421f, .123f, .079f), (.731f, .354f, .057f, .039f));
-                    // Keep the rotating camera clear of the raised canopy even
-                    // when its lens swings over the nose.
                     b.Post(0, -.023f, .454f, .559f, .094f, Joint);
                     var lens = new Forge();
                     lens.Hull(Chamfer, 0, 0, .131f, .097f, -.046f, .091f, f.Edge, f.Plate);
@@ -580,8 +537,6 @@ namespace Tide
                     break;
                 case Role.Tank:
                     IskurSkirt(design, f, .35f, 1.338f, .455f, .309f, .711f, -.779f, false);
-                    // The disruptor has its own forward lane between the two
-                    // starboard fans, beneath the main lens's traverse circle.
                     IskurCover(b, f, -.106f, .229f, .324f, .336f, .4f, .547f);
                     IskurCover(b, f, .362f, -.129f, .238f, .221f, .314f, .494f);
                     IskurBank(design, d, 0, f, V(-.106f, .546f, .219f), .324f, 1.123f);
@@ -591,7 +546,6 @@ namespace Tide
                     IskurSkirt(design, f, .282f, 1.151f, .438f, .253f, .349f, -.897f, true);
                     for (int s = -1; s <= 1; s += 2)
                     {
-                        // Separated cameras give the forward observer a wide baseline.
                         float x = .924f * s;
                         IskurSpar(b, f, V(.17f * s, .369f, -.287f), V(x, .437f, -.083f),
                             .119f, .072f, .056f);
@@ -629,7 +583,6 @@ namespace Tide
                 {
                     ServiceDecks(design, d, b, f, s, .689f, -.934f, -.773f, .997f, 3);
                     IskurDuct(design, f, V(s * 1.286f, .411f, -.24f), .307f, V(s * .62f, .41f, -.37f));
-                    // Tie each large duct into the forward and aft lift caissons.
                     for (int end = -1; end <= 1; end += 2)
                     {
                         float z = end > 0 ? .736f : -1.015f;
@@ -637,7 +590,6 @@ namespace Tide
                         var lug = V(s * 1.271f, .416f, -.24f + end * .277f);
                         IskurFork(b, f, V(x, .381f, z - end * .202f), lug,
                             V(x, .567f, z - end * .067f), .119f);
-                        // Weather louvres above the return plenum.
                         b.Tube(V(x, .687f, z), V(x, .701f, z), .133f, .128f, f.Plate, 20, f.Carbon);
                         for (int i = -3; i <= 3; i++)
                         {
@@ -665,8 +617,6 @@ namespace Tide
                     IskurBank(design, d, 0, f, V(0, deck + .072f, .056f), .385f, 1.586f);
                     break;
                 case Role.Heavy:
-                    // Clockwork's emitter clears the two independent shoulders.
-                    // Put the burst battery forward of the shield pack.
                     IskurCover(b, f, 0, .129f, .501f, .542f, deck - .092f, deck + .229f);
                     IskurBank(design, d, 0, f, V(0, deck + .229f, .129f), .442f, 1.437f);
                     IskurCover(b, f, 0, -.731f, .269f, .315f, deck - .097f, deck + .094f);

@@ -166,8 +166,6 @@ namespace Tide
             }
         }
 
-        // A bomber can still be completing a pass and a passenger can request a pickup
-        // without adding anything to the aircraft's own order queue.
         private bool AircraftIdle(Unit u, MotionState state) => u.First == null &&
             (u.Paused || u.Target == 0 && state.Run == null && u.Queue.Count == 0 && !motionLoadRequests.ContainsKey(u.Id));
 
@@ -187,7 +185,6 @@ namespace Tide
                     Unit target = Get(order.Target);
                     if (target == null || !Allies(u.Owner, target.Owner))
                         return order.Target == 0 ? MotionPositionOrder(u, state, order.Pos) : MotionPop(u);
-                    // Follow inside service reach so an escort can keep up while treating its ally.
                     float distance = mobileRepairs && RepairProvider(u) && RepairCompatible(u, target)
                         ? RepairReach(u, target) - RepairGap * .5f : u.Def.Radius + target.Def.Radius + 5;
                     return MotionTravel(u, state, target.Pos, distance);
@@ -234,8 +231,6 @@ namespace Tide
             if (state.Flight == null || u.Orders.Count != 1)
                 return moving || MotionPop(u);
 
-            // Descend while still moving on the last leg to clear ground. Fly
-            // through intermediate waypoints and keep altitude over unsafe sites.
             bool plane = UsesBankedFlight(u);
             float distance = plane ? Vector2.Distance(u.Pos, goal) : 0;
             if (moving && (!plane || distance > PlaneGlideDistance(u) || Vector2.Dot(u.Velocity, goal - u.Pos) <= 0))
@@ -318,8 +313,6 @@ namespace Tide
             Unit primary = Get(u.Target);
             if (u.Def.MainBattery is Gun battery && CombatCanUseGun(u, battery))
             {
-                // A stern contact may be invisible to every forward mount until
-                // the hull comes around. Keep following a valid battery target.
                 if (primary != null && CombatAllowsAuto(u, primary) &&
                     CombatCanAttack(u, battery, primary, ignoreArc: true)) return primary;
                 Unit contact = CombatAcquire(u, battery, ignoreArc: true);
@@ -337,7 +330,6 @@ namespace Tide
                     gun == u.Def.SternSecondary && (gun.Hits & ~u.Def.MainBattery.Hits) != 0;
                 if (gun.Bearing != 0 && !deckDirector) continue;
 
-                // Preserve split assignments and let an unassigned gun join the primary.
                 Unit enemy = Get(u.Mounts[slot].Target) ?? primary;
                 bool engaged = enemy != null && CombatAllowsAuto(u, enemy) && CombatCanAttack(u, gun, enemy, ignoreArc: true);
                 if (!engaged)
@@ -348,8 +340,6 @@ namespace Tide
                 if (enemy == null || (enemy.Pos - u.Pos).sqrMagnitude < .001f) continue;
 
                 bool aligned = CombatInArc(u, gun, MotionHeading(enemy.Pos - u.Pos));
-                // Deck mounts can be outside their stops even on stationary
-                // contacts when measured from the pivot instead of midships.
                 if (aligned && (deckDirector || enemy.Velocity != Vector2.zero && !CombatRay(gun)))
                 {
                     Vector3 aim = CombatVelocity(gun, CombatMuzzle(u, gun), CombatTargetPoint(gun, enemy), enemy, false);
@@ -359,7 +349,6 @@ namespace Tide
                 else if (engaged) return enemy;
                 else fallback = enemy;
             }
-            // Don't alternate between unrelated contacts on opposite sides of the hull.
             return holding ? null : fallback;
         }
 
@@ -476,14 +465,11 @@ namespace Tide
             Targets mask = target != null ? CombatCategory(target) : Map.Height(point) < 0 ? Targets.Sea : Targets.Ground;
             if (mask == Targets.Air && u.Def.DeckAirDefense is Gun rack)
             {
-                if (rack.Bearing == 180) return -toward; // Frigate stern rack.
-                // Leave room for the forward rack to elevate without
-                // having to fire back across the bridge at an overhead target.
+                if (rack.Bearing == 180) return -toward;
                 float drop = CombatMuzzle(u, rack).y - CombatTargetPoint(rack, target).y;
                 standoff = rack.Deck.Standoff(u.Def.Radius, drop, rack.Arc, false);
                 return toward;
             }
-            // The Reef Guardian can only attack shore targets with its aft jets.
             Gun secondary = u.Def.SternSecondary;
             if ((mask & main.Hits) == 0 && secondary != null) main = secondary;
             if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true, target: target)) return toward;
@@ -500,8 +486,6 @@ namespace Tide
                 standoff = Mathf.Max(standoff, gun.Deck.Standoff(u.Def.Radius, drop, gun.Arc, broadside));
             }
 
-            // Keep the nearer side facing the predicted contact. A moving ship
-            // can cross out of a turret's arc before its rounds arrive.
             float flight = 1;
             if (target != null && !CombatRay(main) && target.Velocity != Vector2.zero)
             {
@@ -514,9 +498,6 @@ namespace Tide
             if (u.Def.BowTorpedo is Gun tube && mask == Targets.Sea && CombatCategory(u) == Targets.Sea &&
                 CombatInRange(u, tube, point, ignoreArc: true))
             {
-                // An exact broadside puts the bow tubes on their traverse stop.
-                // Split the spare arc with the tightest aft gun, tapering the turn to
-                // zero as the target closes to the minimum broadside distance.
                 float range = Mathf.Min(Vector2.Distance(point, u.Pos), toward.magnitude * flight);
                 if (range > standoff)
                 {
@@ -542,7 +523,6 @@ namespace Tide
             }
             if (u.Layer != Layer.Air && distance > .01f)
             {
-                // Legacy siege barges only turned broadside on attack orders.
                 if (SiegeRules && u.Def.MainBattery == null && u.Def.Guns.Length > 3 && u.Def.Guns[3].Bearing == 180 &&
                     distance >= u.Def.Guns[3].Min && distance <= CombatRange(u, u.Def.Guns[3]))
                 {
@@ -790,7 +770,6 @@ namespace Tide
                     for (int i = 0; i < cell.Count; i++)
                     {
                         Unit other = cell[i];
-                        // A shift can move u between candidates. Always read its current position.
                         float dx = u.Pos.x - other.Pos.x;
                         float dy = u.Pos.y - other.Pos.y;
                         float distanceSquared = dx * dx + dy * dy;
@@ -801,7 +780,6 @@ namespace Tide
                         if (distanceSquared >= required * required ||
                             Mathf.Abs(other.Y - u.Y) > Mathf.Max(1.6f, Mathf.Min(u.Def.Radius, other.Def.Radius)))
                             continue;
-                        // A flying carrier and an aircraft using its deck share the air layer.
                         if (landIdleAircraft && u.Layer == Layer.Air &&
                             (motionStates.TryGetValue(u.Id, out var own) && own.Dock == other.Id ||
                              motionStates.TryGetValue(other.Id, out var guest) && guest.Dock == u.Id)) continue;
@@ -853,8 +831,6 @@ namespace Tide
             if (lengthSquared < .0001f)
                 return true;
             var body = MotionReadBody(u);
-            // The hull radius encloses every bearing. Only obstacles within one
-            // step of that bound need a directional clearance calculation.
             float reach = body.Radius + Mathf.Sqrt(lengthSquared) + .01f;
             foreach (Unit other in motionObstacles)
             {

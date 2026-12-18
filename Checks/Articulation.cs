@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Tide
 {
-    // Exercise the rendered barrel, independently of the outlet used by the effects renderer.
     public static class Articulation
     {
         public static void Run()
@@ -20,8 +19,6 @@ namespace Tide
             });
             using var fleet = new Fleet(world);
 
-            // Side guns and the second sleeve of an alternating pair. A moving contact
-            // must be led, while an arcing round starts above the line of sight.
             fleet.CheckSight("0.tank1", 0, 33, 8);
             fleet.CheckSight("0.tank2", 0, 40, 10);
             fleet.CheckSight("0.heavy2", 0, -30, 12);
@@ -36,7 +33,6 @@ namespace Tide
             fleet.CheckSight("3.walker4", 2, -35, 29, moving: true);
             fleet.CheckSight("3.walker4", 2, 0, 13);
 
-            // Banks crossing broadside, downward sweeps and a rear deck contact.
             fleet.CheckSight("1.walker4", 1, -45, 19);
             fleet.CheckSight("2.ark4", 0, 0, 22);
             fleet.CheckSight("2.ark4", 1, 95, 23);
@@ -45,14 +41,11 @@ namespace Tide
             fleet.CheckSight("2.tank2", 0, -92, 16, moving: true);
             fleet.CheckSight("2.tank2", 1, 48, 13, moving: true);
 
-            // The rotating sights must be free to look across a banking airframe.
-            // Fixed missile rails, bomb bays and torpedo tubes need no such motion.
             fleet.CheckSight("0.fighter3", 1, 42, 13, altitude: 7);
             fleet.CheckSight("1.fighter3", 0, -70, 13, altitude: 6);
             fleet.CheckSight("2.fighter3", 0, -56, 14, altitude: 17);
             fleet.CheckSight("3.fighter3", 1, 45, 12, altitude: 8);
             fleet.CheckSight("3.gunship4", 1, 160, 17, altitude: 4);
-            // A crossing contact can momentarily have zero horizontal range.
             fleet.CheckSight("0.aa1", 0, 0, 0, altitude: 12, tracking: true);
             fleet.CheckCycles();
             fleet.CheckProjectileCues();
@@ -64,8 +57,6 @@ namespace Tide
 
     public partial class World
     {
-        // Use the live discharge path so the reference includes lead, spread and
-        // the actual ray contact. Bypass acquisition to pin the viewing geometry.
         internal Vector3 DischargeSight(Unit unit, Unit target, int slot, bool tracking)
         {
             var gun = unit.Def.Guns[slot];
@@ -116,8 +107,6 @@ namespace Tide
                     }
                     bool ok = outlets >= gun.Barrels;
                     int count = 2 * Mathf.Max(1, outlets);
-                    // Exercise two complete cycles, including mounts with several
-                    // visual openings for a single catalog discharge.
                     for (int i = 0; i < count; i++)
                     {
                         int tick = 10 + i;
@@ -139,7 +128,6 @@ namespace Tide
                             if (!gun.Linked) ok &= (tip - part.Gimbal.Sight(m, gun)).sqrMagnitude < .000001f;
                             if (gun.Linked || part.Barrel < 0) continue;
                             ok &= part.Barrel == index % parts.Count;
-                            // A fresh sleeve cannot inherit the previous sleeve's kick.
                             if (outlets == parts.Count)
                                 ok &= Mathf.Abs(FiringPose.Barrel(unit, slot, part.Barrel, tick + 1, 0) - prior) < .001f;
                         }
@@ -169,8 +157,6 @@ namespace Tide
                 bool ok = parts.Count > 0;
                 for (int next = 0; next < gun.Barrels; next++)
                 {
-                    // Inspect both the material response and the actual world-space
-                    // effects sent to the renderer, before and during release.
                     var m = unit.Mounts[slot] = new Mount { Sequence = next };
                     FiringPose.Prime(m, gun, world.Tick - 1, World.Dt);
                     Vector4 Response(Part part) => Respond(unit, slot, part.Barrel, part.Tip, part.Tips,
@@ -371,7 +357,6 @@ namespace Tide
             if (tank)
             {
                 float jump = Quaternion.Angle(ready, BearingAt(0));
-                // The collar follows the same hinge, but only the firing tubes slide.
                 PoseAlpha = .8f;
                 var collar = model.Parts.Single(p => p.Motion == Motion.Housing && p.Index == slot);
                 Pose(collar, unit.Def, unit, Quaternion.identity, 0, 0, 0, 0, out var seat, out var hinge, pos);
@@ -391,8 +376,6 @@ namespace Tide
             }
             if (mount.BeamEnd.HasValue && mount.Sweep == null)
             {
-                // The tractor already pulled its victim. For other moving targets
-                // apply a translation and turn. Check the hull contact mid-frame.
                 Vector3 contact = goal - new Vector3(target.Prev.x, target.PrevHeight, target.Prev.y);
                 if (moving)
                 {
@@ -415,8 +398,6 @@ namespace Tide
                 Pose(part, unit.Def, unit, body, 0, 0, 0, 0, out var pivot, out var turn, pos);
                 var points = part.Batch.Mesh.vertices;
                 var normals = part.Batch.Mesh.normals;
-                // Locate each firing face on the actual detailed mesh. Linked parallel
-                // barrels share a sight through the centroid of their openings.
                 var tips = gun.Linked && part.Tips != null ? part.Tips :
                     new[] { ActiveTip(unit, slot, part.Tip, part.Tips) };
                 foreach (Vector3 tip in tips)

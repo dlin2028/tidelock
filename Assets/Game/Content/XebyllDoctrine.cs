@@ -16,7 +16,6 @@ namespace Tide
             seeder.Guns[0].Damage = 8;
             seeder.Guns[0].Splash = World.SporeRadius;
 
-            // Regeneration, armor sharing and the brood replace part of the original raw durability.
             specs["3.tank1"].HP = 244;
             specs["3.tank1"].Guns[0].Damage *= .90f;
             specs["3.heavy2"].Guns[0].Damage *= .86f;
@@ -88,8 +87,6 @@ namespace Tide
         readonly List<Unit> xebyllNurseries = new List<Unit>();
         int[] xebyllBrood;
 
-        // A transient index into the units' existing hashed stock. Build it in unit
-        // order once per pulse so even a large herd only walks its stores once.
         sealed class XebyllReserve
         {
             readonly Queue<Unit> stores = new Queue<Unit>();
@@ -142,7 +139,6 @@ namespace Tide
 
         void SeedSpores(Vector2 pos, int source, int owner)
         {
-            // A single seeder can have two fields in flight at its normal reload.
             int count = 0, oldest = -1;
             for (int i = 0; i < SporePatches.Count; i++)
             {
@@ -163,7 +159,6 @@ namespace Tide
 
         void XebyllSpores()
         {
-            // The oldest field takes credit for an overlap. Stacking fields never multiplies damage.
             if (Tick % 5 == 0)
             {
                 sporeVictims.Clear();
@@ -179,7 +174,6 @@ namespace Tide
                     }
                 }
             }
-            // Patches are always appended in expiry order.
             int expired = 0;
             while (expired < SporePatches.Count && SporePatches[expired].Until <= Tick) expired++;
             if (expired > 0) SporePatches.RemoveRange(0, expired);
@@ -187,7 +181,6 @@ namespace Tide
 
         float XebyllProtect(Unit u, float damage, int attacker, int owner)
         {
-            // Oxen cannot themselves qualify, so redirecting a hit cannot recurse.
             if (u.Def.Faction != 3 || !u.Ready || u.Def.Building || u.Def.Tier > 2 ||
                 u.Def.Radius >= 2 || u.Role is Role.Heavy or Role.Commander || CombatCategory(u) != Targets.Ground)
                 return damage;
@@ -271,7 +264,6 @@ namespace Tide
                     (xebyllReserves[u.Owner] ??= new XebyllReserve()).Share(u);
             }
             if (!pulse) return;
-            // Collection, recovery, then births. Priority never depends on who was built first.
             foreach (var hospital in xebyllHospitals) XebyllHeal(hospital);
             foreach (var nursery in xebyllNurseries) XebyllHatch(nursery);
         }
@@ -312,7 +304,6 @@ namespace Tide
             }
         }
 
-        // Through v24 a consumer can draw only from stores in its direct reach.
         float XebyllSupply(Unit user, float cost, bool spend)
         {
             if (UnitClasses) return xebyllReserves?[user.Owner]?.Draw(cost, spend) ?? 0;
@@ -370,7 +361,6 @@ namespace Tide
             if (screen && (parent.BroodNext != 0 || parent.HP >= parent.MaxHP * .5f)) return;
             if (crown && parent.BroodNext != 0 && parent.Biomass < FlightCost)
             {
-                // A Crown starts provisioned and can reload during cooldown.
                 parent.Biomass += XebyllSupply(parent, FlightCost - parent.Biomass, true);
                 if (parent.Biomass < FlightCost) return;
             }

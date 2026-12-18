@@ -196,8 +196,6 @@ namespace Tide
                 }
             }
 
-            // Water vision identifies submerged targets even when a ship is
-            // surfaced. Sonar beyond it still gives an unidentified contact.
             if (!submerged && d.WaterVision > 0)
                 IntelPaint(u.Pos, d.WaterVision * (u.Ready ? 1 : .25f), bit, IntelBand.Underwater);
 
@@ -292,7 +290,6 @@ namespace Tide
 
         uint[] IntelGetExplored(int key)
         {
-            // A discarded preview must never reveal a cell on a later tick.
             exploredThisTick?.Add(key);
             if (intelExplored.TryGetValue(key, out uint[] chunk)) return chunk;
             chunk = new uint[IntelChunkArea];
@@ -401,7 +398,6 @@ namespace Tide
             uint friendly = IntelPlayerBit(jammer.Owner);
             if (Doctrines && jammer.Def.Id == "1.mobilejammer2")
             {
-                // Translate one formation intact. Seeing the transmitter exposes all its copies.
                 uint excluded = friendly | IntelLight(jammer.Pos);
                 Vector2 shift = new Vector2(jammer.Pos.x < Size * .5f ? 36 : -36, 0);
                 int copies = 0;

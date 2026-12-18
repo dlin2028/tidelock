@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Folded ceramic spars bridge the graphite inner frame. The broad face carries
-        // a recessed optical strip, with the identification band set back from its tip.
         private static void IskurSpar(Forge b, Finish f, Vector3 root, Vector3 end,
             float width, float tip, float depth, Vector3 normal = default)
         {
@@ -22,8 +20,6 @@ namespace Tide
             void Strip(float a, float c, float x, float y, float u, float v, Alloy paint, Vector3 n) =>
                 b.Quad(At(a, x, y), At(c, x, y), At(c, u, v), At(a, u, v), paint, n);
 
-            // Vertical members expose both sides. Keep the return face readable
-            // against the darker internal machinery, even on the shaded side.
             bool upright = Mathf.Abs(up.y) < .67f;
             if (upright)
             {
@@ -56,7 +52,6 @@ namespace Tide
             Cap(1, axis, f.Stripe);
         }
 
-        // Open-sided triangular frames leave the working space between their roots clear.
         private static void IskurFork(Forge b, Finish f, Vector3 root, Vector3 tip, Vector3 heel,
             float width, Vector3 normal = default)
         {
@@ -64,8 +59,6 @@ namespace Tide
             IskurSpar(b, f, heel, tip, width * .62f, width * .23f, width * .34f, normal);
         }
 
-        // Repeated across the observer, the relay and the director. A short flared
-        // housing, broad smoked window and small central return distinguish the optics.
         private static void IskurOptics(Forge b, Finish f, Vector3 basePoint, Vector3 axis, float size)
         {
             Vector3 At(float t) => basePoint + axis * (size * t);
@@ -74,8 +67,6 @@ namespace Tide
             b.Tube(At(1.5f), At(1.68f), size * .55f, size * .33f, f.Stripe, 8, f.Core);
         }
 
-        // Access plates stay close to a common world size as the chassis grows.
-        // Keep the raised lip and hinge in the close mesh and the seam in the paint.
         private static void IskurHatch(Forge b, Finish f, float x, float z, float y, float width)
         {
             b.Hull(Chamfer, x, z, width, width * 1.26f, y - .014f, y + .004f, Joint, f.Carbon, .04f);
@@ -98,8 +89,6 @@ namespace Tide
 
         private void IskurTorso(Forge b, bool walker, Finish f)
         {
-            // A pair of sealed survey heads sit above the shoulder joints.
-            // Brace the masts back to the torso, clear of both moving arms.
             float span = walker ? .562f : .418f;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -119,12 +108,9 @@ namespace Tide
                 b.Box(x, -.548f, .046f, .012f, 2.557f, 2.566f, f.Stripe);
                 b.Tube(V(x, 2.543f, -.588f), V(x, s < 0 ? 2.741f : 2.637f, -.632f), .009f, .003f, Steel, 6);
             }
-            // The roof carries a single smoked instrument window, with an
-            // octagonal pressure frame and accessible dogs on the ceramic rim.
             b.Hull(Circle8, 0, .195f, .374f, .328f, 2.167f, 2.304f, f.Plate, f.Plate, .18f, 22.5f);
             b.Hull(Circle8, 0, .195f, .214f, .186f, 2.299f, 2.321f, Joint, f.Edge, .068f, 22.5f);
             b.Hull(Circle8, 0, .195f, .183f, .157f, 2.318f, 2.326f, f.Carbon, Glass, .043f, 22.5f);
-            // Divide the broad window into shallow, separately sealed panes.
             for (int i = 0; i < 8; i++)
             {
                 Vector3 Corner(int n) => V(.168f * Mathf.Cos((n + .5f) * Mathf.PI / 4), 2.326f,
@@ -145,7 +131,6 @@ namespace Tide
 
         private void IskurTurret(Forge b, int tier, bool siege, float size, Finish f)
         {
-            // Local to the traversing housing. Keep clear of the elevation joint at +Z.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 At(float x, float y, float z) => V(s * x, y, z) * size;
@@ -158,7 +143,6 @@ namespace Tide
                     IskurSpar(b, f, At(.66f, .5f, -.58f), At(.18f, .48f, -1.91f), size * .29f, size * .11f, size * .13f);
                 else if (tier == 2)
                 {
-                    // Recessed side fairings on the skimmer, external trusses on the heavy.
                     Vector3 end = size < .46f ? At(.48f, .61f, 1.56f) : At(1.54f, .73f, -1.18f);
                     IskurFork(b, f, At(.82f, .41f, .15f), end, At(.56f, .39f, -1.23f), size * .26f);
                 }
@@ -174,7 +158,6 @@ namespace Tide
             GroundFrame frame = GroundFrame.For(d.Role, tier, 2);
             for (int s = -1; s <= 1; s += 2)
             {
-                // All fenders sit outside the central traverse circle.
                 Vector3 At(float offset, float height, float z) =>
                     V(s * (frame.Axle + offset), frame.Deck + height, frame.Length * z);
                 Vector3 side = Vector3.right * s;
@@ -197,7 +180,6 @@ namespace Tide
                         IskurSpar(b, f, At(.498f, .058f, .416f), At(.071f, .008f, .609f), .068f, .09f, .035f);
                         break;
                     case Role.Tank when tier == 1:
-                        // Single folded prow on the light chassis.
                         IskurSpar(b, f, At(.013f, -.01f, -.88f), At(.249f, .031f, .37f), .156f, .161f, .075f);
                         IskurSpar(b, f, At(.231f, .024f, .329f), At(-.187f, -.096f, 1.27f), .183f, .04f, .086f);
                         break;
@@ -277,7 +259,6 @@ namespace Tide
             switch (branch)
             {
                 case Branch.Naval:
-                    // A narrow waterline float seats each stabilizer on the larger vehicles.
                     float z = tier == 1 ? .49f : tier == 2 ? -.21f : -.83f;
                     float span = 1.02f + .092f * tier;
                     IskurFork(b, f, At(.757f, .094f, .64f), At(span, -.061f, z),

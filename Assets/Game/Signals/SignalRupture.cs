@@ -55,7 +55,6 @@ namespace Tide
             if (strategic)
             {
                 var warhead = Projectile(flash.Emitter, flash.Gun, flash.Slot);
-                // The ground burst and spray subside long before the column disperses.
                 if (close && front < 1)
                     BurstCloud(fx, pos, size, front, seed + 61, Fire, water, 8, false, burst);
                 DrawMushroom(frame, pos, radius, age, t, seed, warhead, water, close);
@@ -66,13 +65,10 @@ namespace Tide
                 Vector3.ClampMagnitude(new Vector3(ruin.Velocity.x, 0, ruin.Velocity.y) * .22f, size * 1.29f);
             if (submerged)
             {
-                // Only the bubbles that reach the waterline disturb the surface.
                 if (close && ruin != null)
                     BurstCloud(frame.Submerged, ruin.Impact, size, t, seed, Spindrift, true, 6, true, duration, carry);
                 return;
             }
-            // A destructive area effect arrives as a second event at the same
-            // site. The hull already supplied the ignition and metal fragments.
             if (shock && flash.Emitter != null)
             {
                 if (close && pulse > 0)
@@ -93,8 +89,6 @@ namespace Tide
                 BurstCloud(fx, pos, size, t, seed, Ember, water, 5 + (int)(7 * force), false, duration, carry);
                 if (front < 1)
                 {
-                    // Fractured ceramic, oxidized alloy and structural steel leave
-                    // distinct chips even after their initially hot edges cool.
                     Color material = ruin?.Def.Faction switch
                     {
                         2 => new Color(.57f, .56f, .52f),
@@ -150,7 +144,6 @@ namespace Tide
             if (submerged) return;
             if (age < .16f) fx.Glow(pos, 1.35f * size, Opacity(water ? Spindrift : Gold, 1 - age / .16f));
             if (!close) return;
-            // Toss torn plates in short arcs. Each kicks up dust or spray where it lands.
             for (int i = 0; i < 10; i++)
             {
                 float flight = .38f + .54f * Hash01(seed, i);
@@ -180,8 +173,6 @@ namespace Tide
         void DisplacedSurface(FlightMesh fx, Vector3 origin, float reach, float t, int seed, int count,
             float density = 1, Vector3 skid = default)
         {
-            // Local patches outrun one another, then lose speed and settle.
-            // Sample under each patch so a shoreline can shed both sand and spray.
             for (int i = 0; i < count; i++)
             {
                 float u = (t - .087f * Hash01(seed + 12, i)) * (1.12f + .43f * Hash01(seed + 18, i));
@@ -219,7 +210,6 @@ namespace Tide
 
                 float spread = size * (.156f + (.49f + .21f * lift) * expansion);
                 var ash = spray ? Spindrift : Color.Lerp(Char, Soot, .61f * u + .33f * Hash01(seed, i));
-                // Ignition is measured in seconds, independent of the smoke lifetime.
                 float heat = spray ? 0 : 1 - Mathf.SmoothStep(0, 1, t * duration / (.13f + .151f * Hash01(seed + 21, i)));
                 fx.Puff(point, spread * (spray ? .59f : 1), Opacity(Color.Lerp(ash, tint, .74f * heat),
                     (spray ? .49f : .68f) * (1 - u * u)), seed + i, u);
@@ -237,8 +227,6 @@ namespace Tide
             float heading = 6.283f * Hash01(seed, 51);
             for (int i = 0; i < count; i++)
             {
-                // Clusters leave through the same breach, inherit the chassis
-                // velocity, then slow horizontally while falling under gravity.
                 float flight = Mathf.Min(duration, .16f + scale * (.29f + .48f * Hash01(seed + 61, i)));
                 float u = age / flight;
                 if (u >= 1) continue;
@@ -284,7 +272,6 @@ namespace Tide
             var heat = Color.Lerp(Fire, warhead.Tint, .43f);
             var steam = Color.Lerp(Spindrift, Ivory, .55f);
 
-            // Dust or steam follows the rising core. The base detaches first.
             int levels = close ? 8 : 5;
             float column = Mathf.SmoothStep(0, 1, age / .46f);
             for (int i = 0; i < levels; i++)
@@ -297,8 +284,6 @@ namespace Tide
                 var tint = Color.Lerp(heat, ash, Mathf.SmoothStep(0, 1, age / (.42f + .45f * k)));
                 fx.Puff(p, width, Opacity(tint, .82f * column * fade * (1 - (1 - k) * t)), seed + i, t);
             }
-            // The inner updraft folds over at the rim. Billows roll outward,
-            // cool on top and descend at different rates along the outer edge.
             float reach = radius * (.094f * expansion + spread * (low ? .46f : .31f));
             float scale = radius * (.13f * expansion + .25f * spread);
             int count = close ? look.Lobes : Mathf.Min(look.Lobes, 7);
@@ -319,7 +304,6 @@ namespace Tide
             var center = Color.Lerp(Gold, Soot, Mathf.SmoothStep(0, 1, age / 1.27f));
             fx.Puff(crown, scale * 1.49f, Opacity(center, fade), seed + 51, t);
 
-            // Keep the bright source inside the rising cloud after the initial flash.
             float flash = 1 - Mathf.SmoothStep(0, 1, age / .42f);
             float fire = 1 - Mathf.SmoothStep(0, 1, age / (low ? .71f : .95f));
             if (fire <= 0) return;
@@ -341,7 +325,6 @@ namespace Tide
             Vector3 Fuselage(float time)
             {
                 var point = ruin.Center(time);
-                // FleetRuin raises the banking airframe to keep its wing above the ground.
                 float fall = time / ruin.Drop;
                 if (!ruin.Sinks) point.y += .86f * size * fall * fall * fall;
                 return point;
@@ -393,8 +376,6 @@ namespace Tide
             Vector3 side = Vector3.Cross(Vector3.up, axis);
             float length = radius * (ruin.Def.Layer == Layer.Air ? .63f : 1.14f);
             float churn = strength / (1 + Mathf.Max(0, -center.y) * .53f / radius);
-            // Follow the listing hull. Each foam patch stays at its release site
-            // as the ship glides past, then spreads across the surface.
             float trim = (ruin.Id & 2) == 0 ? 1 : -1;
             float list = (ruin.Id & 1) == 0 ? -1 : 1;
             for (int i = 0; i < 12; i++)
@@ -432,8 +413,6 @@ namespace Tide
             float radius = ruin.Radius * (ruin.Def.Role == Role.Commander ? 1.28f : 1);
             float sign = ruin.Def.Faction is 1 or 2 ? 1 : -1;
             Vector3 fall = mech ? Quaternion.Euler(0, ruin.Facing, 0) * Vector3.forward * (sign * radius * 1.5f) : Vector3.zero;
-            // Match the load hitting the ground in Fleet.DrawFallenStrider,
-            // the collapse of a structure or the skid of a moving wreck.
             float contact = mech ? ruin.Settle * .74f : building ? ruin.Settle * .56f : ruin.Drop;
             float dust = (age - contact) / (mech || building ? 1.22f : .93f);
             var skid = center - ruin.Impact;

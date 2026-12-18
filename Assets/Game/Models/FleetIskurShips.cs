@@ -12,8 +12,6 @@ namespace Tide
             design.TwinKeels = P(0, spread);
             for (int s = -1; s <= 1; s += 2)
             {
-                // Long Beam's hangar spans the gap between two wave-piercing
-                // hulls. The inclined supports meet at the submerged foil roots.
                 float x = s * spread;
                 b.Loft(x, f.Carbon, f.Plate, .59f,
                     (-1.953f, 0, .078f, .113f), (-1.538f, 0, .117f, .154f),
@@ -32,8 +30,6 @@ namespace Tide
             }
             for (int i = -1; i <= 1; i += 2)
             {
-                // Deep transverse girders under the aircraft lifts carry the
-                // deck load down to the two keels between the forked braces.
                 float z = i * .692f;
                 b.Hull(Chamfer, 0, z, spread + .016f, .112f, .101f, deck + .004f, Joint, f.Plate);
                 b.Hull(Chamfer, 0, z, spread + .012f, .13f, deck - .019f, deck + .009f, f.Edge, f.Plate);
@@ -44,8 +40,6 @@ namespace Tide
         private static void IskurStabilizers(Design design, Spec d, Finish f, float beam, float deck)
         {
             Forge b = design.Hull;
-            // Keep the instrument floats clear of the bow tubes and the
-            // cruiser's tracking pedestals. Hydroline needs a longer baseline.
             bool foil = d.Role == Role.Battlecruiser;
             bool sounder = d.Role == Role.Sonar;
             float spread = beam + (sounder ? .237f : foil ? .187f : d.Role == Role.Battleship ? .203f : .142f);
@@ -71,7 +65,6 @@ namespace Tide
                     b.Hull(Chamfer, s * .313f, -.961f, .112f, .241f, .067f, .118f, Joint, f.Plate);
                     MarineJet(b, x, .008f, z - length - .016f, .025f, f.Edge);
                 }
-                // Flush receivers face outboard through the dark acoustic window.
                 float half = length * .235f;
                 IskurCover(b, f, x, z, .057f, half * 1.46f, .079f, .146f);
                 b.Hull(Chamfer, x, z, .038f, half, .144f, .152f, f.Edge, Glass);
@@ -82,8 +75,6 @@ namespace Tide
             }
         }
 
-        // The shroud meets the transom inside the hull. The dark mouth and
-        // short centre boss are visible when the camera is low over the wake.
         private static void MarineJet(Forge b, float x, float y, float stern, float radius, Alloy shroud)
         {
             Vector3 At(float aft) => V(x, y, stern - radius * aft);
@@ -92,8 +83,6 @@ namespace Tide
             b.Tube(At(-.02f), At(.21f), radius * .37f, radius * .22f, Joint, 8);
         }
 
-        // Two short runs of lifeline leave a break for the transverse spars.
-        // Larger decks get more stanchions rather than taller rails.
         private static void IskurDeckRail(Forge b, float x, float y, float start, float end, float radius)
         {
             float h = HandrailMetres * .1f / radius;
@@ -132,7 +121,6 @@ namespace Tide
                 float h = beam * .807f;
                 float sail = silo ? .59f : .316f;
                 float span = design.Width = silo ? .469f : pursuit ? .506f : .405f;
-                // Ceramic control surfaces and sail against the rubber-clad pressure hull.
                 var ceramic = new Finish(f.Faction, mobile: true, layer: Layer.Naval);
                 b.Loft(0, f.Edge, f.Plate, .77f,
                     (-length + .084f, 0, h * .56f, h * .56f),
@@ -157,7 +145,6 @@ namespace Tide
                         float z = (.437f + i * .022f) * length;
                         b.Box(s * beam * .937f, z, .019f, .005f, .071f * h, .36f * h, f.Carbon);
                     }
-                    // A long, flush array for the passive picket, shorter fairings on the pursuit sled.
                     if (!silo)
                     {
                         float x = s * beam * .96f;
@@ -198,8 +185,6 @@ namespace Tide
             void Bank(int slot, float x, float y, float z, float r, float reach) =>
                 IskurBank(design, d, slot, f, V(x, y, z), r, reach);
 
-            // On the ships with all-round fire a low glazed bridge doubles as
-            // a turret foundation. A mast here would mask the opposite end.
             void Bridge(float x, float z, float deck, float roof, float w)
             {
                 b.Shell(x, f.Edge, f.Plate, .54f,
@@ -216,8 +201,6 @@ namespace Tide
                 }
             }
 
-            // Each powered float has a waterjet aft, a service hatch, and two
-            // load-bearing box spars joining it to the central deck.
             void Float(float x, float z, float width, float halfLength, float deck, float root)
             {
                 design.Width = Mathf.Max(design.Width, Mathf.Abs(x) + width);
@@ -241,8 +224,6 @@ namespace Tide
 
             if (d.Role == Role.Carrier)
             {
-                // Keep the entire working lane clear, with the bridge and
-                // port battery carried directly over the twin hulls.
                 float lane = World.AircraftDeckSide(d);
                 float floor = World.AircraftDeckLevel(d);
                 const float spread = .648f;
@@ -294,8 +275,6 @@ namespace Tide
                     Float(side * .451f, -.758f, .11f, 1.084f, .169f, x * .71f);
                 else if (d.Role == Role.Battleship)
                 {
-                    // The shield banks run parallel to the keel. Their insulated
-                    // housings leave the elevated centreline mount free to turn.
                     float pod = side * .64f;
                     Float(pod, -.082f, .182f, 1.37f, .248f, x * .71f);
                     b.Shell(pod, f.Edge, f.Plate, .51f, (.202f, 0, .17f, .384f),
@@ -316,7 +295,6 @@ namespace Tide
             switch (d.Role)
             {
                 case Role.Frigate:
-                    // A low forecastle and a separate aft barbette leave both banks free to train.
                     Deckhouse(b, f.Edge, f.Plate, (deckHeight - .02f, .126f, .203f, .391f),
                         (.241f, .112f, .186f, .333f));
                     b.Hull(Chamfer, -.074f, .204f, .12f, .146f, .236f, .312f, Steel, f.Plate);

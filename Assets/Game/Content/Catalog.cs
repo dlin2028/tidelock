@@ -8,7 +8,6 @@ namespace Tide
     {
         private static readonly string[] CoalitionNames = { "Galactic Earth Union GEU", "Brigade", "Iskur", "Xebyll" };
 
-        // Match settings and replay checksums use the original faction names as restriction keys.
         internal static string FactionKey(List<string> factions, int index) => index switch
         {
             0 => "Murican",
@@ -34,8 +33,6 @@ namespace Tide
 
             if (replayVersion >= 4)
                 foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
-            // Retain the old slot prices after tier scaling, including for units
-            // that change production or lose their original combat role.
             if (replayVersion >= 24)
             {
                 GeuDoctrine(specs);
@@ -50,8 +47,6 @@ namespace Tide
             if (replayVersion >= 18)
                 foreach (Spec spec in specs.Values)
                     if (spec.FixedWing) ConfigurePlane(spec);
-            // Class profiles use final, tier-adjusted values. Keep stable IDs for saves,
-            // factory queues, restrictions, AI requests and older recorded rules.
             if (replayVersion >= 25)
             {
                 GeuClasses(specs);
@@ -94,7 +89,6 @@ namespace Tide
             }
         }
 
-        // Version 31 recordings used global multipliers.
         private static void ExtendRanges(Dictionary<string, Spec> specs)
         {
             foreach (var d in specs.Values)
@@ -106,8 +100,6 @@ namespace Tide
                 d.Veil *= 2;
                 d.Jamming *= 2;
 
-                // Preserve map-scale weapons, interception zones and the release
-                // distances for aircraft that must fly over the target.
                 if (d.Role is Role.Supergun or Role.Bomber or Role.TorpedoBomber) continue;
                 foreach (var gun in d.Guns)
                     if (gun.Hits != Targets.None && gun.Kind is not (ShotKind.Nuke or ShotKind.Bomb))
@@ -123,8 +115,6 @@ namespace Tide
             specs["2.airscout3"].Description = "A long-endurance observer with a small radar signature and 1.72 km of direct sight.";
         }
 
-        // Use the completed mounts so every copy of a split naval battery gets
-        // the same cycle, and light secondary guns keep their own firing rhythm.
         private static void ConfigureHeavyWeapons(Spec spec)
         {
             if (spec.Tier < 2) return;
@@ -145,8 +135,6 @@ namespace Tide
                 };
                 if (!heavy) continue;
 
-                // Preserve sustained output against one target. Concentrate the
-                // extra damage in each salvo and widen the blast around it.
                 static float Ticks(float delay) => MathF.Ceiling((delay - .001f) / World.Dt);
                 float Cycle() => Ticks(gun.Reload) + (gun.Salvo - 1) * Ticks(gun.SalvoDelay);
                 float output = gun.Damage * gun.Salvo / Cycle();
@@ -154,7 +142,6 @@ namespace Tide
                 gun.Reload *= gun.Reload >= 5 ? 1.25f : 1.6f;
                 if (gun.Kind is ShotKind.Beam or ShotKind.Disruptor)
                 {
-                    // One continuous cut, with damage resolved along the moving ray.
                     gun.Sweeping = true;
                     gun.Salvo = spec.Tier == 2 ? 4 : spec.Tier == 3 ? 6 : 8;
                     gun.SalvoDelay = 3 * World.Dt;
@@ -168,7 +155,6 @@ namespace Tide
 
         private static void ConfigurePlane(Spec spec)
         {
-            // Preserve each airframe's speed advantage within its role and faction.
             var (speed, secondsToCruise, turn) = spec.Role switch
             {
                 Role.Fighter => (2f, 1.35f, 100f),
@@ -182,7 +168,6 @@ namespace Tide
             spec.Turn = turn;
         }
 
-        // Beyond these bearings the forward barrels have to lift over the superstructure.
         internal const float BowClearance = 125f, CrawlerClearance = 97f;
 
         private static void ApplyMountArcs(Spec spec)
@@ -203,7 +188,6 @@ namespace Tide
                     break;
             }
 
-            // These models have fixed forward outlets for their secondary torpedoes.
             if (spec.Role is Role.Destroyer or Role.Battlecruiser or Role.Ark or Role.Walker)
                 foreach (Gun gun in spec.Guns)
                     if (gun.Kind == ShotKind.Torpedo) gun.Arc = 180;
@@ -262,7 +246,6 @@ namespace Tide
         private static void WidenBlasts(Spec spec, int replayVersion)
         {
             if (spec.Tier < 3) return;
-            // Scale the final radius, including weapons already above their tier's minimum.
             float scale = replayVersion >= 15
                 ? (spec.Tier == 4 ? 1.5f : 1.35f)
                 : (spec.Tier == 4 ? 1.35f : 1.25f);
@@ -275,8 +258,6 @@ namespace Tide
 
         private static float BattlefieldSpeed(Gun gun, Role role)
         {
-            // 100 units span a kilometre. High arcs use 60% of this speed horizontally.
-            // Above the heavy battery's 60, give superguns diminishing returns on muzzle speed.
             float speed = gun.Speed;
             return gun.Kind switch
             {
@@ -310,7 +291,6 @@ namespace Tide
             };
             gun.Speed = replayVersion >= 19 ? BattlefieldSpeed(gun, role) : gun.Speed * legacyRate;
 
-            // Interceptors have only a brief window to turn onto an incoming shot.
             if (gun.Kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke)
                 gun.Traverse *= legacyRate;
             else if (!legacy && gun.Kind is not (ShotKind.Torpedo or ShotKind.Bomb or ShotKind.Tactical or ShotKind.Nuke))

@@ -2,8 +2,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // One world unit is ten metres. Set physical dimensions after prices
-        // and unit-cap costs have been calculated from the original blueprints.
         private static void SizeFleets(System.Collections.Generic.IEnumerable<Spec> roster)
         {
             foreach (Spec ship in roster)

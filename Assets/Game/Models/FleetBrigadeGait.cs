@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Night Estuary moves one diagonal at a time. A pair shares a world-space
-        // center and heading, so even a turn in place leaves its supports planted.
         sealed class EstuaryGait
         {
             struct Stance
@@ -45,7 +43,6 @@ namespace Tide
                 {
                     Vector2 velocity = (current.Center - previous.Center) / dt;
                     float turn = Mathf.DeltaAngle(previous.Yaw, current.Yaw) / dt;
-                    // Substeps preserve alternating contacts at high simulation speed.
                     int pieces = Mathf.CeilToInt(dt * 60);
                     for (int i = 1; i <= pieces; i++)
                         Step(Stance.Lerp(previous, current, (float)i / pieces), velocity, turn, scale, dt / pieces, clock);
@@ -60,14 +57,12 @@ namespace Tide
                 float gap = planted[swing].Gap(current, scale);
                 if (phase == 0 && speed < .025f)
                 {
-                    // Complete the step and set down the trailing pair after braking.
                     float other = planted[1 - swing].Gap(current, scale);
                     if (Mathf.Max(gap, other) < .075f) return;
                     if (gap < .075f) swing = 1 - swing;
                 }
                 float rate = speed < .025f ? 1.85f :
                     Mathf.Max(1.05f + .65f * Mathf.Clamp01(speed), speed / (2 * EstuaryStride));
-                // On the first step neither pair is ahead of the hull yet.
                 if (phase == 0) opening = gap < .08f && speed > .4f;
                 if (opening) rate *= 1.7f;
                 float next = phase + dt * rate;
@@ -96,8 +91,6 @@ namespace Tide
 
             public void Solve(Game game, float scale, Quaternion body, ref Vector3 root, ref float movement, float tuck)
             {
-                // Seat the new diagonal before releasing its opposite. Phase
-                // includes the load transfer so stride length remains unchanged.
                 float swingPhase = Mathf.InverseLerp(.18f, 1, phase);
                 float arc = Mathf.Sin(swingPhase * Mathf.PI);
                 float lift = EstuaryLift * arc * arc * effort * (1 - tuck);

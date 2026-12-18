@@ -1,5 +1,4 @@
 #!/bin/bash
-# Use a separate Unity project so a long series can run alongside editor checks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name="${MATCH_PROJECT:-TideMatches}"

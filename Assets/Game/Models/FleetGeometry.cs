@@ -6,8 +6,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Each coating reserves two units of TEXCOORD1.x. The fractional part
-        // remains the team paint weight. Negative values belong to scenery.
         private enum Coating { Standard, Field, Chitin, Ceramic, Grown }
 
         private readonly struct Alloy
@@ -48,15 +46,12 @@ namespace Tide
             {
                 Faction = faction;
                 Carbon = new Alloy(.091f, .099f, .102f, 0, 0, .09f, .73f);
-                // Keep the same fabrication and service markings ashore, afloat
-                // and in flight. Exposed fittings use the darker edge finishes.
                 bool marine = mobile && layer == Layer.Naval;
                 bool air = mobile && layer == Layer.Air;
                 bool submerged = mobile && layer == Layer.Sub;
                 switch (faction)
                 {
                     case 1:
-                        // Graphite armour with folded seams and worn ochre edges.
                         Plate = new Alloy(.234f, .261f, .288f, metal: .26f, roughness: .55f, coating: Coating.Chitin);
                         if (marine) Plate = Plate.Shade(1.34f);
                         if (air) Plate = Plate.Shade(1.1f);
@@ -67,8 +62,6 @@ namespace Tide
                         Conduit = new Alloy(.335f, .277f, .212f, metal: .42f, roughness: .45f);
                         break;
                     case 2:
-                        // Pearl composite on dark titanium spars. The optical
-                        // coating is confined to the instruments and glazing.
                         Plate = new Alloy(.72f, .739f, .728f, metal: .14f, roughness: .46f, coating: Coating.Ceramic);
                         if (marine) Plate = Plate.Shade(.91f);
                         Edge = new Alloy(.308f, .34f, .398f, metal: .52f, roughness: .39f);
@@ -78,8 +71,6 @@ namespace Tide
                         Conduit = new Alloy(.269f, .277f, .351f, metal: .41f, roughness: .35f);
                         break;
                     case 3:
-                        // Fired copper shells on a blackened frame. Inspection
-                        // windows share the blue-green tint of the culture cells.
                         Plate = new Alloy(.464f, .251f, .201f, metal: .19f, roughness: .52f, coating: Coating.Grown);
                         if (marine) Plate = new Alloy(.398f, .256f, .231f, metal: .21f, roughness: .57f, coating: Coating.Grown);
                         if (air) Plate = new Alloy(.481f, .267f, .211f, metal: .18f, roughness: .53f, coating: Coating.Grown);
@@ -99,7 +90,6 @@ namespace Tide
                         Badge = new Alloy(.91f, .89f, .75f);
                         if (air || marine || submerged)
                         {
-                            // Low-visibility aircraft paint, haze grey topsides and a dark submarine coating.
                             Plate = layer switch
                             {
                                 Layer.Sub => new Alloy(.195f, .219f, .235f, metal: .08f, roughness: .71f),
@@ -112,8 +102,6 @@ namespace Tide
                         }
                         return;
                 }
-                // Anechoic tiles cover the pressure hull. Keep the faction's
-                // exposed trim on the sail, sensors and control planes.
                 if (submerged)
                 {
                     Plate = new Alloy(.154f, .181f, .199f, metal: .08f, roughness: .74f);
@@ -124,7 +112,6 @@ namespace Tide
 
         private static readonly Alloy Dark = new Alloy(.102f, .112f, .119f, 0, 0, .06f, .77f);
         private static readonly Alloy Steel = new Alloy(.376f, .394f, .402f, 0, 0, .85f, .285f);
-        // Oil-polished slides stay smooth under the articulated machine tools.
         private static readonly Alloy Piston = new Alloy(.63f, .659f, .662f, metal: .96f, roughness: .213f);
         private static readonly Alloy Joint = new Alloy(.195f, .213f, .221f, 0, 0, .65f, .49f);
         private static readonly Alloy Warning = new Alloy(.774f, .495f, .186f);
@@ -172,8 +159,6 @@ namespace Tide
             }
         }
 
-        // Bake proportions once, before uploading meshes. Instance matrices stay
-        // uniform, so a rotating wheel or a sweeping arm cannot shear as it turns.
         private static void ApplyHullProfile(Design design)
         {
             Vector3 scale = design.Profile;
@@ -196,7 +181,6 @@ namespace Tide
         private static void ApplyPartProfile(Forge part, Motion motion, Vector3 scale, ref Vector3 pivot,
             ref Vector3 axis, ref Vector3 tip, Vector3[] tips, int barrel)
         {
-            // The hinge offset belongs to the turntable, while the base rides the hull.
             Vector3 local = motion switch
             {
                 Motion.Wheel => V(scale.x, scale.y, scale.y),
@@ -222,7 +206,6 @@ namespace Tide
             part.Reshape(local);
             tip = Vector3.Scale(tip, local);
             if (tips == null) return;
-            // Independently moving sleeves populate one shared array in sequence.
             if (barrel >= 0) tips[barrel] = Vector3.Scale(tips[barrel], local);
             else for (int i = 0; i < tips.Length; i++) tips[i] = Vector3.Scale(tips[i], local);
         }
@@ -242,9 +225,6 @@ namespace Tide
 
             readonly List<(int Start, int End)> trim = new List<(int, int)>();
 
-            // Append fittings in the same mesh so all distances use one draw.
-            // The intermediate view retains the new silhouette on the compact
-            // chassis. Below 14 px radius we use just the compact chassis.
             int closeUpStart = -1;
             public void BeginCloseUp() => closeUpStart = indices.Count;
 
@@ -296,8 +276,6 @@ namespace Tide
 
             public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Alloy alloy, Vector3 expected)
             {
-                // At centimetre scale a valid face on a large hull can fall below
-                // Unity's normalization epsilon. Scale the edges before crossing.
                 Vector3 normal = Vector3.Cross((b - a) * 100, (c - a) * 100).normalized;
                 int i = vertices.Count;
                 if (Vector3.Dot(normal, expected) < 0)
@@ -341,7 +319,6 @@ namespace Tide
                 float angle = rotation * Mathf.Deg2Rad;
                 float s = Mathf.Sin(angle), c = Mathf.Cos(angle);
                 int start = indices.Count;
-                // Folded plate has a straight skirt and a narrow shoulder.
                 if (shape == Chamfer || shape == Rectangle) inset *= .69f;
                 float seam = Mathf.Lerp(bottom, top, shape == Chamfer || shape == Rectangle ? .76f : .54f);
                 Vector3 At(int i, float y, float size)
@@ -437,7 +414,6 @@ namespace Tide
                 (float along, float center, float width, float radius)[] stations)
             {
                 const int sides = 16;
-                // Square off fabricated casings while preserving round fuselages.
                 if (power < 1) power *= Mathf.Lerp(.68f, 1, Mathf.InverseLerp(.48f, 1, power));
                 static float Curve(float t, float exponent) =>
                     Mathf.Abs(t) < .00001f ? 0 : Mathf.Sign(t) * Mathf.Pow(Mathf.Abs(t), exponent);
@@ -525,8 +501,6 @@ namespace Tide
                 int origin = vertices.Count;
                 SmoothVertex(from, -axis, baseColor);
                 SmoothVertex(to, axis, tipColor);
-                // UV0 outside the panel range marks the end of an optical
-                // tube or a dark port. Side walls keep their usual projection.
                 bool port = cap.HasValue && end > 0 && (tipColor.Mark.y > .25f ||
                     (tipColor.Mark.w < .19f && tipColor.Mark.z < .4f) ||
                     (tipColor.Mark.w > .67f && tipColor.Mark.z < .105f));
@@ -559,8 +533,6 @@ namespace Tide
                     trim.Add((first, indices.Count));
             }
 
-            // Track rollers are part of the fixed hull. Keep their circular
-            // cross sections round when the tread run is stretched.
             public void Roller(Vector3 profile, Vector3 from, Vector3 to, float start, float end,
                 Alloy side, int count, Alloy? cap = null)
             {

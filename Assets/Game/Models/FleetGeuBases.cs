@@ -45,7 +45,6 @@ namespace Tide
                     if (tier == 2)
                     {
                         GeuCab(b, f, 0, -.586f, .113f, .214f, .152f, .643f, ServiceHeight(d));
-                        // A travelling hoist over the back of the service bay.
                         for (int s = -1; s <= 1; s += 2)
                         {
                             b.Hull(Chamfer, s * .755f, -.63f, .077f, .091f, .046f, 1.115f, Joint, f.Edge);
@@ -70,7 +69,6 @@ namespace Tide
                 switch (d.Factory)
                 {
                     case Branch.Land:
-                        // Exposed roof trusses above a low, ribbed workshop wall.
                         float high = roof + (d.HQ ? .116f : .03f);
                         b.Shell(.829f * s, Joint, f.Plate, .264f, (.077f, .024f, .158f, .795f),
                             (.237f, .024f, .158f, .767f), (high, -.136f, .119f, .488f));
@@ -91,7 +89,6 @@ namespace Tide
                             b.Panel(.749f * s, .333f, .094f, .203f, 1.073f, f);
                             if (d.Support)
                             {
-                                // Long external production rails, open down the centre.
                                 b.Box(s * .958f, .031f, .095f, .822f, .895f, 1.086f, f.Plate);
                                 b.Box(s * .958f, .031f, .057f, .684f, 1.08f, 1.099f, Dark);
                                 b.Box(s * .958f, .741f, .083f, .091f, 1.084f, 1.112f, Warning);
@@ -101,7 +98,6 @@ namespace Tide
                         }
                         break;
                     case Branch.Air:
-                        // The covered service walk runs outboard of the exhaust stacks.
                         float deck = roof - .045f, canopy = deck + 3 * glazing;
                         b.Box(s * .887f, -.575f, .084f, .245f, deck - .013f, deck, Steel);
                         GeuCatwalk(b, s * .963f, -.81f, -.34f, deck, glazing);
@@ -122,7 +118,6 @@ namespace Tide
                         }
                         if (tier == 2 && d.Support)
                         {
-                            // Folded outriggers for servicing the wings of parked aircraft.
                             b.Hull(Chamfer, s * 1.034f, .061f, .144f, .383f, .044f, .457f, Joint, f.Plate);
                             b.Hull(Chamfer, s * 1.074f, .114f, .148f, .424f, .391f, .519f, f.Plate, f.Stripe);
                             b.Panel(s * 1.074f, .114f, .111f, .288f, .524f, f);
@@ -139,7 +134,6 @@ namespace Tide
                         }
                         break;
                     case Branch.Naval:
-                        // Gantries sit clear of the traversing tool arms and opening gates.
                         float peak = roof + (tier == 1 ? .35f : tier == 2 ? .592f : .85f);
                         float x = s * .97f;
                         b.Hull(Chamfer, x, -.478f, .129f, .286f, -.068f, .432f, Joint, f.Plate);
@@ -160,17 +154,14 @@ namespace Tide
 
                 if (d.HQ)
                 {
-                    // Surround the central moving dish with offset bridge wings.
                     float zCab = d.Factory == Branch.Naval ? -.222f : -.171f;
                     float baseY = roof + .056f;
                     float offset = tier == 3 ? .576f : .472f;
                     b.Hull(Chamfer, s * offset, zCab, .132f, .133f, roof - .194f, baseY + .073f, Joint, f.Edge);
                     GeuCab(b, f, s * offset, zCab, baseY, .164f, .138f, tier == 3 ? .257f : .178f, glazing);
-                    // The airfield already has a control tower on the rear hall.
                     if (d.Factory == Branch.Air) continue;
                     if (tier == 3)
                     {
-                        // A pair of raised observation towers flank the spinning central dish.
                         float north = d.Factory == Branch.Naval ? -.107f : .036f;
                         float east = s * .764f;
                         b.Shell(east, Joint, f.Plate, .31f,
@@ -183,7 +174,6 @@ namespace Tide
                     }
                     else if (s == 1)
                     {
-                        // Tier two uses one rear control tower.
                         b.Hull(Chamfer, .639f, -.798f, .087f, .107f, roof, roof + .553f, f.Plate, f.Edge);
                         GeuCab(b, f, .639f, -.798f, roof + .547f, .189f, .128f, .139f, glazing);
                         b.Post(.639f, -.798f, roof + .68f, roof + .983f, .009f, Steel);
@@ -191,7 +181,6 @@ namespace Tide
                 }
                 else if (d.Support)
                 {
-                    // Annexes have prefabricated cargo racks in place of the HQ bridge.
                     GeuCase(b, f, s * .174f, -.632f, roof + .051f, .168f, .265f, .135f);
                     if (tier == 2 && d.Factory == Branch.Land)
                     {
@@ -241,7 +230,6 @@ namespace Tide
                         }
                         else
                         {
-                            // Waisted heat exchangers stand off the central spinning cap.
                             float x = s * .744f;
                             b.Shell(x, f.Plate, f.Edge, 1, (.102f, -.263f, .241f, .247f),
                                 (.351f, -.263f, .267f, .268f), (.92f, -.263f, .161f, .164f),

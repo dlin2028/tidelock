@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // The Brigade fits interchangeable hard shells over dark, exposed linkages.
-        // All coordinates below describe the starboard half in model space.
         private readonly partial struct Beetle
         {
             readonly Forge b;
@@ -21,9 +19,6 @@ namespace Tide
 
             Vector3 Place(Vector3 p) => V(side * p.x, p.y, p.z);
 
-            // A folded steel casing with a clipped end and a recessed louvre bank.
-            // Stand the vents outboard on vertical installations. The same pressing
-            // with a solid cover protects the crane and outrigger linkages.
             void Case(Vector3 start, Vector3 end, float width, float height, bool vented = true)
             {
                 Vector3 a = Place(start), d = Place(end);
@@ -69,7 +64,6 @@ namespace Tide
                 Cap(1, .63f, .52f, axis);
             }
 
-            // A forged upper link carries a pin-mounted hydraulic jack.
             void Leg(Vector3 socket, Vector3 knee, Vector3 toe, float size)
             {
                 Case(socket, knee, size * 1.08f, size * .79f, false);
@@ -91,7 +85,6 @@ namespace Tide
                 b.Tube(Place(Vector3.Lerp(bend, tip, .83f)), Place(tip), gauge * .62f, gauge * .63f, Warning, 6, f.Core);
             }
 
-            // Faceted optical blisters with three recessed lenses on each side.
             void Eye(Vector3 p, float r)
             {
                 Vector3 axis = V(side * .46f, .42f, .78f).normalized;
@@ -107,8 +100,6 @@ namespace Tide
             }
         }
 
-        // Swept housings keep the louvred intake out of the deck spray.
-        // The centre of each duct is open to view from the overhead camera.
         private static void BrigadeCooler(Forge b, Finish f, int side, Vector3 root, Vector3 end, float width)
         {
             Vector3 back = Vector3.Lerp(root, end, .83f);
@@ -118,15 +109,12 @@ namespace Tide
                 (back.z, back.x, back.y + width * .31f, width * .88f, width * 1.13f),
                 (front.z, front.x, front.y + width * .28f, width, width * 1.19f),
                 (root.z, root.x, root.y, width * .72f, width * .96f));
-            // A replaceable ochre lip on each duct, outside the team band.
             Vector3 tip = V(end.x * side, end.y + .003f, end.z);
             Vector3 seam = V(back.x * side, back.y + width * .31f + .003f, back.z);
             Vector3 span = Vector3.right * width;
             b.Quad(tip - span * .23f, tip + span * .23f, seam + span * .33f, seam - span * .33f, Warning, Vector3.up);
         }
 
-        // A continuous handrail gives decks and service platforms a common
-        // scale. More stanchions fit on the larger machines.
         private static void BrigadeRail(Forge b, Spec d, float x, float deck, float from, float to)
         {
             float h = ServiceHeight(d);
@@ -151,8 +139,6 @@ namespace Tide
                     BrigadeCooler(b, f, s, V(x, deck, .153f), V(x + .251f, deck + .313f, -1.083f), .164f);
                 else
                 {
-                    // A pair of raked heat exchangers bolts to the trunnions.
-                    // The low return pipe ties each unit into the rear manifold.
                     BrigadeCooler(b, f, s, V(x, deck + .008f, .068f),
                         V(x + .277f, deck + .495f, -.713f), .186f);
                     b.Hull(Chamfer, s * (x + .059f), -.207f, .129f, .124f,

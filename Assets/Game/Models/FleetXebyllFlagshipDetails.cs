@@ -4,11 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Furnace Coil
         static void XebyllFurnaceCoilDetails(Design design, Forge b, Finish f)
         {
-            // A chambered furnace balances the offset rocket tower. The tall inner turns
-            // sit behind the main battery, and the lip slopes down under the barrel sweep.
             const float cx = -.232f, cz = -1.114f;
             float aspect = design.Profile.x / design.Profile.z;
             Vector3 Polar(float angle, float radius, float height) =>
@@ -31,8 +28,6 @@ namespace Tide
                     i == 4 || i == 5 ? f.Stripe : enamel, V(Mathf.Cos(a), .32f, Mathf.Sin(a)), .45f);
             }
 
-            // Sweep a tapered channel as a continuous strip. The bridge pieces cross
-            // the amber throat at widening intervals as the spiral unrolls.
             const int segments = 26;
             Vector3 Coil(int i, int side, bool lip)
             {
@@ -58,8 +53,6 @@ namespace Tide
             b.Shell(cx, Joint, enamel, 1, (1.039f, cz, .068f, .055f), (1.191f, cz, .057f, .046f));
             b.Hull(Circle12, cx, cz, .04f, .032f, 1.188f, 1.204f, FieldBronze, Hot);
 
-            // The outer lips of the cell guards turn back over the track shoulders,
-            // leaving the glass and the service decks outside them exposed.
             for (int s = -1; s <= 1; s += 2)
             {
                 for (int i = -2; i <= 2; i++)
@@ -74,7 +67,6 @@ namespace Tide
                 }
             }
 
-            // Four overlapping pairs of breastplates protect the feed to the bow.
             b.Loft(0, f.Carbon, Dark, .58f, (.596f, .729f, .459f, .065f),
                 (.829f, .718f, .518f, .071f), (1.112f, .681f, .43f, .058f), (1.26f, .621f, .237f, .033f));
             for (int i = 0; i < 4; ++i)
@@ -102,11 +94,8 @@ namespace Tide
             }
         }
 
-        // Sere Regent
         static void XebyllSereRegentDetails(Forge b, Finish f)
         {
-            // The two raised fairings protect the return hoses leading from
-            // the outer culture beds into the central pump manifold.
             b.Hull(Carapace, 0, .154f, .286f, .248f, 2.151f, 2.243f, f.Plate, f.Plate);
             XebyllHatch(b, V(0, 2.246f, .178f), .082f, .149f, .043f, f);
             for (int s = -1; s <= 1; s += 2)
@@ -120,11 +109,8 @@ namespace Tide
             }
         }
 
-        // Scoriac Crown
         static void XebyllScoriacCrownDetails(Design design, Spec d, Forge b, Finish f)
         {
-            // The six lift units carry serviceable pump housings on the outer
-            // wall and braided power feeds under low ceramic shoulder covers.
             float metre = .1f / ScaleOf(d);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -146,7 +132,6 @@ namespace Tide
                         Side(x - .364f, .098f, z + .055f), .069f, .048f, f, BroodBronze, blunt: .59f);
                 }
 
-                // Leave the three nursery doors and the sight's sweep clear.
                 b.Loft(s * .345f, Joint, f.Plate, .694f,
                     (.072f, .101f, .067f, .039f), (.465f, .091f, .131f, .105f),
                     (.808f, .082f, .114f, .109f), (1.132f, .028f, .042f, .031f));
@@ -160,11 +145,8 @@ namespace Tide
             }
         }
 
-        // Living Hearth
         static void XebyllLivingHearthDetails(Forge b, Finish f)
         {
-            // Three flanged returns carry the pressure vessel clear of the rotating
-            // cage below it. The inspection panel is removable from the roof.
             b.Shell(0, Joint, f.Plate, 1,
                 (2.072f, 0, .254f, .254f), (2.109f, 0, .351f, .351f),
                 (2.287f, 0, .396f, .396f), (2.406f, 0, .358f, .358f),
@@ -198,11 +180,8 @@ namespace Tide
             }
         }
 
-        // Walking Caldera
         static void XebyllWalkingCalderaDetails(Forge b, Finish f)
         {
-            // Five jacketed outlets share the rear heat exchanger. Their
-            // short, flanged throats leave the rotating center bank clear.
             for (int i = -2; i <= 2; ++i)
             {
                 float a = i * 32f * Mathf.Deg2Rad;
@@ -219,7 +198,6 @@ namespace Tide
                     .128f, .065f, f, f.Plate, radial, .48f);
             }
 
-            // One sheltered sensor strip spans the front of the pressure hull.
             b.Loft(0, f.Carbon, f.Plate, .49f,
                 (.361f, 2.224f, .236f, .078f), (.51f, 2.184f, .237f, .072f),
                 (.607f, 2.137f, .212f, .069f), (.663f, 2.118f, .178f, .052f));
@@ -229,7 +207,6 @@ namespace Tide
                 b.Box(i * .043f, .67f, .003f, .003f, 2.092f, 2.135f, Joint);
             for (int s = -1; s <= 1; s += 2)
             {
-                // A tapered keel over the filter bank at the lower back.
                 Vector3 Back(float x, float y, float z) => V(s * x, y, z);
                 b.Rib(Back(.246f, 2.08f, -.455f), Back(.266f, 1.763f, -.748f),
                     Back(.07f, 1.463f, -.323f), .106f, .075f, f, FieldGlass, Vector3.back, .36f);

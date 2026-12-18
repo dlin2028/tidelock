@@ -4,7 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Fixed outlets live in the hull in exactly the order used by the shot sequence.
         private static void BrigadePorts(Design design, Spec d, int slot, Vector3 tip, Vector3 direction,
             float radius, Finish f)
         {
@@ -26,15 +25,11 @@ namespace Tide
             Socket(design, slot, tips, direction);
         }
 
-        // A yaw bearing carries two cheek plates. The cross shaft is the
-        // elevation axis of the whole bank, even when its sleeves kick separately.
         private void BrigadeRack(Design design, Spec d, int slot, Vector3 pivot, float r, Finish f,
             float deck, Forge support = null, float reach = 0)
         {
             var gun = d.Guns[slot];
             int count = gun.Barrels;
-            // A narrower tube keeps its original reach without enlarging the
-            // turntable. Direct-fire weapons have a long, exposed inner barrel.
             bool cannon = gun.Kind is ShotKind.Shell or ShotKind.Bolt;
             float lengthUnit = r;
             r *= d.Role == Role.Walker ? .53f : .653f;
@@ -61,8 +56,6 @@ namespace Tide
             frame.Tube(.24f * up, .48f * up, ring, .84f * ring, f.Stripe, 12, f.Edge);
             if (reach > 0)
             {
-                // Bridge the extended yoke with an armored spine and a short
-                // counterweight behind the bearing.
                 frame.Hull(Chamfer, 0, reach * .32f, width * .72f, reach * .59f,
                     -.31f * r, .86f * r, Joint, f.Plate);
                 frame.Hull(Chamfer, 0, -reach * .17f, width * .85f, reach * .14f,
@@ -85,8 +78,6 @@ namespace Tide
             }
             if (d.Role == Role.AA && slot == 0)
             {
-                // Keep the tracking head beside the bank, clear of the launchers
-                // when they point straight up.
                 float x = -width - .68f * r;
                 frame.Box(x, 0, .37f * r, .54f * r, hinge.y - .42f * r, hinge.y + 1.7f * r, Steel);
                 frame.Hull(Chamfer, x, 0, .75f * r, 1.07f * r,
@@ -110,7 +101,6 @@ namespace Tide
                 float y = tall ? (i < columns ? 1.24f : -1.24f) * r : 0;
                 float span = lip * lengthUnit * (cannon ? 1 : .894f) - Mathf.Abs(x) * .25f;
                 Vector3 tip = V(x, y, span);
-                // Keep the breech short so it can pivot down into the yoke.
                 tube.Tube(V(x, y, -1.07f * r), V(x, y, span * .474f), 1.074f * r, .91f * r, f.Plate, 8, Steel);
                 tube.Tube(V(x, y, .92f * r), V(x, y, 1.22f * r), r * 1.04f, r * 1.04f, f.Stripe, 8);
                 float bore = r * (cannon ? .639f : .899f);
@@ -121,8 +111,6 @@ namespace Tide
                     gun.Kind is ShotKind.Disruptor or ShotKind.Beam ? f.Core : f.Carbon);
                 tube.Box(x, .17f * span, r * .304f, .237f * span, y + r * .846f, y + r * 1.019f,
                     gun.Linked ? Warning : f.Edge);
-                // A single sleeve owns every pulse. Only index the sleeves
-                // when there are distinct meshes that can alternate.
                 Articulate(design, tube, pivot, Motion.Gun, slot, hinge, face, barrel: count == 1 ? -1 : i);
             }
         }

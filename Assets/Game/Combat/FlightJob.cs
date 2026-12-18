@@ -36,8 +36,6 @@ namespace Tide
                 }
             }
 
-            // Free flights are sampled from release to avoid accumulating drift. Guided
-            // rounds begin each step at their current state with StartAge equal to zero.
             float dt = flight.StartAge + flight.Seconds;
             flight.Position += flight.Velocity * dt;
             flight.Position.y -= .5f * flight.Gravity * dt * dt;

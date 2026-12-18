@@ -57,7 +57,6 @@ namespace Tide
 
             public void Strike(double start, double body, double gain, double decay)
             {
-                // A hard contact followed by a few unevenly spaced housing resonances.
                 Noise(start, .023, 1150, 8700, gain, .0002, 245);
                 Noise(start, .072, body * .6, body * 4, gain * 1.5, .0005, 76);
                 Tone(start, 5 / decay, body, body, gain * .39, .0007, decay);
@@ -83,7 +82,6 @@ namespace Tide
 
         public static float[] BeamLoop(bool meridian = false)
         {
-            // Filter a repeating noise bed twice so the filters settle across the loop seam.
             var pcm = new float[2 * Rate];
             double slow = 0, low = 0, mid = 0, high = 0, crackle = 0;
             for (int pass = 0; pass < 2; pass++)
@@ -101,7 +99,6 @@ namespace Tide
                     double arc = (low - slow) * 2.1 + (mid - low) * .6 + (high - mid) * (.1 + .53 * crackle);
                     if (meridian && pass == 1)
                     {
-                        // Whole cycles across the two-second seam, with a slow beating overtone.
                         double t = Turn * i / Rate;
                         arc = .74 * arc + .29 * Math.Sin(184 * t) + .14 * Math.Sin(186.5 * t)
                             + .09 * Math.Sin(736 * t + .42 * Math.Sin(7 * t));

@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Hooded periscopes sit in a sloping armored collar. The glass is split
-        // into replaceable blocks with a protected washer rail above the frame.
         static void VisionBlocks(Forge b, Finish f, Vector3 foot, float width)
         {
             float x = foot.x, y = foot.y, z = foot.z;
@@ -37,8 +35,6 @@ namespace Tide
         {
             float w = frame.Belt, l = frame.Length;
             bool battery = d.Role == Role.Artillery;
-            // End the ducts forward of Tripwire's folding arrays. The flat
-            // pack runner has room to rake its intakes over the rear wheels.
             bool radar = d.Role == Role.AA && d.Tier == 3;
             float end = radar ? .65f : .963f;
             float rise = d.Role switch
@@ -58,8 +54,6 @@ namespace Tide
                     (.204f * l, deck - .077f, 1.135f * w, .056f),
                     (.479f * l, deck - .072f, 1.135f * w, .069f),
                     (.859f * l, deck - .126f, .892f * w, .048f));
-                // A raked saddle carries the radiator above the power train.
-                // Leave the centre bay open for magazines, optics and jacks.
                 float root = frame.Axle - .29f * w;
                 Vector3 front = V(root, deck + .101f, -.218f * l);
                 Vector3 rear = V(frame.Axle + .88f * w, deck + rise, -end * l);
@@ -84,7 +78,6 @@ namespace Tide
 
         static void AirData(Forge b, Finish f, float halfWidth, float height, float nose, bool fixedWing)
         {
-            // Paired pressure probes with short doglegs clear of the nose gear.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 basePoint = V(s * halfWidth * .38f, -.019f, nose * .747f);
@@ -92,8 +85,6 @@ namespace Tide
                 b.Tube(basePoint, elbow, .014f, .008f, f.Plate, 6);
                 b.Tube(elbow, elbow + Vector3.forward * (fixedWing ? .169f : .098f), .006f, .003f, Piston, 5);
             }
-            // Xebyll's centreline is occupied by culture windows. Recess the
-            // aerials into the shoulders ahead of the pressure vessels.
             if (f.Faction == 3)
             {
                 for (int s = -1; s <= 1; s += 2)

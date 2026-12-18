@@ -41,7 +41,6 @@ namespace Tide
 
         static void MobileShield()
         {
-            // Shield, silo and bomber roles retired in v24 remain replayable.
             using var w = Arena(version: 23);
             var escort = Place(w, "0.mobileshield2", 1, 90, 90);
             var first = Place(w, "0.tank1", 1, 88, 84);

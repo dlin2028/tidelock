@@ -4,7 +4,6 @@ namespace Tide
 {
     public partial class Game
     {
-        // Shared corners for the three by three terrain overlay, in camera pixels.
         readonly Vector2[] constructionGrid = new Vector2[16];
 
         Vector3 ConstructionSurface(Vector2 p) => new Vector3(p.x, Mathf.Max(0, W.Map.Height(p)) + .08f, p.y);
@@ -27,7 +26,6 @@ namespace Tide
             if (W.Map.GridPlacement && constructionSites.Count > 0 && constructionSites[0].Spec.Building)
                 DrawPlacementGrid(canvas);
 
-            // Draw occupied squares first so the active plan owns any shared edge.
             foreach (Unit unit in W.Units)
             {
                 if (!unit.Def.Building || unit.Def.Debris || W.Seen(Viewer, unit) != Visibility.Visible) continue;
@@ -64,7 +62,6 @@ namespace Tide
                 return true;
             }
 
-            // Terrain hatching marks the physical foundation inside the reserved lane.
             ProjectConstructionGrid(canvas, site.Position, site.Spec.Radius);
             Color fill = Ink.Fade(color, queued ? .07f : site.Valid ? .12f : .08f);
             for (int y = 0; y < 3; y++)
@@ -94,8 +91,6 @@ namespace Tide
 
         void DrawBorderCells(SignalCanvas canvas, float radius, float pixels, Color color)
         {
-            // One light per grid cell, plus dimmer corners. Inset the strip so
-            // neighboring plans meet at their shared edge without overlapping.
             int count = BuildingGrid.Cells(radius) + 2;
             float pitch = 2 * pixels / count;
             if (pitch < 8) return;
@@ -109,7 +104,6 @@ namespace Tide
 
             void Edge(int start, int along, int inward)
             {
-                // Interpolate the same projected grid as the outside stroke.
                 Vector2 Point(int cell, bool inner)
                 {
                     float u = 3f * cell / count;
@@ -137,7 +131,6 @@ namespace Tide
             }
         }
 
-        // A small terrain-following patch around the cursor. Fade out at map zoom.
         void DrawPlacementGrid(SignalCanvas canvas)
         {
             const float cell = BuildingGrid.Cell;
@@ -164,7 +157,6 @@ namespace Tide
             }
         }
 
-        // Both occupied and planned squares follow ground or water along each edge.
         void ProjectConstructionGrid(SignalCanvas canvas, Vector2 position, float radius)
         {
             for (int y = 0; y <= 3; y++)
@@ -177,7 +169,6 @@ namespace Tide
 
         void DrawSiteBorder(SignalCanvas canvas, Color color, float pixels, bool occupied = false)
         {
-            // Run the dark backing around the whole perimeter before the bright stroke.
             float width = occupied ? 1.25f : Mathf.Clamp(.09f * pixels, 1.5f, 3);
             float backing = occupied ? 2.75f : width + 3;
             for (int pass = 0; pass < 2; pass++)

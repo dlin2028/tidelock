@@ -4,8 +4,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // v25 armaments are specified in final combat units, after the shared tier pass.
-        // One linked discharge shares Damage. Each round of a ripple spends Damage again.
         internal static void IskurClasses(Dictionary<string, Spec> specs)
         {
             const Targets surface = Targets.Surface, air = Targets.Air, water = Targets.Sea | Targets.Sub;

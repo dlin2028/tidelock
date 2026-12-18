@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Cinder Hook
         static void XebyllCinderHookDetails(Forge b, Finish f)
         {
-            // Seat a skyward eye on the dark pad at the crest of each cable run.
             for (int i = 0; i < 5; i++)
             {
                 float a = (36f + 72f * i) * Mathf.Deg2Rad;
@@ -20,10 +18,8 @@ namespace Tide
             }
         }
 
-        // Ash Catcher
         static void XebyllAshCatcherDetails(Forge b, Finish f)
         {
-            // Five skyward eyes nest in the tips of the Ash Catcher's radial buttresses.
             for (int i = 0; i < 5; i++)
             {
                 float a = (i + .5f) * 2 * Mathf.PI / 5;
@@ -35,10 +31,8 @@ namespace Tide
             }
         }
 
-        // Burning Halo
         static void XebyllBurningHaloDetails(Forge b, Finish f)
         {
-            // An upward-looking aperture seats below the turntable.
             Vector3 eye = V(0, .495f, .821f), sight = V(0, .6f, .8f);
             b.Tube(eye - sight * .231f, eye, .216f, .172f, f.Carbon, 16);
             b.Tube(eye - sight * .028f, eye + sight * .033f, .184f, .163f, f.Edge, 16, f.Badge);
@@ -53,11 +47,8 @@ namespace Tide
             }
         }
 
-        // Afar Hatch I
         static void XebyllAfarHatchIDetails(Spec d, Forge b, Finish f)
         {
-            // A low observation deck projects past the hall. Keep the panels
-            // at the same physical height as the windows along the launch bay.
             float roof = d.FactoryRoof, glass = ServiceHeight(d);
             b.Loft(0, Joint, f.Plate, .49f,
                 (-.417f, roof + .024f, .476f, .046f), (-.214f, roof + .071f, .557f, .069f),
@@ -73,10 +64,8 @@ namespace Tide
             BroodCell(b, V(0, roof + .153f, -.159f), .112f, .118f, .045f, f);
         }
 
-        // Afar Hatch HQ II
         static void XebyllAfarHatchHQIIDetails(Forge b, Finish f)
         {
-            // Two folded glass wings fan from the gantry posts to the corners of flight control.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 hub = V(s * .827f, .824f, .142f);
@@ -104,10 +93,8 @@ namespace Tide
             }
         }
 
-        // Afar Hatch Annex II
         static void XebyllAfarHatchAnnexIIDetails(Forge b, Finish f)
         {
-            // The arched flight canopy bears on the rear hall and both launch gantry posts.
             b.Loft(0, f.Carbon, Glass, .97f,
                 (-.348f, .646f, .264f, .071f), (-.198f, .773f, .34f, .117f),
                 (-.054f, .848f, .415f, .119f), (.09f, .888f, .376f, .119f), (.213f, .881f, .295f, .08f));
@@ -128,7 +115,6 @@ namespace Tide
             }
         }
 
-        // Afar Hatch HQ III
         static void XebyllAfarHatchHQIIIDetails(Forge b, Finish f)
         {
             b.Hull(Carapace, 0, .143f, .148f, .076f, .941f, 1.062f, f.Carbon, f.Edge);
@@ -150,10 +136,8 @@ namespace Tide
             }
         }
 
-        // Afar Hatch Annex III
         static void XebyllAfarHatchAnnexIIIDetails(Forge b, Finish f)
         {
-            // Paired louvered windbreaks leave a skylight above the launch chevrons.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 root = V(s * .344f, 1.134f, -.588f), crest = V(s * .071f, 1.432f, -.151f), tip = V(s * .199f, 1.123f, .286f);
@@ -179,10 +163,8 @@ namespace Tide
             }
         }
 
-        // Bright Gill
         static void XebyllBrightGillDetails(Forge b, Finish f)
         {
-            // Bright Gill's skyward eye sits in the prow, ahead of the sliding hatch.
             b.Hull(Carapace, 0, .71f, .245f, .202f, .127f, .421f, f.Carbon, f.Plate, .19f);
             Vector3 eye = V(0, .331f, .693f), axis = V(0, .8f, .6f);
             Vector3 Lens(float t) => eye + axis * t;
@@ -205,10 +187,8 @@ namespace Tide
             }
         }
 
-        // Coal Cell
         static void XebyllCoalCellDetails(Forge b, Finish f)
         {
-            // Three pressure lines share a collector around the cooling fan.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 60 + i * 120, 0);
@@ -221,10 +201,8 @@ namespace Tide
             }
         }
 
-        // Coal Bloom
         static void XebyllCoalBloomDetails(Forge b, Finish f)
         {
-            // The die feeds a jade seed into a split bronze cradle below the press.
             b.Hull(Carapace, 0, .657f, .242f, .243f, .113f, .411f, f.Carbon, BroodBronze, .084f);
             b.Shell(0, Glass, BroodTeal, .97f,
                 (.394f, .666f, .144f, .174f), (.467f, .654f, .155f, .185f),
@@ -238,10 +216,8 @@ namespace Tide
             }
         }
 
-        // Pitch Bloom
         static void XebyllPitchBloomDetails(Forge b, Finish f)
         {
-            // The rear spire feeds a pitch bulb cupped between the two high shell tips.
             b.Shell(0, f.Carbon, BroodBronze, .91f,
                 (.802f, -.818f, .078f, .082f), (1.14f, -.729f, .071f, .078f),
                 (1.354f, -.624f, .107f, .109f), (1.443f, -.603f, .164f, .155f));
@@ -268,10 +244,8 @@ namespace Tide
             }
         }
 
-        // Bloom Kiln I
         static void XebyllBloomKilnIDetails(Forge b, Finish f)
         {
-            // Three flared kiln vents follow the twist of alternate shell ribs.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 30 + i * 120, 0);
@@ -285,10 +259,8 @@ namespace Tide
             }
         }
 
-        // Bloom Kiln II
         static void XebyllBloomKilnIIDetails(Forge b, Finish f)
         {
-            // Each petal curls inward to carry an amber induction drum clear of the rotor.
             for (int i = 0; i < 5; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, i * 72, 0);
@@ -301,10 +273,8 @@ namespace Tide
             }
         }
 
-        // Bloom Kiln III
         static void XebyllBloomKilnIIIDetails(Forge b, Finish f)
         {
-            // Six swept braces carry the flared kiln throat above the spinning vanes.
             for (int i = 0; i < 6; i++)
             {
                 float a = (i * 60 + 30) * Mathf.Deg2Rad;
@@ -324,10 +294,8 @@ namespace Tide
             }
         }
 
-        // Ash Mortar
         static void XebyllAshMortarDetails(Forge b, Finish f)
         {
-            // The forward cooling grilles sit between the two outrigger pads.
             b.Shell(0, f.Carbon, Dark, .68f,
                 (.186f, .741f, .268f, .151f), (.294f, .758f, .378f, .210f),
                 (.430f, .694f, .378f, .210f), (.546f, .618f, .318f, .161f));
@@ -354,10 +322,8 @@ namespace Tide
             }
         }
 
-        // Hot Spring
         static void XebyllHotSpringDetails(Forge b, Finish f)
         {
-            // Guard rails span the cooling fans between the central plenum and outer pipework.
             for (int s = -1; s <= 1; s += 2)
                 for (int i = -1; i <= 1; i++)
                 {
@@ -369,10 +335,8 @@ namespace Tide
                 }
         }
 
-        // Snip Nest
         static void XebyllSnipNestDetails(Forge b, Finish f)
         {
-            // Paired tracking eyes cradled in open loops below the scanner crown.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 eye = V(s * .344f, 1.008f, -1.107f);
@@ -387,10 +351,8 @@ namespace Tide
             }
         }
 
-        // Crow Caller
         static void XebyllCrowCallerDetails(Forge b, Finish f)
         {
-            // A flared antenna sits on the first pair of braces.
             Vector3 throat = V(0, .615f, .805f), axis = V(0, .6f, .8f);
             for (int s = -1; s <= 1; s += 2)
                 b.Rib(V(s * .967f, .539f, .429f), V(s * .438f, .263f, .941f), throat - axis * .061f,
@@ -408,10 +370,8 @@ namespace Tide
             }
         }
 
-        // Scoriary I
         static void XebyllScoriaryIDetails(Spec d, Forge b, Finish f)
         {
-            // Exchanger slats follow the convex plenum above the loading door.
             float y = d.FactoryRoof;
             b.Loft(0, Joint, f.Plate, .61f,
                 (-.291f, y - .006f, .409f, .077f), (-.095f, y + .051f, .471f, .11f),
@@ -426,7 +386,6 @@ namespace Tide
                     V(s * .327f, y + .073f, .116f), .082f, .059f, Vector3.up, true);
         }
 
-        // Scoriary HQ II
         static void XebyllScoriaryHQIIDetails(Spec d, Forge b, Finish f)
         {
             float y = d.FactoryRoof;
@@ -444,10 +403,8 @@ namespace Tide
             }
         }
 
-        // Scoriary Annex II
         static void XebyllScoriaryAnnexIIDetails(Spec d, Forge b, Finish f)
         {
-            // The inspection cell bridges the gate on four pairs of arched shell ribs.
             float y = d.FactoryRoof;
             b.Loft(0, f.Carbon, f.Plate, .63f,
                 (-.313f, y + .055f, .097f, .048f), (-.189f, y + .163f, .167f, .155f),
@@ -470,10 +427,8 @@ namespace Tide
             }
         }
 
-        // Scoriary HQ III
         static void XebyllScoriaryHQIIIDetails(Forge b, Finish f)
         {
-            // A fluted canopy spans the assembly gate. Three amber slits mark the HQ tier.
             b.Loft(0, f.Carbon, f.Plate, .68f,
                 (-.216f, .797f, .128f, .068f), (-.054f, 1.007f, .215f, .137f),
                 (.128f, 1.069f, .254f, .165f), (.263f, 1.046f, .173f, .112f));
@@ -501,10 +456,8 @@ namespace Tide
             }
         }
 
-        // Scoriary Annex III
         static void XebyllScoriaryAnnexIIIDetails(Forge b, Finish f)
         {
-            // A glazed foreman's gallery bridges the gate, cradled by the two outer piers.
             b.Shell(0, f.Carbon, f.Plate, .72f,
                 (.772f, -.162f, .277f, .136f), (.918f, -.104f, .278f, .145f),
                 (1.052f, .006f, .376f, .219f), (1.094f, .012f, .409f, .244f));
@@ -531,10 +484,8 @@ namespace Tide
                 b.Box(i * .05f, -.041f, .012f, .055f - .017f * Mathf.Abs(i), 1.276f, 1.284f, f.Conduit);
         }
 
-        // Ore Node
         static void XebyllOreNodeDetails(Forge b, Finish f)
         {
-            // The saddle crests carry two jade ore pods under curved retaining bands.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .916f;
@@ -548,10 +499,8 @@ namespace Tide
             }
         }
 
-        // Ore Maw I
         static void XebyllOreMawIDetails(Forge b, Finish f)
         {
-            // Amber sight glasses seat in the broad bend of each fixed jaw.
             for (int i = 0; i < 4; i++)
             {
                 float a = (i + .5f) * Mathf.PI * .5f;
@@ -564,10 +513,8 @@ namespace Tide
             }
         }
 
-        // Ore Maw II
         static void XebyllOreMawIIDetails(Forge b, Finish f)
         {
-            // Six intake vanes curl inward from the stationary collar between the drill braces.
             for (int i = 0; i < 6; i++)
             {
                 float angle = (i + .5f) * Mathf.PI / 3;
@@ -581,10 +528,8 @@ namespace Tide
             }
         }
 
-        // Ore Maw III
         static void XebyllOreMawIIIDetails(Forge b, Finish f)
         {
-            // Five flared dust vents follow the return lines around the drill collar.
             for (int i = 0; i < 5; i++)
             {
                 float angle = (47.5f + 72f * i) * Mathf.Deg2Rad;
@@ -602,10 +547,8 @@ namespace Tide
             }
         }
 
-        // Spore Lance
         static void XebyllSporeLanceDetails(Forge b, Finish f)
         {
-            // Three spore cells fan out beneath the front lip of the turntable.
             b.Loft(0, f.Carbon, f.Plate, .77f, (.562f, .358f, .265f, .086f),
                 (.751f, .339f, .381f, .147f), (.851f, .325f, .302f, .115f));
             for (int i = -1; i <= 1; i++)
@@ -620,10 +563,8 @@ namespace Tide
                     V(.109f * i, .319f, .973f - .008f * i * i), .053f, .052f, f, f.Badge, Vector3.up, .29f);
         }
 
-        // Brine Forge I
         static void XebyllBrineForgeIDetails(Spec d, Forge b, Finish f)
         {
-            // The dockmaster's glazed shell looks down the slip between the two crane pivots.
             float y = d.FactoryRoof;
             b.Shell(0, f.Carbon, f.Edge, .86f,
                 (y - .061f, -.327f, .208f, .101f), (y + .072f, -.271f, .218f, .113f),
@@ -652,10 +593,8 @@ namespace Tide
                 .082f, .039f, f, f.Stripe, Vector3.up, .29f);
         }
 
-        // Brine Forge HQ II
         static void XebyllBrineForgeHQIIDetails(Forge b, Finish f)
         {
-            // The scalloped signal hood sits beneath the bridge, aft of the slewing cranes.
             b.Loft(0, f.Carbon, f.Plate, .67f,
                 (-.54f, .762f, .246f, .060f), (-.402f, .754f, .335f, .069f),
                 (-.288f, .738f, .414f, .068f), (-.194f, .71f, .343f, .063f),
@@ -679,10 +618,8 @@ namespace Tide
             b.Tube(Lens(.161f), Lens(.17f), .037f, .022f, f.Conduit, 8, BroodTeal);
         }
 
-        // Brine Forge Annex II
         static void XebyllBrineForgeAnnexIIDetails(Spec d, Forge b, Finish f)
         {
-            // A transverse brine tank feeds both returns behind the launch marks.
             float y = d.FactoryRoof + .292f;
             const float z = -.969f;
             Vector3 Tank(float x) => V(x, y, z);
@@ -705,7 +642,6 @@ namespace Tide
             b.Box(0, z, .032f, .012f, y + .141f, y + .146f, BroodTeal);
         }
 
-        // Brine Forge HQ III
         static void XebyllBrineForgeHQIIIDetails(Forge b, Finish f)
         {
             b.Loft(0, f.Carbon, f.Edge, .84f,
@@ -734,10 +670,8 @@ namespace Tide
             }
         }
 
-        // Brine Forge Annex III
         static void XebyllBrineForgeAnnexIIIDetails(Spec d, Forge b, Finish f)
         {
-            // A ribbed brine reservoir sits behind the three launch chevrons.
             float roof = d.FactoryRoof;
             const float z = -.928f;
             b.Shell(0, f.Carbon, f.Plate, .82f,
@@ -762,10 +696,8 @@ namespace Tide
                     V(.116f * s, roof + .184f, z), .06f, .038f, f, f.Edge, Vector3.back, .51f);
         }
 
-        // Ternary Eye
         static void XebyllTernaryEyeDetails(Forge b, Finish f)
         {
-            // Two ceramic rails shield the horizon receiver on each outer column.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 120f * i, 0);
@@ -787,10 +719,8 @@ namespace Tide
             }
         }
 
-        // Spore Eye
         static void XebyllSporeEyeDetails(Forge b, Finish f)
         {
-            // Each arch carries a fixed receiver below the rotating array.
             for (int i = 0; i < 3; i++)
             {
                 float angle = 2 * Mathf.PI * i / 3;
@@ -805,10 +735,8 @@ namespace Tide
             }
         }
 
-        // Brittle Eye
         static void XebyllBrittleEyeDetails(Forge b, Finish f)
         {
-            // The four horizon receivers share a braced ring anchored to the outer supports.
             for (int i = 0; i < 4; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 90f * i + 4.76f, 0);
@@ -822,10 +750,8 @@ namespace Tide
             }
         }
 
-        // Cloister
         static void XebyllCloisterDetails(Forge b, Finish f)
         {
-            // Five shield lenses nest on the sloping shoulders of the Cloister's outer petals.
             for (int i = 0; i < 5; i++)
             {
                 float a = i * 72f * Mathf.Deg2Rad;
@@ -838,10 +764,8 @@ namespace Tide
             }
         }
 
-        // Halo Root
         static void XebyllHaloRootDetails(Forge b, Finish f)
         {
-            // Six paired arches grow from the tall whorl, clear of the rotating petals.
             Vector3 CrownRay(float degrees)
             {
                 float angle = degrees * Mathf.Deg2Rad;
@@ -865,10 +789,8 @@ namespace Tide
             }
         }
 
-        // Red Berth
         static void XebyllRedBerthDetails(Forge b, Finish f)
         {
-            // The collar hangs from the six shell ribs, above the sliding doors.
             static Vector3 Rim(float angle, float radius, float height) =>
                 V(Mathf.Sin(angle * Mathf.Deg2Rad) * radius, height, Mathf.Cos(angle * Mathf.Deg2Rad) * radius);
             for (int i = 0; i < 6; i++)
@@ -886,10 +808,8 @@ namespace Tide
             }
         }
 
-        // Gill Disc
         static void XebyllGillDiscDetails(Forge b, Finish f)
         {
-            // Six swept gills carry the signal from the rim to the fixed mast collar.
             for (int i = 0; i < 6; i++)
             {
                 float a = i * Mathf.PI / 3f;
@@ -902,10 +822,8 @@ namespace Tide
             }
         }
 
-        // Gilt Gills
         static void XebyllGiltGillsDetails(Forge b, Finish f)
         {
-            // Six flared hydrophones sit on the dome braces below the spinning crown.
             for (int i = 0; i < 6; i++)
             {
                 float a = i * Mathf.PI / 3f;
@@ -918,10 +836,8 @@ namespace Tide
             }
         }
 
-        // Nectar Pool I
         static void XebyllNectarPoolIDetails(Forge b, Finish f)
         {
-            // Flush supply cartridges stay below the approach to each berth.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .694f;
@@ -936,10 +852,8 @@ namespace Tide
             }
         }
 
-        // Nectar Pool II
         static void XebyllNectarPoolIIDetails(Forge b, Finish f)
         {
-            // Retaining hoops hold the supply tank on the outboard ledge of each berth.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = .731f * s;
@@ -957,10 +871,8 @@ namespace Tide
             }
         }
 
-        // Handroot
         static void XebyllHandrootDetails(Forge b, Finish f)
         {
-            // The two arm saddles cradle a shared inspection eye above the work apron.
             Vector3 Eye(float t) => V(0, .496f + .6f * t, .602f + .8f * t);
             b.Tube(Eye(-.231f), Eye(0), .196f, .159f, f.Carbon, 16);
             b.Tube(Eye(-.025f), Eye(.031f), .17f, .153f, f.Edge, 16, f.Badge);
@@ -972,10 +884,8 @@ namespace Tide
                     V(s * .144f, .529f, .596f), .074f, .056f, f, f.Badge, Vector3.up, .58f);
         }
 
-        // Manyhand Root
         static void XebyllManyhandRootDetails(Forge b, Finish f)
         {
-            // Each arm draws from a resin cartridge, with a longer feed for the central boom.
             b.Hull(Carapace, 0, .775f, .284f, .139f, .094f, .226f, f.Carbon, f.Stripe);
             b.Hull(Carapace, 0, .464f, .276f, .146f, .462f, .603f, f.Carbon, f.Edge);
             for (int i = -1; i <= 1; i++)
@@ -992,10 +902,8 @@ namespace Tide
             }
         }
 
-        // Soot Screen
         static void XebyllSootScreenDetails(Forge b, Finish f)
         {
-            // Smoked vanes span the fourth rib section and the next spine's fifth section and tip.
             for (int i = 0; i < 7; i++)
             {
                 float a = 2 * Mathf.PI * i / 7;
@@ -1013,10 +921,8 @@ namespace Tide
             }
         }
 
-        // Brine Heart
         static void XebyllBrineHeartDetails(Forge b, Finish f)
         {
-            // Three swept ribs carry the pressure lens above the turbine.
             for (int i = 0; i < 3; i++)
             {
                 float a = (30 + 120 * i) * Mathf.Deg2Rad;
@@ -1030,10 +936,8 @@ namespace Tide
             b.Tube(V(0, 1.008f, 0), V(0, 1.039f, 0), .077f, .042f, Glass, 12, BroodTeal);
         }
 
-        // Brine Hook
         static void XebyllBrineHookDetails(Forge b, Finish f)
         {
-            // Arched covers bridge the two buoyancy chambers beneath the launchers.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .746f;
@@ -1048,10 +952,8 @@ namespace Tide
             }
         }
 
-        // Fang Shoal
         static void XebyllFangShoalDetails(Forge b, Finish f)
         {
-            // A ribbed hydrophone fairing between the two launch channels.
             b.Loft(0, f.Carbon, Glass, .78f,
                 (.46f, .34f, .16f, .057f), (.574f, .353f, .266f, .112f),
                 (.704f, .302f, .219f, .098f), (.844f, .224f, .108f, .056f));
@@ -1065,10 +967,8 @@ namespace Tide
             b.Rib(V(0, .413f, .46f), V(0, .565f, .663f), V(0, .205f, .88f), .053f, .039f, f, f.Edge);
         }
 
-        // Burn Pit
         static void XebyllBurnPitDetails(Forge b, Finish f)
         {
-            // Four sloping cooling vents between the Burn Pit's diagonal supports.
             for (int i = 0; i < 4; i++)
             {
                 Vector3 ray = Quaternion.AngleAxis(90 * i, Vector3.up) * Vector3.forward;
@@ -1084,10 +984,8 @@ namespace Tide
             }
         }
 
-        // Fire Vent
         static void XebyllFireVentDetails(Forge b, Finish f)
         {
-            // Split exhaust throats on the four fixed buttresses below the turntable.
             for (int i = 0; i < 4; i++)
             {
                 float angle = (45 + i * 90) * Mathf.Deg2Rad;
@@ -1102,10 +1000,8 @@ namespace Tide
             }
         }
 
-        // Cinderwall
         static void XebyllCinderwallDetails(Forge b, Finish f)
         {
-            // Three crossbars guard each end grille, leaving the beacon rail open.
             for (int s = -1; s <= 1; s += 2)
                 for (int i = -1; i <= 1; i++)
                 {

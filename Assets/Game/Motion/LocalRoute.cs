@@ -104,8 +104,6 @@ namespace Tide
             {
                 Prepare(world, u, true);
                 Begin();
-                // Prefer short detours, with a slight bias toward the enemy. Automatic
-                // engagements stay within eight grid steps of the route.
                 int limit = automatic ? 96 : Limit;
                 const int automaticCost = 1 + 8 * 10;
                 for (int count = 0; queue.Count != 0 && count < limit; count++)
@@ -189,8 +187,6 @@ namespace Tide
                         obstacles.Add((MotionReadBody(other), lane ? .1f : margin));
                     }
                 }
-                // The shared edge of adjacent sites is the lane center. A detour grid
-                // offset from that edge can miss the only clear line for a heavy tank.
                 if (nearBuildings && radius >= BuildingGrid.Cell && body.Radius <= 2 * BuildingGrid.Cell &&
                     layer is Layer.Land or Layer.Amphibious or Layer.Hover)
                 {

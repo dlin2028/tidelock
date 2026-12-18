@@ -5,7 +5,6 @@ namespace Tide
 {
     public partial class World
     {
-        // A quarter-degree heading and quarter-unit span travel with the ordinary formation order.
         internal Vector2 LineSlot(Vector2 start, int shape, int slot, int count, float pitch, Unit unit)
         {
             float angle = (shape & 2047) * Mathf.Deg2Rad * .25f;

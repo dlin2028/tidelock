@@ -173,8 +173,6 @@ namespace Tide
         {
             float ramp = 1 - Smooth(width * .73f, width * 1.85f, Mathf.Abs(along - center));
             float shelf = -.38f + 3.1f * Smooth(-.024f, .05f, bank);
-            // Only the crest needs to be dry. Keep the adjacent shallows
-            // submerged and retain the full ford width for formations.
             if (StrategicFords)
                 shelf += .42f * (1 - Smooth(2.55f * spacing, 4 * spacing, Mathf.Abs(along - center) * Size));
             return Mathf.Max(h, Mathf.Lerp(-28, shelf, ramp));
@@ -286,7 +284,6 @@ namespace Tide
                 || kind == MapKind.Strait || kind == MapKind.Scarcity)
             {
                 Vector2 bank = BankSpawns[index];
-                // Leave the two contested riverbanks open for forward bases.
                 if (strategicEstuary && index < 2) bank.x *= 1.65f;
                 return new Vector2(.5f + (bank.y + bank.x) * Diagonal, .5f + (bank.y - bank.x) * Diagonal);
             }
@@ -297,15 +294,12 @@ namespace Tide
 
         void GradeStartingAreas()
         {
-            // Keep small planetary landing pads clear of channels and mountain paths.
             float inner = Mathf.Min(Size * (Planet ? .082f : .175f), 34) + spacing * 1.43f;
             float outer = inner + (strategicEstuary ? 38 : Mathf.Min(Size * (Planet ? .036f : .105f), 22));
             for (int i = 0; i < Starts.Length; i++)
             {
                 if (!occupiedStarts[i]) continue;
                 Vector2 p = Starts[i];
-                // Inland starts sit well above sea level. Grade the pad to the
-                // surrounding upland so the approaches do not form a circular cliff.
                 float pad = strategicEstuary ? Mathf.Max(2.4f, Height(p)) : 2.4f;
                 int minX = Mathf.Max(0, Mathf.FloorToInt((p.x - outer) / spacing));
                 int minZ = Mathf.Max(0, Mathf.FloorToInt((p.y - outer) / spacing));
@@ -375,8 +369,6 @@ namespace Tide
             }
         }
 
-        // A pair of buildable expansion sites on either bank of each ford.
-        // Preserve rotational pairs in ranked games, including the resource layout.
         internal readonly List<Vector2> Bridgeheads = new();
 
         void CrossingResources(Spec extractor)

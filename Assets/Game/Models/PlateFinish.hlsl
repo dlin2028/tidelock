@@ -1,5 +1,3 @@
-// Hull maps use byte-linear value, relief, accent and exposed substrate.
-// The abrasion map packs paint grain, scratches, dirt and tooling striations.
 TEXTURE2D(_FieldPlates);
 TEXTURE2D(_CarapacePlates);
 TEXTURE2D(_CeramicPlates);
@@ -14,9 +12,6 @@ float3 PlateHash(float2 cell)
     return frac((p.xxy + p.yzz) * p.zyx);
 }
 
-// Each vertex of a triangular lattice selects an independent piece of the
-// sheet. The offset stays constant within a patch, preserving straight cuts.
-// The gradients are from before the offset, keeping the mip choice continuous.
 half4 PlatePatch(float2 node, float2 uv, float2 dx, float2 dy, float family)
 {
     float3 offset = PlateHash(node);
@@ -28,8 +23,6 @@ half4 PlatePatch(float2 node, float2 uv, float2 dx, float2 dy, float family)
     else if (family < 3.5) sampleValue = SAMPLE_TEXTURE2D_GRAD(_CeramicPlates, sampler_FieldPlates, uv, dx, dy);
     else if (family < 4.5)
     {
-        // Xebyll panels share the machinery's access hatches. Keep the
-        // laminate and its fine capillaries below the machined seams.
         half4 frame = SAMPLE_TEXTURE2D_GRAD(_FieldPlates, sampler_FieldPlates, uv, dx, dy);
         half4 shell = SAMPLE_TEXTURE2D_GRAD(_GrownPlates, sampler_FieldPlates, uv, dx, dy);
         sampleValue = lerp(frame, shell, half4(.32,.10,.09,.76));
@@ -51,7 +44,6 @@ half4 PlatePlane(float2 pos, float2 dx, float2 dy, float family, float2 offset)
         base += 1;
     }
     float3 weight = float3(1 - f.x - f.y, f);
-    // Blend only at patch edges. A broad crossfade doubles the hatch outlines.
     weight = smoothstep(0, .16, weight - max(weight.x,max(weight.y,weight.z)) + .16);
     weight /= dot(weight, 1.0.xxx);
     half4 plate = 0;
@@ -69,7 +61,6 @@ half4 Plating(float3 p, float3 dx, float3 dy, float3 w, float4 identity)
     p /= pitch;
     dx /= pitch;
     dy /= pitch;
-    // Drop the vanishing contribution of edge-on projections.
     w = max(0, w*w - .002);
     w /= max(.0001, dot(w,1.0.xxx));
     half4 plate = 0;
@@ -79,8 +70,6 @@ half4 Plating(float3 p, float3 dx, float3 dy, float3 w, float4 identity)
     return plate;
 }
 
-// Tool marks follow the axis of the part. A second oblique pass changes
-// the local concentrations of rust and chips without sliding over the mesh.
 half4 Abrasion(float3 p, float3 w, float2 seed)
 {
     float3 uv = p / 12 + float3(seed.x, seed.y, seed.x + seed.y);
@@ -98,8 +87,6 @@ half4 Abrasion(float3 p, float3 w, float2 seed)
 float3 ShellFinish(float3 paint, float3 p, float4 identity, half4 coat, half4 plate, half4 wear,
     half mask, half rim, half wearMask)
 {
-    // Long variations are independent of the plate layout. Seeded at the
-    // blueprint level, so a class retains its palette across the fleet.
     float2 uv = p.xz + p.y * float2(.73,-.41);
     float2 phase = frac(identity.xy * float2(61.31,31.03));
     float2 washUV = float2(uv.x + uv.y*.38, uv.y - uv.x*.38) / 107 + phase;
@@ -111,8 +98,6 @@ float3 ShellFinish(float3 paint, float3 p, float4 identity, half4 coat, half4 pl
     paint *= 1 + variation * 1.27 + (wash - .47) * mask * .17;
     paint *= 1 - .75 * recess;
 
-    // One insignia band group per design, measured in hull coordinates.
-    // The wear field eats into the paint. Recesses and exposed parts stay clear.
     float3 local = p / max(.001, identity.z * 10);
     float2 cut = PlateHash(identity.xx * float2(5.8,14.2)).xy;
     float path = local.z + abs(local.x) * lerp(.12,.56,cut.y) + .17 * local.y;
@@ -123,8 +108,6 @@ float3 ShellFinish(float3 paint, float3 p, float4 identity, half4 coat, half4 pl
     half intact = saturate(1 - wear.g * 1.5 - recess - metal) * smoothstep(.14,.31,plate.g);
     half marking = saturate(broad * .72 + pin) * intact * mask;
 
-    // Disruptive field paint with long broken facets, oxidised edges on
-    // bronze, cold glaze on ceramic, and iridescent deposits on grown shell.
     [branch] if (identity.w < 1.5)
     {
         float2 camo = float2(uv.x - uv.y*.31, uv.y + uv.x*.62) / 44 + phase;
@@ -155,8 +138,6 @@ float3 ShellFinish(float3 paint, float3 p, float4 identity, half4 coat, half4 pl
     }
     else if (identity.w < 4.5)
     {
-        // Fine growth lines stay within the fired panels. Exposed fibres
-        // pick up a cool patina where the outer laminate has worn through.
         paint *= 1 + coat.w * mask * (wash - .47) * half3(.22,.32,.27);
         paint = lerp(paint,half3(.66,.395,.26) * (.56 + plate.r),accent * .58);
         paint = lerp(paint,lerp(half3(.108,.229,.216),half3(.18,.392,.342),rim),metal * .82);

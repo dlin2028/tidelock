@@ -13,10 +13,8 @@ namespace Tide
     public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Teleport, Overcharge, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson, PrioritizeProduction, FinishProduction }
     public enum Enhancement { None, Engineering, Industry, Range, Damage, Shield, Regen, Stealth, Cloak, Teleport, Resource, Missile, Torpedo, Special }
     public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
-    // Match IDs are stored in recordings and multiplayer setups. ID 5 is retired.
     public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Scenario=6 }
     public enum Inheritance { FullShare, UntilDeath, Destroy }
-    // Map IDs are stored in replays and multiplayer setups. Append new charts.
     public enum MapKind
     {
         Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta,
@@ -48,7 +46,6 @@ namespace Tide
         public Seat[] Seats={new Seat{Name="Commander"},new Seat{Name="Kestrel",Team=1,Faction=1,Spawn=1,AI=true}};
         public string Custom="", Mods="", Scenario="";
 
-        // First Orders teaches production at a prebuilt land factory.
         public static Setup GuidedMatch() => new Setup { Guided = true, Km = 15, Army = 1, Difficulty = 0 };
     }
     [Serializable] public class Gun
@@ -57,15 +54,12 @@ namespace Tide
         public Targets Hits=Targets.Surface;
         public float Range=27, Min, Damage=25, Speed=58, Reload=1.2f, Splash, Turn, Spread, Arc=360, Traverse=180, Elevation=90, SalvoDelay=.18f;
         public int Salvo=1, Barrels=1;
-        // Damage is for one firing event, shared by all simultaneous projectiles.
         public bool Linked;
         public Debuff Debuff;
         public float Duration=2.5f;
         public bool Stationary, FriendlyFire;
         internal bool HighArc, Sweeping, OffHand;
         internal float Bearing;
-        // Siege behavior, armor penetration and projectile models depend on the
-        // original weapon class. Keep it when a mod clones a tuned blueprint.
         [SerializeField] float profileRange;
         internal float ProfileRange => profileRange > 0 ? profileRange : Range;
         internal bool Battery => Kind == ShotKind.Shell && !DirectProjectile && ProfileRange >= 150;
@@ -77,11 +71,9 @@ namespace Tide
             Range = max;
             Min = min;
         }
-        // Zero preserves old untimed sweeps. A continuous beam has no burst deadline.
         internal int BeamTicks;
         internal bool ContinuousBeam => BeamTicks == int.MaxValue;
         internal bool TracksBeam => Sweeping || BeamTicks > 0;
-        // Keep shell models and impact effects independent of the flight solver.
         internal bool DirectProjectile;
         internal ShotKind Trajectory => HighArc ? ShotKind.Shell : DirectProjectile ? ShotKind.Bolt : Kind;
         internal DeckMount Deck;
@@ -97,8 +89,6 @@ namespace Tide
         public Branch Factory, MadeAt;
         internal float FactoryRoof => (Factory == Branch.Air ? .421f : Factory == Branch.Naval ? .36f : .51f)
             + Mathf.Clamp(Tier, 1, 4) * .082f;
-        // Ship blueprints use a four-unit waterline in model space.
-        // Zero keeps pre-v30 replay footprints and modded units unchanged.
         internal float HullLength;
         public bool Building, HQ, Stealth, Cloak, CanDive, Explosive, Support;
         public float Radius=1.25f, HP=200, Speed=5, Accel=9, Turn=135, Altitude=9, Fuel, Regen, DeathBlast;
@@ -151,7 +141,6 @@ namespace Tide
         internal Vector3 BeamPoint(float alpha) => Sweep?.Previous is Vector3 previous
             ? Vector3.Lerp(previous, BeamEnd.Value, alpha) : BeamEnd.Value;
         public float Yaw, Pitch, Cooldown, PrevYaw, PrevPitch;
-        // Render samples for tracking incoming shots, which have no unit Target.
         internal (int Tick, float Yaw, float Pitch) InterceptPose = (-1, 0, 0), PreviousInterceptPose = (-1, 0, 0);
         internal bool Returning;
         internal bool Tracking => Returning || Target != 0 || Cooldown > 0;
@@ -206,7 +195,6 @@ namespace Tide
         public bool Out;
         public float Mass, Energy, MassCap=1200, EnergyCap=6000, MassRate, EnergyRate, MassSpend, EnergySpend, MassDemand, EnergyDemand, Efficiency=1, OverflowMass, OverflowEnergy, Reclaimed, Built, Damage;
     }
-    // An unguided round has no further inputs after release, even if its target disappears.
     internal readonly struct FreeFlight
     {
         internal readonly Vector3 Velocity;
@@ -244,7 +232,6 @@ namespace Tide
         public Ruin Ruin; public Spec Emitter; public Shot Flight; public Gun Gun;
         public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot, Barrel; public string Kind;
         internal Unit[] ArcTargets;
-        // Ground contact or splash origin before the visual effect is fitted to a unit.
         internal Vector3? TerrainImpact;
     }
     public struct Notice { public string Text; public Vector2 Pos; public int Tick, Owner; public bool Ping, Annotation; }

@@ -6,7 +6,6 @@ namespace Tide
     {
         private void BelowTheWakeIsland(Design design, Spec d, Finish f)
         {
-            // Port sponson opposite the rack. Keep the central strip clear for both lanes.
             Forge b = design.Hull;
             const float x = -.81f;
             float deck = World.AircraftDeckLevel(d);
@@ -17,14 +16,12 @@ namespace Tide
             b.Hull(Chamfer, x, .711f, .112f, .246f, .414f, .489f, plate, Steel);
             for (int side = -1; side <= 1; side += 2)
             {
-                // Flood ports in the skirt and a sealed equipment door on the weather deck.
                 for (int i = 0; i < 6; ++i)
                     b.Box(x + side * .2f, .49f + i * .096f, .002f, .033f, .176f, .207f, Dark);
                 b.Box(x + side * .148f, .524f, .003f, .046f, deck + .007f, .381f, Joint);
                 b.Box(x + side * .151f, .524f, .002f, .039f, deck + .012f, .377f, Steel);
             }
 
-            // Forward navigation bridge with a continuous visor over the pressure windows.
             const float sill = .489f;
             float roof = sill + 1.85f * metre;
             b.Hull(Chamfer, x, .814f, .132f, .159f, .461f, sill, f.Plate, f.Edge, .04f);
@@ -37,7 +34,6 @@ namespace Tide
                     b.Box(x + side * .122f, .814f + .05f * i, .003f, .003f, sill, roof, Steel);
             }
 
-            // Enclosed sensor trunk aft, with a separate telescoping optical head.
             b.Hull(Chamfer, x, .568f, .084f, .102f, .485f, .567f, f.Plate, Steel, .28f);
             b.Hull(Chamfer, x, .546f, .057f, .062f, .567f, .646f, plate, Joint, .37f);
             b.Hull(Chamfer, x, .546f, .059f, .064f, .602f, .615f, f.Stripe, f.Edge, 0);
@@ -58,8 +54,6 @@ namespace Tide
             Alloy shell = f.Plate.Shade(1.14f);
             Alloy bronze = f.Edge.Shade(1.13f);
 
-            // Seven flood shutters per pontoon. Low saddle beams transfer the load
-            // to the existing keels below the gallery ladders.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .84f;
@@ -92,7 +86,6 @@ namespace Tide
                 b.Box(rudder, -1.649f, .01f, .066f, .483f, .489f, bronze);
                 b.Box(rudder, -1.692f, .008f, .019f, .489f, .497f, f.Core);
 
-                // Streamlined bow shoulders start below the mount's full sweep.
                 float bow = .692f * s;
                 b.Loft(bow, f.Carbon, f.Plate, .62f,
                     (.798f, .133f, .052f, .062f), (.996f, .115f, .128f, .14f),
@@ -106,7 +99,6 @@ namespace Tide
                 b.Box(bow, 1.476f, .009f, .031f, .307f, .311f, Hot);
             }
 
-            // A low rib separates the runways without crossing either launch rail.
             b.Hull(Chamfer, 0, .67f, .065f, .884f, .264f, .297f, Joint, f.Carbon);
             for (int i = 0; i < 3; ++i)
             {
@@ -117,10 +109,8 @@ namespace Tide
             b.Chevrons(0, 1.496f, .299f, .05f, f.Badge);
         }
 
-        // Veil Marshal
         static void BrigadeVeilMarshalDetails(Forge b, Finish f)
         {
-            // The two pressure bottles sit in low saddles clear of the rear scanner.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .123f;
@@ -143,10 +133,8 @@ namespace Tide
             SightHead(b, f, V(.345f, 2.155f, .065f), .134f);
         }
 
-        // Cross Current
         static void BrigadeCrossCurrentDetails(Forge b, Finish f)
         {
-            // Cross Current's two receiver wings curl up around the rotating comb.
             var stations = new (float angle, float inner, float span, float height)[]
             {
                 (-36f, .927f, .158f, 2.352f),
@@ -164,8 +152,6 @@ namespace Tide
             b.Hull(Circle12, 0, 0, .345f, .345f, 1.523f, 1.657f, f.Plate.Shade(1.5f), f.Edge, .12f);
             for (int s = -1; s <= 1; s += 2)
             {
-                // A central journal carries the wing. The two struts spread the load
-                // to either side of the hinge, leaving the tower lattice open.
                 Vector3 axle = V(s * .644f, 2.126f, 0);
                 b.Tube(V(s * .224f, 2.206f, 0), axle, .098f, .076f, Steel, 8);
                 b.Tube(V(s * .503f, 2.153f, 0), V(s * .854f, 2.094f, 0), .107f, .071f, f.Plate, 8);
@@ -192,7 +178,6 @@ namespace Tide
                         + Vector3.up * (st.height + p.rise * (.36f + 1.36f * st.span));
                 }
 
-                // A bronze inner lip, a dark receiving surface, then a raised cable tray.
                 for (int i = 0; i < stations.Length - 1; i++)
                 {
                     Vector3 outward = (Radial(i) + Radial(i + 1)).normalized;
@@ -210,7 +195,6 @@ namespace Tide
                     Skin(6, 7, f.Plate, outward);
                     Skin(7, 0, f.Carbon, -up);
 
-                    // Parallel pickup bars span the recessed glass between the rails.
                     for (int j = 0; j < 4; j++)
                     {
                         float t = .125f + .25f * j;
@@ -238,10 +222,8 @@ namespace Tide
             }
         }
 
-        // Unmasking
         static void BrigadeUnmaskingDetails(Forge b, Finish f)
         {
-            // The two fixed receiver crescents rise outside the rotating vanes.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 outboard = Vector3.right * side;
@@ -261,7 +243,6 @@ namespace Tide
                     b.Tube(knee, Vector3.Lerp(knee, socket, .63f), .102f, .083f, f.Plate.Shade(1.5f), 8, f.Edge);
                     b.Tube(Vector3.Lerp(knee, socket, .83f), socket, .076f, .106f, f.Edge, 8);
 
-                    // A folded lip, panel face and dark keel share each station.
                     (Vector3 keel, Vector3 lip, Vector3 ridge, Vector3 crown, Vector3 edge)
                         Rib(float x, float y, float z, float dx, float dz, float height)
                     {
@@ -290,7 +271,6 @@ namespace Tide
                             b.Quad(p.ridge, q.ridge, q.crown, p.crown, shell, Vector3.up);
                             continue;
                         }
-                        // Inlaid identification bands follow the fold without floating decals.
                         Vector3 r = p.ridge, c = p.crown;
                         void Band(float t, float skew, Alloy color)
                         {
@@ -313,11 +293,8 @@ namespace Tide
             }
         }
 
-        // Night Estuary
         static void BrigadeNightEstuaryDetails(Forge b, Finish f)
         {
-            // The queen's radar screen rides on paired wing cases. Leave the cooler
-            // intakes open between their roots and the pressure hull.
             var wing = new[]
             {
                 P(-.211f, -.379f), P(.076f, -.404f), P(.286f, -.22f),
@@ -334,7 +311,6 @@ namespace Tide
                     center + .697f * x * across + z * aft + .706f * h * normal;
                 Vector3 Rim(Vector2 p, float scale, float h) => At(p.x * scale, p.y * scale, h);
 
-                // Two collared spars brace each panel against the outer cooler wall.
                 void Spar(Vector3 socket, Vector3 seat)
                 {
                     Vector3 along = seat - socket;
@@ -361,7 +337,6 @@ namespace Tide
                     b.Face(center, u, v, EstuarySkin, normal);
                 }
 
-                // Broken ochre bands follow the rake of the pointed aft quarter.
                 for (int i = 0; i < 2; ++i)
                 {
                     float z = .37f + .099f * i;
@@ -377,13 +352,10 @@ namespace Tide
                     }
                 }
 
-                // The outer tip carries a short baseline probe.
                 b.Tube(At(.096f, .776f, -.061f), At(.124f, .919f, -.061f), .019f, .012f, Steel, 6);
                 b.Tube(At(.124f, .918f, -.061f), At(.146f, 1.185f, -.061f), .009f, .004f, Joint, 5);
-                // Flush radar tiles have a single dark silhouette at tactical zoom.
                 void Patch(float x, float z, float w, float l, float h, Alloy metal)
                 {
-                    // Keep the tile slots parallel across the mirrored wings.
                     if (s < 0) { x += w; w = -w; }
                     b.Quad(At(x, z, h), At(x + w, z, h), At(x + w, z + l, h), At(x, z + l, h), metal, normal);
                 }

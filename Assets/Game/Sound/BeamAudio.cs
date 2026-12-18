@@ -14,7 +14,6 @@ namespace Tide
             public float Level;
         }
 
-        // Keep two voices available to the Meridian even during a mass volley.
         private const int BurstVoices = 4;
         private readonly BeamVoice[] beams = new BeamVoice[BurstVoices + 2];
         private AudioClip beamLoop, meridianLoop;
@@ -62,7 +61,6 @@ namespace Tide
             foreach (var voice in beams)
             {
                 if (voice.Mount == null) continue;
-                // A target switch or damage pulse keeps the same start tick.
                 if (world.Winner != -1 || !voice.Emitter.Powered || !voice.Mount.BeamEnd.HasValue ||
                     voice.Started != voice.Mount.Sweep.Started)
                 {
@@ -102,7 +100,6 @@ namespace Tide
                     voice.Loop.pitch = source.Role == Role.Ark ? .91f : 1.09f;
                     voice.Loop.panStereo = sound.Pan;
                     voice.Loop.Play();
-                    // Panning onto an existing beam or resuming a game should not replay its ignition.
                     if (voice.Started >= worldTick)
                         PlayVoice(field[continuous ? "meridianStart" : "beamStart"],
                             sound.Gain, sound.Pan, voice.Loop.pitch, now, sound.Cutoff);

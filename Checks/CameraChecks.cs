@@ -645,8 +645,6 @@ namespace Tide
             var stateField = typeof(Batch).GetField("states", BindingFlags.Instance | BindingFlags.NonPublic);
             var states = (Vector4[])stateField.GetValue(trailBatch);
             Vector4 belt = states.FirstOrDefault(s => s.x == (int)Plume.Tread);
-            // Sample late in this particular track's fade. Mark lifetimes differ
-            // between footprints, treads and wakes, and can exceed ten seconds.
             var track = trailStamps.Take(trailCount).First(s => s.Kind == Plume.Tread && s.Seed == belt.w);
             float lastExpiry = trailStamps.Take(trailCount).Max(s => s.Born + s.Lifetime);
             world.Tick += Mathf.CeilToInt((track.Born + .78f * track.Lifetime - trailClock) / World.Dt);
@@ -681,7 +679,6 @@ namespace Tide
                 Vector2 point = frame.Canvas.Project(position);
                 if (crowded) frame.SpaceFor(point);
                 DrawVisibleUnit(game, detail, (1 - detail) * 1.45f, frame, tank, position, point, selected);
-                // The last two quads are the health track and its filled portion.
                 var v = CheckVertices(frame.Canvas);
                 return (v[^4].y, (v[^3].x - v[^4].x) / (v[^7].x - v[^8].x));
             }
@@ -757,8 +754,6 @@ namespace Tide
                 int iconVertices = CheckVertices(frame.Canvas).Count;
                 frame.Begin(camera, area);
                 DrawVisibleUnit(game, detail, transition, frame, tank, position, point, true);
-                // The four brackets turn with the unit on the terrain. Undo
-                // camera foreshortening before checking their square footprint.
                 var ground = new Plane(Vector3.up, position);
                 var inverse = Quaternion.Euler(0, -Mathf.LerpAngle(tank.PrevFacing, tank.Facing, game.Alpha), 0);
                 float pixel = frame.Canvas.UnitsPerPixel(position);

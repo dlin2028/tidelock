@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Coal Wasp
         static void XebyllCoalWaspDetails(Forge b, Finish f)
         {
-            // Five-cell heat sinks draw heat from the fixed pedestal beneath the eye.
             Alloy honey = Steel;
             const float combZ = -.907f;
             for (int side = -1; side <= 1; side += 2)
@@ -51,10 +49,8 @@ namespace Tide
             }
         }
 
-        // Kilnback I Airworks
         static void XebyllKilnbackIAirworksDetails(Forge b, Finish f)
         {
-            // A single sling roller carries the load through the curved yoke to the rear axle.
             var horn = FieldBronze;
             var jade = FieldGlass;
             Vector3 Roller(float x) => V(x, 1.302f, -.432f);
@@ -76,10 +72,8 @@ namespace Tide
             }
         }
 
-        // Kilnback II Airworks
         static void XebyllKilnbackIIAirworksDetails(Forge b, Finish f)
         {
-            // Paired sling reels feed the pickup rails through arched horn guides.
             var horn = FieldBronze;
             var jade = FieldGlass;
             for (int side = -1; side <= 1; side += 2)
@@ -107,10 +101,8 @@ namespace Tide
             }
         }
 
-        // Kilnback III Airworks
         static void XebyllKilnbackIIIAirworksDetails(Forge b, Finish f)
         {
-            // Open sling eyes tie the pickup rails to the rear beam, with smaller tie-downs over the front axle.
             var horn = FieldBronze;
             var jade = FieldGlass;
             for (int side = -1; side <= 1; side += 2)
@@ -163,10 +155,8 @@ namespace Tide
             }
         }
 
-        // Spore Seeder
         static void XebyllSporeSeederDetails(Forge b, Finish f)
         {
-            // Split husks cradle the ripening spore sacs behind the two feed tanks.
             var sap = Steel;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -193,10 +183,8 @@ namespace Tide
             }
         }
 
-        // Kilnback I
         static void XebyllKilnbackIDetails(Forge b, Finish f)
         {
-            // Two strapped resin bladders feed the repair cassettes above the rear axle.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -220,10 +208,8 @@ namespace Tide
             }
         }
 
-        // Kilnback II
         static void XebyllKilnbackIIDetails(Forge b, Finish f)
         {
-            // Canted feed reels pay out repair filament through guides beside the tool swivel.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 axis = V(side * .906f, .423f, 0);
@@ -254,10 +240,8 @@ namespace Tide
             }
         }
 
-        // Kilnback III
         static void XebyllKilnbackIIIDetails(Forge b, Finish f)
         {
-            // Arched clamps secure the repair medium lines to the six stock cassettes.
             var enamel = FieldBronze;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -306,11 +290,8 @@ namespace Tide
             }
         }
 
-        // Crest Ear
         static void XebyllCrestEarDetails(Forge b, Finish f)
         {
-            // Two short-baseline receiver arrays sit on the sides of the mast,
-            // well below the sweep of the rotating beam.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -331,7 +312,6 @@ namespace Tide
                 }
                 XebyllBundle(b, At(.273f, .883f, -.358f), At(.056f, 1.046f, -.036f), .011f);
             }
-            // A single hood protects the receivers from spray off the bow.
             b.Loft(0, Joint, f.Plate, .392f, (.041f, .642f, .326f, .093f),
                 (.193f, .667f, .334f, .088f), (.278f, .653f, .263f, .049f));
             b.Box(0, .28f, .241f, .009f, .632f, .678f, f.Carbon);
@@ -339,10 +319,8 @@ namespace Tide
                 b.Box(i * .093f, .29f, .036f, .003f, .641f, .671f, FieldGlass);
         }
 
-        // Kilnback I Littoral
         static void XebyllKilnbackILittoralDetails(Forge b, Finish f)
         {
-            // Ribbed ballast pumps tuck behind the sonar rails, above the rear wheels.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -368,10 +346,8 @@ namespace Tide
             }
         }
 
-        // Kilnback II Littoral
         static void XebyllKilnbackIILittoralDetails(Forge b, Finish f)
         {
-            // A pair of ribbed acoustic sails bridges the workshop and the six hydrophones.
             var nacre = FieldBronze;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -404,10 +380,8 @@ namespace Tide
             }
         }
 
-        // Kilnback III Littoral
         static void XebyllKilnbackIIILittoralDetails(Forge b, Finish f)
         {
-            // A shell-backed davit leads the winch line over the stern to a stowed tow eye.
             Alloy horn = FieldBronze;
             Alloy hawser = Joint;
             Vector3 Sheave(float x) => V(x, 1.475f, -1.283f);
@@ -457,11 +431,8 @@ namespace Tide
             }
         }
 
-        // Hushling
         static void XebyllHushlingDetails(Forge b, Finish f)
         {
-            // A flush side-looking camera under each fairing covers the blind
-            // sector behind the forward scanner.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Flank(float x, float y, float z) => V(side * x, y, z);
@@ -491,7 +462,6 @@ namespace Tide
                 XebyllSideSkirts(b, f, frame, d);
                 if (d.Tier == 2)
                 {
-                    // Leave Fenjaw's starboard transfer port exposed.
                     bool diver = d.Role == Role.Tank;
                     float x = frame.Axle * (diver ? -1 : .84f);
                     float z = -.593f * l;
@@ -511,7 +481,6 @@ namespace Tide
             }
             if (d.Role == Role.Jammer)
             {
-                // The antenna seats follow the slope of the chamber guards.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float center = .593f * s;
@@ -562,8 +531,6 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * frame.Axle;
-                // Fenjaw's pressure vessels and Red Caldera's growth cradles
-                // occupy these rails on the larger chassis.
                 if (exposed)
                 {
                     b.Loft(x, Joint, f.Plate, .704f,
@@ -571,8 +538,6 @@ namespace Tide
                         (-.683f * l, y + .052f, w * .951f, .097f),
                         (-.451f * l, y + .033f, w * 1.023f, .106f),
                         (-.142f * l, y, w * .686f, .044f));
-                    // Small radiator vanes step down the crown of the fairing.
-                    // The rangefinder occupies the starboard seat on Mire Ox.
                     if (!heavy || s < 0)
                     {
                         b.Hull(Carapace, x, -.568f * l, w * .536f, .141f * l,
@@ -584,8 +549,6 @@ namespace Tide
                     XebyllBundle(b, V(x + s * w * .69f, y + .066f, -.765f * l),
                         V(x + s * w * .917f, y + .023f, -.26f * l), .012f);
                 }
-                // Each shield rides over its neighbour on a separate pin.
-                // A narrow gap below keeps the rollers visible.
                 int panels = heavy ? 6 : 4;
                 float pitch = 1.58f * l / panels;
                 for (int i = 0; i < panels; i++)

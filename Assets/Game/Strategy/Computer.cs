@@ -112,7 +112,6 @@ namespace Tide
 
         void StrategyTutorial(Player player,StrategyBrain brain)
         {
-            // Think first runs after Start battle, however long the opening lessons took.
             const int minute=600;
             if (brain.NextThink==0)
             {

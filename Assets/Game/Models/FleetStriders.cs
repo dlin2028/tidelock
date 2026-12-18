@@ -80,24 +80,19 @@ namespace Tide
             Gun gun = u.Def.Guns[slot];
             Vector3 tip = part.Gimbal.Sight(arm, gun);
             AimMount(u, slot, torso, position, elbow, Vector3.zero, part.Gimbal, out float yaw, out float pitch);
-            // Keep the glove on its own side of the torso as it reaches inwards.
             float inward = Mathf.Asin(Mathf.Clamp01((Mathf.Abs(elbow.x) - .15f) / tip.z)) * Mathf.Rad2Deg;
             Quaternion aim = Quaternion.Euler(-Mathf.Clamp(pitch, -76, 69), side * Mathf.Clamp(side * yaw, -inward, 65), 0);
-            // Recoil retracts the forearm into its socket without tilting the shot.
             if (gun.Kind is ShotKind.Bolt or ShotKind.Shell)
                 elbow -= aim * Vector3.forward * (.046f * FiringPose.Barrel(u, slot, -1, world.Tick, PoseAlpha));
             return aim;
         }
 
-        // Field repairs can run while idle or guarding someone other than the patient.
         private Unit ToolTarget(Unit u) => u.ServiceTarget != 0 ? world.Get(u.ServiceTarget) :
             u.First != null ? world.Get(u.First.Target) : world.AutomaticStationTarget(u);
 
         private Quaternion ToolRotation(Part part, Unit u, Quaternion frame, float time, bool strider, Spec spec = null)
         {
             if (u == null && strider) return Quaternion.Euler(20 + 6 * Mathf.Sin(time), 0, 0);
-            // Threaders carry two or three closely spaced arms. Turn them in
-            // parallel so the claws don't converge as the work site approaches.
             bool parallel = spec?.Faction == 1 && spec.Role == Role.Engineer && spec.Tier >= 2 &&
                 !string.IsNullOrEmpty(spec.ClassName);
             float cycle = time * 2.9f;
@@ -125,15 +120,11 @@ namespace Tide
             }
             float side = Mathf.Sign(part.Pivot.x);
             float inward = strider ? 16 : Mathf.Abs(part.Pivot.x) < .01f ? 50 : 10;
-            // A neighboring vehicle can be alongside the workshop. Its outboard arm
-            // can reach directly to the side without sweeping through the cab.
             yaw = parallel ? Mathf.Clamp(yaw, -18, 18) : side * Mathf.Clamp(yaw * side, -inward, servicing ? 90 : 50);
             down = strider ? Mathf.Clamp(down, 7, 51) : Mathf.Clamp(down, -18, 9);
             return Quaternion.Euler(down, yaw, 0);
         }
 
-        // Narrow the span across the shoulders and hips without changing the
-        // sagittal plane of the legs. The gait solver works in posed coordinates.
         static float StriderWidth(bool walker) => walker ? .925f : .878f;
         static float HipSocket(bool walker) => walker ? .417f : .329f;
         static float LegRail(Role role) => HipSocket(role == Role.Walker) * StriderWidth(role == Role.Walker);
@@ -186,7 +177,6 @@ namespace Tide
             public void Advance(Unit unit, Odometer previous, Vector2 center, float yaw, float scale,
                 float elapsed, float clock)
             {
-                // Integrate long frames in small pieces so a landing cannot skip the next support phase.
                 int pieces = Mathf.Max(1, Mathf.CeilToInt(elapsed * 60 - .001f));
                 Vector2 velocity = (center - previous.Position) / (scale * elapsed);
                 float turn = Mathf.DeltaAngle(previous.Heading, yaw) / elapsed;
@@ -219,7 +209,6 @@ namespace Tide
                     left.Plant(center, yaw, -rail, scale, clock);
                     right.Plant(center, yaw, rail, scale, clock);
                     float l = Misalignment(Left, left, scale), r = Misalignment(Right, right, scale);
-                    // Even after the chassis stops turning the trailing foot has to catch up.
                     if (!moving && Mathf.Max(l, r) < .14f)
                     {
                         Weight = Mathf.MoveTowards(Weight, 0, dt * 4);
@@ -238,15 +227,12 @@ namespace Tide
                 float t = swingLeft ? Step : Step - 1;
                 float rate = (speed + .65f * Mathf.Abs(turn) * Mathf.Deg2Rad)
                     / (length * (opening ? 1.1f : 2));
-                // Shorten side steps so the body doesn't overtake the planted foot.
                 rate = Mathf.Max(rate, Mathf.Abs(lateral) / (1.5f * rail));
                 rate = Mathf.Clamp(rate, heavy ? 1.45f : 1.95f, heavy ? 2.2f : 3.7f);
-                // Finish the short recovery steps after stopping without dragging out a full walking cycle.
                 if (!moving && Mathf.Abs(turn) < 1) rate = Mathf.Max(rate, heavy ? 1.85f : 2.35f);
                 float next = t + (dt + carry) * rate;
                 carry = 0;
 
-                // Aim for the center of the upcoming stance. Use actual travel, including side steps.
                 float remaining = Mathf.Max(0, 1 - next) / rate;
                 float bearing = yaw + turn * Mathf.Min(moving ? .18f : .08f, remaining + .06f);
                 float angle = bearing * Mathf.Deg2Rad;
@@ -254,8 +240,6 @@ namespace Tide
                 Vector2 side = P(forward.y, -forward.x);
                 float timeAhead = remaining + Mathf.Min(length / Mathf.Max(speed, .01f), .5f / rate * (opening ? 1.6f : 1));
                 float along = Vector2.Dot(velocity, forward);
-                // The outside foot opens the stance first. The trailing foot then
-                // closes the gap without crossing the support foot during a turn.
                 Vector2 outward = swingLeft ? -side : side;
                 float across = Vector2.Dot(velocity, outward);
                 float sideTime = remaining + (across > 0 ? .85f : .15f) / rate;
@@ -267,7 +251,6 @@ namespace Tide
                 if (t == 0) landing = target;
                 else
                 {
-                    // Stop chasing a changing destination just before contact.
                     float follow = Mathf.SmoothStep(1, 0, (t - .50f) / .43f);
                     float change = (landing.Print - target.Print).magnitude / scale;
                     follow *= Mathf.Min(1 - Mathf.Exp(-dt * 22), dt * 2.5f / Mathf.Max(.001f, change));
@@ -303,8 +286,6 @@ namespace Tide
                 float Place(ref Leg leg, int foot, float lateral)
                 {
                     float t = Mathf.Clamp01(Mathf.Repeat(Step + foot, 2));
-                    // Keep both feet grounded during the first part of weight
-                    // transfer. The support leg never interpolates its world mark.
                     t = Mathf.InverseLerp(unit.Role == Role.Walker ? .17f : .09f, 1, t);
                     float swingPhase = (t - .5f - foot) * Mathf.PI / gait.Cadence;
                     float lift = StrideLeg(gait, swingPhase, swingWeight, foot, out float pitch).y;
@@ -423,8 +404,6 @@ namespace Tide
             }
             if (faction == 3)
             {
-                // Leave the rotary joint bare. Each bundle terminates on its
-                // own leg segment, so the strands stay taut through a step.
                 Vector3 upper = V(side * r * 1.04f, -.104f, bend * .23f);
                 Vector3 lower = V(side * r * .774f, -.489f, bend * .849f);
                 StriderTendons(thigh, upper, lower, side);
@@ -470,8 +449,6 @@ namespace Tide
             ShinArmor(shin, side, r, bend, faction, f);
             if (walker && faction == 3)
             {
-                // Fold the knee scales over the moving shin. Open gaps at
-                // the back preserve the exposed bundles and piston travel.
                 for (int layer = 0; layer < 3; layer++)
                 {
                     float y = .045f - .148f * layer, z = .186f - .074f * layer;
@@ -484,7 +461,6 @@ namespace Tide
                         .012f, .028f, layer == 0 ? FieldTrim : FieldGlass, 6);
                 }
             }
-            // Recessed joint with a ring of small fasteners. Leave the piston visible below it.
             float rim = faction == 1 ? r + .055f : r + .034f;
             for (int pin = 0; pin < 6; pin++)
             {
@@ -509,7 +485,6 @@ namespace Tide
                     (.081f, -.032f, r * .39f, .045f), (.161f, -.041f, r * .519f, .069f),
                     (length * .77f, -.067f, r * .444f, .057f), (length, -.095f, r * .39f, .028f));
                 foot.Box(toe, .186f, r * .29f, .009f, -.019f, .019f, faction == 0 ? Warning : f.Stripe);
-                // Replaceable tread bars end on the same plane as the heel.
                 for (int bar = 0; bar < 4; bar++)
                     foot.Box(toe, length * (.33f + .18f * bar), r * .5f, length * .054f,
                         -Ankle, -.111f, faction == 3 ? BroodBronze : Steel);
@@ -538,8 +513,6 @@ namespace Tide
             Clamp(b);
         }
 
-        // Keep the pads and braces local to the lower leg so the articulated
-        // knee, ankle and terrain contact follow the same rig at every scale.
         private static void ShinArmor(Forge shin, int side, float radius, float bend, int faction, Finish f)
         {
             float x = side * radius;
@@ -555,8 +528,6 @@ namespace Tide
                     shin.Box(0, .232f, radius * .71f, .012f, -.083f, -.049f, f.Stripe);
                     break;
                 case 1:
-                    // An ochre rotary drive carries the reverse knee. Two
-                    // exposed actuators run from the crosshead to the ankle.
                     shin.Tube(outward * radius, outward * (radius + .041f), .132f, .126f, Joint, 12, f.Edge);
                     shin.Tube(outward * (radius + .04f), outward * (radius + .053f), .093f, .087f, Dark, 10, Steel);
                     shin.Tube(-outward * radius, -outward * (radius + .018f), .079f, .073f, Joint, 12, Steel);
@@ -713,8 +684,6 @@ namespace Tide
         const float ShoulderPortRadius = .054f, ChestPortRadius = .033f;
         const int CommanderPortSides = 10;
 
-        // These sockets follow the torso through the waist turn and walking cycle.
-        // Their order matches the optional slots following the base guns in CombatGunAt.
         static Vector3[] CommanderPorts(Forge body, float shoulder, int faction, Finish f)
         {
             var left = V(-shoulder, 1.99f, .434f);
@@ -729,7 +698,6 @@ namespace Tide
 
         private void StriderHelmet(Design design, Forge b, int faction, Finish f)
         {
-            // Recess the optical strip between the roof plate and the chest.
             float width = faction == 1 ? .259f : .282f;
             b.Hull(Chamfer, 0, .243f, width, .214f, 2.023f, 2.19f, Joint, Dark, .09f);
             b.Box(0, .456f, width * .81f, .008f, 2.117f, 2.154f, Glass);
@@ -927,8 +895,6 @@ namespace Tide
             float crest = width * (walker ? .903f : .916f);
             if (!walker && faction == 2)
             {
-                // A ceramic sleeve shields the beam collimator. The open
-                // braces carry it back to the elbow casting on either side.
                 arm.Tube(V(0, 0, .344f), V(0, 0, .806f), .083f, .059f, Joint, 12);
                 arm.Tube(V(0, 0, .723f), V(0, 0, .878f), .078f, .069f, f.Plate, 12, f.Edge);
             }
@@ -988,7 +954,6 @@ namespace Tide
                 }
                 else if (faction == 1)
                 {
-                    // Separate blast sleeves for each tube of the paired rack.
                     arm.Tube(V(x, 0, .368f), V(x, 0, .889f), radius * 1.49f, radius * 1.41f, f.Plate, 10, Dark);
                     arm.Tube(V(x, 0, .812f), V(x, 0, .848f), radius * 1.46f, radius * 1.46f, f.Edge, 10);
                 }
@@ -1018,7 +983,6 @@ namespace Tide
             var claw = new Forge();
             claw.Loft(0, Steel, f.Plate, .774f, (-.135f, 0, .122f, .079f), (.119f, -.022f, .194f, .144f),
                 (.314f, -.075f, .167f, .123f), (.453f, -.084f, .141f, .078f));
-            // A saddle over the wrist leaves the pair of actuator rods visible.
             claw.Loft(0, FieldBronze, f.Plate, .63f, (.016f, .04f, .151f, .048f),
                 (.159f, .052f, .211f, .108f), (.342f, .015f, .194f, .094f),
                 (.521f, -.014f, .083f, .041f));
@@ -1048,8 +1012,6 @@ namespace Tide
 
         static Vector3 CalderaBarrel(Forge b, Finish f)
         {
-            // The existing pincers cradle the receiver. Leave the knuckle
-            // bearings exposed and carry the cooling fins out past the claws.
             Vector3 Axis(float z) => V(0, 0, z);
             b.Tube(Axis(.244f), Axis(.896f), .144f, .18f, Joint, 16, Steel);
             b.Loft(0, FieldBronze, f.Plate, .68f,
@@ -1076,7 +1038,6 @@ namespace Tide
                     .088f, .067f, f, FieldBronze, Vector3.right * s, .23f);
                 b.Tube(At(.122f, -.098f, .782f), At(.079f, -.075f, 1.386f), .038f, .026f, Piston, 8);
             }
-            // A short flared brake with bronze lips and a dark recessed bore.
             b.Tube(Axis(1.302f), Axis(1.355f), .117f, .157f, FieldBronze, 16);
             b.Tube(Axis(1.353f), Axis(1.533f), .157f, .148f, Joint, 16);
             for (int i = 0; i < 8; ++i)
@@ -1304,8 +1265,6 @@ namespace Tide
                     b.Hull(Circle12, x, z - .027f, .124f, .124f, .663f, .681f, f.Carbon, f.Core, .089f);
                     b.Tube(V(x, .66f, z - .03f), V(x, .694f, z - .03f), .081f, .064f, f.Plate, 10, f.Carbon);
                 }
-                // Carry the rear stations on the float braces. The old high
-                // vanes stood outside the pivots and blocked both broadsides.
                 float station = side * .52f;
                 b.Shell(station, f.Edge, f.Plate, .53f,
                     (.843f, -.651f, .165f, .201f), (.996f, -.837f, .129f, .131f),

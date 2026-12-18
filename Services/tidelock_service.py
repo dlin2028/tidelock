@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Self-hosted multiplayer and community vault for Tidelock."""
 
 import argparse
 import base64
@@ -37,8 +36,8 @@ RANKED_RADIUS = 150
 ROOM_LIMIT = 128
 UNIT_CAP_LIMIT = 50_000
 MATCH_TICK_LIMIT = 24 * 3600 * 10
-RESIGN = 39  # Tide.ActionKind.Resign
-SCENARIO = 6  # Tide.Rule.Scenario
+RESIGN = 39
+SCENARIO = 6
 OK = {"Ok": True}
 SETUP_DEFAULTS = {
     "Seed": 144, "Km": 5, "Cap": 1000, "MaxTier": 4,
@@ -763,7 +762,7 @@ class HttpHandler(BaseHTTPRequestHandler):
         self.respond()
 
     def log_request(self, code="-", size="-"):
-        pass  # The request target can contain a session token.
+        pass
 
     def read_request(self):
         try:
@@ -825,7 +824,7 @@ def default_directory():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Self-hosted multiplayer and community vault for Tidelock.")
     parser.add_argument("--bind", default="127.0.0.1", help="IPv4 listening address (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8741, help="HTTP port (default 8741)")
     parser.add_argument("--data-dir", type=Path, default=default_directory(),

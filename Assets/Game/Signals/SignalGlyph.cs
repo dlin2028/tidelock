@@ -4,7 +4,6 @@ namespace Tide
 {
     internal static class SignalGlyph
     {
-        // Some legacy production slots now carry a different support system.
         internal static Role Symbol(Spec d) => d.Role switch
         {
             Role.Shield when d.Shield <= 0 => d.Capacity > 0 ? Role.Transport : Role.Engineer,

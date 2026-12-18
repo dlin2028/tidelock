@@ -11,8 +11,6 @@ namespace Tide
 
         internal static void TrackInterceptor(Mount mount, Gun gun, int tick, float facing, float yaw, float pitch)
         {
-            // Pose interpolation normally trails by one tick. Finish the last part
-            // of the turn before the launch flash takes over the opening.
             float step = gun.Traverse > 0 ? gun.Traverse * World.Dt : 360;
             float endYaw = Mathf.MoveTowardsAngle(mount.Yaw, yaw, step);
             float endPitch = Mathf.MoveTowards(mount.Pitch, pitch, step);
@@ -22,7 +20,6 @@ namespace Tide
 
         internal static void Prime(Mount mount, Gun gun, int tick, float wait = 0)
         {
-            // Only a ray has an optic to focus. Projectile cues start at release.
             if (gun.Kind is not (ShotKind.Beam or ShotKind.Disruptor or ShotKind.Tractor)) return;
             float delay = Mathf.Max(mount.Cooldown, wait);
             if (delay > Mathf.Clamp(gun.Reload * .2f, .16f, .25f)) return;
@@ -41,8 +38,6 @@ namespace Tide
             if (gun.BeamTicks > 0) return gun.BeamTicks * World.Dt;
             float seconds = gun.Kind == ShotKind.Tractor ? .86f : gun.Kind == ShotKind.Disruptor ? .96f : .82f;
             float duration = Mathf.Clamp(gun.Reload * .74f, .28f, seconds);
-            // The beam and its moving contact share one clock, including the
-            // dark gap between the two pulses of a burst.
             return gun.Salvo > 1 ? Mathf.Min(duration, Mathf.Max(World.Dt, gun.SalvoDelay)) : duration;
         }
 
@@ -54,7 +49,6 @@ namespace Tide
             return hold * (1 - Mathf.SmoothStep(0, 1, (t - .57f) / .43f));
         }
 
-        // The emitter and the visible ray must follow exactly the same point on a moving hull.
         internal static Vector3 BeamContact(Mount mount, Unit victim, float alpha)
         {
             Vector2 p = Vector2.Lerp(victim.Prev, victim.Pos, alpha);
@@ -118,10 +112,8 @@ namespace Tide
 
         static float Travel(Mount mount, float age, float force, int barrel)
         {
-            // The first charge is visible before the mount has any recoil history.
             if (mount.LastGun == null) return 0;
             float kick = Stroke(age, force);
-            // When a barrel fires again mid-return, continue from its own stroke.
             int previous = barrel < 0 || mount.LastGun.Linked ? mount.PreviousFired : mount.PreviousBarrelFired;
             if (previous < 0 || age >= World.Dt) return kick;
             float lag = (mount.Fired - previous) * World.Dt;

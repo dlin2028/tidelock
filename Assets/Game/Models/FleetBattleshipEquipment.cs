@@ -6,7 +6,6 @@ namespace Tide
     {
         static void BattleshipOutfit(Design design, Spec d, Forge b, Finish f)
         {
-            // Earlier recordings used different bridges and turret positions.
             if (d.HullLength <= 0) return;
             switch (f.Faction)
             {
@@ -19,8 +18,6 @@ namespace Tide
 
         static void GeuBattleshipOutfit(Forge b, Finish f, float rail)
         {
-            // Cantilevered flag deck over the navigation bridge, with an
-            // enclosed spotting station and a long-base optical rangefinder.
             const float bridge = -.146f;
             b.Hull(Chamfer, 0, bridge, .235f, .156f, .603f, .628f, Joint, Steel);
             b.Hull(Chamfer, 0, bridge, .361f, .154f, .626f, .647f, f.Plate, f.Edge);
@@ -31,8 +28,6 @@ namespace Tide
             b.Tube(V(-.258f, .853f, bridge), V(.258f, .853f, bridge), .031f, .031f, Joint, 8);
             SightHead(b, f, V(0, .893f, bridge), .079f);
 
-            // Yardarm coordinates on the existing GeuForemast. Keep the
-            // signal halyards and aerials below the rotating search antenna.
             const float mast = HinterlandMast;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -48,15 +43,12 @@ namespace Tide
                 b.Box(eye, -.102f, .035f, .027f, .884f, .894f, f.Edge);
                 b.Box(s * .144f, bridge, .014f, .033f, .823f, .883f, f.Stripe);
 
-                // Aerial downlead to a ceramic terminal on the outer bridge wing.
                 Vector3 yard = V(s * .219f, .852f, mast);
                 Vector3 lead = V(s * .28f, .716f, -.247f);
                 b.Post(lead.x, lead.z, .644f, .681f, .016f, Joint);
                 b.Post(lead.x, lead.z, .679f, lead.y, .011f, f.Badge);
                 b.Tube(yard, lead, .003f, .003f, Dark, 5);
 
-                // Flat antenna panels on braced outboard sponsons.
-                // The centerline stays clear for the after gun director.
                 float x = s * .47f;
                 const float z = -.583f;
                 b.Hull(Chamfer, x, z, .104f, .088f, .179f, .336f, Joint, f.Plate);
@@ -72,7 +64,6 @@ namespace Tide
                     b.Box(x + s * .081f, z, .008f, .042f,
                         .391f + .029f * i, .404f + .029f * i, Joint);
 
-                // Suspended wire with an end insulator and a separate VHF whip.
                 Vector3 tip = V(s * .547f, .899f, z);
                 b.Post(tip.x, z, .616f, tip.y, .009f, Steel);
                 RadioWhip(b, tip, s < 0 ? .18f : .123f);
@@ -82,7 +73,6 @@ namespace Tide
                 b.Tube(bend, tip, .003f, .003f, Dark, 5);
                 b.Tube(collar, Vector3.Lerp(bend, tip, .91f), .008f, .008f, f.Badge, 6);
 
-                // Enclosed life rafts in paired release cradles along each hull.
                 for (int i = 0; i < 2; i++)
                 {
                     float station = .025f + .226f * i;
@@ -102,7 +92,6 @@ namespace Tide
             Alloy casing = f.Plate.Shade(1.35f);
             Vector3 At(float x, float y, float z) => V(x, water + y, z);
 
-            // A second mast rises in the gap between the rotating foremast and the raked uptake.
             const float mast = -.389f;
             b.Shell(0, f.Plate, bronze, .43f,
                 (water + .206f, mast, .137f, .084f), (water + .369f, mast, .095f, .061f),
@@ -116,8 +105,6 @@ namespace Tide
 
             for (int s = -1; s <= 1; s += 2)
             {
-                // Two glazed control levels overlook the tracked sponsons. The lower
-                // gallery projects beyond the upper sill to give the lookouts a walkway.
                 float x = s * .214f;
                 b.Shell(x, f.Plate, casing, .42f,
                     (water + .194f, -.077f, .072f, .186f),
@@ -136,7 +123,6 @@ namespace Tide
                 GeuCatwalk(b, s * .307f, -.202f, .043f, water + .314f, rail);
                 b.Box(x, .045f, .022f, .004f, water + .381f, water + .391f, s < 0 ? Hot : f.Core);
 
-                // Satellite terminals and paired bearing receivers above the bridge wings.
                 b.Post(x, -.063f, water + .392f, water + .416f, .044f, Joint);
                 b.Shell(x, casing, bronze, .95f,
                     (water + .413f, -.063f, .046f, .046f), (water + .45f, -.063f, .055f, .055f),
@@ -148,7 +134,6 @@ namespace Tide
                 b.Post(.175f * s, mast, water + .635f, water + .655f, .024f, bronze);
                 RadioWhip(b, At(.096f * s, .716f, mast), s < 0 ? .136f : .094f, .05f);
 
-                // Insulated aerials run from the yard ends down to the wing feedthroughs.
                 b.Post(x, -.185f, water + .39f, water + .444f, .009f, Steel);
                 Vector3 foot = At(x, .443f, -.185f);
                 Vector3 end = At(.19f * s, .611f, mast);
@@ -163,7 +148,6 @@ namespace Tide
                     previous = next;
                 }
 
-                // Spray louvers and riser pipes on the outboard faces of the funnel.
                 b.Hull(Chamfer, s * .155f, -.594f, .047f, .111f, water + .205f, water + .317f, f.Plate, casing);
                 b.Box(s * .202f, -.594f, .003f, .076f, water + .227f, water + .304f, Joint);
                 for (int i = 0; i < 4; ++i)
@@ -180,11 +164,9 @@ namespace Tide
         private void PrizeAngleSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // Seat the existing flag deck on the armored citadel.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.053f, .21f, .354f),
                 (.232f, -.036f, .203f, .319f));
 
-            // Navigation bridge above the flag deck, set back from the forward launcher.
             Deckhouse(b, f.Plate, Steel, (.303f, -.027f, .202f, .229f),
                 (.432f, -.035f, .167f, .184f));
             b.Hull(Chamfer, 0, .025f, .212f, .14f, .42f, .441f, Joint, f.Edge);
@@ -193,7 +175,6 @@ namespace Tide
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .041f, .441f, .14f), V(i * .044f, .485f, .159f), .004f, .004f, f.Edge, 4);
 
-            // The rotating director sits forward of the two shoulder arrays.
             const float mast = -.179f;
             Deckhouse(b, f.Plate, Steel, (.396f, -.154f, .135f, .108f), (.617f, mast, .083f, .071f));
             for (int side = -1; side <= 1; side += 2)
@@ -206,7 +187,6 @@ namespace Tide
             director.Box(0, .044f, .062f, .004f, .009f, .041f, Glass);
             Articulate(design, director, V(0, .617f, mast), Motion.Sweep);
 
-            // Aft-raked uptake between the aerial stays.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.523f, .161f, .197f),
                 (.394f, -.563f, .121f, .123f));
             b.Hull(Chamfer, 0, -.563f, .126f, .13f, .388f, .423f, Joint, Steel);
@@ -217,8 +197,6 @@ namespace Tide
 
         static void IskurBattleshipOutfit(Forge b, Finish f)
         {
-            // Flag deck wraps the tapered lower story of the navigation bridge.
-            // Stop short of the elevated air defence mount at z = .465.
             b.Hull(Chamfer, 0, -.008f, .246f, .303f, .229f, .248f, Steel, f.Plate);
             b.Hull(Chamfer, 0, -.008f, .212f, .286f, .247f, .288f, Glass, f.Carbon, .04f);
             b.Hull(Chamfer, 0, -.008f, .229f, .296f, .286f, .305f, f.Edge, f.Plate);
@@ -233,8 +211,6 @@ namespace Tide
                     b.Post(side * .236f, i * .089f, .243f, .278f, .003f, Steel);
                 b.Tube(V(side * .236f, .278f, -.178f), V(side * .236f, .278f, .178f), .003f, .003f, Steel, 5);
 
-                // Twin stations on the deckhouse shoulders, between the rotating
-                // foremast director and the uptake. The davits stay outboard.
                 float x = side * .164f;
                 const float mastZ = -.345f;
                 b.Hull(Chamfer, x, -.317f, .054f, .083f, .198f, .332f, f.Edge, f.Plate);
@@ -256,8 +232,6 @@ namespace Tide
                 b.Hull(Chamfer, x, mastZ, .091f, .019f, .54f, .559f, f.Edge, f.Badge);
                 b.Post(x + side * .078f, mastZ, .555f, .579f, .008f, f.Core);
 
-                // The insulated stays run past the sides of the funnel to
-                // separate stanchions ahead of the stern secondary battery.
                 float post = side * .181f;
                 b.Post(post, -.753f, .193f, .331f, .011f, Steel);
                 b.Post(post, -.753f, .323f, .341f, .014f, f.Badge);
@@ -276,7 +250,6 @@ namespace Tide
                 b.Post(x, mastZ, .555f, .598f, .017f, Steel);
                 if (side < 0)
                 {
-                    // Port air-search array with a segmented aperture and IFF bar.
                     b.Box(x, mastZ, .096f, .016f, .587f, .651f, f.Edge);
                     for (int i = -3; i <= 3; i++)
                         b.Box(x + i * .025f, -.327f, .011f, .004f, .594f, .644f, Glass);
@@ -286,7 +259,6 @@ namespace Tide
                 }
                 else
                 {
-                    // Starboard satellite terminal under a faceted weather cover.
                     b.Post(x, mastZ, .578f, .597f, .053f, f.Badge);
                     b.Shell(x, f.Plate, f.Plate, 1f, (.596f, mastZ, .047f, .047f),
                         (.624f, mastZ, .061f, .061f), (.656f, mastZ, .053f, .053f),
@@ -295,8 +267,6 @@ namespace Tide
             }
         }
 
-        // Black Caldera. Keep the signal house to starboard of the aft battery
-        // and step its forward wall back from the bridge's revolving scanner.
         static void XebyllBattleshipOutfit(Design design, Forge b, Finish f)
         {
             const float x = .218f, z = -.552f;
@@ -307,8 +277,6 @@ namespace Tide
                 (.214f, -.508f, .164f, .169f), (.331f, -.511f, .146f, .143f),
                 (.414f, z, .117f, .085f), (.561f, z, .084f, .074f));
 
-            // An aft-facing control room overlooks the diver bays. The upper
-            // gallery carries a narrower bank of wraparound observation windows.
             for (int level = 0; level < 2; level++)
             {
                 float y = .402f + level * .114f;
@@ -327,8 +295,6 @@ namespace Tide
                             y + .039f, y + .074f, f.Carbon);
             }
 
-            // A raked, split mast carries the long-range array over the two
-            // satellite terminals. Its bronze spines echo the diver-bay gills.
             b.Shell(x, f.Carbon, FieldBronze, .82f,
                 (.596f, z, .074f, .051f), (.702f, z - .019f, .049f, .036f),
                 (.833f, z - .041f, .025f, .021f));
@@ -352,8 +318,6 @@ namespace Tide
                     (.635f, z, .039f, .039f * aspect), (.651f, z, .024f, .024f * aspect),
                     (.657f, z, .009f, .009f * aspect));
 
-                // Insulated signal leads droop from the upper yard to the
-                // outboard sockets, clear of the radome shoulders.
                 Vector3 socket = At(.214f * s, .58f);
                 b.Tube(At(.214f * s, .559f), socket, .01f, .008f, Steel, 6);
                 Vector3 yard = At(.137f * s, .744f, -.029f);

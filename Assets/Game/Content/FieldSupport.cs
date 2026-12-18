@@ -6,7 +6,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // Apply after class tuning so the historical catalogs remain replayable.
         static void FieldProfiles(Dictionary<string, Spec> specs)
         {
             Spec Job(string id, string title, string notes)
@@ -36,7 +35,6 @@ namespace Tide
                 {
                     if (g.Kind == ShotKind.Disruptor) PulsePair(g);
                     if (g.Debuff is not (Debuff.Expose or Debuff.Suppress)) continue;
-                    // A hit affects the actual impact area. No modifier to later shots.
                     if (d.Faction == 3) g.Debuff = Debuff.Corrode;
                     else
                     {
@@ -112,7 +110,6 @@ namespace Tide
 
         internal static void PulsePair(Gun gun)
         {
-            // Split the existing shot budget into visible, separately absorbed hits.
             gun.Kind = ShotKind.Beam;
             gun.Damage *= .5f;
             gun.Salvo *= 2;
@@ -165,7 +162,6 @@ namespace Tide
 
     public partial class Unit
     {
-        // Render hint only. Service decisions are recomputed from positions and supplies.
         internal int ServiceTarget;
         internal int ShieldBreakTick = -1;
     }
@@ -184,8 +180,6 @@ namespace Tide
         static bool RepairProvider(Unit u) => (u.Def.Faction == 0 && u.Role == Role.Engineer) ||
             u.Def.Id is "0.mobileshield2" or "0.carrier3" or "3.mobilejammer2" or "3.destroyer2" or "3.mobileshield2";
 
-        // Measure from the same surfaces as collision avoidance. A ship's stern
-        // can be much farther from its centre than its sides.
         const float RepairGap = 2;
         readonly float largestRepairRadius;
 
@@ -218,10 +212,7 @@ namespace Tide
                 bool courier = u.Def.Id is "3.tank2" or "3.fighter2";
                 if (!courier && !RepairProvider(u)) continue;
 
-                // Salvage transfer and collection still require a stop. Keep the same
-                // restriction for repairs in recordings through v43.
                 bool parked = Settled(u) && (u.First == null || u.First.Kind == ActionKind.Guard && u.Power <= .03f);
-                // Engineers doing construction, manual repairs or salvage use their work tools.
                 bool available = mobileRepairs
                     ? u.First?.Kind is null or ActionKind.Move or ActionKind.Formation or ActionKind.Guard or
                         ActionKind.Patrol or ActionKind.Advance or ActionKind.Attack or ActionKind.Ground or ActionKind.Coordinate

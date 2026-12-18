@@ -153,8 +153,6 @@ namespace Tide
             if (flightShader != null)
             {
                 flightInk = new Material(flightShader) { name = "Flight", hideFlags = HideFlags.HideAndDontSave };
-                // Composite the water's moving reflections and foam over the bubble trail.
-                // EstuaryWater draws immediately after this at Transparent-125.
                 submergedInk = new Material(flightShader)
                 {
                     name = "Submerged flight", renderQueue = (int)RenderQueue.Transparent - 126,
@@ -222,8 +220,6 @@ namespace Tide
             GUI.EndGroup();
         }
 
-        // Render the same shapes and tier pips as strategic zoom. Only the tint
-        // changes between teams, hover and selection, so cache one mask per shape.
         internal Texture HudGlyph(Spec spec)
         {
             if (screenInk == null) return null;

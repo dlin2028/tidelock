@@ -36,7 +36,6 @@ namespace Tide
         static Rect PlanLane(Rect body) => new Rect(body.x, body.y + 30, body.width, (body.height - 34) / 2);
         static Rect StripInterior(Rect row) => new Rect(row.x + 27, row.y + 2, row.width - 54, row.height - 4);
 
-        // Page each lane independently. Changing build filters never moves the queue.
         Rect HudStripRow(Rect row, ref int page, int pages)
         {
             page = Mathf.Clamp(page, 0, pages - 1);
@@ -288,7 +287,6 @@ namespace Tide
                 hudBuilders.Add(u);
                 if (training) continue;
 
-                // Use actual plans so enhancements, match restrictions and experimentals count.
                 foreach (Spec d in W.Specs.Values)
                 {
                     if (d.MadeAt != Branch.None || d.Faction != u.Def.Faction || d.Tier < 1 || d.Tier >= hudTiers.Length) continue;
@@ -325,7 +323,6 @@ namespace Tide
                     }
                     if (!available)
                     {
-                        // Explicit tier filters let players inspect future upgrades.
                         if (!training || hudTier == 0 || d.MadeAt != lead.Def.Factory || d.Faction != lead.Def.Faction ||
                             lead.Def.Id == "1.cell" || !W.Allowed(d)) continue;
                         lockedPlans.Add(d);

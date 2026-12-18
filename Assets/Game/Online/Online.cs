@@ -8,7 +8,7 @@ namespace Tide
 {
     public partial class Game
     {
-#pragma warning disable CS0649 // Relay responses are populated by JsonUtility.
+#pragma warning disable CS0649
         [Serializable] class OnlineAccount { public string Name, Token; public int Rating; }
         [Serializable] class OnlineCredentials { public string Name, Token; }
         [Serializable] class OnlineToken { public string Token; }

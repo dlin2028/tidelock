@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // The mounting face follows the hull. The equipment attached to it
-        // uses metre dimensions even on a widened, flattened or lengthened hull.
         static void ServiceDecks(Design design, Spec d, Forge b, Finish f, int side, float wall,
             float aft, float fore, float bottom, int levels)
         {
@@ -18,8 +16,6 @@ namespace Tide
             int bays = Mathf.Clamp(Mathf.FloorToInt(2 * half / (10 * z)), 1, 6);
             float pitch = 2 * half / bays;
 
-            // Inset pressure wall, floor beams, and the connecting spine that
-            // carries the load back into the armored hull behind the wall.
             b.Box(X(-1.12f), mid, 1.18f * x, half, bottom - .62f * y, roof, Joint);
             b.Box(X(-.87f), mid, 1.33f * x, half, roof - .27f * y, roof, f.Plate);
             for (int i = 0; i <= bays; ++i)
@@ -49,7 +45,6 @@ namespace Tide
                         continue;
                     }
 
-                    // Exposed coolant manifolds between the armored uprights.
                     for (int line = 0; line < 3; ++line)
                     {
                         float level = deck + y * (1.52f + line * .47f);
@@ -66,7 +61,6 @@ namespace Tide
                 }
             }
 
-            // Ladder runs on the outside of the deck edge up to a gasketed hatch.
             float at = aft + 1.14f * z;
             for (int s = -1; s <= 1; s += 2)
                 b.Box(X(2.06f), at + s * .34f * z, .055f * x, .055f * z,

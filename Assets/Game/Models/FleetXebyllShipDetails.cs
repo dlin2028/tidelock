@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // A shallow ceramic brow wraps around the forward windows. Two swept
-        // stiffeners run back to the mast, leaving the centre free for optics.
         static void XebyllBridgeRoof(Forge b, Finish f, float z, float top, float w, float length, float depth)
         {
             b.Shell(0, FieldBronze, f.Plate, .55f,
@@ -24,13 +22,11 @@ namespace Tide
         private void SmeltstormSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
-            // Carry the launcher on the same armored deck as the bridge.
             const float gallery = BreakPulseGallery, sill = gallery + .084f, roof = sill + .039f;
             Deckhouse(b, f.Plate, Steel, (deck - .009f, -.086f, .167f, .764f),
                 (gallery, -.051f, .145f, .671f));
             b.Hull(Chamfer, 0, -.051f, .165f, .686f, gallery - .016f, gallery, Joint, f.Edge);
 
-            // Swept bridge wings and a bronze visor over the angled glazing.
             Deckhouse(b, f.Plate, Steel, (gallery, .014f, .141f, .224f),
                 (sill, .033f, .166f, .174f));
             Deckhouse(b, FieldGlass, Joint, (sill, .033f, .166f, .174f),
@@ -43,7 +39,6 @@ namespace Tide
                 (roof + .025f, -.29f, .069f, .071f));
             GeuForemast(design, f, V(0, roof + .025f, -.29f), .129f);
 
-            // Raked exhaust casing with separate port and starboard grilles.
             float lip = gallery + .069f;
             Deckhouse(b, f.Plate, Steel, (gallery, -.535f, .131f, .161f),
                 (lip, -.598f, .114f, .121f));
@@ -65,10 +60,8 @@ namespace Tide
             b.Hull(Chamfer, 0, -.911f, .134f, .134f, deck + .108f, deck + .12f, FieldBronze, f.Edge);
         }
 
-        // Smeltstorm
         static void XebyllSmeltstormDetails(Forge b, Finish f)
         {
-            // A pair of swept hydrofoils carries the pursuit hull on webbed, mineralized ribs.
             Alloy nacre = FieldBronze;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -118,13 +111,11 @@ namespace Tide
         private void BlackCalderaSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
-            // The armored citadel joins the two raised secondary gun platforms.
             float gallery = deck + .151f, sill = gallery + .111f, roof = sill + .044f;
             Deckhouse(b, f.Plate, Steel, (deck - .008f, -.294f, .221f, .568f),
                 (gallery, -.299f, .194f, .511f));
             b.Hull(Chamfer, 0, -.299f, .213f, .522f, gallery - .012f, gallery + .009f, Joint, f.Edge);
 
-            // Forward-sloping bridge glass, with an overhanging visor and wing walks.
             Deckhouse(b, f.Plate, Steel, (gallery, -.022f, .174f, .197f),
                 (sill, -.033f, .154f, .167f));
             Deckhouse(b, FieldGlass, Joint, (sill, -.033f, .154f, .167f),
@@ -140,7 +131,6 @@ namespace Tide
                         V(s * .164f, roof, -.026f + i * .063f), .004f, .004f, Steel, 4);
             }
 
-            // One radar mast serves both the bridge and the aft observation slit.
             Deckhouse(b, f.Plate, Steel, (gallery, -.294f, .143f, .139f),
                 (roof + .054f, -.316f, .078f, .071f));
             GeuForemast(design, f, V(0, roof + .054f, -.316f), .118f);
@@ -148,7 +138,6 @@ namespace Tide
             b.Hull(Chamfer, 0, -.737f, .128f, .067f, gallery + .048f, gallery + .076f, FieldGlass, Joint);
             b.Hull(Chamfer, 0, -.737f, .14f, .075f, gallery + .075f, gallery + .086f, FieldBronze, f.Edge);
 
-            // Twin exhaust channels share a raked casing between the stations.
             float lip = gallery + .157f;
             Deckhouse(b, f.Plate, Joint, (gallery, -.546f, .157f, .111f),
                 (lip, -.581f, .124f, .081f));
@@ -161,11 +150,8 @@ namespace Tide
             }
         }
 
-        // Black Caldera
         static void XebyllBlackCalderaDetails(Design design, Forge b, Finish f)
         {
-            // Five swept gill covers protect each diver bay. The amber pressure ports
-            // follow the shoulder of the shell, leaving the inspection glass exposed.
             var nacre = FieldBronze;
             var amber = Steel;
             for (int side = -1; side <= 1; side += 2)
@@ -203,7 +189,6 @@ namespace Tide
                     .102f, .079f, f, nacre, Vector3.up, .38f);
             }
 
-            // The offset return vent forms a dark crater with a ring of curled vanes.
             const float cx = .195f, cz = -.916f;
             float aspect = design.Profile.x / design.Profile.z;
             Vector3 Lip(float angle, float radius, float y) =>
@@ -226,10 +211,8 @@ namespace Tide
             b.Hull(Circle8, cx, cz, .027f, .027f * aspect, .428f, .437f, Glass, amber);
         }
 
-        // Soot Brood
         static void XebyllSootBroodDetails(Forge b, Finish f)
         {
-            // Each cultivation cell drains into a hooded gill below the flight deck.
             var nacre = FieldBronze;
             var lagoon = FieldGlass;
             for (int i = -2; i <= 2; i++)
@@ -256,7 +239,6 @@ namespace Tide
                     .023f, .016f, Dark, 8, Hot);
             }
 
-            // Raked landing-control gallery with a hooded light array facing the approach.
             const float island = .426f;
             b.Shell(island, f.Carbon, f.Plate, .83f,
                 (.161f, -.926f, .164f, .392f), (.268f, -.932f, .137f, .322f),
@@ -292,8 +274,6 @@ namespace Tide
         private void CoilbackSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // Broad bridge wings overlook the forward battery. The tracking
-            // faces have their own outboard mounts aft of the mast.
             float sill = deck + .157f, roof = sill + .058f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .037f, .201f, .349f),
                 (sill, .016f, .164f, .293f));
@@ -315,7 +295,6 @@ namespace Tide
                 (roof + .098f, -.162f, .075f, .078f));
             GeuForemast(design, f, V(0, roof + .098f, -.162f), .181f);
 
-            // Twin exhaust trunks share a low intake casing between the arrays.
             b.Hull(Chamfer, 0, -.671f, .171f, .329f, deck - .006f, deck + .074f, f.Plate, Steel);
             for (int i = 0; i < 2; i++)
             {
@@ -329,10 +308,8 @@ namespace Tide
             }
         }
 
-        // Coilback
         static void XebyllCoilbackDetails(Forge b, Finish f)
         {
-            // Spiral scutes shield the coolant jackets below the two raised swivels.
             void Jacket(float x, float z, float r, float height)
             {
                 float Level(float t) => .183f + height * t;
@@ -359,7 +336,6 @@ namespace Tide
             Jacket(.094f, .767f, .262f, .319f);
             Jacket(-.189f, -.899f, .215f, .145f);
 
-            // The heat exchanger sweeps aft along the open starboard passage.
             const float sail = .216f;
             b.Hull(Carapace, sail, -.552f, .116f, .258f, .166f, .241f, Joint, FieldBronze);
             b.Shell(sail, FieldGlass, FieldGlass, .94f,
@@ -386,7 +362,6 @@ namespace Tide
         private void BlackSpumeSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // Armored command deck with a reverse-raked wheelhouse above the gun deck.
             float sill = deck + .151f, top = sill + .051f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .316f, .179f, .346f),
                 (sill - .009f, .304f, .148f, .271f));
@@ -407,7 +382,6 @@ namespace Tide
                 (top + .082f, .137f, .067f, .069f));
             GeuForemast(design, f, V(0, top + .082f, .137f), .181f);
 
-            // Two separately ducted uptakes step down aft of the radio room.
             for (int i = 0; i < 2; i++)
             {
                 float z = -.49f - i * .347f, cap = deck + .21f - i * .043f;
@@ -420,10 +394,8 @@ namespace Tide
             }
         }
 
-        // Black Spume
         static void XebyllBlackSpumeDetails(Design design, Forge b, Finish f)
         {
-            // The salvage press hangs from three shell arches above the open stern conveyor.
             b.Loft(0, FieldBronze, f.Plate, .79f,
                 (-.875f, .385f, .041f, .029f), (-.749f, .442f, .086f, .056f),
                 (-.561f, .522f, .103f, .064f), (-.372f, .602f, .103f, .064f),
@@ -469,11 +441,9 @@ namespace Tide
             }
         }
 
-        // Siltfin
         private void SiltfinSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // The bridge wings and their stays in FrigateOutfit meet the sill and lower yard.
             const float sill = .562f, bridge = .448f, mast = .219f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .319f, .241f, .348f),
                 (sill - .018f, .302f, .184f, .268f));
@@ -496,7 +466,6 @@ namespace Tide
                         V(side * .207f, .616f, bridge + .009f + i * .085f), .005f, .005f, FieldBronze, 4);
             }
 
-            // A common intake trunk feeds two stepped, aft-raked funnels.
             Deckhouse(b, f.Plate, Steel, (deck - .005f, -.607f, .216f, .422f),
                 (.415f, -.636f, .182f, .385f));
             for (int side = -1; side <= 1; side += 2)
@@ -520,7 +489,6 @@ namespace Tide
 
         static void XebyllSiltfinDetails(Design design, Forge b, Finish f)
         {
-            // Paired sonar fans fold back from the waterline, clear of both swivels.
             var nacre = FieldBronze;
             void Collar(float x, float z, float r, float y)
             {
@@ -575,10 +543,8 @@ namespace Tide
             }
         }
 
-        // Ash Borough
         static void XebyllAshBoroughDetails(Forge b, Finish f)
         {
-            // Four pairs of flush cooling ports flank the launch vault.
             var nacre = BroodBronze;
             var lagoon = BroodTeal;
             for (int s = -1; s <= 1; s += 2)
@@ -626,7 +592,6 @@ namespace Tide
             }
         }
 
-        // Tide Ear
         private void TideEarSuperstructure(Design design, Finish f, float floor, float deck)
         {
             var b = design.Hull;
@@ -638,7 +603,6 @@ namespace Tide
             SightHead(b, f, V(.118f, gallery + .098f, .51f), .071f);
             RadioWhip(b, V(-.118f, gallery + .098f, .51f), .19f);
 
-            // An open tripod carries the scanner above the bridge and its receiver panels.
             float platform = gallery + .188f;
             b.Tube(V(0, gallery, -.172f), V(0, platform, .023f), .034f, .021f, Steel, 6);
             for (int side = -1; side <= 1; side += 2)
@@ -651,13 +615,11 @@ namespace Tide
             b.Hull(Chamfer, 0, .05f, .104f, .086f, platform - .012f, platform + .012f, f.Plate, f.Edge);
             GeuForemast(design, f, V(0, platform + .012f, .05f), .181f);
 
-            // A short exhaust trunk leaves the sonobuoy rack accessible from aft.
             Deckhouse(b, f.Plate, Joint, (floor, -.419f, .164f, .121f),
                 (gallery + .041f, -.454f, .126f, .092f));
             for (int i = -2; i <= 2; i++)
                 b.Box(0, -.454f + i * .029f, .096f, .01f, gallery + .041f, gallery + .048f, Dark);
 
-            // Recessed transducer well with a split service hatch.
             b.Hull(Chamfer, 0, 1.129f, .157f, .225f, deck, deck + .031f, Joint, Steel);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -668,7 +630,6 @@ namespace Tide
 
         static void XebyllTideEarDetails(Forge b, Finish f)
         {
-            // Coiled resonators on the floats feed a line of waterline hydrophones.
             var nacre = FieldBronze;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -708,7 +669,6 @@ namespace Tide
             }
         }
 
-        // The sail narrows aft between the two rows of scutes.
         static readonly Vector2[] EelFoil = Outline(
             -.07f, -1, .07f, -1, .74f, -.29f, 1, .27f, .94f, .72f, .46f, 1,
             -.46f, 1, -.94f, .72f, -1, .27f, -.74f, -.29f);
@@ -717,7 +677,6 @@ namespace Tide
         {
             Forge b = design.Hull;
             float roof = h + .14f;
-            // The longer fairing houses a second communications mast aft.
             float length = longSail ? 1.25f : 1f;
             b.Hull(EelFoil, 0, sail - .034f, .081f, .256f * length, h - .038f, h + .036f, FieldBronze, f.Plate, .33f);
             b.Hull(EelFoil, 0, sail, .048f, .163f * length, h + .004f, roof, f.Plate, f.Carbon, .095f);
@@ -728,7 +687,6 @@ namespace Tide
                 b.Post(0, sail - .101f, roof + .036f, roof + .078f, .004f, Steel);
             }
 
-            // Forward escape hatch, radio mast and the periscope's sealed collar.
             b.Post(0, sail + .082f, roof + .004f, roof + .011f, .025f, FieldBronze);
             b.Post(0, sail + .082f, roof + .01f, roof + .013f, .02f, Joint);
             b.Post(0, sail - .058f, roof, roof + .064f, .006f, Joint);
@@ -741,10 +699,8 @@ namespace Tide
             Articulate(design, scope, V(0, roof + .086f, scopeZ), Motion.Sweep);
         }
 
-        // Gutter Eel
         static void XebyllGutterEelDetails(Forge b, Finish f)
         {
-            // Swept gill covers shelter the Eel's paired listening organs ahead of the dive planes.
             var nacre = BroodBronze;
             b.Loft(0, f.Carbon, BroodBronze, .94f,
                 (.553f, .118f, .072f, .044f), (.797f, .131f, .157f, .103f),
@@ -769,7 +725,6 @@ namespace Tide
                         Cheek(.248f + .008f * i, -.012f, z - .187f),
                         .037f, .039f, f, i == 2 ? f.Stripe : nacre, Cheek(.8f, 1, 0), .39f);
                 }
-                // A hydrophone strip follows the narrowing forebody.
                 b.Loft(side * .173f, FieldBronze, BroodTeal, .62f,
                     (1.073f, .132f, .042f, .029f), (1.179f, .104f, .063f, .032f),
                     (1.313f, .053f, .022f, .019f));
@@ -783,10 +738,8 @@ namespace Tide
                 .057f, .034f, f, nacre, blunt: .32f);
         }
 
-        // Glass Eel
         static void XebyllGlassEelDetails(Forge b, Finish f)
         {
-            // A rippling lateral line carries the hydrophones aft of the diving planes.
             var nacre = FieldBronze;
             var ribbon = new[]
             {

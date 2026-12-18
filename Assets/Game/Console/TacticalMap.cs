@@ -20,7 +20,6 @@ namespace Tide
             draggingMap = false;
         }
 
-        // Align the fixed map with the starting camera, which looks down the negative Z axis.
         Vector2 MapPoint(Vector2 world) => new Vector2(W.Size - world.x, world.y) * (MapPixels / W.Size);
 
         void MapDot(Color32[] pixels, Vector2 world, Color32 color, int size)
@@ -50,7 +49,6 @@ namespace Tide
             }
             else if (mapTick == W.Tick && mapViewer == Viewer) return;
 
-            // One texture upload per simulation tick, even for thousands of units.
             mapTick = W.Tick;
             mapViewer = Viewer;
             mapTerrain.CopyTo(mapPixels, 0);

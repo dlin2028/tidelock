@@ -19,7 +19,6 @@ namespace Tide
             public bool Sector => Sweep < FullTurn;
         }
 
-        // Each color in the Layers key represents an independent kind of coverage.
         readonly Dictionary<Color, List<RangeArea>> rangeGroups = new();
         readonly RangeClipper rangeClipper = new();
 
@@ -49,7 +48,6 @@ namespace Tide
                 for (int i = 0; i < group.Count; i++)
                 {
                     var area = group[i];
-                    // Keep offscreen sources when their range reaches the view.
                     var bounds = new Bounds(new Vector3(area.Center.x, height * .5f, area.Center.y),
                         new Vector3(2 * area.Radius, height, 2 * area.Radius));
                     if (!GeometryUtility.TestPlanesAABB(frame.Frustum, bounds)) continue;
@@ -92,7 +90,6 @@ namespace Tide
             float start = -Mathf.PI, float end = Mathf.PI, float from = -Mathf.PI, float to = Mathf.PI)
         {
             if (radius <= .5f) return;
-            // Keep the original dash phase and insert exact intersections between samples.
             float step = (end - start) / 64;
             Vector2 Point(float angle) => canvas.Project(Surface(center + RangeDirection(angle) * radius, .35f));
             Vector2 a = Point(from);
@@ -106,19 +103,15 @@ namespace Tide
             }
         }
 
-        // Parameterize one edge at a time, in radians for arcs or distance for sector sides.
-        // Work in coordinates relative to the source, before terrain or camera projection.
         sealed class RangeClipper
         {
             public readonly List<(float from, float to)> Visible = new();
-            readonly float[] cuts = new float[10]; // Two endpoints and up to two crossings per boundary.
+            readonly float[] cuts = new float[10];
             int count;
             float radius, start, end;
             Vector2 ray;
             RangeEdge edge;
 
-            // Partition nearby sources together. Each branch bounds all coverage below it,
-            // so a short exposed arc can skip whole parts of a large formation.
             struct Node
             {
                 public Vector2 Min, Max;
@@ -162,7 +155,6 @@ namespace Tide
                     (areas[i], areas[split]) = (areas[split], areas[i]);
                     split++;
                 }
-                // Also bound the depth when many units coincide.
                 if (split == first || split == last) split = (first + last) / 2;
                 node.Split = split;
                 Partition(first, split);
@@ -220,7 +212,6 @@ namespace Tide
                 float distance2 = offset.sqrMagnitude;
                 if (radius > 0 && distance2 == 0)
                 {
-                    // Coincident edges belong to one source. Opposite edges cancel completely.
                     if (radius < other.Minimum || radius > other.Radius) return;
                     if (!priority && radius == (edge == RangeEdge.Outer ? other.Radius : other.Minimum)) return;
                     if (!other.Sector)
@@ -230,7 +221,6 @@ namespace Tide
                     }
                 }
 
-                // The common case is a disk clipping an arc. Remove its angular interval directly.
                 float gap = radius - other.Minimum;
                 if (radius > 0 && !other.Sector && (other.Minimum == 0 || gap >= 0 && distance2 <= gap * gap))
                 {
@@ -262,7 +252,6 @@ namespace Tide
                     Side(offset, other.Start + other.Sweep);
                 }
 
-                // Membership is constant between successive crossings, even around blind spots.
                 for (int k = 1; k < count; k++)
                 {
                     float a = cuts[k - 1], b = cuts[k];
@@ -277,7 +266,6 @@ namespace Tide
                         bool atStart = angle < .00001f || FullTurn - angle < .00001f;
                         if (radius == 0 && (atStart || Mathf.Abs(angle - other.Sweep) < .00001f))
                         {
-                            // Collinear sides cancel if their sectors lie on opposite sides.
                             bool sameDirection = Vector2.Dot(delta, ray) >= 0;
                             if (!priority && (atStart == (edge == RangeEdge.Start)) == sameDirection) continue;
                         }
@@ -291,7 +279,6 @@ namespace Tide
             {
                 if (radius > 0)
                 {
-                    // Subtract the two circle equations to get their common chord.
                     Line(offset, (distance2 + radius * radius - r * r) * .5f);
                 }
                 else
@@ -360,7 +347,6 @@ namespace Tide
                 var (lo, hi) = Visible[0];
                 if (Visible.Count == 2)
                 {
-                    // A short exposed arc can straddle the angle seam.
                     if (lo != start || Visible[1].to != end || end - start < FullTurn) return;
                     lo = Visible[1].from - FullTurn;
                 }

@@ -6,8 +6,6 @@ namespace Tide
     {
         static void WallOutfit(Forge b, Finish f)
         {
-            // Recess the inspection steps between the rear conduit runs.
-            // The upper rung follows the taper below the sliding beacon.
             for (int i = 0; i < 3; i++)
             {
                 float y = .246f + i * .214f;
@@ -25,7 +23,6 @@ namespace Tide
 
         static void TurretOutfit(Spec d, Forge b, Finish f)
         {
-            // Horizontal hydraulic accumulators occupy the aft bay below the traverse ring.
             float z = f.Faction switch { 1 => -.94f, 2 => -.98f, 3 => -1.018f, _ => -.892f };
             float span = f.Faction switch { 1 => .246f, 2 => .225f, 3 => .213f, _ => .27f };
             b.Hull(Armor(f.Faction), 0, z + .108f, span + .049f, .226f, -.038f, .159f, Joint, f.Plate);
@@ -55,8 +52,6 @@ namespace Tide
 
         static void TorpedoOutfit(Spec d, Forge b, Finish f)
         {
-            // Aft launch-air rack, below the scanner sweep. The interceptor has
-            // its own bottle and shutoff so it can fire during a recharge.
             bool paired = d.Tier == 2;
             float width = paired ? .324f : .192f;
             float y = paired ? .347f : .298f;
@@ -90,8 +85,6 @@ namespace Tide
 
         static void InterceptorOutfit(Spec d, Forge b, Finish f)
         {
-            // Route the scanner feeds up the aft face of the fixed mast, clear
-            // of the launcher in front and the rotating scanner bearing above.
             float foot = .316f + d.Tier * .117f;
             const float rear = -1.205f;
             var (span, facets) = f.Faction switch
@@ -128,7 +121,6 @@ namespace Tide
         {
             if (d.Tier == 4)
             {
-                // A parallel finder scope on the upper right facet of each relay collector.
                 for (int i = 0; i < 3; i++)
                 {
                     Quaternion turn = Quaternion.Euler(0, 120 * i, 0);
@@ -149,14 +141,13 @@ namespace Tide
                 return;
             }
 
-            // Hooded inspection lights aim down into the well from the fixed structure.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 foot = f.Faction switch
                 {
-                    0 => V(side * .597f, 1.166f, -.619f), // service bridge
-                    1 => V(side * 1.081f, 1.317f, -.669f), // swept pylons
-                    2 => V(side * .314f, 1.297f, -.762f), // optical gantry
+                    0 => V(side * .597f, 1.166f, -.619f),
+                    1 => V(side * 1.081f, 1.317f, -.669f),
+                    2 => V(side * .314f, 1.297f, -.762f),
                     _ => Quaternion.Euler(0, 5 + side * 120, 0) * V(0, .89f, .952f)
                 };
                 Vector3 pivot = foot + Vector3.up * .165f;
@@ -177,8 +168,6 @@ namespace Tide
 
         static void MissileOutfit(Spec d, Forge b, Finish f)
         {
-            // Rear magazine inspection covers sit below the traversing launcher.
-            // Cross Current has three banks of three under a single coaming.
             bool deep = d.Tier == 4;
             float pitch = deep ? .146f : .231f;
             float radius = pitch * .417f;
@@ -207,8 +196,6 @@ namespace Tide
 
         static void AntiNukeOutfit(Forge b, Finish f)
         {
-            // The split doors travel sideways. Keep the drive and its inspection
-            // covers forward of the door edges and clear of the aft scanner.
             b.Box(0, .466f, .542f, .049f, .376f, .515f, Joint);
             b.Box(0, .449f, .542f, .022f, .512f, .546f, Steel);
             b.Box(0, .45f, .534f, .009f, .544f, .552f, Dark);

@@ -4,9 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // A single continuous shell, from a dark joint to a mineralized ridge.
-        // Sweep parallel sections to keep the inner surface of a bent rib from
-        // folding back on itself. The tip can be narrow (fin) or broad (scute).
         private sealed partial class Forge
         {
             public void Rib(Vector3 root, Vector3 bend, Vector3 tip, float width, float depth,
@@ -15,8 +12,6 @@ namespace Tide
                 const int sides = 8, steps = 6;
                 Vector3 span = tip - root;
                 Vector3 axis = span.normalized;
-                // A curled outline can put the control point past the end cap.
-                // Keep its lateral bow, but advance monotonically along the axis.
                 float along = Vector3.Dot(bend - root, span) / span.sqrMagnitude;
                 bend += span * (Mathf.Clamp(along, .1f, .9f) - along);
                 if (outward == Vector3.zero) outward = Vector3.up;
@@ -70,7 +65,6 @@ namespace Tide
             else if (d.Layer == Layer.Air) XebyllFlight(design, d.Role, tier, f);
             else if (d.Layer == Layer.Naval || d.Layer == Layer.Sub || d.Role == Role.Destroyer)
                 XebyllSea(design, d.Role, tier, f);
-            // Legacy rosters already have a deck and their own moving assemblies.
             else if (d.Role == Role.Behemoth)
             {
                 for (int s = -1; s <= 1; s += 2)
@@ -94,8 +88,6 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * shoulder;
-                // Raised aft fairing around the inspection window. The glazed
-                // channel feeds the actuator bundles under the front lip.
                 b.Loft(x, f.Plate, f.Plate.Shade(1.09f), .81f,
                     (-1.2f * length, height + .081f, width * .46f, .041f),
                     (-.953f * length, height + .031f, width * .84f, .104f),
@@ -112,7 +104,6 @@ namespace Tide
                         V(x + rail * .481f, height + .101f, -1.17f * length),
                         width * .299f, .064f, f, edge == s ? f.Stripe : BroodBronze, blunt: .57f);
                 }
-                // Paired muscle bundles tie the bronze shoulder collar to the elbow.
                 for (int strand = -1; strand <= 1; strand++)
                 {
                     float pin = x + .051f * strand;
@@ -152,8 +143,6 @@ namespace Tide
 
         private static void XebyllFurnace(Forge b, Finish f)
         {
-            // Four tracked bogies carry a stepped central deck. The tractor is
-            // low in the bow, leaving the high central bank a view over it.
             b.Loft(0, Joint, f.Plate, .47f,
                 (-1.511f, .36f, .483f, .184f), (-1.282f, .427f, .806f, .283f),
                 (-.634f, .44f, .845f, .289f), (.348f, .44f, .851f, .288f),
@@ -167,8 +156,6 @@ namespace Tide
                 b.Loft(x, f.Carbon, f.Plate, .562f,
                     (-1.31f, .518f, .18f, .125f), (-.659f, .594f, .253f, .191f),
                     (.569f, .586f, .249f, .188f), (1.299f, .503f, .157f, .111f));
-                // Fair the paired growth chambers into the track shoulders,
-                // retaining separate filter access at either end of the run.
                 for (int end = -1; end <= 1; end += 2)
                 {
                     BroodCell(b, V(x, .805f, end * .298f), .132f, .259f, .082f, f);

@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Field
     {
-        // Coordinates are fractions of the chart before rotation. The opposite
-        // crew gets the same positions turned through 180 degrees.
         static readonly Vector2[] NerisStarts =
         {
             new(.15f, .36f), new(.34f, .31f), new(.11f, .15f), new(.30f, .11f),
@@ -61,7 +59,6 @@ namespace Tide
             {
                 case MapKind.Neris:
                 {
-                    // Four small home islands per quadrant, separated by open channels.
                     var p = new Vector2(.5f - u, .5f - v);
                     bank = -1;
                     for (int i = 0; i < 4; i++)
@@ -74,15 +71,12 @@ namespace Tide
                 }
                 case MapKind.Vela:
                 {
-                    // The breaks in both sides of each ring open its lagoon to the sea.
                     float radius = new Vector2(u - .27f, v * .59f).magnitude;
                     bank = Mathf.Min(.061f - Mathf.Abs(radius - .161f), v - .064f);
                     break;
                 }
                 case MapKind.Kestrel:
                 {
-                    // The approach widens inland, leaving one winding dry neck
-                    // between two disconnected seas with separate island objectives.
                     float beach = u - .206f + .042f * Mathf.Cos(15 * v);
                     float neck = Mathf.Max(.032f, 10 / Size) + .19f * u
                         - Mathf.Abs(dz - .023f * Mathf.Sin(19 * dx));
@@ -90,10 +84,8 @@ namespace Tide
                     ridge = 17 * Smooth(.32f, .47f, v + n * .06f) * Smooth(.23f, .34f, u);
                     break;
                 }
-                default: // Bastion
+                default:
                 {
-                    // Each sea wall shields a recessed harbor. The only dry
-                    // crossings run through the gates at the ends of the wall.
                     float gate = Mathf.Abs(v - .345f);
                     float harbor = 1 - Smooth(.06f, .16f, v);
                     float mainland = u - .185f - .126f * harbor;
@@ -121,7 +113,6 @@ namespace Tide
             foreach (Vector2 site in NavalCays)
                 PlaceLocalDeposit(PlanetPoint(site), 0, 0, DepositKind.Mass, extractor, true);
 
-            // Put resources at both approaches to the contested land crossings.
             if (kind == MapKind.Kestrel)
                 PlaceLocalDeposit(PlanetPoint(new Vector2(.425f, .477f)), 0, 0, DepositKind.Mass, extractor, true);
             if (kind == MapKind.Bastion)

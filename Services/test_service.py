@@ -398,7 +398,6 @@ class ServiceTests(unittest.TestCase):
         stream = self.frames(path, survivor)
         resignation, = stream["Frames"][0]["Commands"]
         self.assertEqual((1 - matched["Local"], 39), (resignation["Player"], resignation["Kind"]))
-        # A late queue cancellation from a player who submitted tick 0 cannot drop that seat.
         self.request("/queue/leave", {"Token": survivor})
         self.assertTrue(self.request(path, token=survivor)["Active"])
         self.packet(path, survivor, 1)
@@ -442,7 +441,6 @@ class ServiceTests(unittest.TestCase):
                 self.packet(path, loser, 0)
                 result = {"Token": winner, "Winner": room["Setup"]["Seats"][room["Local"]]["Team"]}
                 if departure == "quit":
-                    # A survivor who already reached the reported result stops sending frames.
                     self.request(path + "/result", result)
                     self.request(path + "/leave", {"Token": loser})
                 elif departure == "timeout after report":

@@ -144,7 +144,6 @@ namespace Tide
             ConfigureSource(world);
         }
 
-        // A source build can implement this partial method in another Mods file.
         static partial void ConfigureSource(World world);
         static partial void EvaluateSource(World world);
 
@@ -678,7 +677,6 @@ namespace Tide
             for (int i=0; i<spec.Guns.Length; i++)
             {
                 var gun=spec.Guns[i];
-                // An inherited strategic mount can exceed the custom weapon limit.
                 float limit=i<basis.Guns.Length ? Mathf.Max(4000,basis.Guns[i].Range) : 4000;
                 if (gun==null || !Enum.IsDefined(typeof(ShotKind),gun.Kind) || (gun.Hits & ~Targets.All)!=0 ||
                     gun.Salvo<1 || gun.Salvo>32 || gun.Barrels<1 || gun.Barrels>8 ||

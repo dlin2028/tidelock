@@ -1,6 +1,3 @@
-// GEU. Rolled plate under drab paint, bolted field repairs, recessed cooler banks.
-// One centimetre of gap at model scale is .64 texel. The cutting map wraps
-// at the edges so even a full 32 m section has no rectangular perimeter seam.
 void BakeField(Sheet& s)
 {
     const Ink gasket{54,47,56,16}, slot{25,30,18,45}, steel{169,165,128,199},
@@ -9,8 +6,6 @@ void BakeField(Sheet& s)
     std::mt19937 rng(419);
     auto rand = [&](int n){return int(rng() % n);};
 
-    // Each seam is a continuous cut with a chamfer, a rolled edge, and a gasket.
-    // Adjacent rows of fasteners stop short of bends and welded sections.
     auto bolt = [&](float x, float y) {
         s.disc(x,y,5,gasket);
         s.disc(x,y,3.4f,steel);
@@ -62,7 +57,6 @@ void BakeField(Sheet& s)
     cut({{1464,1086},{1464,1674}});
     cut({{1776,1086},{1776,1170},{1858,1252},{1858,1744}});
 
-    // Dye connected sheets independently, including panels crossing the texture origin.
     std::vector<int> fill;
     for (int i=0; i<N*N; ++i) {
         if(s.at(i%N,i/N).g!=128) continue;
@@ -81,8 +75,6 @@ void BakeField(Sheet& s)
         }
     }
 
-    // Removable modules have double-lipped octagonal frames, interrupted clamping
-    // bars and different pitch on the mounting studs and the serviceable fasteners.
     auto bevel = [&](float x,float y,float w,float h,float c,Ink base) {
         s.poly({{x+c,y},{x+w-c,y},{x+w,y+c},{x+w,y+h-c},{x+w-c,y+h},{x+c,y+h},{x,y+h-c},{x,y+c}},base);
     };
@@ -160,7 +152,6 @@ void BakeField(Sheet& s)
         s.box(x-4,y+39,x+4,y+62,amber);
     };
     auto filler = [&](float x,float y) {
-        // Six-sided locking plug with a recessed crossbar and a witness mark.
         auto hex = [&](float r,Ink color) {
             float h=.8660254f*r;
             s.poly({{x-r,y},{x-r*.5f,y+h},{x+r*.5f,y+h},
@@ -177,7 +168,6 @@ void BakeField(Sheet& s)
         s.box(x-3,y+19,x+3,y+44,amber);
     };
     auto lift = [&](float x,float y) {
-        // Forged lifting eye folds into a rectangular well with a keeper at one end.
         bevel(x,y,126,76,16,iron);
         bevel(x+3,y+3,120,70,14,edge);
         bevel(x+8,y+8,110,60,11,gasket);
@@ -194,7 +184,6 @@ void BakeField(Sheet& s)
         bolt(x+63,y+54);
     };
 
-    // Numbered inspection covers. Stencilled marks use unbroken paint height.
     auto number = [&](float x,float y,int digit,float r) {
         const int mask[]={0x77,0x24,0x6b,0x6d,0x3c,0x5d,0x5f,0x64,0x7f,0x7d};
         for(int i=0;i<7;i++){
@@ -220,7 +209,6 @@ void BakeField(Sheet& s)
         }
     };
 
-    // Radiator and service group
     louver(-114,238,292,296,3);
     louver(350,203,272,149,2);
     handle(361,479); handle(558,479);
@@ -238,13 +226,10 @@ void BakeField(Sheet& s)
     number(1433,328,2,3);
     number(1468,328,7,3);
     filler(1814,390);
-    // Faded alignment marks between release pins.
     s.poly({{1770,468},{1797,441},{1827,441},{1800,468}},amber,.68f);
     s.poly({{1812,468},{1839,441},{1852,441},{1825,468}},amber,.46f);
 
-    // Deck above the transmission trench
     lift(-40,790);
-    // Split upward chevron, cut from two masks to leave a bare centre line.
     for(int side : {-1,1}) {
         float u=203+side*4,v=203+side*46;
         s.poly({{u,873},{v,841},{v,823},{u,855}},stencil,.69f);
@@ -272,7 +257,6 @@ void BakeField(Sheet& s)
     placard(1765,691);
     caution(1765,733,4);
 
-    // Skirt armor, scavenging ports and a field repair plate
     hatch(238,1205,319,323);
     port(366,1366);
     louver(826,1269,477,222,4);
@@ -290,7 +274,6 @@ void BakeField(Sheet& s)
         handle(1983,y+17);
     }
 
-    // Narrow outriggers and flush quick-release catches
     for (int i=0;i<2;i++) {
         float x=327+i*220;
         casing(x,1740,184,276,olive);
@@ -300,7 +283,6 @@ void BakeField(Sheet& s)
         bevel(x+48,1795,88,109,17,edge);
     }
     placard(909,1630);
-    // Paired coolant couplings sit inside a single armoured socket.
     bevel(1168,1790,193,86,16,iron);
     bevel(1172,1794,185,78,12,slot);
     for (float x : {1216,1312}) {
@@ -320,8 +302,6 @@ void BakeField(Sheet& s)
     louver(1565,1805,289,302,2);
     caution(1877,1846,5);
 
-    // Oil collects around recessed fasteners and between the cooler fins.
-    // Abrasion on the proud lips exposes short, broken stretches of metal.
     for (int y=0;y<N;y++)
     for (int x=0;x<N;x++) {
         Ink& p=s.at(x,y);

@@ -1,5 +1,3 @@
-// Twelve metres of surface detail. Each channel describes a different physical
-// response, so a polished slide can use the tool grain without inheriting paint.
 void BakeAbrasion(Sheet& s)
 {
     std::mt19937 rng(0x49D257E1);
@@ -7,8 +5,6 @@ void BakeAbrasion(Sheet& s)
     auto signedNoise = [&]() { return 2 * random() - 1; };
     auto saturate = [](float x) { return std::clamp(x, 0.f, 1.f); };
 
-    // All lattices wrap independently, including after domain warping. Cell
-    // counts deliberately differ between axes and between neighbouring octaves.
     auto noise = [](float x, float y, int cols, int rows) {
         float u = x * (float(cols) / N), v = y * (float(rows) / N);
         int a = int(std::floor(u)), b = int(std::floor(v));
@@ -46,8 +42,6 @@ void BakeAbrasion(Sheet& s)
         s.at(x,y) = {peel, 0, grime, steel};
     }
 
-    // The contact patch is integrated along its major axis. A rounded, soft
-    // margin keeps thin cuts legible after mip generation and glancing views.
     auto stroke = [&](float x, float y, float angle, float length, float radius,
                       float bow, auto deposit) {
         float c = std::cos(angle), d = std::sin(angle);
@@ -72,8 +66,6 @@ void BakeAbrasion(Sheet& s)
         }
     };
 
-    // Stretched oil stains and runs below fittings. Parallel drips share a
-    // starting height, then fade at different lengths and leave a darker lip.
     for (int i = 0; i < 138; ++i)
     {
         float x = random()*N, y = random()*N;
@@ -97,8 +89,6 @@ void BakeAbrasion(Sheet& s)
         }
     }
 
-    // Pitting concentrates where the wash collects. Breakthroughs leave a
-    // rough oxidized ring around the exposed centre of the paint.
     for (int i = 0; i < 3700; ++i)
     {
         int x = int(random()*N), y = int(random()*N);
@@ -125,7 +115,6 @@ void BakeAbrasion(Sheet& s)
         }
     }
 
-    // Parallel scoring left by one pass of a tool, with occasional deep nicks.
     for (int i = 0; i < 1300; ++i)
     {
         float x = random()*N, y = random()*N;
@@ -137,8 +126,6 @@ void BakeAbrasion(Sheet& s)
         });
     }
 
-    // Scrapes cluster around common impacts. Each tooth drags on a slightly
-    // different path. Long scratches taper as contact pressure falls away.
     for (int i = 0; i < 790; ++i)
     {
         float x = random()*N, y = random()*N, angle = random()*6.2831853f;

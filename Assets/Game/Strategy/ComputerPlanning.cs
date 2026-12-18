@@ -5,8 +5,6 @@ namespace Tide
 {
     public partial class World
     {
-        // Industry streams costs and scales every job together during a stall.
-        // Budget the next twelve seconds, including work ordered earlier this turn.
         sealed class EconomyPlan
         {
             public readonly List<Unit> Buildings=new List<Unit>();
@@ -82,7 +80,6 @@ namespace Tide
             }
             if (!unit.Off)
             {
-                // Reclaimed wrecks count in the HUD's current rate but do not pay recurring costs.
                 if (unit.Active || unit.Role==Role.Commander) plan.Mass+=IndustryMassYield(unit);
                 plan.Energy+=IndustryEnergyYield(unit);
                 plan.Drain+=IndustryDrain(unit);
@@ -103,7 +100,6 @@ namespace Tide
             }
         }
 
-        // Terrain and deposits are public. A distant plan cannot discover occupants in fog.
         float strategyLargestRadius;
         bool StrategySiteFree(int owner,Spec spec,Vector2 point)
         {
@@ -136,7 +132,6 @@ namespace Tide
             var commander=Get(player.Commander);
             if (commander!=null && !commander.AutoCharge) StrategySend(commander,ActionKind.AutoCharge);
 
-            // An extractor keeps paying during the refit. Upgrade one at a time.
             if (!plan.UpgradingMass && Tick>180/tech && plan.Spare &&
                 player.Energy>350 && brain.Threat==null) StrategyInvest(brain,home,tech);
 
@@ -191,8 +186,6 @@ namespace Tide
                         StrategyBuild(worker,brain,Role.Shield,home+facing*6,2)) continue;
                 }
 
-                // Keep the commander near production. Send engineers in parallel
-                // to separate safe deposits and let remote engineers keep expanding.
                 int limit=Mathf.Clamp(Mathf.CeilToInt((6+Tick*.012f)*expand),5,32);
                 if (mines<limit && plan.Extracting<(mines<5 ? 3 : 2) && (mines<5 || plan.MassRoom>0) &&
                     (!leader || brain.Count(Role.Engineer)==0 || mines<3) &&
@@ -228,7 +221,6 @@ namespace Tide
             {
                 if (fab.Role!=Role.Fabricator || !fab.Ready) continue;
                 float drain=IndustryDrain(fab);
-                // A separate restart threshold keeps fabs from cycling on every survey.
                 if (!fab.Off && (plan.EnergyRoom<0 && player.Energy<player.EnergyCap*.28f || plan.Energy<plan.Drain))
                 {
                     StrategySend(fab,ActionKind.Toggle);
@@ -246,8 +238,6 @@ namespace Tide
             }
         }
 
-        // A retreat or lost engineer can leave a foundation with no builder.
-        // Recover it even if it occupies the last slot or the grid has stalled.
         bool StrategyResume(Unit worker,StrategyBrain brain)
         {
             var plan=brain.Economy;
@@ -295,8 +285,6 @@ namespace Tide
             }
             if (worker.Role==Role.Commander && brain.Threat==null && Tick>260/tech && plan.Mass>=13)
             {
-                // Resource and Engineering occupy the same slot. Engineers from an
-                // upgraded factory supply construction tech in a standard opening.
                 var upgrade=CanEnhance(worker,Enhancement.Resource) ? Enhancement.Resource :
                     StrategyEnhancement(worker,worker.Def.Faction);
                 if (upgrade!=Enhancement.None)
@@ -468,8 +456,6 @@ namespace Tide
             var plan=brain.Economy;
             if (!plan.LandRoute && factory.Def.Factory==Branch.Land && factory.Def.Tier==1 &&
                 unit.Role!=Role.Engineer && brain.Ground>=8 && brain.Threat==null) return false;
-            // Leave a window for the next extractor or HQ instead of immediately
-            // spending the last trickle of mass on a second production queue.
             if (plan.BusyFactories>0 && brain.Threat==null && unit.Role!=Role.Engineer &&
                 !plan.UpgradingMass && Players[factory.Owner].Mass<125 && plan.MassRoom<16) return false;
             bool essential=plan.BusyFactories==0 && (brain.Threat!=null || brain.Count(Role.Engineer)==0 ||

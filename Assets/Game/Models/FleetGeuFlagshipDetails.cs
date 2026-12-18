@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Marching Foundry
         static void GeuMarchingFoundryDetails(Forge b, Finish f)
         {
-            // The existing twin piers carry a travelling bridge over the launch ramp.
             const float bridge = -1.218f;
             var enamel = f.Edge.Shade(1.16f);
             b.Box(0, bridge, .79f, .071f, 1.169f, 1.195f, Joint);
@@ -15,7 +13,6 @@ namespace Tide
             b.Box(0, bridge, .79f, .065f, 1.383f, 1.422f, f.Plate.Shade(1.18f));
             b.Box(0, bridge, .79f, .034f, 1.421f, 1.435f, Steel);
 
-            // Open Warren truss. The ends of the webs seat inside the two flanges.
             for (int i = 0; i < 8; ++i)
             {
                 float x = (i - 4) * .18f;
@@ -49,7 +46,6 @@ namespace Tide
                 b.Box(x, bridge, .061f, .082f, 1.451f, 1.457f, f.Stripe);
                 b.Box(x + s * .092f, bridge, .012f, .078f, 1.451f, 1.457f, f.Badge);
 
-                // Recessed drive hubs and clearance lamps on the end trucks.
                 for (int end = -1; end <= 1; end += 2)
                 {
                     Vector3 At(float offset) => V(x, 1.319f, bridge + end * offset);
@@ -61,7 +57,6 @@ namespace Tide
                 b.Box(x + s * .189f, bridge, .006f, .041f, 1.326f, 1.349f, Hot);
                 b.Box(x - s * .132f, bridge + .119f, .02f, .009f, 1.272f, 1.351f, f.Badge);
 
-                // The same recognition bars wrap over the forward track shoulders.
                 float shoulder = s * .769f;
                 b.Loft(shoulder, f.Plate, enamel, .31f,
                     (.306f, .472f, .147f, .072f), (.39f, .536f, .188f, .096f),
@@ -79,10 +74,8 @@ namespace Tide
             }
         }
 
-        // Kingspan
         static void GeuKingspanDetails(Design design, Spec d, Forge b, Finish f)
         {
-            // Match LiftFan's circular shroud after the cargo spine is stretched.
             float chord = design.Profile.x / design.Profile.z;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -107,7 +100,6 @@ namespace Tide
                     b.Box(tip + s * .023f, z, .032f, .029f, .159f, .172f, Dark);
                     b.Box(tip + s * .03f, z, .021f, .014f, .171f, .177f, f.Core);
 
-                    // The root gearbox and exposed bearing carry the load into the cargo spine.
                     float half = (span - .275f - .328f) * .5f;
                     b.Hull(Chamfer, s * (.328f + half), z, half, .159f, .027f, .135f, Joint, f.Plate, .09f);
                     float axle = s * (span - .359f);
@@ -124,7 +116,6 @@ namespace Tide
                         b.Box(root, z + vane * .059f, .046f, .014f, .233f, .244f, f.Edge);
                 }
 
-                // Two flush latches along each hatch. Only the release tab is painted.
                 for (int i = 0; i < 5; i++)
                 for (int end = -1; end <= 1; end += 2)
                 {
@@ -135,16 +126,12 @@ namespace Tide
                 }
             }
 
-            // A raised loadmaster station behind the flight canopy.
             GeuCab(b, f, 0, .759f, .171f, .218f, .122f, .10f, glazing: .13f / ScaleOf(d));
             b.Chevrons(0, .806f, .278f, .078f, f.Badge, 1);
         }
 
-        // Breakwater Forge
         static void GeuBreakwaterForgeDetails(Design design, Forge b, Finish f)
         {
-            // A marine A-frame straddles the stern slip. Its heels sit aft
-            // of the two impellers, with the hydraulic stays passing outboard of them.
             const float bridge = -1.024f;
             const float hinge = .987f;
             const float drum = 1.343f;
@@ -165,7 +152,6 @@ namespace Tide
                     .061f, .061f, Joint, 10, f.Edge);
                 StriderPiston(b, V(s * .953f, .623f, -.778f), V(s * .937f, hinge, bridge), .036f);
 
-                // Replaceable end drives with exposed trunnions and a work lamp below the brow.
                 b.Hull(Chamfer, x, bridge, .156f, .153f, .870f, 1.111f, f.Plate, f.Edge, .17f);
                 b.Hull(Chamfer, x, bridge, .121f, .111f, 1.102f, 1.130f, Joint, f.Plate);
                 b.Box(x, bridge, .034f, .091f, 1.129f, 1.136f, f.Stripe);
@@ -180,8 +166,6 @@ namespace Tide
                 b.Post(s * .854f, bridge - .067f, 1.122f, 1.156f, .017f, Joint);
                 b.Post(s * .854f, bridge - .067f, 1.128f, 1.181f, .012f, Hot);
 
-                // Twin inclined spars feed the load from the winch down to each hinge.
-                // Both sides of the arch are open so the assembly deck can be seen through it.
                 for (int face = -1; face <= 1; face += 2)
                 {
                     float z = bridge + face * .072f;
@@ -210,8 +194,6 @@ namespace Tide
                 b.Box(s * .196f, bridge, .035f, .046f, .98f, 1.028f, Steel);
                 b.Box(s * .196f, bridge, .026f, .031f, .975f, .982f, f.Badge);
 
-                // The outer bows carry matching replaceable ice shoes. Keep the inboard
-                // lights, torpedo port and the full length of the cooling grilles clear.
                 float bow = s * 1.103f;
                 b.Loft(bow, Joint, f.Plate.Shade(1.16f), .41f,
                     (.878f, .47f, .128f, .062f), (1.019f, .459f, .173f, .105f),
@@ -235,16 +217,13 @@ namespace Tide
                 b.Roller(design.Profile, V(x - .012f, drum, bridge), V(x + .012f, drum, bridge),
                     r, r, Mathf.Abs(i) == 3 ? Warning : Joint, 12);
             }
-            // Spreader stowed high above the assembly line.
             b.Hull(Chamfer, 0, bridge, .228f, .046f, .998f, 1.044f, Warning, f.Edge);
             for (int i = -1; i <= 1; ++i)
                 b.Box(.073f * i, bridge, .013f, .049f, .996f, 1.047f, Joint);
         }
 
-        // Grant Command Rig
         static void GeuGrantCommandRigDetails(Forge b, Finish f)
         {
-            // Grant's pressure bridge sits between the two existing roof walks.
             var bridge = Outline(-.82f, -1, .82f, -1, 1, -.77f, 1, .48f,
                 .66f, 1, -.66f, 1, -1, .48f, -1, -.77f);
             b.Hull(bridge, 0, .239f, .328f, .305f, 2.293f, 2.351f, Joint, Dark, .055f);
@@ -256,7 +235,6 @@ namespace Tide
             for (int i = -2; i <= 2; i++)
                 b.Box(.092f * i, .516f, .006f, .008f, 2.389f, 2.454f, f.Edge);
 
-            // Rear armored bulkhead and a flush dogged escape hatch.
             b.Box(0, -.019f, .23f, .022f, 2.383f, 2.456f, f.Plate);
             b.Tube(V(0, 2.538f, .121f), V(0, 2.554f, .121f), .041f, .038f, Joint, 10, Dark);
             b.Tube(V(0, 2.553f, .121f), V(0, 2.562f, .121f), .033f, .031f, Steel, 10, f.Edge);
@@ -268,7 +246,6 @@ namespace Tide
                 b.Box(side * .046f, .517f, .031f, .002f, 2.413f, 2.429f, f.Core);
                 b.Box(side * .234f, .445f, .005f, .012f, 2.387f, 2.456f, Joint, -side * 34);
 
-                // Short hooded observation optics on transverse trunnions.
                 float x = side * .326f;
                 b.Loft(x, Joint, f.Edge, .32f,
                     (.114f, 2.462f, .039f, .039f), (.201f, 2.465f, .073f, .084f),
@@ -283,7 +260,6 @@ namespace Tide
                 b.Tube(V(x, 2.451f, .443f), V(x, 2.451f, .45f), .03f, .026f, Steel, 10, Glass);
                 b.Tube(V(x, 2.451f, .449f), V(x, 2.451f, .452f), .014f, .013f, Glass, 8, Lamp);
 
-                // Canvas and team recognition chevrons follow the clipped corners of the roof.
                 for (int bar = 0; bar < 2; bar++)
                 {
                     float z = .47f - .107f * bar;
@@ -300,11 +276,8 @@ namespace Tide
             }
         }
 
-        // Copper Rain
         static void GeuCopperRainDetails(Forge b, Finish f)
         {
-            // Each barrel draws from a transverse ready drum. The open upper arc sits
-            // below the sweeping cheeks, with the return run inside the armored plinth.
             var copper = new Alloy(.932f, .504f, .211f, emissive: .042f, metal: .56f, roughness: .34f);
             var brass = new Alloy(.974f, .748f, .377f, metal: .49f, roughness: .33f);
             const float axleY = .411f, axleZ = .342f;
@@ -316,7 +289,6 @@ namespace Tide
                 b.Hull(Chamfer, x, .107f, .166f, .686f, .081f, .308f, Joint, f.Plate, .119f);
                 b.Box(side * 1.276f, .129f, .009f, .527f, .132f, .164f, Steel);
 
-                // A replaceable drive pack behind the roller, with a recessed exhaust grille.
                 b.Loft(x, f.Plate, f.Plate.Shade(1.18f), .28f,
                     (-.689f, .245f, .114f, .112f), (-.539f, .336f, .174f, .224f),
                     (-.177f, .336f, .174f, .224f), (-.048f, .316f, .136f, .114f));
@@ -341,7 +313,6 @@ namespace Tide
                     b.Tube(Case(1.236f), Case(1.268f), .064f, .064f, Joint, 10, brass);
                 }
 
-                // The outboard lock plate has six captive nuts and twin canvas bars.
                 b.Tube(Hub(1.261f), Hub(1.286f), .374f, .374f, Joint, 20, Steel);
                 b.Tube(Hub(1.282f), Hub(1.315f), .362f, .324f, f.Edge, 20, f.Plate);
                 b.Tube(Hub(1.311f), Hub(1.326f), .24f, .225f, Steel, 16, Dark);
@@ -360,7 +331,6 @@ namespace Tide
                         mark + stroke - width, f.Badge, Vector3.right * side);
                 }
 
-                // Raised lip shielding the point where the belt dives into the plinth.
                 b.Hull(Chamfer, x, .766f, .192f, .062f, .164f, .396f, f.Plate, f.Edge, .102f);
                 b.Box(x, .826f, .147f, .011f, .265f, .339f, f.Carbon);
                 b.Box(x, .839f, .081f, .006f, .284f, .319f, f.Stripe);

@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Each crosshead rides on parallel rails fixed to the elevating cradle.
-        // The hydraulic rods, breech locks and inner barrels travel independently.
         void BatteryLoader(Design design, Forge cradle, Finish f, Vector3 root, Vector3 hinge, int slot,
             int count, float spacing, float length, float r, float y)
         {
@@ -38,7 +36,6 @@ namespace Tide
             if (mount.Fired < 0) return 0;
             float age = (tick - mount.Fired) * World.Dt;
             if (mount.Burst > 0 || age < .35f) return 1;
-            // Withdraw, feed the next round, then return to the ready detent.
             float reload = age + Mathf.Max(0, mount.Cooldown - PoseAlpha * World.Dt);
             float progress = age / Mathf.Max(.01f, Mathf.Min(reload, gun.Reload));
             return Mathf.SmoothStep(1, -1, (age - .35f) / .63f)
@@ -46,8 +43,6 @@ namespace Tide
                 - Mathf.SmoothStep(0, 1, (progress - .61f) / .15f);
         }
 
-        // The swivel and every independently sliding tube must solve the same bearing.
-        // Gather their shared sight line once, when the design is assembled.
         sealed class Gimbal
         {
             public readonly Vector3 Root;
@@ -85,8 +80,6 @@ namespace Tide
                     ports[(next ? mount.Sequence : FiringPose.Discharge(mount)) % ports.Length];
         }
 
-        // Interceptors can turn for several ticks without acquiring a unit target.
-        // Return in hull space so a moving escort carries its idle mounts with it.
         void PoseInterceptor(Unit unit, Part part, Mount mount, Gun gun, Quaternion orientation,
             Vector3 position, out float yaw, out float pitch)
         {
@@ -116,7 +109,6 @@ namespace Tide
             yaw = Mathf.LerpAngle(start.x, end.x, PoseAlpha);
             pitch = Mathf.Lerp(start.y, end.y, PoseAlpha);
 
-            // Keep the actual launch point aligned through the flash.
             float age = (tick - mount.Fired + PoseAlpha) * World.Dt;
             if (mount.Fired < 0 || age >= 2 * World.Dt || !mount.FiredSight.HasValue) return;
             Gimbal joint = part.Gimbal;
@@ -135,8 +127,6 @@ namespace Tide
             float recoil = 0;
             if (unit == null)
             {
-                // In the guide turn onto a bearing, hold it and return to rest.
-                // The turntable and every part on its hinge follow the same cue.
                 float cycle = Mathf.Repeat(time + part.Index * .81f, 7);
                 float reach = Mathf.SmoothStep(0, 1, cycle / 1.3f) *
                     Mathf.SmoothStep(1, 0, (cycle - 2.35f) / 1.15f);
@@ -184,7 +174,6 @@ namespace Tide
 
                 if (part.Motion == Motion.Rammer) recoil = -part.Tip.z * LoaderStroke(mount, gun);
 
-                // The launch rack stays attached to its cradle as each round leaves.
                 if (part.Motion == Motion.Gun && mount.Fired >= 0 && gun.Kind is (ShotKind.Shell or ShotKind.Bolt))
                 {
                     float slide = FiringPose.Barrel(unit, part.Index, part.Barrel, world.Tick, PoseAlpha);
@@ -204,8 +193,6 @@ namespace Tide
             local = Quaternion.AngleAxis(yaw, Vector3.up);
             if (part.Motion == Motion.Traverse) return;
 
-            // The hinge rides on the swivel. Its barrel can depress as well as rise,
-            // even when the deck is banking or the target crosses behind the hull.
             pivot = part.Gimbal.Root + local * part.Gimbal.Hinge;
             local *= Quaternion.AngleAxis(-pitch, Vector3.right);
             pivot -= local * Vector3.forward * recoil;

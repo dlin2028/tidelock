@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Reflex
         static void IskurReflexDetails(Forge b, Finish f)
         {
-            // Splayed sky trackers keep a wide optical baseline behind the launcher sweep.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 sight = V(side * .31f, .69f, .654f).normalized;
@@ -18,7 +16,6 @@ namespace Tide
                 b.Tube(heel, Eye(-.079f), .026f, .019f, Piston);
                 b.Tube(heel, Vector3.Lerp(heel, Eye(-.079f), .47f), .052f, .041f, f.Badge, 8, Steel);
 
-                // The lens sits under a swept weather hood behind the fan.
                 b.Loft(side * .453f, f.Edge, f.Plate, .47f,
                     (-1.217f, .416f, .044f, .036f), (-1.093f, .469f, .093f, .079f),
                     (-1.018f, .452f, .102f, .066f), (-.938f, .415f, .077f, .034f));
@@ -28,10 +25,8 @@ namespace Tide
             }
         }
 
-        // Glint
         static void IskurGlintDetails(Forge b, Finish f)
         {
-            // The two skyward tracking prisms share a baseline across the front axle.
             var prism = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -64,10 +59,8 @@ namespace Tide
             }
         }
 
-        // Divergence
         static void IskurDivergenceDetails(Forge b, Finish f)
         {
-            // Four tracking sectors per cheek, splayed clear of both launcher turntables.
             var receiver = Glass;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -129,10 +122,8 @@ namespace Tide
             }
         }
 
-        // Caliper I Airworks
         static void IskurCaliperIAirworksDetails(Forge b, Finish f)
         {
-            // A single service reel spans the tank shoulders just forward of the access hatch.
             Vector3 Axle(float x) => V(x, .766f, -.181f);
             var hose = Joint;
             for (int turn = -1; turn <= 1; turn++)
@@ -157,10 +148,8 @@ namespace Tide
             b.Tube(socket, Vector3.Lerp(socket, feed, .28f), .052f, .041f, Warning, 10, Joint);
         }
 
-        // Caliper II Airworks
         static void IskurCaliperIIAirworksDetails(Forge b, Finish f)
         {
-            // Paired service reels feed the tanks through the open frames between the lift ducts.
             var hose = Joint;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -191,10 +180,8 @@ namespace Tide
             }
         }
 
-        // Caliper III Airworks
         static void IskurCaliperIIIAirworksDetails(Forge b, Finish f)
         {
-            // Split hose drum between the service tanks, with separate feeds into the deck.
             Vector3 Axle(float x) => V(x, .825f, -.957f);
             var hose = Joint;
             b.Tube(Axle(-.269f), Axle(.269f), .166f, .166f, f.Carbon, 20);
@@ -241,10 +228,8 @@ namespace Tide
             }
         }
 
-        // Prism
         static void IskurPrismDetails(Forge b, Finish f)
         {
-            // Triangulate the rangefinder booms and fair the two optical heads into their rear stays.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .924f;
@@ -264,10 +249,8 @@ namespace Tide
             }
         }
 
-        // Rule of Three
         static void IskurRuleOfThreeDetails(Forge b, Finish f)
         {
-            // One swept cooling vane per mortar sleeve on each outboard heat exchanger.
             for (int side = -1; side <= 1; side += 2)
             {
                 float rail = side * .746f;
@@ -293,10 +276,8 @@ namespace Tide
             }
         }
 
-        // Caliper I
         static void IskurCaliperIDetails(Forge b, Finish f)
         {
-            // Canted feedstock drums sit on the aft skids, clear of the tool's full traverse.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 spindle = V(side * .791f, .563f, .24f).normalized;
@@ -315,10 +296,8 @@ namespace Tide
             }
         }
 
-        // Caliper II
         static void IskurCaliperIIDetails(Forge b, Finish f)
         {
-            // Transverse feedstock reels sit between the lift ducts, below the tool's sweep.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Axle(float x) => V(side * x, .443f, -.108f);
@@ -344,10 +323,8 @@ namespace Tide
             }
         }
 
-        // Caliper III
         static void IskurCaliperIIIDetails(Forge b, Finish f)
         {
-            // Replaceable canisters between the lift ducts supply the shoulder manifolds.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .776f;
@@ -413,10 +390,8 @@ namespace Tide
             }
         }
 
-        // Truss Lancer
         static void IskurTrussLancerDetails(Forge b, Finish f)
         {
-            // Low triangular outriggers separate the two optical receivers beneath the slewing lance.
             var lens = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -442,10 +417,8 @@ namespace Tide
             }
         }
 
-        // Clockwork
         static void IskurClockworkDetails(Forge b, Finish f)
         {
-            // Split ceramic guards carry the shield coils above the moving tracks.
             var violet = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -506,10 +479,8 @@ namespace Tide
             }
         }
 
-        // Scatterplate
         static void IskurScatterplateDetails(Forge b, Finish f)
         {
-            // Three canted reflectors on each fender sit outside the rotating projector's sweep.
             var mirror = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -538,10 +509,8 @@ namespace Tide
             }
         }
 
-        // Beryl Eye
         static void IskurBerylEyeDetails(Spec d, Forge b, Finish f)
         {
-            // Fixed stereo rangefinder under the sweeping radar.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .103f;
             float eye = deck + .286f;
             b.Hull(Circle12, 0, -.114f, .115f, .115f, deck + .302f, deck + .405f, f.Edge, f.Plate);
@@ -571,10 +540,8 @@ namespace Tide
             }
         }
 
-        // Facet
         static void IskurFacetDetails(Forge b, Finish f)
         {
-            // The side trunnions carry a diamond field coil around the hexagonal projector.
             var prism = IskurFilter;
             b.Hull(Circle6, 0, 0, .159f, .185f, .742f, .801f, f.Carbon, Steel, .085f, 30);
             b.Hull(Circle6, 0, 0, .144f, .165f, .799f, .842f, f.Stripe, f.Badge, .052f, 30);
@@ -603,10 +570,8 @@ namespace Tide
                 b.Tube(V(-.049f, .775f, end * .541f), V(.049f, .775f, end * .541f), .025f, .025f, f.Core, 8);
         }
 
-        // Caliper I Littoral
         static void IskurCaliperILittoralDetails(Spec d, Forge b, Finish f)
         {
-            // The towed sonar cable winds onto a transverse drum behind the service hatch.
             float deck = GroundFrame.For(d.Role, d.Tier, 2).Deck + .062f;
             Vector3 Drum(float x) => V(x, deck + .209f, -.815f);
             b.Tube(Drum(-.403f), Drum(.403f), .081f, .081f, f.Edge, 12, f.Badge);
@@ -630,10 +595,8 @@ namespace Tide
             }
         }
 
-        // Caliper II Littoral
         static void IskurCaliperIILittoralDetails(Spec d, Forge b, Finish f)
         {
-            // Swept snorkels flank the service hatch, with paired hydrophones on the forward floats.
             float deck = GroundFrame.For(d.Role, d.Tier, 2).Deck + .062f;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -669,10 +632,8 @@ namespace Tide
             }
         }
 
-        // Caliper III Littoral
         static void IskurCaliperIIILittoralDetails(Forge b, Finish f)
         {
-            // The stern davit holds a caged dipping sonar clear of the engine vents.
             const float station = -.91f;
             Vector3 Bell(float y) => V(0, y, station);
             b.Shell(0, Glass, f.Badge, 1f,
@@ -727,10 +688,8 @@ namespace Tide
             }
         }
 
-        // Pinlight
         static void IskurPinlightDetails(Forge b, Finish f)
         {
-            // Swept fins carry a stereo pair above the spray from the forward lift ducts.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .492f;
@@ -752,18 +711,14 @@ namespace Tide
             }
         }
 
-        // Vane
         static void IskurVaneDetails(Forge b, Finish f)
         {
-            // Swept stays brace the forward lift ducts against spray loads at speed.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Heel(float y) => V(side * .481f, y, -.555f);
                 Vector3 Rim(float y) => V(side * .843f, y, .144f);
                 IskurSpar(b, f, Heel(.246f), Rim(.223f), .101f, .053f, .058f);
 
-                // The trim planes share the rear stay bearings, with the
-                // trailing edges well outside the single aft duct.
                 Vector3 tip = V(side * .912f, .372f, -.862f);
                 IskurSpar(b, f, Heel(.277f), tip, .139f, .046f, .037f);
                 b.Tube(Heel(.239f) - Vector3.forward * .057f, tip - Vector3.forward * .024f,
@@ -782,10 +737,8 @@ namespace Tide
             }
         }
 
-        // Foil
         static void IskurFoilDetails(Forge b, Finish f)
         {
-            // Canted steering vanes ride on longitudinal hinges aft of both pulse mounts.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .239f;

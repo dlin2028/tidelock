@@ -5,8 +5,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Civilian landmarks belong to the terrain. They confer no vision, salvage,
-        // cover or collision and never consume simulation IDs or random numbers.
         sealed class RoadSection
         {
             public Vector2 Center, Along;
@@ -26,8 +24,6 @@ namespace Tide
             var field = world.Map;
             if (world.Config.Map == MapKind.Custom || field.Planet || field.Size < 300) return;
 
-            // Follow the existing traversable ford axes in FieldTerrain. Only
-            // charts with raised crossing beds support a dry bridge deck.
             if (field.StrategicFords)
             {
                 switch (field.Kind)
@@ -40,7 +36,6 @@ namespace Tide
                 }
             }
 
-            // Place a roadside settlement outside the starting clearings.
             foreach (Seat seat in world.Config.Seats)
             {
                 for (int i = 0; i < 16; i++)
@@ -54,7 +49,6 @@ namespace Tide
                 }
             }
 
-            // Retain the actual wreck at the edge of each abandoned hamlet.
             int villages = 0;
             foreach (Vector2 wreck in field.Ruins)
             {
@@ -130,8 +124,6 @@ namespace Tide
             {
                 b.Quad(At(left, a, lift), At(right, a, lift), At(right, end, lift), At(left, end, lift), color, Vector3.up);
             }
-            // A nine metre carriageway. Short facets conform to the rendered
-            // triangle surface even where the approach cuts across a slope.
             bool paved = false;
             for (int step = -RoadLength; step < RoadLength; step++)
             {
@@ -151,7 +143,6 @@ namespace Tide
                         if (step % 12 == 0) RoadLamp(b, x * 1.25f, a, Y(x * 1.25f, a));
                         continue;
                     }
-                    // Exposed deck fascia, tubular guard rail and truss bays.
                     float edge = sign * .52f;
                     b.Quad(At(edge, a), At(edge, end), At(edge, end, -.24f), At(edge, a, -.24f),
                         OldSteel, Vector3.right * sign);
@@ -207,7 +198,6 @@ namespace Tide
                 if ((index + pane + floor) % 3 == 0)
                     b.Box(x + .526f, z + .26f * pane, .01f, .085f, bottom + .04f, bottom + .076f, Rust);
             }
-            // Burned-out roof bays and remnants of chimneys.
             b.Box(x - .14f, z - .18f, .25f, .36f, roof + .038f, roof + .049f, Dark);
             b.Box(x + .3f, z + .54f, .07f, .09f, roof, roof + .21f, Rust);
         }

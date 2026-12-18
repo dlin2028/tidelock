@@ -39,7 +39,6 @@ namespace Tide
             var center = new Vector2(200, 200);
             frame.Begin(camera, new Rect(0, 0, 400, 400));
 
-            // From each line quad recover its endpoints on the ground, in world units.
             Vector2[] Points()
             {
                 var mesh = frame.Canvas.OverviewPositions();

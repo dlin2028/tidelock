@@ -6,8 +6,6 @@ namespace Tide
     {
         static void CommanderOutfit(Spec d, Forge b, Finish f)
         {
-            // Keep the central cooling grille open and the rotating scanner clear.
-            // The Brigade's shoulder braces leave room for a shorter two-tube bank.
             int count = d.Faction == 1 ? 2 : 3;
             float span = (count - 1) * .032f;
             for (int side = -1; side <= 1; side += 2)
@@ -16,14 +14,12 @@ namespace Tide
                 b.Hull(d.Faction == 3 ? Carapace : Chamfer, x, -.466f, span + .039f,
                     .116f, 1.845f, 2.019f, f.Plate, f.Edge, .06f);
 
-                // Rear driving camera and work light under a shared rain shield.
                 b.Box(x, -.584f, .061f, .012f, 1.884f, 1.966f, Joint);
                 b.Box(x, -.597f, .067f, .032f, 1.965f, 1.981f, f.Plate);
                 var camera = V(x + side * .023f, 1.925f, -.593f);
                 b.Tube(camera, camera + Vector3.back * .021f, .032f, .026f, Steel, 8, Glass);
                 b.Box(x - side * .032f, -.598f, .016f, .005f, 1.907f, 1.943f, Lamp);
 
-                // Fan the smoke dischargers aft, with a retaining collar at each cap.
                 for (int i = 0; i < count; i++)
                 {
                     float offset = i * .064f - span;
@@ -41,7 +37,6 @@ namespace Tide
         {
             if (CentralRack(d))
             {
-                // A stern hydrophone strip between the coolers leaves the bow rack free to depress.
                 b.Loft(0, Joint, f.Plate, .42f,
                     (-.941f, 1.687f, .205f, .055f), (-.892f, 1.687f, .283f, .098f),
                     (-.721f, 1.687f, .324f, .103f));
@@ -60,7 +55,6 @@ namespace Tide
                 return;
             }
 
-            // Caldera's angled sonar faces sit below the chest vents, inside the arm sweep.
             for (int side = -1; side <= 1; side += 2)
             {
                 var seat = V(side * .239f, 1.761f, .271f);
@@ -80,7 +74,6 @@ namespace Tide
             {
                 if (f.Faction == 0)
                 {
-                    // A pair of floodlights on each end of the bridge aims down the launch ramp.
                     float x = side * .583f;
                     b.Box(x, -1.306f, .117f, .044f, 1.185f, 1.226f, Steel);
                     b.Box(x, -1.354f, .112f, .027f, 1.169f, 1.25f, f.Plate);
@@ -91,14 +84,12 @@ namespace Tide
                         b.Tube(back, back + aim, .042f, .05f, Joint, 8, Steel);
                         b.Tube(back + aim * .99f, back + aim * 1.08f, .039f, .038f, Dark, 8, Lamp);
                     }
-                    // Protected power feed up the rear face of the crane pier.
                     float feed = side * .82f;
                     b.Tube(V(feed, .756f, -1.252f), V(feed, 1.116f, -1.315f), .017f, .017f, Dark);
                     b.Tube(V(feed, 1.116f, -1.315f), V(x, 1.2f, -1.327f), .017f, .017f, Dark);
                     continue;
                 }
 
-                // Furnace Coil vents through guarded exhaust fans beneath the rear armor.
                 float center = side * .231f;
                 Vector3 At(float z) => V(center, .368f, z);
                 b.Tube(At(-1.431f), At(-1.545f), .18f, .166f, f.Plate, 12, FieldBronze);
@@ -131,7 +122,6 @@ namespace Tide
 
         static void ArkOutfit(Spec d, Forge b, Finish f)
         {
-            // Independent stern winches guide launches down either side of the doors.
             bool naval = d.Factory == Branch.Naval;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -169,8 +159,6 @@ namespace Tide
 
         static void SupergunOutfit(Forge b, Finish f)
         {
-            // Hydraulic accumulators for the powered loaders. Copper Rain has
-            // two feed circuits per bank. Meridian's shorter pods sit inside the cage.
             bool twin = f.Faction == 0;
             float deck = twin ? .568f : .471f;
             float mid = twin ? .393f : .256f;
@@ -205,7 +193,6 @@ namespace Tide
 
         static void ReactorOutfit(Forge b, Finish f)
         {
-            // Seat a coolant accumulator between each pair of Living Hearth flutes.
             for (int i = 0; i < 3; i++)
             {
                 float yaw = 60 + i * 120;
@@ -225,7 +212,6 @@ namespace Tide
                     b.Tube(At(y), At(y + .042f), .154f, .154f, FieldBronze, 12);
                     b.Tube(At(y) + radial * .122f, At(y) + radial * .193f, .038f, .038f, Joint, 8);
                 }
-                // Sight glass on the outer face and a flanged return to the fixed collar.
                 Vector3 offset = radial * .175f;
                 b.Tube(At(.365f) + offset, At(.837f) + offset, .023f, .023f, FieldGlass, 8);
                 b.Tube(At(1.012f), At(1.182f), .041f, .041f, Steel, 8);

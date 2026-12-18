@@ -11,10 +11,8 @@ namespace Tide
         {
             var hash = new ReplayHash(14695981039346656037UL);
             string settings = JsonUtility.ToJson(Config);
-            // The default is implicit in recordings through v21.
             if (Config.Formation == StartFormation.Automatic) settings = settings.Replace("\"Formation\":0,", "");
             if (Config.BannedFactions.Length == 0) settings = settings.Replace("\"BannedFactions\":[],", "");
-            // Older recordings hashed a zero mission index immediately before Army.
             settings = settings.Replace("\"Army\":", "\"Mission\":0,\"Army\":");
             hash.Add(settings);
             hash.Add(Tick);

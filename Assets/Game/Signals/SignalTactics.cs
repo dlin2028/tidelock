@@ -20,8 +20,6 @@ namespace Tide
         void DrawSporePatches(Game game, CameraFrame frame, float detail)
         {
             var canvas = frame.Canvas;
-            // Never spend the mist budget at the expense of the hazard outline
-            // or its countdown. Both remain visible at strategic zoom.
             int wisps = 72;
             foreach (var patch in world.SporePatches)
             {
@@ -103,14 +101,12 @@ namespace Tide
 
         void AddWeaponRanges(Unit unit, Vector2 origin, float facing)
         {
-            // Commander upgrades add mounts beyond the blueprint's built-in weapons.
             for (int i = 0; i < unit.Mounts.Length; i++)
             {
                 Gun gun = world.CombatGunAt(unit, i);
                 if (gun == null) continue;
                 Color color = RangeInk.Weapon(gun);
                 bool sector = world.SiegeRules && gun.Arc < 360 && (gun.Battery || unit.Def.Tier == 4 || gun.Bearing != 0);
-                // Leave both colors visible when different weapons have the same reach.
                 bool dashed = false;
                 for (int j = 0; j < i; j++)
                 {
@@ -161,7 +157,6 @@ namespace Tide
             Vector2 previous = canvas.Project(Surface(at, .55f));
             void Segment(Vector2 end, Color tint, float width)
             {
-                // Keep army-wide paths to one quad per segment, reserving dashes for the selection.
                 if (compact) canvas.Line(previous, end, tint);
                 else canvas.Stipple(previous, end, tint, width);
                 previous = end;
@@ -407,7 +402,6 @@ namespace Tide
                 unit.Ready && unit.Def.Building && friendly && unit.Powered;
             if (!selected && !showWork && !showHealth && !powerWarning && !showEconomy) return;
 
-            // Reserve the full icon and tier marks even when a crowded cell briefly shows a dot.
             float bottom = DrawFootprint(frame, unit, game.Alpha, position, p, radius + 6.5f, transition, team, selected);
             Vector2 status = new Vector2(p.x, bottom + 2);
             float size = commander ? 34f : (selected || construction) ? 28f : 22f;
@@ -475,7 +469,6 @@ namespace Tide
             status.y += 6;
         }
 
-        // The corner mesh is authored in XY. Lay it on the hull's local right/forward plane.
         static readonly Quaternion CornerPlane = Quaternion.Euler(90, 0, 0);
 
         float DrawFootprint(CameraFrame frame, Unit unit, float alpha, Vector3 position, Vector2 point, float iconExtent,
@@ -496,8 +489,6 @@ namespace Tide
             float halfSize = Mathf.Max(13 * pixel, unit.Def.Radius * scale + 5 * pixel);
             float extent = Mathf.Lerp(halfSize, iconExtent * pixel, transition);
 
-            // The corners sweep a circle as the hull turns. Anchor the bars to its near edge
-            // so the brackets can rotate and follow suspension without moving the text or bars.
             float edge = canvas.Project(position - frame.GroundForward * (extent * Mathf.Sqrt(2))).y;
             float bottom = Mathf.Max(iconBottom, edge);
             if (!selected) return bottom;

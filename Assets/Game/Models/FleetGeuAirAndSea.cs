@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // GEU airframes have closed, load-bearing wings. The inner flap line stays
-        // straight while each aileron's pivot follows the outboard trailing edge.
         private void GeuWing(Design design, Role role, int tier, float beam, float nose, Finish f, bool tanker = false)
         {
             (float span, float elbow, float root, float shoulder, float tip, float chord, float aft, float rise) =
@@ -31,8 +29,6 @@ namespace Tide
             bool large = role == Role.Bomber && tier >= 3;
             float thickness = tanker ? .076f : observer ? .032f : large ? .086f : .057f;
             float axis = role == Role.Bomber && tier == 2 ? -.053f : .026f;
-            // The outboard-engine variants need a bridge between the main
-            // wheel sockets and the fuselage at the trailing edge.
             if (tanker || role == Role.Radar || (role == Role.Bomber && tier == 1))
                 b.Hull(Chamfer, 0, -.34f, .349f, .089f, -.061f, axis, Joint, f.Plate);
             var flaps = new Forge();
@@ -44,7 +40,6 @@ namespace Tide
                 Vector3 lead = V(s * elbow, axis, shoulder);
                 Vector3 tipFront = V(s * span, rise, tip);
                 Vector3 tipBack = tipFront - Vector3.forward * chord;
-                // Static dischargers on the fixed tip, clear of the aileron.
                 for (int i = 0; i < 2; i++)
                 {
                     Vector3 wick = Vector3.Lerp(tipBack, kink, .033f + .041f * i);
@@ -54,7 +49,6 @@ namespace Tide
                 Airfoil(b, V(foot.x, .016f, root), lead, kink, foot, thickness, thickness * .641f, f, false);
                 Airfoil(b, lead, tipFront, tipBack, kink, thickness * .641f, .014f, f, true);
                 float y = axis + thickness * .32f;
-                // The maritime patrol plane exhausts between the twin tail booms.
                 float engine = observer ? .237f : fighter ? .245f : large ? .43f :
                     role == Role.TorpedoBomber ? .224f : .372f;
                 if (observer && tier == 1)
@@ -110,7 +104,6 @@ namespace Tide
         {
             for (int s = -1; s <= 1; s += 2)
             {
-                // Local wing coordinates are measured out from the centreline.
                 void Wing(Vector3 root, Vector3 tip, Vector3 outer, Vector3 inner, float depth)
                 {
                     Vector3 Flip(Vector3 v) => V(s * v.x, v.y, v.z);
@@ -119,13 +112,11 @@ namespace Tide
                 switch (role)
                 {
                     case Role.Scout when tier == 1:
-                        // A short-span observer with a raised box tail.
                         b.Box(s * .313f, -.821f, .018f, .084f, .036f, .254f, f.Plate);
                         Wing(V(0, .246f, -.756f), V(.462f, .25f, -.845f),
                             V(.462f, .25f, -.931f), V(0, .246f, -1.026f), .022f);
                         break;
                     case Role.Scout:
-                        // A very fine centrebody flanked by outboard sensor canoes.
                         b.Loft(s * .674f, Joint, f.Plate, .63f,
                             (-.437f, .038f, .026f, .021f), (.118f, .046f, .107f, .086f),
                             (.576f, .033f, .079f, .061f), (.897f, .012f, .044f, .043f));
@@ -133,7 +124,6 @@ namespace Tide
                             .043f, .023f, Glass, 8);
                         break;
                     case Role.Radar:
-                        // Long-range patrol engines and a broad dorsal fairing under the rotating array.
                         FlightPod(b, s * .834f, -.068f, -.191f, .113f, .691f, 0, f);
                         b.Box(s * .834f, -.012f, .049f, .111f, -.081f, .05f, Joint);
                         break;
@@ -143,7 +133,6 @@ namespace Tide
                         b.Box(s * .207f, .583f, .071f, .005f, -.087f, -.009f, Dark);
                         break;
                     case Role.Fighter when tier == 2:
-                        // The escort's outboard receivers follow the wingtip.
                         b.Loft(s * 1.13f, Joint, f.Plate, .67f, (-.36f, .123f, .032f, .031f),
                             (-.233f, .123f, .068f, .067f), (.156f, .123f, .068f, .067f),
                             (.217f, .123f, .036f, .039f));
@@ -160,7 +149,6 @@ namespace Tide
                         b.Hull(Chamfer, .794f * s, .007f, .063f, .179f, -.023f, .087f, Joint, f.Stripe);
                         break;
                     case Role.Bomber when tier == 2:
-                        // Gull-wing coastal patrol hull with spray rails and stabilising floats.
                         b.Tube(V(s * 1.158f, -.006f, -.135f), V(s * 1.158f, -.221f, .046f),
                             .038f, .048f, Joint, 6);
                         b.Loft(s * 1.158f, Joint, f.Plate, .59f, (-.519f, -.208f, .038f, .051f),
@@ -174,13 +162,11 @@ namespace Tide
                             (.021f, .094f, .211f, .069f), (.462f, .077f, .043f, .036f));
                         break;
                     case Role.Bomber:
-                        // Kingspan carries two outboard paired nacelles on a broad high wing.
                         b.Hull(Chamfer, s * 1.298f, -.193f, .155f, .316f, -.123f, .148f, Joint, f.Plate);
                         for (int i = 0; i < 2; i++)
                             FlightPod(b, s * (1.184f + i * .254f), -.102f, -.592f, .117f, .884f, 0, f);
                         break;
                     case Role.TorpedoBomber:
-                        // Twin booms carry the high tail clear of the centreline bay.
                         b.Loft(s * .424f, Joint, f.Plate, .491f,
                             (-1.361f, .173f, .049f, .051f), (-.94f, .104f, .082f, .074f),
                             (-.261f, .073f, .106f, .082f), (.213f, .027f, .041f, .042f));
@@ -198,14 +184,12 @@ namespace Tide
                             .056f, .044f, Steel, 8, Glass);
                         break;
                     case Role.Transport when tier == 1:
-                        // Raised tail on twin tapered booms, behind the lift fan discs.
                         b.Loft(s * .37f, Joint, f.Plate, .413f, (-1.364f, .262f, .065f, .048f),
                             (-1.106f, .235f, .083f, .079f), (-.511f, .087f, .114f, .092f));
                         Wing(V(0, .269f, -.996f), V(.912f, .246f, -1.21f),
                             V(.899f, .238f, -1.398f), V(0, .269f, -1.376f), .058f);
                         break;
                     case Role.Transport when tier == 4:
-                        // A raised twin tail leaves room for the broad drive-through cargo bay.
                         b.Loft(s * .332f, Joint, f.Plate, .364f, (-1.535f, .241f, .057f, .077f),
                             (-1.324f, .263f, .098f, .106f), (-.966f, .179f, .104f, .106f),
                             (-.533f, .113f, .061f, .058f));
@@ -215,7 +199,6 @@ namespace Tide
                             V(.913f, .465f, -1.532f), V(0, .509f, -1.573f), .062f);
                         b.Box(s * .192f, -1.151f, .181f, .236f, -.243f, -.042f, Steel);
                         b.Box(s * .192f, -1.346f, .166f, .022f, -.041f, -.038f, Warning);
-                        // Ten recessed doors share the centre cargo floor.
                         for (int i = 0; i < 5; i++)
                         {
                             float z = .447f - i * .334f;
@@ -224,7 +207,6 @@ namespace Tide
                         }
                         break;
                     case Role.Transport:
-                        // Broad, stepped loading ramp fairings aft of the paired fans.
                         b.Hull(Chamfer, s * .246f, -1.069f, .209f, .214f, -.124f, .116f, Joint, f.Plate);
                         b.Box(s * .232f, -1.237f, .134f, .028f, .111f, .123f, Warning);
                         b.Box(s * .292f, -.566f, .045f, .552f, .146f, .291f, Joint);
@@ -239,7 +221,6 @@ namespace Tide
 
         private static void FleetTenderBridge(Forge b, Finish f)
         {
-            // Set the wheelhouse abaft the launcher, with wide wings overlooking both hulls.
             Deckhouse(b, f.Plate, Steel, (.312f, .963f, .313f, .392f),
                 (.476f, .935f, .268f, .367f));
             Deckhouse(b, f.Plate, f.Edge, (.473f, 1.116f, .196f, .221f),
@@ -264,7 +245,6 @@ namespace Tide
 
         private static void GeuTender(Forge b, Finish f, float rail, bool fleetTender = false)
         {
-            // The aft slip stays open between the two service catwalks.
             b.Hull(Chamfer, -.063f, .573f, .194f, .805f, .302f, .342f, Steel, f.Plate);
             if (fleetTender) FleetTenderBridge(b, f);
             else
@@ -310,21 +290,18 @@ namespace Tide
             switch (role)
             {
                 case Role.Frigate:
-                    // The cutter carries one field engineer. Keep the stern ramp clear.
                     b.Box(0, -.872f, .203f, .548f, .152f, .177f, Joint);
                     b.Box(0, -1.298f, .185f, .181f, .174f, .202f, Steel);
                     b.Box(0, -1.452f, .18f, .019f, .202f, .207f, Warning);
                     b.Chevrons(0, -.683f, .18f, .103f, f.Badge);
                     break;
                 case Role.Destroyer:
-                    // A raked funnel casing feeds two separately vented uptakes.
                     Deckhouse(b, Joint, f.Plate, (.151f, -.603f, .212f, .215f),
                         (.296f, -.597f, .194f, .183f));
                     Deckhouse(b, f.Plate, f.Edge, (.294f, -.585f, .181f, .147f),
                         (.463f, -.656f, .17f, .113f));
                     break;
                 case Role.Carrier:
-                    // External elevator and second island leave the flight path clear.
                     b.Hull(Chamfer, -.529f, -.638f, .186f, .235f, .133f, .293f, f.Plate, Joint);
                     b.Box(-.612f, -.627f, .069f, .162f, .291f, .297f, Steel);
                     b.Box(-.646f, -.627f, .009f, .16f, .298f, .298f, Warning);
@@ -333,7 +310,6 @@ namespace Tide
                     b.Box(.349f, -.811f, .132f, .022f, .738f, .771f, f.Edge);
                     break;
                 case Role.Battleship:
-                    // A stepped conning tower and a massive, sloped aft funnel.
                     GeuCab(b, f, 0, -.024f, .292f, .32f, .163f, .224f);
                     b.Shell(0, f.Plate, f.Edge, .279f, (.176f, -.774f, .268f, .192f),
                         (.428f, -.799f, .237f, .148f), (.716f, -.854f, .157f, .105f));

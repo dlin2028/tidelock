@@ -75,8 +75,6 @@ namespace Tide
         int lastViewer;
         float clock;
 
-        // Touch just the cached ground-cover patches beneath the actual wheel,
-        // shoe or sole. Neither collision nor reclaimable scenery changes.
         internal void Press(Vector2 point, Vector2 forward, float width, float length, float until)
         {
             if (patches.Count == 0) return;
@@ -188,7 +186,6 @@ namespace Tide
                 return (state >> 8) * (1f / 16777216f);
             }
 
-            // A reused patch may have a different number of plants at its new location.
             Array.Clear(patch.FlattenedUntil, 0, patch.Count);
             patch.Count = 0;
             for (int i = 0; i < Sites; i++)
@@ -224,7 +221,6 @@ namespace Tide
                 else if (roll < .21f && cover > .55f) species = Cover.Flowers;
                 else species = patchiness > .55f ? Cover.Meadow : Cover.Sedge;
 
-                // Tufts use a narrow scale distribution to keep their tips at 20–50 cm.
                 float scale = species switch
                 {
                     Cover.Meadow or Cover.Sedge or Cover.Flowers => .9f + .2f * Next(),

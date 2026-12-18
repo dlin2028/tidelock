@@ -32,7 +32,6 @@ namespace Tide
         public float Height => Screen.height / UiScale;
         public Vector2 Pointer => new Vector2(WindowPixel.x, Screen.height - WindowPixel.y) / UiScale;
 
-        // Only the fill interpolates. Numbers and low-health warnings use current HP.
         internal float HealthBarHP(Unit unit)
         {
             if (unit.PrevHealthFraction < 0 || W.Tick == settledHealthTick || Paused || W.Winner != -1) return unit.HP;
@@ -331,7 +330,6 @@ namespace Tide
                 }
                 Alpha = Mathf.Clamp01(debt / World.Dt);
             }
-            // Show exact health on pause and keep it there until the first tick after resume.
             else settledHealthTick = W.Tick;
         }
 

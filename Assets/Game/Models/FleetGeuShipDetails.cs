@@ -4,14 +4,12 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Forty Fathoms
         static void FortyFathomsFoundation(Forge b, Finish f, Vector3 root, float rise, float size, bool main)
         {
             float z = root.z, top = root.y + rise;
             float shoulder = top - .32f * size;
             if (main)
             {
-                // The inner bow gun sits one deck above the end barbettes.
                 float step = Mathf.Min(shoulder, .37f);
                 Deckhouse(b, f.Plate, Steel, (root.y - .012f, z, .205f, .208f),
                     (step, z, .174f, .181f));
@@ -22,7 +20,6 @@ namespace Tide
             }
             else
             {
-                // The launcher is carried on the forward end of the bridge roof.
                 Deckhouse(b, f.Plate, Steel, (.682f, z - .121f, .169f, .235f),
                     (shoulder, z - .046f, .119f, .141f));
                 b.Hull(Chamfer, 0, z - .046f, .134f, .155f, shoulder - .024f, shoulder, Joint, f.Edge);
@@ -57,7 +54,6 @@ namespace Tide
                 (.487f, -.284f, .061f, .061f));
             GeuForemast(design, f, V(0, .487f, -.284f), .178f);
 
-            // Twin exhaust slots and a low aft optical rangefinder between the intake hoods.
             Deckhouse(b, f.Plate, Steel, (.145f, -.611f, .139f, .284f),
                 (.339f, -.634f, .12f, .25f));
             Deckhouse(b, Steel, Joint, (.338f, -.493f, .111f, .11f),
@@ -74,7 +70,6 @@ namespace Tide
 
         static void GeuFortyFathomsDetails(Forge b, Finish f)
         {
-            // Swept shoulders carry the outer foil bearings clear of the waterline.
             for (int side = -1; side <= 1; side += 2)
             {
                 var shoulder = Outline(-side, -.57f, -.61f * side, -.74f, .78f * side, -.88f,
@@ -125,9 +120,6 @@ namespace Tide
             }
         }
 
-        // Hinterland
-        // The directors stand on the ends of the deckhouse. Leave only a
-        // shallow steel bearing exposed below each rotating assembly.
         static void HinterlandFoundation(Forge b, Finish f, Vector3 root, float rise, float size, bool main)
         {
             float z = root.z, top = root.y + rise;
@@ -159,7 +151,6 @@ namespace Tide
                 (.392f, -.225f, .285f, .425f));
             b.Hull(Chamfer, 0, -.222f, .302f, .437f, .387f, .415f, Joint, f.Edge);
 
-            // Forward-canted windows below the flag deck and optical rangefinder.
             Deckhouse(b, f.Plate, Steel, (.413f, -.146f, .244f, .225f),
                 (.533f, -.146f, .211f, .188f));
             Deckhouse(b, Glass, Joint, (.533f, -.146f, .211f, .188f),
@@ -185,7 +176,6 @@ namespace Tide
         {
             for (int side = -1; side <= 1; side += 2)
             {
-                // Raked exhaust trunks rise from the machinery boxes aft of the escort turrets.
                 float x = side * .477f;
                 b.Hull(Chamfer, x, -1.346f, .126f, .208f, .331f, .385f, Joint, Steel, .07f);
                 b.Shell(x, f.Plate, f.Plate.Shade(1.19f), .31f,
@@ -210,7 +200,6 @@ namespace Tide
                 for (int i = -1; i <= 1; ++i)
                     b.Box(side * .619f, -1.403f, .005f, .028f, .46f + i * .022f, .467f + i * .022f, Steel);
 
-                // Armoured buoyancy blisters stay below the gun arcs, outside the handrails.
                 float belt = side * .733f;
                 b.Loft(side * .717f, Joint, Steel, .36f, (-.883f, .041f, .064f, .062f),
                     (-.652f, .03f, .11f, .121f), (.346f, .03f, .11f, .121f),
@@ -234,10 +223,8 @@ namespace Tide
             }
         }
 
-        // Fleet Tender
         static void GeuFleetTenderDetails(Forge b, Finish f)
         {
-            // A twin-girder salvage crane lifts engine blocks at the head of the repair slip.
             const float bridge = -.421f, trolley = .048f;
             var enamel = Warning.Shade(1.16f);
             var casing = f.Plate.Shade(1.26f);
@@ -297,11 +284,9 @@ namespace Tide
             b.Box(cab, -.166f, .044f, .008f, .775f, .789f, Lamp);
         }
 
-        // Channel Bastion
         private void ChannelBastionBridge(Design design, Finish f)
         {
             var b = design.Hull;
-            // A continuous signal deck carries the chaff mortars on its outer wings.
             Deckhouse(b, f.Plate, Steel, (.151f, -.018f, .245f, .382f),
                 (.256f, -.014f, .216f, .344f));
             b.Hull(Chamfer, 0, .137f, .366f, .253f, .249f, .271f, Joint, f.Edge);
@@ -309,7 +294,6 @@ namespace Tide
                 (.338f, .064f, .193f, .229f));
             Deckhouse(b, Glass, Joint, (.338f, .064f, .193f, .229f),
                 (.391f, .07f, .204f, .235f));
-            // The roof doubles as the close-defense turntable foundation.
             b.Hull(Chamfer, 0, .067f, .219f, .249f, .389f, .409f, f.Plate, f.Edge);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .051f, .337f, .294f), V(i * .054f, .392f, .306f), .004f, .004f, f.Edge, 4);
@@ -331,7 +315,6 @@ namespace Tide
 
         static void GeuChannelBastionDetails(Design design, Forge b, Finish f)
         {
-            // A four-face search radar spans an open A-frame aft of the interceptor.
             const float mast = -1.185f;
             b.Hull(Chamfer, 0, mast, .231f, .291f, .154f, .195f, Joint, f.Plate, .065f);
             for (int side = -1; side <= 1; side += 2)
@@ -389,7 +372,6 @@ namespace Tide
             b.Post(0, mast, .942f, .963f, .015f, Hot);
         }
 
-        // Stonewake
         private void StonewakeBridge(Design design, Finish f)
         {
             var b = design.Hull;
@@ -407,7 +389,6 @@ namespace Tide
                 for (int i = -2; i <= 2; i++)
                     b.Box(side * .165f, .022f + i * .064f, .007f, .004f, .35f, .407f, f.Edge);
 
-            // Keep the radar aft of the optical director and above the funnel.
             Deckhouse(b, f.Plate, Steel, (.287f, -.266f, .107f, .103f),
                 (.487f, -.284f, .053f, .054f));
             GeuForemast(design, f, V(0, .487f, -.284f), .178f);
@@ -415,7 +396,6 @@ namespace Tide
 
         static void GeuStonewakeDetails(Forge b, Finish f)
         {
-            // A wide optical rangefinder sits over the bridge hatch, ahead of the sweeping radar.
             const float director = -.028f;
             var canvas = f.Edge.Shade(1.18f);
             Deckhouse(b, f.Plate, Steel, (.42f, director, .112f, .086f),
@@ -452,11 +432,9 @@ namespace Tide
             }
         }
 
-        // Crossing Guard
         private void CrossingGuardBridge(Design design, Finish f)
         {
             var b = design.Hull;
-            // A narrow wheelhouse leaves room for the lookout wings and the aft vehicle lane.
             b.Hull(Chamfer, 0, .035f, .187f, .324f, .151f, .256f, f.Plate, f.Edge);
             b.Hull(Chamfer, 0, .086f, .159f, .233f, .251f, .278f, Joint, f.Plate);
             b.Hull(Chamfer, 0, .086f, .148f, .224f, .276f, .335f, Glass, Glass, 0);
@@ -476,8 +454,6 @@ namespace Tide
             b.Hull(Chamfer, 0, .187f, .103f, .103f, .352f, .395f, f.Plate, Steel);
             b.Box(0, .187f, .069f, .069f, .394f, .403f, Joint);
 
-            // The forecastle narrows with the bow. Flat armour plates support the gun
-            // above the missile rack while leaving a walkway along each side.
             var deck = Outline(-.76f,-1, .76f,-1, 1,-.72f, .94f,.28f,
                 .56f,1, -.56f,1, -.94f,.28f, -1,-.72f);
             b.Hull(deck, 0, .706f, .246f, .386f, .149f, .321f, f.Plate, f.Edge, .11f);
@@ -494,7 +470,6 @@ namespace Tide
 
         static void GeuCrossingGuardDetails(Design design, Forge b, Finish f)
         {
-            // Raked hoists flank the engineer's ramp. The falls run down to the two outer toe pins.
             var enamel = f.Plate.Shade(1.21f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -536,10 +511,8 @@ namespace Tide
             }
         }
 
-        // Unseen Signal
         static void GeuUnseenSignalDetails(Forge b, Finish f)
         {
-            // The two pressure doors meet at the existing amber stripe over the launch socket.
             const float silo = .368f;
             var door = Outline(-1,-1, 1,-1, .88f,.02f, .51f,.75f, 0,1, -.51f,.75f, -.88f,.02f);
             for (int s = -1; s <= 1; s += 2)
@@ -559,7 +532,6 @@ namespace Tide
                 b.Box(lockX, silo, .009f, .04f, .326f, .331f, f.Stripe);
                 b.Box(lockX, silo + .066f, .008f, .009f, .326f, .33f, Hot);
 
-                // Long passive arrays in flooded cheek fairings, ending abaft the bow planes.
                 float cheek = s * .271f;
                 b.Loft(cheek, f.Plate.Shade(.76f), f.Plate.Shade(1.13f), .41f,
                     (-.927f, .034f, .012f, .014f), (-.723f, .093f, .076f, .073f),
@@ -583,7 +555,6 @@ namespace Tide
                 b.Box(cover, .196f, .031f, .008f, .264f, .269f, f.Badge);
             }
 
-            // Fair the sail into the casing just aft of the missile deck.
             GeuAttackSail(b, f, f.Plate.Shade(1.14f), .278f, .332f, .473f);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -599,10 +570,8 @@ namespace Tide
             b.Chevrons(0, .731f, .302f, .075f, f.Badge);
         }
 
-        // Listening Post
         static void GeuListeningPostDetails(Design design, Forge b, Finish f)
         {
-            // The recovery frame straddles the stern roller, with twin falls holding the tow guide.
             const float head = -1.176f;
             var enamel = Warning.Shade(1.19f);
             var casing = f.Plate.Shade(1.22f);
@@ -681,10 +650,8 @@ namespace Tide
             b.Shell(0, enamel, f.Edge, .36f, (-.063f,-1.894f,.012f,.055f), (.026f,-1.932f,.009f,.026f));
         }
 
-        // Sounder
         static void GeuSounderDetails(Forge b, Finish f)
         {
-            // The picket's curved hydrophone bank rides above the centreline torpedo port.
             var casing = f.Plate.Shade(1.2f);
             var membrane = new Alloy(.105f, .19f, .207f, metal: .12f, roughness: .37f);
             b.Shell(0, Joint, Steel, 1, (.022f, 1.061f, .176f, .19f),
@@ -736,7 +703,6 @@ namespace Tide
 
         static void GeuAttackSail(Forge b, Finish f, Alloy casing, float root, float foot, float roof)
         {
-            // A broad root fairs into flat sides with a fine trailing edge aft.
             var foil = Outline(-.12f,-1, .12f,-1, .78f,-.32f, 1,.08f, 1,.65f,
                 .72f,.91f, .32f,1, -.32f,1, -.72f,.91f, -1,.65f, -1,.08f, -.78f,-.32f);
             Vector3 Rib(int i, float y, float width, float aft, float bow)
@@ -756,10 +722,8 @@ namespace Tide
             }
         }
 
-        // Lockjaw
         static void GeuLockjawDetails(Forge b, Finish f)
         {
-            // A swept listening wing spaces the flank receivers clear of both pressure hulls.
             var casing = f.Plate.Shade(1.19f);
             var rubber = new Alloy(.129f, .176f, .18f, metal: .045f, roughness: .52f);
             GeuAttackSail(b, f, casing, .157f, .278f, .381f);

@@ -6,8 +6,6 @@ namespace Tide
     {
         static void GeneratorOutfit(Spec d, Forge b, Finish f)
         {
-            // Place the step-up transformer between the cooling arms, outside the rotor.
-            // The third Spindle has a tall feed bushing on the forward apron.
             float side = f.Faction == 2 || (f.Faction == 1 && d.Tier < 3) ? 1f : -1f;
             float z = side * .961f;
             float lid = .322f + d.Tier * .082f;
@@ -17,7 +15,6 @@ namespace Tide
             b.Hull(Chamfer, 0, z, width, .114f, .117f, lid, f.Plate, Steel);
             b.Hull(Chamfer, 0, z, width + .016f, .126f, lid - .027f, lid, Steel, f.Edge);
 
-            // Oil radiator fins run between two header pipes on the outward face.
             float face = z + side * .126f;
             for (int i = -3 - d.Tier; i <= 3 + d.Tier; i++)
                 b.Box(i * .032f, face, .008f, .043f, .173f, lid - .068f, Steel);
@@ -27,7 +24,6 @@ namespace Tide
                 b.Tube(V(-width, y, face), V(width, y, face), .023f, .023f, Joint, 8);
             }
 
-            // Three phase leads loop back to the stator through ribbed insulators.
             for (int phase = -1; phase <= 1; phase++)
             {
                 float x = phase * pitch;
@@ -47,7 +43,6 @@ namespace Tide
 
         static void HydroOutfit(Forge b, Finish f)
         {
-            // Surge vessels on the return lines, behind the fan drives and clear of the intake.
             int sides = f.Faction == 1 ? 6 : 12;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -70,7 +65,6 @@ namespace Tide
                     b.Tube(V(x, y, z), V(x, y + .039f, z), .124f, .124f, Steel, sides, Joint);
                 }
 
-                // Sight glass with a protective channel and a visible fill line.
                 b.Box(x, z - .112f, .039f, .015f, .324f, shoulder - .049f, Dark);
                 b.Box(x, z - .13f, .017f, .009f, .336f, shoulder - .123f, f.Core);
             }
@@ -78,8 +72,6 @@ namespace Tide
 
         static void ExtractorOutfit(Spec d, Forge b, Finish f)
         {
-            // Slurry cyclones flank the forward brace. The wider jaw roots on
-            // the Ore Maw leave a narrower gap for the separator bank.
             float spacing = f.Faction switch
             {
                 0 => .321f,
@@ -96,14 +88,12 @@ namespace Tide
             {
                 float x = s * spacing;
                 Vector3 Bowl(float y) => V(x, y, .926f);
-                // Underflow drains into the collection shoe beneath the cone.
                 b.Tube(Bowl(.172f), Bowl(.252f), .044f, .044f, Steel);
                 b.Tube(Bowl(.238f), Bowl(top - .142f), .042f, radius, f.Plate, 10);
                 b.Tube(Bowl(top - .145f), Bowl(top), radius, radius, f.Edge, 10, Joint);
                 b.Tube(Bowl(top - .151f), Bowl(top - .116f), radius + .012f, radius + .012f, f.Stripe, 10);
                 b.Tube(Bowl(top - .022f), Bowl(top + .012f), radius + .009f, radius + .009f, Steel, 10, Dark);
 
-                // Tangential feed from the leg and a separate overflow return.
                 Vector3 inlet = V(x + s * radius * .63f, top - .073f, .885f);
                 Vector3 bend = V(inlet.x, inlet.y, .641f);
                 b.Tube(V(.062f * s, .28f, .613f), bend, .042f, .042f, Joint);
@@ -117,7 +107,6 @@ namespace Tide
 
         static void FabricatorOutfit(Spec d, Forge b, Finish f)
         {
-            // The rear manifolds supply the press without crossing the die or the outfeed.
             bool tandem = d.Tier == 3;
             float crown = tandem ? .946f : .792f;
             for (int s = -1; s <= 1; s += 2)
@@ -140,7 +129,6 @@ namespace Tide
                     }
                 }
 
-                // Return line runs beside the exhaust stack. Gauge faces the service aisle.
                 Vector3 elbow = V(s * .332f, crown - .167f, -.586f);
                 b.Tube(V(s * .332f, .293f, -.586f), elbow, .034f, .034f, Steel);
                 b.Tube(elbow, V(s * .419f, elbow.y, -.392f), .034f, .034f, Steel);
@@ -151,8 +139,6 @@ namespace Tide
 
         static void MassStorageOutfit(Forge b, Finish f)
         {
-            // Each square bin has a removable lid. The lifting jaws seat under
-            // the outboard rail, leaving the chevrons and central fan clear.
             for (int side = -1; side <= 1; side += 2)
             for (int row = -1; row <= 1; row += 2)
             {
@@ -167,7 +153,6 @@ namespace Tide
                     b.Box(rail, foot, .021f, .015f, .672f, .681f, f.Stripe);
                 }
 
-                // A quarter-turn cam on the opposite lip locks the lid down.
                 float pivot = x - side * .165f;
                 b.Post(pivot, z, .621f, .658f, .044f, Joint);
                 b.Box(pivot - side * .026f, z, .058f, .021f, .653f, .675f, f.Badge);
@@ -187,7 +172,6 @@ namespace Tide
 
                 if (tidal)
                 {
-                    // Oil compensators on alternate pressure vessels, clear of the rotor.
                     Vector3 foot = At(-.137f, .358f, .644f);
                     Vector3 cap = At(-.137f, .652f, .644f);
                     b.Tube(foot, cap - Vector3.up * .03f, .062f, .062f, f.Carbon, 8, f.Edge);
@@ -203,7 +187,6 @@ namespace Tide
                     continue;
                 }
 
-                // A fused discharge resistor bridges each terminal and its grounded case.
                 Vector3 lower = At(.264f, .47f, .649f);
                 Vector3 upper = At(.264f, .89f, .649f);
                 b.Tube(At(.184f, .47f, .616f), lower, .043f, .043f, Steel, 8);
@@ -222,13 +205,11 @@ namespace Tide
 
         static void FactoryOutfit(Spec d, Forge b, Finish f)
         {
-            // Fit the ends of the fixed decks outside the moving tools and gates.
             for (int side = -1; side <= 1; side += 2)
             {
                 switch (d.Factory)
                 {
                     case Branch.Land:
-                        // Opposing light curtains guard the ramp exit.
                         float post = side * .545f;
                         b.Hull(Chamfer, post, .917f, .062f, .048f, .115f, .229f, Joint, Steel);
                         b.Box(post, .917f, .029f, .026f, .228f, .437f, f.Plate);
@@ -244,7 +225,6 @@ namespace Tide
                         break;
 
                     case Branch.Air:
-                        // Hooded threshold lamps face approaching aircraft.
                         float bank = side * .475f;
                         b.Box(bank, .905f, .107f, .032f, .179f, .236f, Steel);
                         for (int i = 0; i < 3; ++i)
@@ -259,7 +239,6 @@ namespace Tide
                         break;
 
                     case Branch.Naval:
-                        // Twin mooring bitts and a rubber fender on each pier nose.
                         float pier = side * .69f;
                         b.Hull(Chamfer, pier, 1.029f, .119f, .064f, .091f, .219f, Joint, Steel);
                         for (int i = -1; i <= 1; i += 2)
@@ -279,8 +258,6 @@ namespace Tide
 
         static void StationOutfit(Spec d, Forge b, Finish f)
         {
-            // Front-loading welding wire reels sit between the two arm supply ducts.
-            // The third arm gets its own feed on the same spindle.
             const float y = .464f, z = .717f;
             Vector3 Axle(float x) => V(x, y, z);
             b.Hull(Chamfer, 0, .662f, .265f, .151f, .114f, .237f, Joint, f.Plate);
@@ -312,7 +289,6 @@ namespace Tide
 
         static void StagingOutfit(Spec d, Forge b, Finish f)
         {
-            // The windsock sits on a swivel bracket behind the port obstruction light.
             bool twin = d.Tier == 2;
             float height = twin ? 1.246f : 1.024f;
             const float x = -.724f;
@@ -331,7 +307,6 @@ namespace Tide
                     i % 2 == 0 ? Warning : f.Badge, 10, Dark);
             }
 
-            // Recessed lashing bars sit between the wheel guides and edge lights.
             float deck = twin ? .248f : .213f;
             for (int lane = 0; lane < (twin ? 2 : 1); lane++)
             {

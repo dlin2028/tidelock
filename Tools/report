@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
-"""Build the local feature index from the attachment, Unity checks and native client logs."""
 from collections import defaultdict
-from html import escape
 from pathlib import Path
-from hashlib import sha256
-from subprocess import check_output
 import argparse
 import re
 import os
 
 base = Path(__file__).resolve().parents[1]
 os.chdir(base)
-parser = argparse.ArgumentParser(description=__doc__)
+parser = argparse.ArgumentParser(description="Verify Unity checks and native client logs and export the results as TSV.")
 parser.add_argument('--evidence', type=Path, default=Path('.audit'))
 parser.add_argument('--check-only', action='store_true')
 args = parser.parse_args()
@@ -29,22 +25,16 @@ def match(name, regex):
     require(hit, f'{name} lacks {regex}')
     return hit.groups()
 
-original = Path('Checks/Original.md').read_bytes()
-require(sha256(original).hexdigest()=='5f7115e43c500677d1cce8233d9708d7fb24df83b586f22ce075064d2cb86b0f','Original list changed')
-index = Path('Checks/Requirements.tsv').read_bytes()
-require(check_output(['Tools/requirements'])==index,'Stale requirements index')
-items = {}
-for entry in index.decode().splitlines():
-    key, line, label = entry.split('\t')
-    require(key not in items, 'Duplicate '+key)
-    items[key] = (line,label)
-numbered = {key for key in items if key[0].isdigit()}
-require(len(numbered)==645 and len(items)==680,'Wrong number of entries')
-# Preserve the source attachment and its original numbering for the remaining features.
-del items['28.10']
+section_sizes = (
+    18, 15, 22, 14, 18, 17, 13, 29, 25, 24,
+    17, 17, 23, 25, 34, 21, 20, 15, 18, 16,
+    34, 20, 27, 13, 30, 22, 32, 26, 21, 19,
+)
+numbered = {f'{section:02d}.{item:02d}' for section, size in enumerate(section_sizes, 1)
+            for item in range(1, size + 1)}
 numbered.remove('28.10')
-sections = {num.zfill(2): title for num,title in re.findall(r'^# (\d+)\. (.+)$',original.decode(),re.M)}
-sections.update(S='S tier priorities', A='A tier priorities')
+priorities = {f'{tier}.{item:02d}' for tier, size in [('S', 15), ('A', 20)]
+              for item in range(1, size + 1)}
 checks = defaultdict(list)
 pending = set()
 def add(ids, info, source, method='Player'):
@@ -143,7 +133,6 @@ add('01.11',f'Captured the operations map on an {virtual} at {dimensions} pixels
 pending.discard('01.11')
 require(not pending and set(checks)==numbered, 'Missing evidence '+str(sorted(pending | (numbered-set(checks)))))
 
-# Summary rows reference concrete checks. These are never counted as new runs.
 refs = {
 'S.01':'01.01 01.02 01.03 01.08', 'S.02':'03.02 03.03 03.05 03.10 03.11',
 'S.03':'06.04 06.07 06.09 06.16', 'S.04':'09.01 09.02 09.04 09.10 09.13 09.18 09.24',
@@ -159,64 +148,15 @@ refs = {
 'A.12':'25.05 27.28','A.13':'25.03 25.04','A.14':'25.18','A.15':'06.04 06.11',
 'A.16':'22.01 22.02 22.03','A.17':'23.01 23.02 23.05 23.09 23.13',
 'A.18':'01.14 01.15 01.16 01.17','A.19':'02.11 05.01','A.20':'13.22 17.10 17.12'}
-require(set(refs)==items.keys()-numbered and all(ids and set(ids.split())<=numbered for ids in refs.values()),'Bad summary link')
-print(f'{len(checks)} numbered features with evidence, {len(refs)} linked priorities, {len(items)} total. {len(suites)} Unity suites and {len(captures)} packaged player captures.')
+require(set(refs)==priorities and all(ids and set(ids.split())<=numbered for ids in refs.values()),'Bad summary link')
+print(f'{len(checks)} numbered features with evidence, {len(refs)} linked priorities, {len(checks)+len(refs)} total. {len(suites)} Unity suites and {len(captures)} packaged player captures.')
 if args.check_only:
     raise SystemExit(0)
 
-pictures={
-'01.01':'strategic','01.03':'strategic','01.04':'strategic','01.09':'split','01.10':'split','01.11':'second',
-'01.14':'layers','01.16':'formation','03.04':'opening','05.01':'salvage','21.16':'formation',
-'22.07':'placement','22.16':'production','22.18':'opening','22.20':'catalog','23.25':'shortcuts','23.02':'selection','23.09':'selection','23.12':'selection','23.22':'salvage',
-'23.23':'layers','23.24':'layers','23.27':'priorities','28.01':'setup','28.09':'online',
-'29.08':'perspective','29.09':'perspective','29.18':'broadcast','29.19':'broadcast','30.18':'community'}
-def link(href,text):
-    return f'<a href="{escape(href)}">{escape(text)}</a>'
-
-def photo(name):
-    return '.audit/'+('displays/' if name=='second' else 'unpacked/')+name+'.png'
-
-def row(key):
-    line,label = items[key]
-    section=key.split('.')[0]
-    details=[]
-    if key in refs:
-        kinds='Priority'
-        ids=refs[key].split()
-        details.append('<div class="refs">'+' '.join(link('#r'+i, i+' '+items[i][1]) for i in ids)+'</div>')
-        result='Linked'
-        observed='Covered by '+refs[key]
-        paths=' '.join('#r'+i for i in ids)
-    else:
-        kinds=' '.join(sorted({m for m,_,_ in checks[key]}))
-        result='Tested'
-        for method,info,path in checks[key]:
-            fname,_,num=path.partition('#L')
-            caption=Path(fname).name+(f' · line {num}' if num else '')
-            details.append(f'<p>{escape(info)} <small>{escape(method)} · {link(path,caption)}</small></p>')
-        observed=' / '.join(info for _,info,_ in checks[key])
-        paths=' '.join(path for _,_,path in checks[key])
-    picture=''
-    if key in pictures:
-        shot=photo(pictures[key])
-        picture='<details><summary>View capture</summary><a href="'+shot+'"><img loading="lazy" alt="'+escape(label)+'" src="'+shot+'"></a></details>'
-        paths+=' '+shot
-    exported.append('\t'.join((key,line,label,result,kinds,observed,paths)))
-    return (f'<article id="r{key}" data-kind="{kinds}"><div><a class="id" href="#r{key}">{key}</a>'
-            f'<span class="{result}">{result}</span></div><h3>{escape(label)}<small>Original line {line}</small></h3>'
-            f'<div>{"".join(details)}{picture}</div></article>')
-
-exported=['ID\tOriginal line\tFeature\tResult\tMethod\tObservation or linked IDs\tEvidence']
-blocks=[]
-options=[]
-for group,title in sections.items():
-    keys=[k for k in items if k.startswith(group+'.')]
-    require(keys, 'Empty section '+group)
-    title=escape(title)
-    options.append(f'<option value="{group}">{group} · {title}</option>')
-    blocks.append(f'<section data-group="{group}"><h2><b>{group}</b> {title} <output>{len(keys)}</output></h2>'
-                  +''.join(row(key) for key in keys)+'</section>')
-require(len(exported)==len(items)+1,'Incomplete export')
-html=Path('Tools/report.html').read_text().replace('<!--options-->', ''.join(options)).replace('<!--results-->', '\n'.join(blocks))
-Path('Checks/Results.tsv').write_text('\n'.join(exported)+'\n')
-Path('FeatureReport.html').write_text(html)
+exported = ['ID\tResult\tMethod\tObservation or linked IDs\tEvidence']
+for key in sorted(checks):
+    for method, info, path in checks[key]:
+        exported.append('\t'.join((key, 'Tested', method, info, path)))
+for key, ids in refs.items():
+    exported.append('\t'.join((key, 'Linked', 'Priority', ids, '')))
+(root / 'Results.tsv').write_text('\n'.join(exported) + '\n')

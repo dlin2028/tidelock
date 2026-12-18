@@ -348,8 +348,6 @@ namespace Tide
             }
         }
 
-        // Automatic assistance has no order. Use the job that received work this
-        // tick so the station arms and the beam follow the same project.
         internal Unit AutomaticStationTarget(Unit station)
         {
             if (station.Role != Role.Station || station.First != null || !station.Powered || station.Paused ||
@@ -403,7 +401,6 @@ namespace Tide
                 IndustryShiftProduction(u, false);
                 return;
             }
-            // Keep the queue intact while the deck is submerged or the assembly line is moving.
             if (FieldSupport && !u.Def.Building && (u.Layer == Layer.Sub ||
                 u.Def.Factory != Branch.Air && (u.Velocity.sqrMagnitude > .01f ||
                 u.Def.Id == "0.breakwater4" && Map.Height(u.Pos) < 0))) return;
@@ -613,8 +610,6 @@ namespace Tide
                     u.First.Target = 0;
         }
 
-        // A wreck is shared by ordinary reclaim and local Xebyll recovery.
-        // Either use spends the proportional mass and energy together, exactly once.
         static void IndustryTakeSalvage(Unit wreck, float fraction, out float mass, out float energy)
         {
             mass = wreck.Salvage * fraction;

@@ -5,8 +5,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // V25. Keep the procurement slot and price, but equip the expeditionary force
-        // after tier scaling so a point weapon can actually have a point impact.
         internal static void GeuClasses(Dictionary<string, Spec> specs)
         {
             Spec Class(string id, string name, string description)
@@ -155,8 +153,6 @@ namespace Tide
             GeuFire(forge.Guns[1], 78, 9, 1, 2, .95f, .35f);
         }
 
-        // Fire control and cooldown use whole simulation steps. Budget the complete
-        // cycle, including pauses between rounds, before splitting a mount or salvo.
         private static void GeuFire(Gun gun, float range, float radius, int barrels, int salvo,
             float reload, float delay = .2f, bool linked = false, Debuff effect = Debuff.None,
             float duration = 2.5f, float share = 1)

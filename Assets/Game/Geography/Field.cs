@@ -122,8 +122,6 @@ namespace Tide
 
         public float Height(Vector2 p)
         {
-            // Keep the common interior sample free of edge handling. The negated
-            // comparison also routes NaN coordinates through ClampAxis.
             if (!(p.x >= 0 && p.x <= Size && p.y >= 0 && p.y <= Size)) p = Clamp(p);
             float x = p.x / spacing, z = p.y / spacing;
             int ix = Mathf.Min((int)x, samples - 2), iz = Mathf.Min((int)z, samples - 2);
@@ -175,7 +173,6 @@ namespace Tide
         internal float AircraftBuildHeight(Vector2 p, Spec d)
         {
             SampleFootprint(p, d.Radius, out _, out float high);
-            // Aircraft pivots sit above the ground, as they do when parked.
             return Mathf.Max(0, high) + .32f * d.Radius;
         }
 
@@ -213,9 +210,6 @@ namespace Tide
             return highestPoint - lowest <= .88f + d.Radius * .11f ? PlacementIssue.None : PlacementIssue.Slope;
         }
 
-        // The preview divides the footprint into nine cells, one per placement probe.
-        // For slopes and shorelines, show which side disagrees with the center.
-        // If the center fits either side alone, mark both incompatible extremes.
         internal int BlockedTerrainCells(Vector2 p, Spec d, PlacementIssue issue)
         {
             if (issue is not (PlacementIssue.MapEdge or PlacementIssue.Water or PlacementIssue.NeedsDeepWater
@@ -260,7 +254,6 @@ namespace Tide
             new Vector2(-.707107f, -.707107f), new Vector2(.707107f, -.707107f)
         };
 
-        // A building occupies all four corners of its grid square.
         static readonly Vector2[] SquareRim =
         {
             Vector2.right, Vector2.left, Vector2.up, Vector2.down,

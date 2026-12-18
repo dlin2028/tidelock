@@ -147,7 +147,6 @@ namespace Tide
             }
         }
 
-        // Clip the centerline in panel coordinates, before rotating the source texture.
         static bool ClipAxis(float start, float delta, float limit, ref float low, ref float high)
         {
             if (delta == 0) return start >= 0 && start <= limit;
@@ -182,14 +181,10 @@ namespace Tide
                 from += d * low;
                 d *= high - low;
             }
-            // IMGUI adds the group/clip offset before applying GUI.matrix. Rotate the
-            // stroke around its root-space start so the offset itself never rotates.
             Vector2 origin = GUIUtility.ScreenToGUIPoint(rootOrigin);
             var saved = GUI.matrix;
             try
             {
-                // IMGUI clips the untransformed texture first. Stretch an interior
-                // square along the line so long diagonals retain both endpoints.
                 Vector2 across = Vector2.Perpendicular(d.normalized) * thickness;
                 var stroke = Matrix4x4.identity;
                 stroke.SetColumn(0, new Vector4(d.x / 8, d.y / 8, 0, 0));

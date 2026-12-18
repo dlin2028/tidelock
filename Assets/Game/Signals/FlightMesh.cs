@@ -55,8 +55,6 @@ namespace Tide
         public void Puff(Vector3 center, float radius, Color color, float seed, float age01)
         {
             if (radius <= 0 || color.a <= 0) return;
-            // A stable lean and aspect per puff break up repeated silhouettes
-            // without spawning more particles or advancing a random stream.
             float lean = Mathf.Repeat(seed * .618034f, 1) - .5f;
             float shape = Mathf.Repeat(seed * .414214f, 1) - .5f;
             Vector3 rise = (up * (1 + shape * .34f) + right * (lean * .48f)) * radius;
@@ -73,8 +71,6 @@ namespace Tide
             Quad(from, to, side * startRadius, side * endRadius, start, end, Sprite.Streak, 0, 0);
         }
 
-        // Both shoulders share one camera-facing strip. Carry signed width so
-        // the shader can recover the cross-section even across a steep taper.
         public void VaporTrail(Vector3 from, Vector3 to, float startRadius, float endRadius,
             Color start, Color end, float seed, float phase)
         {
@@ -84,7 +80,6 @@ namespace Tide
             side.Normalize();
             startRadius = Mathf.Max(0, startRadius);
             endRadius = Mathf.Max(0, endRadius);
-            // The final sprite range stores elapsed seconds without a wrap.
             Quad(from, to, side * startRadius, side * endRadius, start, end,
                 (float)Sprite.Vapor + Mathf.Max(0, phase), seed, startRadius, endRadius);
         }
@@ -103,8 +98,6 @@ namespace Tide
             Vector3 side = Vector3.Cross(forward, to - from);
             float span = side.magnitude;
             side = span > .0001f ? side / span : -right;
-            // End-on flames keep their turbulent profile. Foreshorten around
-            // the hot base instead of overlaying another circular flare.
             if (span < radius)
             {
                 Vector3 extension = Vector3.Cross(side, forward) * (radius - span);

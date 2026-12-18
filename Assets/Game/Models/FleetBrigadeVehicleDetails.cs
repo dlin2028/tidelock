@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // The field decoy and the tracking bank use the same replaceable
-        // three-section receiver. Its back plugs into the mast's swivel.
         static void BrigadeReceiver(Forge b, Finish f, Vector3 pivot, Vector3 aim, float width)
         {
             Vector3 right = Vector3.Cross(Vector3.up, aim).normalized;
@@ -31,10 +29,8 @@ namespace Tide
                 Panel(.59f * i - .265f, .59f * i + .265f, -.393f, .393f, 1.14f, i == 0 ? Glass : f.Conduit);
         }
 
-        // Wispnet
         static void BrigadeWispnetDetails(Forge b, Finish f)
         {
-            // Swept sky receivers hinge outboard of the launcher between the axles.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .515f;
@@ -58,10 +54,8 @@ namespace Tide
             }
         }
 
-        // Stitch
         static void BrigadeStitchDetails(Forge b, Finish f)
         {
-            // A split rangefinder bridges the forward wheel wells below the launcher sweep.
             var enamel = f.Plate.Shade(1.22f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -83,14 +77,12 @@ namespace Tide
             }
         }
 
-        // Tripwire
         static void BrigadeTripwireDetails(Spec d, Forge b, Finish f)
         {
             var frame = GroundFrame.For(d.Role, d.Tier, d.Faction);
             float deck = frame.Deck + .074f;
             var enamel = f.Plate.Shade(1.55f);
 
-            // The two phased arrays fold out from a common hinge behind the cooling grilles.
             b.Hull(Chamfer, 0, -1.035f, .321f, .094f, deck - .112f, deck + .09f, Joint, enamel);
             b.Tube(V(-.318f, deck + .09f, -1.035f), V(.318f, deck + .09f, -1.035f), .052f, .052f, Steel, 10, f.Edge);
             var profile = Outline(0, 0, .9f, 0, 1, .23f, 1, .77f, .81f, 1, 0, 1);
@@ -140,7 +132,6 @@ namespace Tide
                 b.Tube(joint, Point(.405f, .455f, -.08f), .019f, .016f, Piston, 6);
             }
 
-            // A fixed optical tracker balances the beam turret on the opposite shoulder.
             float x = -frame.Axle;
             b.Shell(x, f.Plate, enamel, .42f, (deck - .107f, .592f, .154f, .234f),
                 (deck + .07f, .616f, .15f, .186f), (deck + .188f, .582f, .111f, .121f));
@@ -163,10 +154,8 @@ namespace Tide
             Lens(.036f, -.041f, .032f, Hot);
         }
 
-        // Threader I Airworks
         static void BrigadeThreaderIAirworksDetails(Spec d, Forge b, Finish f)
         {
-            // A raked light bar throws two pools of light past the working boom.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .113f;
             float level = deck + .406f;
             var enamel = f.Plate.Shade(1.65f);
@@ -191,10 +180,8 @@ namespace Tide
             }
         }
 
-        // Threader II Airworks
         static void BrigadeThreaderIIAirworksDetails(Spec d, Forge b, Finish f)
         {
-            // The airlift yoke tips aft to leave the cab and both tool booms clear.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .113f;
             var enamel = f.Plate.Shade(1.74f);
             Vector3 Pin(float x) => V(x, deck + .451f, -1.158f);
@@ -225,10 +212,8 @@ namespace Tide
             }
         }
 
-        // Threader III Airworks
         static void BrigadeThreaderIIIAirworksDetails(Spec d, Forge b, Finish f)
         {
-            // Twin recovery drums feed separate tow lines over the rollers on the rear beam.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .113f;
             const float drum = -1.016f;
             var enamel = f.Plate.Shade(1.56f);
@@ -275,10 +260,8 @@ namespace Tide
             }
         }
 
-        // Shrapnel Kite
         static void BrigadeShrapnelKiteDetails(Forge b, Finish f)
         {
-            // Paired snare magazines sit in tapered saddles between the axles.
             for (int side = -1; side <= 1; side += 2)
             {
                 float saddle = side * .334f;
@@ -296,10 +279,8 @@ namespace Tide
             }
         }
 
-        // Dogleg
         static void BrigadeDoglegDetails(Forge b, Finish f)
         {
-            // Retracted leveling jacks brace the siege chassis just outside the track skirts.
             var enamel = f.Plate.Shade(1.58f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -333,10 +314,8 @@ namespace Tide
 
         static readonly Alloy ThreaderCable = new Alloy(.619f, .346f, .19f, metal: .55f, roughness: .48f);
 
-        // Threader I
         static void BrigadeThreaderIDetails(Spec d, Forge b, Finish f)
         {
-            // A single feed reel sits between the rear wheel arches, behind the operator.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .113f;
             const float drum = -.954f;
             float axle = deck + .23f;
@@ -364,10 +343,8 @@ namespace Tide
             b.Tube(guide - Vector3.up * .081f, guide, .048f, .036f, Steel, 8, Dark);
         }
 
-        // Threader II
         static void BrigadeThreaderIIDetails(Spec d, Forge b, Finish f)
         {
-            // Two upright wire reels feed the booms through guides beside the cab.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .074f;
             const float stern = -.958f;
             b.Hull(Chamfer, 0, stern, .437f, .222f, deck - .118f, deck + .076f, Joint, f.Plate.Shade(1.6f));
@@ -395,10 +372,8 @@ namespace Tide
             }
         }
 
-        // Threader III
         static void BrigadeThreaderIIIDetails(Spec d, Forge b, Finish f)
         {
-            // A divided feed reel on the counterweights supplies one strand to each boom.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .074f;
             float axle = deck + .406f;
             const float drum = -1.07f;
@@ -461,10 +436,8 @@ namespace Tide
             }
         }
 
-        // Ghost Ram
         static void BrigadeGhostRamDetails(Forge b, Finish f)
         {
-            // The warning optics sit under two hinged brows over the front idlers.
             var enamel = f.Plate.Shade(1.57f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -498,7 +471,6 @@ namespace Tide
                 b.Box(x + side * .034f, 1.376f, .036f, .004f, .47f, .481f, f.Core);
             }
 
-            // Forward-swept guards carry the lateral intercept sensors above the tracks.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .787f;
@@ -510,10 +482,8 @@ namespace Tide
             }
         }
 
-        // Raker
         static void BrigadeRakerDetails(Spec d, Forge b, Finish f)
         {
-            // Swept wing cases shield the opening rams above all three pairs of drop doors.
             var frame = GroundFrame.For(d.Role, d.Tier, d.Faction);
             float deck = frame.Deck + .074f;
             var enamel = f.Plate.Shade(1.52f);
@@ -545,10 +515,8 @@ namespace Tide
             }
         }
 
-        // False Flag
         static void BrigadeFalseFlagDetails(Spec d, Forge b, Finish f)
         {
-            // Each corner mast carries one angled reflector for a separate false contact.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .113f;
             for (int side = -1; side <= 1; side += 2)
             for (int end = -1; end <= 1; end += 2)
@@ -559,10 +527,8 @@ namespace Tide
             }
         }
 
-        // Raster
         static void BrigadeRasterDetails(Spec d, Forge b, Finish f)
         {
-            // Swept receiver panels sit on a braced collar below the rotating array.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .113f;
             Vector3 Mast(float h) => V(0, deck + h, -.156f);
             b.Tube(Mast(.371f), Mast(.524f), .119f, .16f, Steel, 12, f.Edge);
@@ -596,10 +562,8 @@ namespace Tide
             }
         }
 
-        // Silkdome
         static void BrigadeSilkdomeDetails(Spec d, Forge b, Finish f)
         {
-            // Two arched field coils couple the corner emitters outside the scanner's sweep.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .074f;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -626,10 +590,8 @@ namespace Tide
             }
         }
 
-        // Threader I Littoral
         static void BrigadeThreaderILittoralDetails(Forge b, Finish f)
         {
-            // A single mooring winch sits between the aft drive covers, behind the boom's sweep.
             Vector3 Drum(float x) => V(x, .726f, -.956f);
             b.Tube(Drum(-.16f), Drum(.16f), .149f, .149f, f.Conduit, 16);
             for (int turn = -2; turn <= 2; ++turn)
@@ -650,10 +612,8 @@ namespace Tide
             }
         }
 
-        // Threader II Littoral
         static void BrigadeThreaderIILittoralDetails(Spec d, Forge b, Finish f)
         {
-            // A folding A-frame stows the sounding bell just inboard of the stern roller.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .074f;
             const float aft = -.922f;
             Vector3 Bell(float rise) => V(0, deck + rise, aft);
@@ -687,10 +647,8 @@ namespace Tide
             }
         }
 
-        // Threader III Littoral
         static void BrigadeThreaderIIILittoralDetails(Spec d, Forge b, Finish f)
         {
-            // Twin stern winches feed the pier spreader behind the three independent work arms.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .074f;
             const float fall = -.009f;
             b.Hull(Chamfer, 0, fall, .516f, .038f, deck + .404f, deck + .49f, Warning, f.Badge);
@@ -751,10 +709,8 @@ namespace Tide
             }
         }
 
-        // Latch
         static void BrigadeLatchDetails(Forge b, Finish f)
         {
-            // The sloping flanks carry a flush hydrophone array between each pair of wheels.
             var pod = Outline(-.55f, -1, .24f, -.96f, 1, -.65f, 1, .62f, .17f, .97f, -.55f, 1);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -775,10 +731,8 @@ namespace Tide
             }
         }
 
-        // Needleback
         static void BrigadeNeedlebackDetails(Forge b, Finish f)
         {
-            // Three pack-link windows sit in the bevel of each swept flank fairing.
             var fairing = Outline(-1, -1, .48f, -.89f, 1, -.62f, 1, .32f, .11f, .94f, -1, 1);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -802,10 +756,8 @@ namespace Tide
             }
         }
 
-        // Skimblade
         static void BrigadeSkimbladeDetails(Forge b, Finish f)
         {
-            // The split spray guard shelters a line of sonar tiles above the returning tracks.
             var keel = Outline(0, -.112f, .469f, -.266f, .595f, -.229f, .623f, -.043f,
                 .562f, .094f, 0, .364f, -.562f, .094f, -.623f, -.043f, -.595f, -.229f, -.469f, -.266f);
             b.Hull(keel, 0, 1.35f, 1, 1, .247f, .41f, f.Carbon, Joint, .08f);

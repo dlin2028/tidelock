@@ -20,8 +20,6 @@ namespace Tide
             public void Add(Vector3 point, Color color, float radius, float intensity)
             {
                 if (intensity < .01f || radius <= .001f) return;
-                // Favor flashes that actually light the scene. Scattered light
-                // carries less of the source's saturated color than its core.
                 float luminance = .2126f * color.r + .7152f * color.g + .0722f * color.b;
                 float weight = radius * intensity * luminance;
                 color = Color.Lerp(color, new Color(luminance, luminance, luminance), .24f);

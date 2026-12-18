@@ -647,7 +647,6 @@ namespace Tide
             Unit modelHit = null;
             float modelDistance = float.PositiveInfinity;
             float pixelScale = FieldPixelScale(camera);
-            // Give selection a five-pixel margin without snapping ground orders to nearby units.
             float padding = selecting ? 5 * pixelScale : 0;
             bool perspective = !camera.orthographic;
             float worldScale = camera.pixelRect.height * .5f * camera.projectionMatrix.m11;
@@ -685,7 +684,6 @@ namespace Tide
                     radius = Mathf.Max(min, reach * pixelsPerUnit);
                     if (unit.Ruin != null) offset.y *= radius / Mathf.Max(min, radius * wreckAspect);
                 }
-                // Rank by the original radius so a near miss cannot steal an existing hit.
                 float distanceSquared = offset.sqrMagnitude;
                 if (!nearModel && distanceSquared >= (radius + padding) * (radius + padding)) continue;
                 float score = distanceSquared / (radius * radius);
@@ -720,7 +718,6 @@ namespace Tide
 
         void TapSelect(Unit unit)
         {
-            // Follow the unit pressed even if it moved away before the button came up.
             if (unit == null || !FieldSelectable(unit) || W.Get(unit.Id) != unit) unit = PickFieldUnit(true);
             if (unit == null)
             {

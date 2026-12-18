@@ -25,7 +25,6 @@ namespace Tide
             if (gun.Kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke) return Interception;
             if (gun.Kind == ShotKind.Torpedo || gun.Hits is Targets.Sub or (Targets.Sea | Targets.Sub)) return Torpedo;
             if (gun.Hits == Targets.Air) return AntiAir;
-            // Ordinary tanks and turrets also use shells. Siege batteries have a high arc or a minimum range.
             if (gun.HighArc || gun.Kind is ShotKind.Tactical or ShotKind.Nuke or ShotKind.Bomb ||
                 (gun.Kind is ShotKind.Shell or ShotKind.Rocket && gun.Min > 0)) return Indirect;
             return Direct;

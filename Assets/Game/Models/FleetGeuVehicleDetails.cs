@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Clearspan
         static void GeuClearspanDetails(Forge b, Finish f)
         {
-            // A braced panoramic rangefinder bridges the cab clear of the flak mount.
             b.Hull(Chamfer, 0, .606f, .394f, .094f, .671f, .788f, f.Plate, f.Edge, .07f);
             b.Box(0, .701f, .319f, .01f, .683f, .756f, Dark);
             b.Box(0, .712f, .304f, .005f, .696f, .743f, Glass);
@@ -27,10 +25,8 @@ namespace Tide
             }
         }
 
-        // Airgap
         static void GeuAirgapDetails(Forge b, Finish f)
         {
-            // Paired skyward tracking optics sit on the fenders ahead of the rotating rack.
             Vector3 sight = V(0, .6f, .8f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -56,10 +52,8 @@ namespace Tide
             }
         }
 
-        // Skyblock
         static void GeuSkyblockDetails(Forge b, Finish f)
         {
-            // Four stowed leveling jacks brace the launcher's turntable between the axles.
             for (int side = -1; side <= 1; side += 2)
             {
                 b.Hull(Chamfer, side * .612f, -.412f, .147f, .228f, .392f, .551f, Joint, f.Plate, .13f);
@@ -104,10 +98,8 @@ namespace Tide
             }
         }
 
-        // Rivet I Airworks
         static void GeuRivetIAirworksDetails(Design design, Forge b, Finish f)
         {
-            // The tug catches a nose wheel between two rubber guides and a transverse buffer.
             b.Hull(Chamfer, 0, .999f, .556f, .077f, .169f, .388f, Joint, Steel);
             b.Roller(design.Profile, V(-.321f, .28f, 1.089f), V(.321f, .28f, 1.089f), .091f, .091f, f.Carbon, 14);
             for (int side = -1; side <= 1; side += 2)
@@ -124,10 +116,8 @@ namespace Tide
             }
         }
 
-        // Rivet II Airworks
         static void GeuRivetIIAirworksDetails(Forge b, Finish f)
         {
-            // A grooved crown sheave balances the two lifting shoes on the flight-line hoist.
             const float liftZ = -1.073f;
             Vector3 Axle(float offset) => V(0, 1.369f, liftZ + offset);
             b.Tube(Axle(-.023f), Axle(.023f), .186f, .186f, Steel, 20);
@@ -155,10 +145,8 @@ namespace Tide
             }
         }
 
-        // Rivet III Airworks
         static void GeuRivetIIIAirworksDetails(Design design, Forge b, Finish f)
         {
-            // A cable drum above the bridge steadies the lifting bar on two outboard falls.
             const float bridge = -.776f;
             Vector3 Spindle(float x) => V(x, 1.607f, bridge);
             b.Hull(Chamfer, 0, bridge, .245f, .127f, 1.446f, 1.505f, Joint, Steel, .06f);
@@ -210,10 +198,8 @@ namespace Tide
             }
         }
 
-        // Barrow
         static void GeuBarrowDetails(Forge b, Finish f)
         {
-            // A recovery winch and roller sit between the guarded running lights.
             b.Hull(Chamfer, 0, 1.042f, .342f, .108f, .146f, .219f, Joint, Steel);
             b.Tube(V(-.244f, .324f, 1.093f), V(.244f, .324f, 1.093f), .091f, .091f, Dark, 12);
             for (int wrap = 0; wrap < 4; wrap++)
@@ -236,10 +222,8 @@ namespace Tide
             }
         }
 
-        // Rail Cart
         static void GeuRailCartDetails(Forge b, Finish f)
         {
-            // Twin radiator packs flank the tractor cab above the drawbar steering rams.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .477f;
@@ -270,10 +254,8 @@ namespace Tide
             }
         }
 
-        // Rivet I
         static void GeuRivetIDetails(Design design, Forge b, Finish f)
         {
-            // The repair hose winds onto a flanged reel between the cab and the cooling grille.
             Vector3 Axle(float x) => V(x, .8f, -.13f);
             b.Roller(design.Profile, Axle(-.198f), Axle(.198f), .16f, .16f, f.Carbon, 16);
             for (int i = -2; i <= 2; i++)
@@ -294,10 +276,8 @@ namespace Tide
             }
         }
 
-        // Rivet II
         static void GeuRivetIIDetails(Forge b, Finish f)
         {
-            // Slotted spill guards flank the driver's sightline above the replaceable rock teeth.
             for (int side = -1; side <= 1; side += 2)
             {
                 float yaw = -side * 12;
@@ -337,10 +317,8 @@ namespace Tide
             }
         }
 
-        // Rivet III
         static void GeuRivetIIIDetails(Forge b, Finish f)
         {
-            // Two ribbed bridge tracks fold onto the rear lifting truss, clear of the tool pivots.
             b.Box(0, -.888f, .557f, .029f, 1.259f, 1.292f, Steel);
             b.Box(0, -.416f, .546f, .036f, 1.104f, 1.174f, Joint);
             for (int side = -1; side <= 1; side += 2)
@@ -378,10 +356,8 @@ namespace Tide
             }
         }
 
-        // Lockplate
         static void GeuLockplateDetails(Forge b, Finish f)
         {
-            // Bolt-on cutting shoes follow the rake of each plow wing but bite straight ahead.
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int tooth = 0; tooth < 4; tooth++)
@@ -413,10 +389,8 @@ namespace Tide
             }
         }
 
-        // Stone Regiment
         static void GeuStoneRegimentDetails(Forge b, Finish f)
         {
-            // The company leader carries a pair of fixed radar arrays on the forward track guards.
             b.Loft(0, Joint, Steel, .26f, (.828f, .461f, .306f, .064f),
                 (1.232f, .342f, .346f, .069f), (1.373f, .317f, .286f, .053f));
             b.Loft(0, f.Plate, f.Plate.Shade(1.23f), .24f,
@@ -469,10 +443,8 @@ namespace Tide
             }
         }
 
-        // Crosswire
         static void GeuCrosswireDetails(Forge b, Finish f)
         {
-            // Outboard tracking heads share the radar crossbar and brace back to the equipment bays.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * CrosswireHeadOffset;
@@ -487,10 +459,8 @@ namespace Tide
             }
         }
 
-        // Farwatch
         static void GeuFarwatchDetails(Forge b, Finish f)
         {
-            // Flank arrays ride the stabilizer jacks and brace back to the two aft mast pins.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .891f;
@@ -515,10 +485,8 @@ namespace Tide
             }
         }
 
-        // Quartermaster
         static void GeuQuartermasterDetails(Forge b, Finish f)
         {
-            // The recovery boom carries a triangular truss and a floodlight bridge above the winch lines.
             b.Hull(Chamfer, 0, -.51f, .354f, .081f, 1.046f, 1.135f, Joint, Steel);
             b.Hull(Chamfer, 0, -.51f, .366f, .087f, 1.126f, 1.159f, f.Edge, f.Plate, .076f);
             for (int side = -1; side <= 1; side += 2)
@@ -547,10 +515,8 @@ namespace Tide
             }
         }
 
-        // Rivet I Littoral
         static void GeuRivetILittoralDetails(Design design, Forge b, Finish f)
         {
-            // A folding stern davit carries a salvage magnet clear of the twin augers.
             var enamel = Warning.Shade(1.22f);
             Vector3 Axle(float x) => V(x, 1.112f, -1.106f);
             b.Roller(design.Profile, Axle(-.126f), Axle(.126f), .085f, .085f, Steel, 12);
@@ -576,10 +542,8 @@ namespace Tide
             b.Hull(Circle12, 0, drop, .162f, .111f, .473f, .524f, Dark, Steel);
         }
 
-        // Rivet II Littoral
         static void GeuRivetIILittoralDetails(Design design, Forge b, Finish f)
         {
-            // The salvage hose pays out over a stern roller and locks in a deck coupling for transit.
             const float reel = -.718f;
             var enamel = Warning.Shade(1.23f);
             var hose = f.Conduit.Shade(1.24f);
@@ -633,10 +597,8 @@ namespace Tide
             b.Box(lead, -1.18f, .043f, .006f, .569f, .594f, f.Core);
         }
 
-        // Rivet III Littoral
         static void GeuRivetIIILittoralDetails(Design design, Forge b, Finish f)
         {
-            // The stern davits carry a telescoping pile spreader with a central hoist for heavy loads.
             const float stern = -1.062f;
             var enamel = Warning.Shade(1.17f);
             b.Box(0, stern, .861f, .058f, 1.181f, 1.224f, Steel);
@@ -702,10 +664,8 @@ namespace Tide
             }
         }
 
-        // Waymark
         static void GeuWaymarkDetails(Forge b, Finish f)
         {
-            // The roll cage carries paired survey cameras on arched wheel guards.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .432f;
@@ -724,10 +684,8 @@ namespace Tide
             }
         }
 
-        // Hearth
         static void GeuHearthDetails(Forge b, Finish f)
         {
-            // The swept bumper carries a recovery roller between the two chassis hardpoints.
             var bumper = Outline(-.538f,-.05f, .538f,-.05f, .603f,.006f, .575f,.05f,
                 0,.211f, -.575f,.05f, -.603f,.006f);
             var lip = Outline(-.307f,-.077f, .307f,-.077f, .567f,-.045f, .638f,.016f,
@@ -751,10 +709,8 @@ namespace Tide
             }
         }
 
-        // Marshline
         static void GeuMarshlineDetails(Forge b, Finish f)
         {
-            // Strapped ballast tanks flank the two cargo doors, aft of the gun's sweep.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .643f;

@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // A four-unit hull keeps bows, wakes, berth positions and passage
-        // clearance on the same scale. Dimensions here are half-beams.
         private void SurfaceCombatant(Design design, Spec d, Finish f)
         {
             var b = design.Hull;
@@ -30,7 +28,6 @@ namespace Tide
             design.Length = 2;
             design.Width = beam;
             design.Draft = water;
-            // Long Beam carries the same launch deck on two narrow powered hulls.
             if (!flight || f.Faction != 2)
                 DisplacementHull(b, f, beam, deck, water, landing, flight);
             if (flight)
@@ -80,7 +77,6 @@ namespace Tide
             }
             if (picket && d.Id != "1.cruiser2")
             {
-                // Separate the two tracking faces from the bridge mast.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float x = s * beam;
@@ -94,7 +90,6 @@ namespace Tide
             }
             if (heavy)
             {
-                // A second deckhouse, boat galleries and davits on capital ships.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float x = s * (beam + .026f);
@@ -113,7 +108,6 @@ namespace Tide
             }
             if (sonar)
             {
-                // Twin sheaves and aft A-frame over the towed array.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     b.Tube(V(s * .244f, deck, -1.362f), V(s * .217f, .533f, -1.757f), .023f, .019f, Steel, 6);
@@ -129,7 +123,6 @@ namespace Tide
             }
             else if (standardBridge)
             {
-                // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;
                 for (int i = 0; i < stacks; i++)
                 {
@@ -144,13 +137,11 @@ namespace Tide
                 }
             }
             ShipBatteries(design, d, f, deck, roof, water, beam);
-            // Smeltstorm and Black Caldera integrate the aft control station into the main deckhouse.
             if (d.Id is not ("3.battlecruiser3" or "3.battleship3")) FitEquipment(design, d, b, f);
             b.BeginCloseUp();
             DeckFittings(b, f, beam, deck, d);
         }
 
-        // Keel, red oxide bottom, boot stripe, flared topsides and sheer.
         static void DisplacementHull(Forge b, Finish f, float beam, float deck, float water, bool landing, bool carrier)
         {
             var bottom = new Alloy(.322f, .162f, .132f, metal: .12f, roughness: .71f);
@@ -197,8 +188,6 @@ namespace Tide
             }
         }
 
-        // Flat welded plates between two clipped rectangles. Shifting the top
-        // station fore or aft gives the walls a rake without rounding the corners.
         static void Deckhouse(Forge b, Alloy walls, Alloy roof,
             (float y, float z, float w, float length) lower,
             (float y, float z, float w, float length) upper)
@@ -229,7 +218,6 @@ namespace Tide
                 (roof + .067f, mast, w * .476f, .094f));
             if (f.Faction == 2)
             {
-                // Integrated mast with inset planar arrays and a capped director.
                 float top = roof + .274f;
                 b.Shell(x, f.Plate, f.Edge, .315f, (roof + .053f, mast, .086f, .082f),
                     (top, mast - .035f, .061f, .048f));
@@ -259,7 +247,6 @@ namespace Tide
         private void SilentTenderIsland(Design design, Finish f, float x, float z, float floor)
         {
             var b = design.Hull;
-            // A low landing-control station faces aft below the navigation bridge.
             b.Hull(Chamfer, x, z, .084f, .293f, floor - .012f, floor + .061f, f.Plate, Steel, .09f);
             b.Hull(Chamfer, x, z + .069f, .073f, .203f, floor + .058f, floor + .117f, f.Plate, f.Edge);
             GeuCab(b, f, x, z - .202f, floor + .061f, .081f, .078f, .065f);
@@ -269,7 +256,6 @@ namespace Tide
             SightHead(b, f, V(x + .034f, floor + .19f, bridge + .035f), .055f);
             RadioWhip(b, V(x - .043f, floor + .19f, bridge), .15f, .017f);
 
-            // Keep the mast between the two cabs so both ends overlook the deck.
             float mast = z - .048f;
             b.Hull(Chamfer, x, mast, .058f, .071f, floor + .115f, floor + .211f, f.Plate, Steel, .19f);
             for (int s = -1; s <= 1; s += 2)
@@ -283,7 +269,6 @@ namespace Tide
         private void SootBroodIsland(Design design, Finish f, float x, float z, float floor)
         {
             var b = design.Hull;
-            // The bridge projects over the forward end of a narrow armored casing.
             float bridge = z + .158f;
             b.Hull(Chamfer, x, z, .101f, .327f, floor - .018f, floor + .091f, f.Plate, Steel, .09f);
             b.Hull(Chamfer, x, bridge, .083f, .127f, floor + .089f, floor + .147f, f.Plate, f.Edge);
@@ -292,7 +277,6 @@ namespace Tide
             SightHead(b, f, V(x + .043f, floor + .235f, bridge + .049f), .054f);
             RadioWhip(b, V(x - .054f, floor + .235f, bridge), .147f, .025f);
 
-            // Separate the radar pedestal from the hot uptakes aft.
             float mast = z - .056f, stack = z - .217f;
             b.Hull(Chamfer, x, mast, .066f, .069f, floor + .089f, floor + .254f, f.Plate, Steel, .31f);
             GeuForemast(design, f, V(x, floor + .254f, mast), .105f);
@@ -325,7 +309,6 @@ namespace Tide
             b.Hull(Chamfer, width, 1.192f, .079f, .218f, deck - .029f, floor + .017f, f.Edge, f.Plate);
             GeuMount(design, d, f, 0, V(width, floor + .019f, 1.192f), .132f, .268f);
             FitEquipment(design, d, b, f);
-            // Preserve the working lane and deck-edge stations above the hulls.
             switch (f.Faction)
             {
                 case 1: BrigadeSponsons(design, d, f, width, deck, false); break;
@@ -333,7 +316,6 @@ namespace Tide
                 case 3: XebyllChannels(design, d, f, width, deck); break;
             }
             b.BeginCloseUp();
-            // Starboard lifts, arresting cables, outriggers and landing lights.
             for (int i = -1; i <= 1; i += 2)
             {
                 float z = i < 0 ? -1.473f : .638f;
@@ -358,8 +340,6 @@ namespace Tide
                 var gun = d.Guns[slot];
                 if (gun.Deck.Active)
                 {
-                    // Undo the hull profile here. GeuMount applies it separately
-                    // to the fixed ring and to the rotating gun and its hinge.
                     DeckMount seat = gun.Deck;
                     bool rack = gun.Kind is ShotKind.Rocket or ShotKind.AntiMissile;
                     Vector3 profile = design.Profile;
@@ -395,8 +375,6 @@ namespace Tide
             }
         }
 
-        // Group individual raft canisters on longer decks. Their dimensions
-        // follow the rail height so each stays small enough for a crew to move.
         static void LifeRafts(Forge b, Spec d, float x, float z, float floor, bool cantilever = false)
         {
             float rail = ServiceHeight(d);
@@ -417,7 +395,6 @@ namespace Tide
 
         static void DeckFittings(Forge b, Finish f, float beam, float deck, Spec d)
         {
-            // Rails stay at crew scale across a tenfold change in hull length.
             float rail = ServiceHeight(d);
             float w = beam * .959f;
             for (int s = -1; s <= 1; s += 2)
@@ -432,7 +409,6 @@ namespace Tide
             if (d.Role == Role.Sonar) return;
             if (d.MainBattery == null || d.Tier < 3)
             {
-                // The raised bow turret takes the old magazine hatch's place.
                 b.Hull(Chamfer, 0, .884f, beam * .54f, .123f, deck - .007f, deck + .016f, Steel, Joint);
                 for (int j = -1; j <= 1; j++)
                 for (int i = -2; i <= 2; i++)
@@ -440,7 +416,6 @@ namespace Tide
             }
             if (d.Tier < 3)
             {
-                // Small patrol hulls carry a boat locker in place of a helipad.
                 b.Hull(Chamfer, 0, -1.746f, beam * .674f, .162f, deck - .014f, deck + .037f, Joint, f.Plate);
                 for (int i = -2; i <= 2; i++)
                     b.Box(i * beam * .206f, -1.746f, beam * .063f, .121f, deck + .036f, deck + .044f, Steel);

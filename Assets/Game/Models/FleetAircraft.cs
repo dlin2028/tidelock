@@ -51,8 +51,6 @@ namespace Tide
             }
             else if (!grounded && !landing)
             {
-                // Lift craft tilt into acceleration and flare when braking.
-                // Resolve it in body space so a side slip isn't a nose dive.
                 float yaw = Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha) * Mathf.Deg2Rad;
                 Vector2 front = P(Mathf.Sin(yaw), Mathf.Cos(yaw));
                 Vector2 acceleration = (u.Velocity - u.PrevVelocity) / (World.Dt * Mathf.Max(1, u.Def.Accel));
@@ -68,14 +66,10 @@ namespace Tide
             pitch = pose.Pitch = Mathf.Lerp(pose.Pitch, tilt, blend);
             pose.Heave = Mathf.Lerp(pose.Heave, heave, blend);
             y += pose.Heave * scale;
-            // Keep the long carrier struts slower than the minimum climb rate
-            // so that retracting them can't pull a rising hull downwards.
             float rate = Mathf.Min(1.8f, 2 / Mathf.Max(1, GearDrop(u.Def) * scale));
             pose.Gear = Mathf.MoveTowards(pose.Gear, landing ? 1 : 0, reset || grounded ? 1 : elapsed * rate);
             if (landing || pose.Gear == 0 || reset) pose.Dock = world.AircraftDock(u);
 
-            // Integrate shaft angle once per airframe. On touchdown the rotors
-            // coast to a stop where they are, then spin up from that same phase.
             if (!u.Def.FixedWing)
             {
                 if (reset)
@@ -102,8 +96,6 @@ namespace Tide
                 part.Axis == Vector3.zero ? Vector3.up : part.Axis);
         }
 
-        // The simulation uses a common .32-radius contact plane. Deeper
-        // ventral assemblies need a longer leg on each side of the keel.
         static float GearDrop(Spec d) => string.IsNullOrEmpty(d.ClassName) ? 0 : d.Id switch
         {
             "1.gunship2" => .065f,
@@ -117,8 +109,6 @@ namespace Tide
         {
             float ground = world.Map.Height(p);
             if (position.y - ground > 1.2f * scale) return;
-            // The flight planner clears the highest point of the entire wing
-            // footprint. Seat the wheels at the actual surface under the hull.
             if (!world.Map.AircraftFooting(p, scale, out float height)) return;
             float contact = Mathf.SmoothStep(1, 0, (position.y - height) / (.55f * scale)) * gear;
             float yaw = Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha);
@@ -143,8 +133,6 @@ namespace Tide
         void SettleOnDeck(Unit u, Unit dock, Vector2 p, float scale, float gear,
             ref Vector3 position, ref Quaternion orientation)
         {
-            // Keep the deck's visual waterline and attitude through
-            // touchdown, including when the pilot draws before the ship.
             float radius = ScaleOf(dock);
             float level = World.AircraftDeckLevel(dock.Def) * radius + .32f * scale;
             float baseY = Mathf.Lerp(dock.PrevHeight, dock.Y, PoseAlpha);
@@ -330,7 +318,6 @@ namespace Tide
                 (z - l * .86f, y + cap * .46f, w * .21f, cap * .22f),
                 (z - l * .52f, y + cap * .78f, w * .52f, cap * .23f),
                 (crown.z, y + cap * .96f, w * .33f, cap * .16f));
-            // Narrow framing and a dark seal give the glazing a human scale.
             float seal = w * .05f;
             b.Tube(crown, V(0, y + cap * .89f - .006f, z + l * .21f), seal, seal, Steel, 5);
             for (int side = -1; side <= 1; side += 2)
@@ -419,8 +406,6 @@ namespace Tide
                 _ => giant ? (1.78f, .96f, -.44f, .34f, -.83f) : wide ? (1.65f, .86f, -.82f, .195f, -.73f) :
                     coastal ? (1.53f, .52f, -.14f, .196f, -.39f) : (1.25f, .62f, -.32f, .29f, -.49f)
             };
-            // The tandem insect wing and the marine wing use a shared inner
-            // spar. Each has its own outer skin and load-bearing leading edge.
             bool tandem = faction == 1;
             span *= tandem ? 1.09f : .962f;
             sweep -= tandem ? .34f : .13f;
@@ -446,7 +431,6 @@ namespace Tide
                 Airfoil(b, a, m, corner, aft, thickness, .033f, f, false);
                 float slot = tandem ? .32f : .59f;
                 Airfoil(b, m, end, Vector3.Lerp(end, tail, slot), Vector3.Lerp(m, corner, slot), .033f, .018f, f, true);
-                // A dark recessed membrane joins the two edges on Xebyll.
                 if (!tandem)
                     Airfoil(b, Vector3.Lerp(m, corner, slot), Vector3.Lerp(end, tail, slot),
                         Vector3.Lerp(end, tail, slot + .24f), Vector3.Lerp(m, corner, slot + .24f), .016f, .009f, f, false);
@@ -550,8 +534,6 @@ namespace Tide
                 Vector3 a = At(0, start, y0), z = At(1, start, y0), u = At(1, stop, y1), v = At(0, stop, y1);
                 if (marked && normal.y > 0)
                 {
-                    // The Brigade marks removable tips with a diagonal band.
-                    // Ceramic skins carry a narrower line at the panel joint.
                     float width = f.Faction switch { 0 => .18f, 1 => .105f, _ => .065f };
                     float Start(float chord) => f.Faction == 1 ? .61f + .14f * chord : .78f - width * .5f;
                     Vector3 m = At(Start(start), start, y0), n = At(Start(stop), stop, y1);
@@ -565,7 +547,6 @@ namespace Tide
                 b.Face(rightCenter, z, u, Steel, outward);
             }
             bool powered = rootDepth >= .03f;
-            // Leading-edge joints are narrow lap seams in the skin.
             Alloy seam = f.Plate.Shade(.83f);
             Strip(0, .053f, 0, .58f, f.Edge, Vector3.up);
             Strip(.053f, .16f, .58f, .91f, f.Plate.Shade(.93f), Vector3.up);
@@ -610,8 +591,6 @@ namespace Tide
                 (front + r * .182f, y, r * .61f, r * .22f));
             if (faction == 0)
             {
-                // Keep the nacelle flush except for the nozzle bands and
-                // access panel. The intake is recessed in the leading lip.
                 b.Tube(At(.011f), At(.089f), r * .831f, r * .91f, Joint, 12, Steel);
                 b.Tube(At(.086f), At(.104f), r * .919f, r * .929f, Steel, 12);
                 b.Box(x, At(.586f).z, r * .569f, .119f * length, y + .81f * r, y + 1.043f * r, f.Plate.Shade(.91f));
@@ -619,8 +598,6 @@ namespace Tide
             }
             if (faction == 3)
             {
-                // Overlapping ceramic jackets attach to the dark engine casing.
-                // The flex joints between jackets follow its changing radius.
                 for (int i = 0; i < 3; i++)
                 {
                     float t = .26f + .198f * i;
@@ -826,8 +803,6 @@ namespace Tide
         {
             Forge b = design.Hull;
             const int segments = 24;
-            // Rotors take the beam scale on both axes. Compensate the fixed
-            // shroud before the hull is stretched so blade clearance stays even.
             float aspect = design.Profile.x / design.Profile.z;
             Vector3 Point(int index, float radius, float y)
             {
@@ -855,8 +830,6 @@ namespace Tide
             }
             b.Tube(V(x, -.088f, z), V(x, .037f, z), r * .201f, r * .144f, Joint, 10);
             int count = faction == 1 ? 7 : faction == 3 ? 11 : 9;
-            // Opposite shafts counter-rotate. Mirror the blade rake as well
-            // so both rows have the high edge leading and push air downward.
             float hand = x < 0 ? 1 : -1;
             var rotor = new Forge();
             for (int i = 0; i < count; ++i)

@@ -4,9 +4,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // FAF 3841. Columns follow GEU / Brigade / Iskur / Xebyll. Each pair
-        // is total damage for one battery and seconds from first shot to first
-        // shot. Blueprints.md lists the reference units and role substitutions.
         static void ApplyCombatProfile(Spec d, int replayVersion)
         {
             int F(int geu, int brigade, int iskur, int xebyll) =>
@@ -26,7 +23,6 @@ namespace Tide
             string id = d.Id.Substring(2);
             switch (id)
             {
-                // Production, engineering, and utility structures.
                 case "commander":
                     d.HP = F(12000, 10000, 11000, 11500);
                     main = (100, 1);
@@ -37,7 +33,7 @@ namespace Tide
                     d.HP = F(400, 390, 340, 350); break;
                 case "engineer3": case "airengineer3": case "navalengineer3":
                     d.HP = F(800, 740, 680, 700); break;
-                case "cell": d.HP = 1375; break; // Half-size Brigade satellite factory.
+                case "cell": d.HP = 1375; break;
                 case var _ when d.Role == Role.Factory:
                     bool dock = d.Factory == Branch.Naval;
                     d.HP = d.Tier switch
@@ -70,7 +66,6 @@ namespace Tide
                 case "sonar2": d.HP = F(800, 800, 800, 1400); break;
                 case "jammer2": case "stealth3": d.HP = F(225, 150, 175, 200); break;
 
-                // Static defenses and strategic weapons.
                 case "wall1": d.HP = 500; break;
                 case "shield2":
                     d.HP = F(250, 500, 150, 400);
@@ -111,7 +106,6 @@ namespace Tide
                     main = Volley((7840, 13.3f), (3800, 7.5f), (12000, 20), (5800, 10.4f));
                     break;
 
-                // Mobile land forces.
                 case "scout1": d.HP = F(29, 15, 20, 35); break;
                 case "tank1":
                     d.HP = F(300, 270, 155, 280);
@@ -124,8 +118,6 @@ namespace Tide
                     break;
                 case "heavy2":
                     d.HP = F(1500, 1900, 1250, 2500);
-                    // Group rapid cannons into the slower heavy volleys. A
-                    // separate close-defense mount keeps the original cadence.
                     main = Volley((70 * 2, 2.4f), (50 * 4, 2.4f), (360, 3), (35 * 8, 2.4f));
                     if (d.Guns.Length > 1)
                     {
@@ -135,8 +127,6 @@ namespace Tide
                     }
                     break;
                 case "heavy3":
-                    // Percival, Brick, Harbinger and Othuum. The latter has
-                    // two bolters and one slower cannon sharing a single mount here.
                     d.HP = F(7200, 7500, 3600, 4700);
                     main = Volley((1450, 4.3f), (118 * 8, 3.2f), (160, .5f), (625 + 114 * 3.4f / .5f, 3.4f));
                     air = (150, 4);
@@ -144,9 +134,8 @@ namespace Tide
                     break;
                 case "arty1":
                     d.HP = F(205, 140, 150, 170);
-                    // A GEU or Xebyll shell stands in for five fragments.
                     main = Volley((500, 8.3f), (230, 6), (200, 2), (225, 2.9f));
-                    if (d.Role == Role.Radar) main = (2, 2); // Observer's marker dart.
+                    if (d.Role == Role.Radar) main = (2, 2);
                     break;
                 case "arty2":
                     d.HP = F(825, 700, 750, 800);
@@ -165,13 +154,11 @@ namespace Tide
                     air = Volley((1400, 6.8f), (1200, 5.1f), (1200, 6), (1400, 5.1f));
                     break;
                 case "mobileshield2":
-                    // Shieldless field medics use an engineering chassis.
                     d.HP = d.Shield > 0 ? F(150, 150, 100, 400) : F(400, 390, 340, 350);
                     Shield(F(3000, 3000, 3500, 10000), F(55, 55, 58, 133));
                     break;
                 case "mobileradar2": case "mobilejammer2": d.HP = 350; break;
 
-                // Aircraft. Bombers spend a whole volley on each attack run.
                 case "airscout1": d.HP = F(35, 26, 25, 32); break;
                 case "airradar2": d.HP = 500; break;
                 case "airscout3": d.HP = F(1150, 700, 1050, 1100); break;
@@ -211,8 +198,6 @@ namespace Tide
                 case "transport1": d.HP = 500; break;
                 case "transport2": d.HP = F(1675, 1525, 1575, 1625); break;
 
-                // One surface volley covers the entire main battery. The short
-                // range secondaries on capitals use the matching frigate guns.
                 case "frigate1":
                     d.HP = F(2120, 1900, 1850, 2000);
                     main = Volley((85, 1.7f), (45, .7f), (100, 1.7f), (60, 1.1f));
@@ -257,13 +242,10 @@ namespace Tide
                     break;
                 case "mobilesonar2": d.HP = F(800, 800, 800, 1400); break;
 
-                // Experimentals. Match by job where the four factions diverge.
                 case "bastion4":
                     d.HP = 12500;
                     Shield(20000, 200);
                     main = (3000 * 2, 2);
-                    // Each guard fires three shots and needs a clear interval
-                    // of three ticks before the opposite guard can start.
                     secondary = (300 * 3, .9f);
                     air = (160, .7f);
                     break;
@@ -323,8 +305,6 @@ namespace Tide
                 default: throw new InvalidOperationException($"Missing combat profile for {d.Id}");
             }
 
-            // The final roster can add mounts to a base chassis. Count each
-            // battery separately so a third turret never triples a ship's DPS.
             BatteryGroup Group(Gun g)
             {
                 if (g.Hits == Targets.None) return BatteryGroup.Defense;
@@ -339,7 +319,6 @@ namespace Tide
                 BatteryGroup group = Group(gun);
                 if (group == BatteryGroup.Defense)
                 {
-                    // Interception is binary. Damage values here never hit a unit.
                     gun.Reload = gun.Kind switch
                     {
                         ShotKind.AntiNuke => 1.7f,
@@ -366,13 +345,10 @@ namespace Tide
 
         enum BatteryGroup { Main, Secondary, Torpedo, Air, Defense }
 
-        // Linked barrels already split one firing event in CombatFire. Only
-        // successive events and beam pulses need a share of the salvo here.
         internal static void MatchCycle(Gun gun, float damage, float seconds)
         {
             if (gun.ContinuousBeam)
             {
-                // The interval describes a damage sample. The mount never enters a reload cycle.
                 gun.Salvo = 1;
                 gun.Reload = World.Dt;
                 gun.Damage = damage / seconds * World.Dt;
@@ -387,8 +363,6 @@ namespace Tide
                 gun.SalvoDelay = interval * World.Dt;
             }
 
-            // A continuous reference laser may have a much shorter cycle than
-            // our visible burst. Keep its downtime and match sustained damage.
             int minimum = gun.Sweeping ? (int)MathF.Round(gun.Reload / World.Dt) : 1;
             int reload = Math.Max(minimum, ticks - gaps * interval);
             gun.Reload = reload * World.Dt;

@@ -4,8 +4,6 @@ float _FlightLightCount;
 float4 _FlightLights[6];
 half4 _FlightRadiance[6];
 
-// Finite source at the center, inverse-square attenuation outside it.
-// The quartic window brings both value and slope to zero at the light's range.
 half FlashFalloff(half r2)
 {
     half window = 1 - r2 * r2;
@@ -27,8 +25,6 @@ half3 FlightLight(float3 world, half3 normal)
     return result;
 }
 
-// Scattering in smoke has no facing normal. Sample it on the four vertices
-// of the puff so particle overdraw doesn't multiply the cost of the light loop.
 half3 FlightScatter(float3 world)
 {
     half3 result = 0;

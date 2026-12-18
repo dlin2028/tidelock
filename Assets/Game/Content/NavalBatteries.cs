@@ -3,8 +3,6 @@ using UnityEngine;
 
 namespace Tide
 {
-    // Dimensions are in ship radii, measured from the waterline. Both the gun
-    // director and the model use the same trunnion, barrel spacing and reach.
     internal readonly struct DeckMount
     {
         internal readonly float Z, Height, Size, Length, Hinge, Width, Depression;
@@ -26,13 +24,10 @@ namespace Tide
 
         internal float Lane(int barrel, int count)
         {
-            // The rack alternates the outer tubes first, then works inwards.
             int lane = barrel % 2 == 0 ? count - 1 - barrel / 2 : barrel / 2;
             return (lane - (count - 1) * .5f) * Width / count;
         }
 
-        // At close range a broadside target can still be behind both ends'
-        // traverse stops, or too low for the upper turret to reach.
         internal float Standoff(float radius, float drop, float arc, bool broadside)
         {
             float offset = Mathf.Abs(Z) * radius;
@@ -50,11 +45,8 @@ namespace Tide
             if (ship.Role is not (Role.Frigate or Role.Destroyer or Role.Cruiser or
                 Role.Battlecruiser or Role.Battleship) || ship.MadeAt != Branch.Naval) return;
 
-            // Cruisers keep their air and missile defenses in slots 0–2.
-            // Append new turrets so secondary weapons retain their slot IDs.
             Gun bow = ship.MainBattery = ship.Guns[ship.Role == Role.Cruiser ? 3 : 0];
             bool capital = ship.Tier == 3;
-            // The Brigade's amphibious battleship uses the destroyer movement role.
             bool battleship = replayVersion >= 39 && (ship.Role == Role.Battleship || ship.Id == "1.battleship3");
             bool battlecruiser = replayVersion >= 40 && ship.Role == Role.Battlecruiser;
             bool barge = ship.Role == Role.Battleship && ship.Faction == 0;
@@ -64,8 +56,6 @@ namespace Tide
             Array.Resize(ref ship.Guns, next + extra);
             bow.Damage /= 1 + extra;
 
-            // The inner bow turret fires over the outer one. The stern turret
-            // has its own outboard arc, overlapping both bow arcs on each beam.
             float size = barge ? .162f : ship.Role == Role.Battlecruiser ? .125f : .142f;
             if (capital)
             {
@@ -85,7 +75,6 @@ namespace Tide
                     replayVersion >= 37 && ship.Role == Role.Destroyer && ship.Tier == 2))
                     ship.BowTorpedo = gun;
                 if (gun.Deck.Main || gun.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo) continue;
-                // Step the secondary directors above the guns on their own end.
                 if (ship.Role == Role.Frigate)
                 {
                     Place(gun, -1.34f, .39f, .083f, .31f, 10, false);

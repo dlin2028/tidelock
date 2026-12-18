@@ -159,7 +159,6 @@ namespace Tide
             source.volume = 0;
             source.panStereo = sound.Pan;
             source.pitch = sound.Pitch;
-            // A motor is already running when it comes into earshot.
             source.timeSamples = (int)(AudioSettings.dspTime * source.clip.frequency % source.clip.samples);
             source.Play();
         }

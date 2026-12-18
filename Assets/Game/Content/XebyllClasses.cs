@@ -5,8 +5,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // Production keys stay stable for saved queues and bans. Preserve AI roles
-        // except for the Carrion Moth, which now hovers over the battlefield.
         internal static void XebyllClasses(Dictionary<string, Spec> specs)
         {
             Spec Caste(string id, string name, string description)
@@ -200,7 +198,6 @@ namespace Tide
 
         static void CalderaAutocannon(Spec walker)
         {
-            // Preserve the linked battery and submerged launcher in slots 0 and 1.
             var cannon = new Gun
             {
                 Kind = ShotKind.Bolt, Hits = Targets.Surface, OffHand = true,
@@ -211,8 +208,6 @@ namespace Tide
             walker.Description = "Twin cannons and a left-hand autocannon that fires three-round bursts. Dives to hunt ships, regenerates out of combat and explodes on death.";
         }
 
-        // Compare complete volleys at simulation cadence. Linked outlets divide the
-        // event payload in CombatFire. Reserve some damage for control effects.
         static void Gland(Gun gun, float range, float reload, float radius, int barrels,
             Debuff effect = Debuff.None, bool linked = false, int salvo = 1, float gap = .2f,
             float power = .94f, float duration = 2.5f)

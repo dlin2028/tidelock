@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Channel Eye
         static void GeuChannelEyeDetails(Forge b, Finish f)
         {
-            // The indexed lower fairing stays fixed while the antenna turns above it.
             const float hub = -.168f;
             b.Shell(0, Joint, Steel, .7f, (.104f, -.113f, .088f, .153f),
                 (.201f, -.146f, .061f, .093f), (.263f, hub, .105f, .112f));
@@ -40,10 +38,8 @@ namespace Tide
             }
         }
 
-        // Kiteglass
         static void GeuKiteglassDetails(Forge b, Finish f)
         {
-            // The two boom roots carry matched, downward-canted stereo survey cameras.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .313f;
@@ -62,10 +58,8 @@ namespace Tide
             }
         }
 
-        // Glacier
         static void GeuGlacierDetails(Forge b, Finish f)
         {
-            // Twin swept pylons carry the broadside search array clear of the spine.
             for (int end = -1; end <= 1; end += 2)
             {
                 float z = .068f + end * .276f;
@@ -112,10 +106,8 @@ namespace Tide
             b.Tube(eye + look * .037f, eye + look * .041f, .018f, .015f, Glass, 10, f.Core);
         }
 
-        // Iron Drizzle
         static void GeuIronDrizzleDetails(Forge b, Finish f)
         {
-            // Armored intake collars with mirrored guide vanes.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .794f;
@@ -140,10 +132,8 @@ namespace Tide
             }
         }
 
-        // Sky Trestle
         static void GeuSkyTrestleDetails(Forge b, Finish f)
         {
-            // The swept stabilizers grow out of the bay shoulders, above the hinged wing edges.
             for (int s = -1; s <= 1; s += 2)
             {
                 b.Loft(s * .791f, Joint, f.Plate, .44f,
@@ -192,10 +182,8 @@ namespace Tide
             }
         }
 
-        // Spar
         static void GeuSparDetails(Forge b, Finish f)
         {
-            // The raked winglets seat on the fixed strip beyond each aileron.
             for (int side = -1; side <= 1; side += 2)
             {
                 b.Loft(side * .916f, Joint, f.Edge, .56f,
@@ -222,10 +210,8 @@ namespace Tide
             }
         }
 
-        // Wingrail
         static void GeuWingrailDetails(Forge b, Finish f)
         {
-            // Swept antenna fins carry the decoy transmitters above the wingtip receivers.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Fin(float span, int face, float chord) =>
@@ -256,10 +242,8 @@ namespace Tide
             }
         }
 
-        // Vigil Lance
         static void GeuVigilLanceDetails(Forge b, Finish f)
         {
-            // The foreplane pivots sit in the two shoulder fairings ahead of the split intakes.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .25f;
@@ -315,10 +299,8 @@ namespace Tide
             }
         }
 
-        // Crossbrace
         static void GeuCrossbraceDetails(Forge b, Finish f)
         {
-            // A fixed radar spindle passes through the two coaxial rotor hubs.
             const float mast = .089f;
             b.Tube(V(0, .434f, mast), V(0, .507f, mast), .035f, .042f, Piston, 10);
             b.Shell(0, Joint, f.Plate, .83f, (.495f, mast, .052f, .052f),
@@ -349,10 +331,8 @@ namespace Tide
             }
         }
 
-        // Harbor Gull
         static void GeuHarborGullDetails(Forge b, Finish f)
         {
-            // Stepped floats with raised bows, spray rails and inset landing lights.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * 1.158f;
@@ -387,10 +367,8 @@ namespace Tide
             }
         }
 
-        // Depthline
         static void GeuDepthlineDetails(Forge b, Finish f)
         {
-            // Each tail boom continues through the wing into a three-cell sonobuoy magazine.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .424f;
@@ -417,10 +395,8 @@ namespace Tide
             }
         }
 
-        // Tide Sling
         static void GeuTideSlingDetails(Forge b, Finish f)
         {
-            // The two sling drums span the cable pickup points for paired loads.
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int end = -1; end <= 1; end += 2)
@@ -440,10 +416,8 @@ namespace Tide
             }
         }
 
-        // Gantry
         static void GeuGantryDetails(Forge b, Finish f)
         {
-            // The winch beams straddle the engine pods and share a drive between the rotor towers.
             b.Loft(0, Joint, f.Plate, .39f,
                 (-.716f, .222f, .077f, .062f), (-.481f, .216f, .135f, .065f),
                 (.328f, .216f, .135f, .065f), (.516f, .219f, .086f, .053f));

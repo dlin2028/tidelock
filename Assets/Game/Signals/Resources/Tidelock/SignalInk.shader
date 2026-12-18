@@ -49,7 +49,6 @@ Shader "Tidelock/SignalInk"
                 #if defined(UNITY_INSTANCING_ENABLED)
                 if (_GlyphStyle.z > 0)
                 {
-                    // Projected corner strokes are sized at the unit's depth (w = 1 in orthographic views).
                     float depth = TransformObjectToHClip(float3(0, 0, 0)).w;
                     v.vertex.xy += v.glyph * (_GlyphStyle.z * depth / length(GetObjectToWorldMatrix()._m00_m10_m20));
                 }

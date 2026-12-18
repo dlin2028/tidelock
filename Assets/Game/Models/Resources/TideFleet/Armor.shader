@@ -82,8 +82,6 @@ Shader "Tide/Fleet Armor"
             }
         }
 
-        // Factory projects carry their cutting plane in the unused emitter vector.
-        // Compute the signed distance before interpolation to keep world coordinates at full precision.
         float CutDistance(float3 world, float4 state)
         {
             float height = state.z < 0 ? dot(world, UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse).xyz) : world.y;
@@ -97,7 +95,7 @@ Shader "Tide/Fleet Armor"
             if (state.z >= .999) return 0;
             float cut = state.y;
             clip(cut);
-            if (state.z < -1.5) return 0; // A departing round has no glowing assembly seam.
+            if (state.z < -1.5) return 0;
             return 1 - smoothstep(.025,.17,cut);
         }
         ENDHLSL
@@ -146,14 +144,10 @@ Shader "Tide/Fleet Armor"
                 half3 team = livery.rgb;
                 o.state.w += step(.999, o.state.w) * livery.a;
                 half tactical = lerp(smoothstep(15, 49, unity_OrthoParams.y), 1 - smoothstep(220, 420, _ScreenParams.y), _Studio);
-                // Decode before interpolation so lofts can blend from a steel
-                // underside to a coated upper shell without switching materials.
                 float kind = floor(max(0, v.texcoord1.x) * .5);
                 o.coating = saturate(1 - abs(kind - float4(1,2,3,4)));
                 half marking = v.texcoord1.x - 2 * kind;
                 half accent = saturate(marking);
-                // Reserve the crew colour for painted markings. Increasing
-                // coverage on the whole hull at distance hides the substrate.
                 accent *= lerp(.8, 1, tactical);
                 half3 enamel = lerp(team * half3(.643,.524,.555) + half3(.093,.059,.045), team, tactical * .66);
                 o.coat = half4(lerp(v.color.rgb, enamel, accent), v.color.a);
@@ -217,13 +211,9 @@ Shader "Tide/Fleet Armor"
                 float3 env = SkyReflection(reflected, sun, roughness);
                 float3 reflection = f0 + (max(1 - roughness,f0) - f0) * pow(1 - nv, 5);
                 float3 indirect = skylight * paint * (1 - metal) + env * reflection * (1 - .75 * roughness);
-                // A soft return on shadowed panels makes dark machinery legible
-                // against the black inspection stage without bleaching team paint.
                 float side = saturate(dot(n, half3(-.78,.28,-.56)));
                 float3 fill = lerp(float3(.038,.044,.055),float3(.16,.19,.24),_Studio);
                 indirect += fill * (paint + .018) * (.52 + side) * (1 - .72 * nl);
-                // Broad sky reflection from the sun's opposite side. The long
-                // strip is brighter in the studio and narrows on polished edges.
                 half3 strip = half3(-.793,.47,-.388);
                 half width = .028 + .39 * roughness * roughness;
                 half lobe = saturate(1 - (1 - dot(reflected, strip)) / width);
@@ -235,8 +225,6 @@ Shader "Tide/Fleet Armor"
                 return direct * lerp(.36,1,ao) + indirect * ao * lerp(.35,1,ao);
             }
 
-            // Laser heat stays at the lens. The rest of the mount only receives
-            // light from actual flashes and beams in the scene.
             float3 LensHeat(float3 color, Varying i, half grain)
             {
                 float3 delta = i.response.xyz - i.local;
@@ -248,8 +236,6 @@ Shader "Tide/Fleet Armor"
                 return color + half3(.95 * red, .39 * gold, .12 * gold * gold);
             }
 
-            // Recessed apertures have an oxidised shoulder, a polished lip,
-            // and a convex inner lens. Fade out before the rings alias.
             float3 Aperture(float3 color, float2 uv, float pixel, half3 view, half3 n,
                 half3 sun, half glow, half glass, half power)
             {
@@ -289,7 +275,6 @@ Shader "Tide/Fleet Armor"
                 float3 dx = ddx(metres), dy = ddy(metres);
                 float footprint = max(length(dx),length(dy));
                 half4 grit = Abrasion(metres, i.blendScale.xyz, i.identity.xy);
-                // Casings and auxiliary geometry get surface grain without hull fittings.
                 bool unitSkin = i.identity.w > .5 && i.finish.w >= 0;
                 i.finish.w = abs(i.finish.w);
                 if (i.finish.x < -2.5)
@@ -335,7 +320,6 @@ Shader "Tide/Fleet Armor"
                 bool mechanism = coat < .25 && i.finish.z >= .55;
                 float4 surface = i.identity;
                 if (mechanism) surface.w = 5;
-                // Uncoated frames retain their own finish under the armour.
                 half cover = mechanism ? lerp(.95, .34, tooling * tooling) : lerp(.26, 1, coat);
                 half hull = unitSkin && i.finish.y >= 0 ? casing * (1 - smoothstep(.18,.67,mark)) * cover : 0;
                 half mask = hull * farMask;

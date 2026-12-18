@@ -310,14 +310,13 @@ namespace Tide
             LibraryParagraph(new Rect(x,150,right,112),LibrarySampleDescriptions[librarySample],Ink.Muted);
             if (Ink.Button(new Rect(x,256,Mathf.Min(235,right),38),librarySample<2?"Install example":"Use in match setup",true))
                 LibraryApplyExample(librarySample);
-            if (Ink.Button(new Rect(x,303,Mathf.Min(235,right),34),"Export examples and guide"))
+            if (Ink.Button(new Rect(x,303,Mathf.Min(235,right),34),"Export examples"))
             {
                 try
                 {
                     for (int i=0;i<LibrarySampleFiles.Length;i++)
                         Mods.SaveNew(Mods.SamplesFolder,LibrarySampleFiles[i]+".json",LibraryResource(LibrarySampleFiles[i]).bytes);
-                    Mods.SaveNew(Mods.SamplesFolder,"Modding.md",LibraryResource("Modding").bytes);
-                    libraryStatus="Exported examples and Modding.md.";
+                    libraryStatus="Exported examples.";
                     LibraryOpenFolder(Mods.SamplesFolder);
                 }
                 catch (Exception ex) when (Mods.FileProblem(ex)) { libraryStatus=ex.Message; }

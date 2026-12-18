@@ -1,5 +1,3 @@
-// Xebyll carapace. Build on a torus so both the calcified lips and the
-// much finer rings continue across all four edges of the slab.
 void BakeGrown(Sheet& s)
 {
     std::mt19937 rng(0x1759a23u);
@@ -11,8 +9,6 @@ void BakeGrown(Sheet& s)
         return v*v*(3-2*v);
     };
 
-    // Independent scales of slow bending, chipped edges and fibrous grain.
-    // Each octave uses a whole number of cells across the sheet.
     auto noise = [](float x, float y, int nx, int ny, unsigned seed) {
         x *= float(nx)/N;
         y *= float(ny)/N;
@@ -29,8 +25,6 @@ void BakeGrown(Sheet& s)
         return (1-v)*((1-u)*h(i,j)+u*h(i+1,j)) + v*((1-u)*h(i,j+1)+u*h(i+1,j+1));
     };
 
-    // Distribute the ossification centres by minimum separation. Each one
-    // grows with its own curvature, pigmentation, width and ring spacing.
     struct Scute { float x, y, tilt, curve, stretch, tint, period, nacre; };
     std::vector<Scute> shell;
     for (int t=0; t<2000 && shell.size()<48; ++t)
@@ -54,8 +48,6 @@ void BakeGrown(Sheet& s)
         float u = x + 99*noise(x,y,3,4,30) + 21*noise(x,y,10,14,13) + 3*stain;
         float v = y + 107*noise(x,y,5,2,42) + 18*noise(x,y,17,8,6) + 2.8f*noise(x,y,59,47,112) + flake;
 
-        // Meet neighbouring lobes along a recessed suture. Preserve the
-        // orientation of the winning lobe so just one edge rolls over its mate.
         float first=1e10f, second=first, a=0, b=0;
         const Scute* lobe = nullptr;
         for (auto& c : shell)
@@ -79,8 +71,6 @@ void BakeGrown(Sheet& s)
         float curl = smooth(-.54f,.68f,(b-.55f*a)/(radius+1));
         float lip = smooth(3,9,edge) * smooth(28,8,edge) * (.22f + .78f*curl);
 
-        // Closely spaced increments of translucent horn radiate from the base
-        // of a plate. Intermittent larger steps follow the suture itself.
         float r = std::sqrt(sq(a*1.84f) + sq(b+300+3*lobe->tint));
         float phase = r*lobe->period + 1.72f*cloud + .42f*stain + 1.17f*std::sin(a*.039f+b*.016f);
         float ridge = .5f+.5f*std::cos(phase);
@@ -90,8 +80,6 @@ void BakeGrown(Sheet& s)
         float pearl = smooth(.18f,.91f,stain*.3f+cloud*.35f+lobe->nacre);
         float calcite = lip*(.77f+.18f*stain)+.31f*ring*pearl+.37f*lamina*curl;
 
-        // The central tendon bifurcates into narrow conduits in a few of
-        // the plates. Branches taper towards the outside of the shell.
         float lateral = a + 10*std::sin(b*.024f) + b*lobe->tilt*.54f + 6*cloud + stain*2.1f;
         float arm = std::abs(lateral);
         float channel = smooth(6.2f,1,arm);
@@ -111,7 +99,6 @@ void BakeGrown(Sheet& s)
                      8*pearl + 192*glint + 227*veins + 31*joint};
     }
 
-    // Brood pores occur in families on the shaded side of the sutures.
     for (int k=0; k<1100; ++k)
     {
         float x = N*random(), y = N*random();

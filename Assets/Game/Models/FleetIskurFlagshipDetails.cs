@@ -4,11 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Floating Meridian
         static void IskurFloatingMeridianDetails(Forge b, Finish f)
         {
-            // The shipyard's fenders bridge the lift caissons. Their shoulders climb
-            // behind the fans, leaving the forward sections low under the beam.
             var rail = new (float x, float y, float z, float dx, float dz, float depth)[]
             {
                 (.870f, .466f, -1.083f, .038f, -.074f, .103f),
@@ -41,7 +38,6 @@ namespace Tide
                     Panel(.64f, 1, -.64f, 1, Joint, Vector3.down);
                 }
 
-                // Two sprung ties take thrust from the stationary annulus.
                 for (int end = -1; end <= 1; end += 2)
                 {
                     bool aft = end < 0;
@@ -56,7 +52,6 @@ namespace Tide
                     b.Tube(Link(.58f), head, .038f, .056f, f.Plate);
                     b.Tube(Link(.57f), Link(.64f), .041f, .041f, f.Stripe);
 
-                    // Flush identification bands, with a narrow return stripe at each end.
                     void Band(float a, float c, Alloy paint) =>
                         b.Quad(Mark(a, -.68f), Mark(a, .58f), Mark(c, .58f), Mark(c, -.68f), paint, Vector3.up);
                     Band(.13f, .19f, f.Badge);
@@ -66,7 +61,6 @@ namespace Tide
                     b.Tube(pivot + Vector3.up * .011f, pivot + Vector3.up * .018f, .036f, .031f, Steel, 10, f.Core);
                 }
 
-                // Central bearing and two cheek blocks tie the guard to the outer rim.
                 float x = side * 1.697f;
                 for (int j = -1; j <= 1; j += 2)
                     b.Box(side * 1.604f, -.24f + j * .046f, .039f, .022f, .376f, .453f, Steel);
@@ -76,11 +70,8 @@ namespace Tide
             }
         }
 
-        // Lattice Envoy
         static void IskurLatticeEnvoyDetails(Forge b, Finish f)
         {
-            // Brace each survey mast against the front pivot. The lower tie
-            // triangulates the outboard bearing without closing the aperture.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 At(float x, float y, float z) => V(x * s, y, z);
@@ -100,11 +91,8 @@ namespace Tide
             }
         }
 
-        // Sunline
         static void IskurSunlineDetails(Spec d, Forge b, Finish f)
         {
-            // Sunline carries each bank of three fans in a single joined wing. The
-            // crossmembers run below the service galleries and between the rotor discs.
             float deck = World.AircraftDeckLevel(d);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -121,7 +109,6 @@ namespace Tide
                     (.471f, .064f, .115f, .099f), (.942f, .056f, .089f, .082f),
                     (1.104f, .061f, .066f, .06f), (1.196f, .061f, .024f, .017f));
 
-                // Swept leading edge with a glazed approach light at the knuckle.
                 Vector3 bend = At(.96f, .077f, 1.388f);
                 IskurSpar(b, f, At(.508f, .119f, 1.184f), bend, .108f, .067f, .059f);
                 IskurSpar(b, f, At(1.332f, .068f, 1.103f), bend, .077f, .069f, .061f);
@@ -148,7 +135,6 @@ namespace Tide
                     b.Box(rail, z - .111f, .035f, .007f, .171f, .176f, f.Core);
                 }
 
-                // Split stabilizer with an open throat above the aft fan's outer rim.
                 Vector3 crest = At(1.392f, .471f, -1.427f);
                 IskurFork(b, f, At(1.333f, .112f, -.707f), crest,
                     At(1.333f, .084f, -1.248f), .117f, s * Vector3.right);
@@ -159,14 +145,12 @@ namespace Tide
 
                 IskurHatch(b, f, s * .514f, .679f, .223f, .071f / ScaleOf(d));
 
-                // Contrast the landing threshold and launch guides against the graphite deck.
                 for (int j = 0; j < 4; j++)
                     b.Box(s * (.047f + .037f * j), -1.384f, .01f, .096f, deck + .006f, deck + .006f, f.Plate);
                 for (int j = 0; j < 3; j++)
                     b.Box(s * .182f, .689f + .168f * j, .012f, .051f, deck + .007f, deck + .007f, f.Plate, -s * 35);
             }
 
-            // Stencilled 04 on the bow beyond the launch chevrons.
             void Paint(float x, float z, float w, float h) =>
                 b.Box(x, 1.438f + z, w, h, deck + .006f, deck + .006f, f.Plate);
             for (int end = -1; end <= 1; end += 2)
@@ -180,11 +164,8 @@ namespace Tide
             Paint(.101f, -.057f, .011f, .025f);
         }
 
-        // Skyline Relay
         static void IskurSkylineRelayDetails(Forge b, Finish f)
         {
-            // Retain the six mounting flats for the finder and yoke. Each
-            // telescope has a recessed primary and a three-vane secondary.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 120 * i, 0);
@@ -194,7 +175,6 @@ namespace Tide
                 Vector3 top = Vector3.Cross(sight, right);
                 Vector3 Axis(float t) => centre + sight * t;
 
-                // Folded ceramic glare hood with a dark inner bevel and an exposed metal rim.
                 Vector3 Corner(int j)
                 {
                     float a = (j % 6) * Mathf.PI / 3;
@@ -220,7 +200,6 @@ namespace Tide
                 b.Tube(Axis(.197f), Axis(.205f), .15f, .144f, Steel, 24, IskurFilter);
                 b.Tube(Axis(.256f), Axis(.301f), .044f, .036f, f.Carbon, 12, f.Edge);
 
-                // One, two and three registration strokes on the upper flats.
                 Vector3 Mark(float x, float t) =>
                     Axis(t) + right * x + top * (.8660254f * (.342f + .125f * (t - .157f)) + .002f);
                 for (int j = 0; j <= i; j++)
@@ -230,7 +209,6 @@ namespace Tide
                         Mark(x + .021f, .276f), Mark(x - .002f, .276f), f.Badge, top);
                 }
 
-                // Split yokes take the trunnion loads back to the existing outer pylons.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     Vector3 side = right * s;
@@ -249,10 +227,8 @@ namespace Tide
             }
         }
 
-        // Meridian Driver
         static void IskurMeridianDriverDetails(Forge b, Finish f)
         {
-            // Six recoil shoes pick up the corners of the canted cage below the turntable.
             float first = 30f - Mathf.Atan2(.453f, 1.234f) * Mathf.Rad2Deg;
             for (int i = 0; i < 6; i++)
             {
@@ -272,8 +248,6 @@ namespace Tide
                 Vector3 toe = radial * 1.563f;
                 b.Box(toe.x, toe.z, .091f, .009f, .115f, .12f, f.Stripe, angle);
 
-                // A pair of cylinders bears on each shoe. Route their pressure
-                // lines back along the two guide members below the corner clamp.
                 for (int s = -1; s <= 1; s += 2)
                 {
                     Vector3 Ram(float y) => At(.062f * s, y, 1.477f - y * .184f);
@@ -288,7 +262,6 @@ namespace Tide
                         .047f, .053f, .043f, radial);
                 }
 
-                // Recessed tie rods hold the two halves of the ceramic cap.
                 Shoe(1.302f, .284f, .207f, .516f, .65f, f.Edge, f.Carbon);
                 Shoe(1.305f, .266f, .192f, .644f, .699f, f.Plate.Shade(.8f), f.Plate);
                 Vector3 panel = radial * 1.342f;

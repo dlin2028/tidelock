@@ -4,7 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // The missile magazine shares the forward end of the bridge gallery.
         const float BreakPulseGallery = .393f;
 
         static void BreakPulseLauncher(Forge b, Finish f, Vector3 root, float rise, float size)
@@ -24,7 +23,6 @@ namespace Tide
                 (gallery, .061f, .144f, .538f));
             b.Hull(Chamfer, 0, .061f, .171f, .555f, gallery - .019f, gallery, Joint, f.Edge);
 
-            // Flared bridge wings give a view down both sides of the launcher.
             Deckhouse(b, f.Plate, Steel, (gallery, .082f, .134f, .167f),
                 (sill, .087f, .165f, .139f));
             Deckhouse(b, Glass, Joint, (sill, .087f, .165f, .139f),
@@ -44,7 +42,6 @@ namespace Tide
                 (roof + .042f, -.197f, .071f, .066f));
             GeuForemast(design, f, V(0, roof + .042f, -.197f), .138f);
 
-            // Swept twin exhaust ducts and a low aft steering station.
             Deckhouse(b, f.Plate, Steel, (deck - .007f, -.712f, .151f, .172f),
                 (.443f, -.786f, .106f, .113f));
             b.Hull(Chamfer, 0, -.786f, .113f, .119f, .429f, .446f, f.Stripe, Steel);
@@ -60,13 +57,11 @@ namespace Tide
             b.Hull(Chamfer, 0, -.983f, .122f, .098f, .319f, .331f, Steel, f.Edge);
         }
 
-        // Break Pulse
         static void BrigadeBreakPulseDetails(Forge b, Finish f)
         {
             var shell = f.Plate.Shade(1.47f);
             for (int side = -1; side <= 1; side += 2)
             {
-                // Swept spray guards carry the foil bearings and their outboard trim rams.
                 DriveBlade(b, f, side,
                     (.047f, .258f, .222f, .058f, .113f), (.275f, .317f, .254f, .108f, .157f),
                     (.536f, .346f, .234f, .112f, .17f), (.748f, .345f, .218f, .107f, .167f),
@@ -114,13 +109,11 @@ namespace Tide
         private void QuietThunderSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
-            // The command deck spans the gap between the two raised launcher bases.
             float gallery = deck + .157f, sill = gallery + .088f, roof = sill + .052f;
             Deckhouse(b, f.Plate, Steel, (deck - .009f, -.252f, .238f, .437f),
                 (gallery, -.231f, .197f, .375f));
             b.Hull(Chamfer, 0, -.219f, .221f, .371f, gallery - .016f, gallery + .008f, Joint, f.Edge);
 
-            // Wrap the wheelhouse glazing around both wings for sightlines past the bow rack.
             Deckhouse(b, f.Plate, Steel, (gallery, -.047f, .19f, .178f), (sill, -.047f, .168f, .15f));
             Deckhouse(b, Glass, Joint, (sill, -.047f, .168f, .15f), (roof, -.04f, .18f, .159f));
             b.Hull(Chamfer, 0, -.04f, .196f, .174f, roof - .002f, roof + .016f, f.Edge, f.Plate);
@@ -138,7 +131,6 @@ namespace Tide
                 (roof + .061f, -.288f, .081f, .067f));
             GeuForemast(design, f, V(0, roof + .061f, -.288f), .154f);
 
-            // Aft-raked exhaust trunk with two louvred outlets.
             float lip = gallery + .109f;
             Deckhouse(b, f.Plate, Steel, (gallery, -.487f, .158f, .117f),
                 (lip, -.55f, .127f, .092f));
@@ -152,10 +144,8 @@ namespace Tide
             }
         }
 
-        // Quiet Thunder
         static void BrigadeQuietThunderDetails(Forge b, Finish f)
         {
-            // The tracked drives breathe through folding, spray-proof intakes on both pontoons.
             Alloy casing = f.Plate.Shade(1.43f);
             Alloy bronze = f.Edge.Shade(1.17f);
             for (int s = -1; s <= 1; s += 2)
@@ -194,7 +184,6 @@ namespace Tide
                 StriderPiston(b, V(.851f * s, .507f, -.034f), pin, .037f);
             }
 
-            // The low wave deflector clears the three fixed tubes and the bow rack.
             b.Shell(0, f.Plate, casing, .38f,
                 (.367f, 1.553f, .252f, .262f), (.466f, 1.536f, .248f, .226f),
                 (.541f, 1.482f, .177f, .157f));
@@ -207,10 +196,8 @@ namespace Tide
             }
         }
 
-        // Silent Tender
         static void BrigadeSilentTenderDetails(Spec d, Forge b, Finish f)
         {
-            // Port aircraft lift with twin outboard cable sheaves and a flush turntable.
             const float liftX = -.549f, liftZ = -.153f;
             float deck = World.AircraftDeckLevel(d);
             b.Hull(Chamfer, liftX, liftZ, .221f, .398f, .147f, deck - .049f, f.Plate, f.Carbon, .07f);
@@ -262,7 +249,6 @@ namespace Tide
         private void FlickerwakeSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // Wing stations flank a forward-raked wheelhouse under a projecting brow.
             const float sill = .447f, bridge = .151f, mast = -.167f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .031f, .209f, .364f),
                 (sill - .012f, .019f, .17f, .301f));
@@ -274,7 +260,6 @@ namespace Tide
             SightHead(b, f, V(.093f, .516f, .188f), .071f);
             RadioWhip(b, V(-.093f, .516f, .144f), .221f, .031f);
 
-            // Mount the tracking arrays on the sloping mast faces below the rotating scanner.
             Deckhouse(b, f.Plate, Steel, (.421f, mast, .158f, .133f), (.612f, mast, .098f, .098f));
             for (int s = -1; s <= 1; s += 2)
             {
@@ -289,7 +274,6 @@ namespace Tide
             }
             GeuForemast(design, f, V(0, .612f, mast), .134f);
 
-            // Split exhaust grilles on a swept funnel abaft the radar.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.552f, .164f, .199f),
                 (.457f, -.641f, .128f, .126f));
             b.Hull(Chamfer, 0, -.641f, .129f, .127f, .456f, .481f, f.Stripe, Steel, 0);
@@ -302,10 +286,8 @@ namespace Tide
             }
         }
 
-        // Flickerwake
         static void BrigadeFlickerwakeDetails(Forge b, Finish f)
         {
-            // Paired sky-search panels share a transverse trunnion aft of the picket's gun.
             var shell = f.Plate.Shade(1.58f);
             var receiver = new Alloy(.117f, .217f, .261f, metal: .46f, roughness: .25f);
             b.Hull(Chamfer, 0, -.854f, .199f, .231f, .18f, .223f, Joint, f.Edge);
@@ -365,7 +347,6 @@ namespace Tide
         private void CutwaterSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // A low, enclosed pilot house keeps the forward deck clear for the rocket mount.
             float sill = deck + .131f, top = sill + .049f;
             Deckhouse(b, f.Plate, Steel, (deck - .005f, .066f, .238f, .364f),
                 (sill - .004f, .047f, .191f, .277f));
@@ -382,14 +363,12 @@ namespace Tide
                 b.Box(s * .223f, .166f, .009f, .029f, sill, sill + .012f, Lamp);
             }
 
-            // Raked, watertight foremast housing behind the bridge.
             Deckhouse(b, f.Plate, f.Edge, (sill - .017f, -.097f, .142f, .124f),
                 (top + .132f, -.148f, .065f, .069f));
             b.Hull(Chamfer, 0, -.148f, .079f, .08f, top + .123f, top + .144f, Joint, Steel);
             GeuForemast(design, f, V(0, top + .141f, -.148f), .116f);
             SightHead(b, f, V(0, top + .018f, .201f), .066f);
 
-            // Paired exhaust shutters ahead of the aft radio room.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.505f, .181f, .191f),
                 (deck + .151f, -.587f, .138f, .137f));
             b.Hull(Chamfer, 0, -.587f, .139f, .138f, deck + .15f, deck + .174f, f.Stripe, Steel);
@@ -399,10 +378,8 @@ namespace Tide
                     b.Box(.062f * s, -.587f + i * .043f, .05f, .009f, deck + .194f, deck + .204f, Steel);
         }
 
-        // Cutwater
         static void BrigadeCutwaterDetails(Forge b, Finish f)
         {
-            // Armored shoulders isolate the two listening arrays from the moving tracks.
             Alloy shell = f.Plate.Shade(1.54f), brass = f.Edge.Shade(1.22f);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -458,7 +435,6 @@ namespace Tide
         private void WakehookSuperstructure(Design design, Finish f, float deck)
         {
             var b = design.Hull;
-            // Carry the lookout wings at the same level as the wheelhouse sill.
             const float sill = .562f, z = .108f, mast = -.121f;
             Deckhouse(b, f.Plate, Steel, (deck - .006f, .012f, .237f, .339f),
                 (sill - .019f, -.018f, .184f, .261f));
@@ -471,7 +447,6 @@ namespace Tide
             SightHead(b, f, V(.1f, .637f, .167f), .071f);
             RadioWhip(b, V(-.1f, .637f, .127f), .221f, .031f);
 
-            // Open tripod behind the pilothouse, with the stays meeting the radar post.
             b.Hull(Chamfer, 0, mast, .115f, .105f, .536f, .583f, Joint, f.Plate);
             b.Post(0, mast, .58f, .679f, .023f, Steel);
             GeuForemast(design, f, V(0, .674f, mast), .144f);
@@ -483,7 +458,6 @@ namespace Tide
                         .005f, .005f, f.Plate, 4);
             }
 
-            // Low raked funnel with two separate grilled outlets and a Brigade band.
             Deckhouse(b, f.Plate, Steel, (deck - .006f, -.544f, .177f, .178f),
                 (.485f, -.637f, .141f, .123f));
             b.Hull(Chamfer, 0, -.637f, .144f, .125f, .482f, .51f, f.Stripe, f.Edge, 0);
@@ -497,10 +471,8 @@ namespace Tide
             }
         }
 
-        // Wakehook
         static void BrigadeWakehookDetails(Forge b, Finish f)
         {
-            // A transverse torsion beam carries the swept arms of the two planing skids.
             var armor = f.Plate.Shade(1.56f);
             b.Hull(Chamfer, 0, .318f, .357f, .074f, .168f, .219f, Joint, Steel, .075f);
             b.Hull(Wedge, 0, .345f, .167f, .127f, .19f, .237f, f.Edge, armor, .09f);
@@ -542,10 +514,8 @@ namespace Tide
             }
         }
 
-        // Black Telegram
         static void BrigadeBlackTelegramDetails(Forge b, Finish f)
         {
-            // Two armored magazines feed the single launch throat between them.
             const float port = .285f;
             Alloy shell = f.Plate.Shade(1.54f);
             Alloy bronze = f.Edge.Shade(1.12f);
@@ -585,7 +555,6 @@ namespace Tide
 
             for (int s = -1; s <= 1; s += 2)
             {
-                // Swept fairwater planes carry the outboard hydrophones below the rotating scope.
                 var foil = Outline(-s * .158f,-.05f, s * .121f,-.173f, s * .148f,-.161f,
                     s * .148f,-.057f, -s * .06f,.139f, -s * .158f,.183f);
                 b.Hull(foil, s * .183f, -.665f, 1, 1, .284f, .322f, f.Edge, shell, .084f);
@@ -607,11 +576,9 @@ namespace Tide
             }
         }
 
-        // Echo Knot
         private void EchoKnotSuperstructure(Design design, Finish f, float floor, float deck)
         {
             var b = design.Hull;
-            // A broad forward wheelhouse leaves the stern clear for array handling.
             float gallery = floor + .114f, roof = gallery + .094f;
             Deckhouse(b, f.Plate, Steel, (floor - .008f, .196f, .247f, .504f),
                 (gallery, .196f, .206f, .451f));
@@ -621,7 +588,6 @@ namespace Tide
                 (roof + .045f, .107f, .079f, .073f));
             GeuForemast(design, f, V(0, roof + .045f, .107f), .141f);
 
-            // Paired outboard uptakes flank the aft-facing watch station.
             GeuCab(b, f, 0, -.326f, floor, .112f, .121f, .093f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -632,7 +598,6 @@ namespace Tide
                 RadioWhip(b, V(x, roof, .507f), .168f, .021f);
             }
 
-            // Flush access covers over the bow transducer well.
             b.Hull(Chamfer, 0, 1.129f, .182f, .213f, deck, deck + .037f, Joint, Steel);
             for (int i = -1; i <= 1; i++)
                 b.Box(0, 1.129f + i * .119f, .144f, .056f, deck + .037f, deck + .049f, f.Plate);
@@ -640,7 +605,6 @@ namespace Tide
 
         static void BrigadeEchoKnotDetails(Forge b, Finish f)
         {
-            // Twin open davits pay out the hydrophones through the pontoon wells.
             Alloy shell = f.Plate.Shade(1.64f);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -685,7 +649,6 @@ namespace Tide
             b.Tube(V(0, .438f, .329f), V(0, .443f, .329f), .027f, .022f, Joint, 10, f.Core);
         }
 
-        // A fine trailing edge runs aft into the hull between the listening cases.
         static readonly Vector2[] BrigadeSailFoil = Outline(
             -.09f, -1, .09f, -1, .85f, -.2f, 1, .48f, .83f, .81f, .44f, 1,
             -.44f, 1, -.83f, .81f, -1, .48f, -.85f, -.2f);
@@ -693,7 +656,6 @@ namespace Tide
         void BrigadeSailFittings(Design design, float h, float sail, Finish f)
         {
             Forge b = design.Hull;
-            // Flush access hatch ahead of the periscope and a shorter radio mast aft.
             b.Post(0, sail + .088f, h + .138f, h + .144f, .026f, Steel);
             b.Post(0, sail + .088f, h + .143f, h + .146f, .021f, Joint);
             b.Post(0, sail - .074f, h + .138f, h + .205f, .006f, Joint);
@@ -713,16 +675,13 @@ namespace Tide
             b.Hull(BrigadeSailFoil, 0, sail, .045f, .157f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
             BrigadeSailFittings(design, h, sail, f);
 
-            // Fair the forward sonar array into the deck above the plane hinges.
             b.Loft(0, Joint, f.Plate, .56f,
                 (.328f, .114f, .062f, .018f), (.514f, .126f, .102f, .036f),
                 (.802f, .125f, .099f, .038f), (.95f, .109f, .052f, .016f));
         }
 
-        // Drowse
         static void BrigadeDrowseDetails(Forge b, Finish f)
         {
-            // Paired listening cases sweep aft from the shoulders, clear of the diving planes.
             var shell = f.Plate.Shade(1.58f);
             var stations = new (float z, float size)[]
             {
@@ -763,7 +722,6 @@ namespace Tide
         void BrigadeKeeningKnifeSail(Design design, float h, float sail, Finish f)
         {
             Forge b = design.Hull;
-            // A broader foil carries the plane roots. Keep the scope on its original axis.
             float center = sail - .092f;
             b.Hull(BrigadeSailFoil, 0, center, .091f, .295f, h - .042f, h + .043f, f.Plate, f.Plate, .34f);
             b.Hull(BrigadeSailFoil, 0, center, .063f, .205f, h, h + .134f, f.Plate, f.Carbon, .07f);
@@ -771,10 +729,8 @@ namespace Tide
             BrigadeSailFittings(design, h, center, f);
         }
 
-        // Keening Knife
         static void BrigadeKeeningKnifeDetails(Forge b, Finish f)
         {
-            // Swept hydrophone cheeks tuck into the bow above the paired torpedo doors.
             var armor = f.Plate.Shade(1.52f);
             var cheeks = new (float z, float beam, float rise)[]
             {

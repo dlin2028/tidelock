@@ -1,5 +1,3 @@
-// Iskur porcelain. Swept lines span the sheet, with expansion joints broken
-// at different stations in each course. Both curves and tracks wrap exactly.
 void BakeCeramic(Sheet& s)
 {
     constexpr float tau = 6.28318530718f;
@@ -42,8 +40,6 @@ void BakeCeramic(Sheet& s)
                 int id=(13*row+7*k)%31;
                 float a=u-cut[k], b=end(k)-u, c=height-v;
                 float d=std::min({a,b,v,c,(a+v-12.f-id%17)*.707f,(b+c-8.f-id%11)*.707f});
-                // The shallow inset and lifted, polished lip catch the sun on
-                // opposite sides. Faces have slight differences in glaze depth.
                 float tone=114.f + (id*17)%25 + 5*f;
                 tone -= 9.f*std::max(0.f,1.f-d/32.f);
                 if (id%6==2 && a<52.f && d>10.f)
@@ -66,7 +62,6 @@ void BakeCeramic(Sheet& s)
         }
     }
 
-    // Flush quarter-turn locks and their alignment witness lines.
     auto lock = [&](float x, float y, float radius) {
         s.disc(x,y,radius+1.5f,light);
         s.disc(x,y,radius,shadow);
@@ -78,7 +73,6 @@ void BakeCeramic(Sheet& s)
         s.poly({{x-w,y-h+bevel},{x-w+bevel,y-h},{x+w,y-h},{x+w,y+h-bevel},
                 {x+w-bevel,y+h},{x-w,y+h}},fill);
     };
-    // Small geometric serials and a split delta alignment symbol.
     auto legend = [&](float x,float y,int code) {
         s.poly({{x-5,y+7},{x+2,y-7},{x+7,y-7},{x,y+7}},ink);
         s.poly({{x+4,y+7},{x+9,y-3},{x+14,y+7}},violet);
@@ -103,8 +97,6 @@ void BakeCeramic(Sheet& s)
             if (code%4==1 && w>345) lock(x-95,y+33,6);
             if (code%4==2 && w>345) lock(x+88,y-25,5);
 
-            // A witness strip follows the curved upper shoulder. Short rows
-            // of calibration ticks sit beside the replaceable thermal panels.
             if (code%3!=1) {
                 float start=cut[k]+74;
                 for (int j=0; j<6+code%12; ++j) {
@@ -115,7 +107,6 @@ void BakeCeramic(Sheet& s)
 
             switch (code%8) {
             case 5: {
-                // Split louvres with deeply shadowed ceramic vanes.
                 for (int j=0;j<7+(code%6);++j) {
                     float u=x-52+j*10, v=y+(j<2 ? 8 : 0);
                     s.line(u,v-27,u+16,y+20,8,shade);
@@ -125,7 +116,6 @@ void BakeCeramic(Sheet& s)
                 break;
             }
             case 0: {
-                // A porous titanium intake with a pressure-tight surround.
                 float span=62+code%23;
                 plate(x,y,span+9,30,21,light);
                 plate(x,y,span+7,28,20,groove);
@@ -142,7 +132,6 @@ void BakeCeramic(Sheet& s)
                 break;
             }
             case 1: {
-                // Inlaid sense lines come out of staggered feedthroughs.
                 for(int i=0;i<2+code%4;++i) {
                     float u=x-90+15*i,v=y-20+7*i;
                     s.line(u,v,x-12-i*4,v,2,metal);
@@ -155,7 +144,6 @@ void BakeCeramic(Sheet& s)
                 break;
             }
             case 6: {
-                // Two glazed ports separated by a narrow thermal fuse.
                 plate(x,y,64,23,19,metal);
                 plate(x,y,60,19,16,shadow);
                 for(int i=-1;i<=1;i+=2) {
@@ -166,7 +154,6 @@ void BakeCeramic(Sheet& s)
                 break;
             }
             case 2: {
-                // Ceramic access shutters with a recessed asymmetric pull.
                 float a=54+code%23;
                 plate(x,y,a+8,49,30,light);
                 plate(x,y,a+6,47,29,groove);
@@ -181,7 +168,6 @@ void BakeCeramic(Sheet& s)
                 break;
             }
             case 3: {
-                // Keyed coupler with calibrated sectors.
                 s.disc(x,y,43,light);
                 s.disc(x,y,41,groove);
                 s.disc(x,y,37,metal);

@@ -5,7 +5,6 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        // Applied to final barrel counts and velocities. Ranges are in tens of metres.
         static void SiegeProfiles(Dictionary<string, Spec> specs)
         {
             foreach (Spec d in specs.Values)
@@ -25,7 +24,6 @@ namespace Tide
                 }
             }
 
-            // Keep the factory's anti-air rack at slot 2 for firing poses and replay models.
             Spec foundry = specs["0.bastion4"];
             Gun siege = foundry.Guns[0];
             siege.Range = 200;
@@ -52,7 +50,6 @@ namespace Tide
             monitor.Range = 85;
             monitor.Speed = 45;
             Spec ship = specs["0.battleship3"];
-            // Fore and aft arcs overlap on either beam. A bow-on ship gives up its stern battery.
             Battery(ship.Guns[0], 180, 7, 5.5f, 22, .85f);
             Battery(ship.Guns[3], 165, 6, 5, 23, .95f);
             ship.Guns[3].Bearing = 180;
@@ -62,7 +59,6 @@ namespace Tide
             secondary.Speed = 41;
             secondary.Reload = 2.4f;
             secondary.Damage *= 2;
-            // Keep the different targeting constraints of the other capital ships.
             Gun rockets = specs["1.battleship3"].Guns[0];
             rockets.Range = 145;
             rockets.Speed = 55;
@@ -80,7 +76,6 @@ namespace Tide
 
         static void Battery(Gun gun, float range, float reload, float seconds, float traverse, float spread)
         {
-            // Concentrate more damage in a volley without scaling one-shot damage by the entire reload ratio.
             gun.Damage *= MathF.Sqrt(reload / gun.Reload);
             gun.Range = range;
             gun.Reload = reload;

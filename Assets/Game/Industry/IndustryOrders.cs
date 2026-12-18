@@ -98,7 +98,6 @@ namespace Tide
                 return snapped;
             }
             if (grid) return p;
-            // Older recordings used whole-unit snapping plus local grids around deposits.
             if (d.Building && d.Role != Role.Wall && IndustrySnapDepositEdge(d, p, out var edge))
                 return Map.Clamp(edge);
             if (TrySnapIndustryEdge(d, p, out var aligned))
@@ -150,7 +149,6 @@ namespace Tide
 
         internal PlacementIssue PlacementIssueAt(Spec d, Vector2 p, Unit ignore = null)
         {
-            // A resource plan already snaps to its deposit, even on authored off-grid sites.
             if (Map.GridPlacement && d?.Building == true && !IndustryDeposit(d).HasValue)
                 p = BuildingGrid.Center(p, d.Radius, Size);
             var site = IndustrySiteIssue(d, p);
@@ -174,7 +172,6 @@ namespace Tide
                     found = true;
                 else if (d.Building)
                 {
-                    // Reserve the whole resource site, allowing edge-to-edge storage.
                     float gap = Mathf.Max(Mathf.Abs(deposit.Pos.x - p.x), Mathf.Abs(deposit.Pos.y - p.y));
                     float spacing = BuildingGrid.DepositRadius(deposit.Kind) +
                         (reserveLanes && !kind.HasValue ? SiteRadius(d) + BuildingGrid.Cell : d.Radius);

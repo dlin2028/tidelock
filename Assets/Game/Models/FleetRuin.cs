@@ -63,7 +63,6 @@ namespace Tide
 
         void DrawBreakingHulls(Game game, Camera cam, float detail)
         {
-            // Only the pose survives removal. No target, obstacle or salvage is kept alive.
             float time = game.VisualTime;
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
@@ -204,7 +203,6 @@ namespace Tide
                     for (int i = 0; i < design.Parts.Count; i++)
                     {
                         Part part = design.Parts[i];
-                        // Wheel parts carry the whole tire. A Drive part only carries the moving track links.
                         if (small && (part.Motion == Motion.Fan || part.Motion == Motion.Drive)) continue;
                         Matrix4x4 local = r.Def.Building ? BrokenPart(part, side, t, seed) : DamagedPart(part, side, fold, seed, last, i, blend);
                         part.Batch.Add(cam, frame * local, livery, state, small, unitId: r.Id);

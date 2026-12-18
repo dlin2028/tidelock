@@ -6,8 +6,6 @@ namespace Tide
     {
         enum Discharge { Automatic, Cannon, Mortar, Broadside, Mist, Arc, Airborne }
 
-        // Evaluated once for the actual shot. A turret's secondary and a commander's
-        // overcharge can have very different signatures from their primary weapon.
         readonly struct GunBlast
         {
             public readonly Discharge Style;
@@ -29,8 +27,6 @@ namespace Tide
                 bool shell = shot.Gun.Kind == ShotKind.Shell;
                 if (!shell && shot.Gun.Kind != ShotKind.Bolt) return default;
 
-                // The projectile fit supplies the scale. Use the much longer
-                // exposed barrel on a capital ship to size its propellant cloud.
                 GunBlast Burst(float length, float ms, float life, int puffs, Discharge style = Discharge.Cannon) =>
                     new GunBlast(style, length * size, ms * .001f, life, puffs);
                 GunBlast Auto(float length, float ms = 40, float life = .25f) =>
@@ -103,8 +99,6 @@ namespace Tide
             var fx = submerged ? frame.Submerged : frame.Flight;
             if (visible && length > pixel * 2 && fx.Count < 4096)
             {
-                // The gases initially outrun the growing cloud, then slow.
-                // Keep the particles in world space as the gun recoils or traverses.
                 Vector3 axis = port.Direction;
                 Vector3 side = WakeNormal(axis);
                 Vector3 up = Vector3.Cross(side, axis);
@@ -156,15 +150,11 @@ namespace Tide
             fx.Streak(start, core, widthFlash * .23f, widthFlash * .09f,
                 Opacity(Ivory, heat), Opacity(flame, 0));
             fx.Glow(core, widthFlash * 1.22f, Opacity(Ivory, heat * .84f));
-            // The light buffer is shared across every ship. Linked barrels
-            // contribute one light at the turret instead of one per round.
             if (lightsMount)
                 frame.Lights.Add(core, flame, length * (naval ? 2.4f : 3.2f),
                     (naval ? 2.7f : light ? .59f : 1.36f) * heat);
             if (!detailed || light || mist || length < pixel * 6) return;
 
-            // Brake jets vent sideways. Heavy naval charges roll forward in
-            // overlapping lobes with a white core and a cooler outer fringe.
             Vector3 lateral = WakeNormal(forward);
             Vector3 vertical = Vector3.Cross(lateral, forward);
             int lobes = naval ? 5 : 2;
@@ -183,7 +173,6 @@ namespace Tide
 
         void DrawGunSpray(FlightMesh fx, Fleet.Outlet port, float length, float t, int seed, bool detailed)
         {
-            // A broadside scours a fan on the water below and ahead of the guns.
             Vector3 forward = port.Direction;
             forward.y = 0;
             if (forward.sqrMagnitude < .25f || port.Direction.y > .45f) return;

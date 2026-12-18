@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Farpoint
         static void IskurFarpointDetails(Forge b, Finish f)
         {
-            // The wingtip forks carry a wide-baseline optical pair clear of the ailerons.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(x * side, y, z);
@@ -30,10 +28,8 @@ namespace Tide
             }
         }
 
-        // Lensbird
         static void IskurLensbirdDetails(Forge b, Finish f)
         {
-            // Inward-canted relay fins share the survey cameras' fixed wingtip fairings.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -51,10 +47,8 @@ namespace Tide
             }
         }
 
-        // Needleglass
         static void IskurNeedleglassDetails(Forge b, Finish f)
         {
-            // A stereo survey camera rides each wing bend. The closed tips return to the fixed skin ahead of the ailerons.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -105,10 +99,8 @@ namespace Tide
             }
         }
 
-        // Parallax
         static void IskurParallaxDetails(Forge b, Finish f)
         {
-            // Open ceramic frames carry the paired marking lenses ahead of the wing.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -125,10 +117,8 @@ namespace Tide
             }
         }
 
-        // Narrowcast
         static void IskurNarrowcastDetails(Forge b, Finish f)
         {
-            // Folded stabilizers bridge the inner jets from the tail cone to the outer cowls.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -164,10 +154,8 @@ namespace Tide
             }
         }
 
-        // Isocline
         static void IskurIsoclineDetails(Forge b, Finish f)
         {
-            // Open foreplanes brace the tracking lenses above the launch rails, clear of the intakes.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -184,10 +172,8 @@ namespace Tide
             }
         }
 
-        // Isofoil
         static void IskurIsofoilDetails(Forge b, Finish f)
         {
-            // Paired decoy arrays look out between the lift ducts, beyond the sweeping antenna.
             b.Hull(Pierced, 0, .119f, .217f, .191f, .134f, .178f, f.Edge, f.Badge, .08f);
             b.Hull(Pierced, 0, .12f, .186f, .163f, .176f, .188f, f.Conduit, f.Plate, .09f);
             b.Chevrons(0, .159f, .189f, .076f, f.Stripe);
@@ -216,10 +202,8 @@ namespace Tide
             }
         }
 
-        // Caustic Ray
         static void IskurCausticRayDetails(Forge b, Finish f)
         {
-            // The cranked foreplanes lift the paired tracking windows above the engine intakes.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -260,10 +244,8 @@ namespace Tide
             }
         }
 
-        // Prism Dart
         static void IskurPrismDartDetails(Forge b, Finish f)
         {
-            // Swept shoulder braces carry the upper fan bearings and paired landing lights.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -288,10 +270,8 @@ namespace Tide
             }
         }
 
-        // Crest Diver
         static void IskurCrestDiverDetails(Forge b, Finish f)
         {
-            // Swept canards carry paired sea-ranging optics ahead of the intakes.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -324,10 +304,8 @@ namespace Tide
             }
         }
 
-        // Meniscus
         static void IskurMeniscusDetails(Design design, Forge b, Finish f)
         {
-            // The tip tanks carry swept, downturned receiver vanes outside the ailerons.
             for (int side = -1; side <= 1; side += 2)
             {
                 float tank = side * design.Width;
@@ -365,14 +343,11 @@ namespace Tide
             }
         }
 
-        // Lifter
         static void IskurLifterDetails(Forge b, Finish f)
         {
-            // Swept intake guards carry the upper bearings above the counter-rotating fans.
             void Guard(Vector3 hub, float radius, int side)
             {
                 Vector3 Axis(float height) => hub + Vector3.up * (radius * height);
-                // Follow the circular duct after the airframe's fore-aft stretch.
                 float aspect = IskurLiftProfile.x / IskurLiftProfile.z;
                 for (int arm = 0; arm < 3; arm++)
                 {
@@ -396,10 +371,8 @@ namespace Tide
                 Guard(V(.764f * side, .058f, .512f), .352f, side);
         }
 
-        // Hexframe
         static void IskurHexframeDetails(Forge b, Finish f)
         {
-            // Six shield segments surround the roof lens and brace the fixed lift ducts.
             const float portZ = -.142f;
             var segment = Outline(-.5f,-1, .5f,-1, .67f,-.72f, 1,.68f, .89f,1, -.89f,1, -1,.68f, -.67f,-.72f);
             for (int i = 0; i < 6; i++)

@@ -36,7 +36,6 @@ namespace Tide
                 End = end;
                 Width = Mathf.Min(look.Width, look.Radius * 2);
                 Life = look.Reach;
-                // Samples follow the nose. Release bubbles once the stern has passed.
                 Delay = Mathf.Min(.16f, look.Length * (end - start) / (Vector3.Distance(a, b) * Life));
                 Style = look.Trail;
                 Cue = look.Cue;
@@ -82,8 +81,6 @@ namespace Tide
                 if (span.Style == TrailStyle.Vee && pixel < .19f && drawn < 2047)
                 {
                     Vector3 side = Vector3.Cross(Vector3.up, end - start).normalized * width;
-                    // Keep the hive's linked swimmers individually visible.
-                    // A heavy hull throws the two shoulders wider apart.
                     float opening = span.Cue == PayloadCue.HeavyTorpedo ? 3.25f :
                         span.Cue == PayloadCue.HiveScreen ? 1.32f : 1.62f;
                     float foam = span.Cue == PayloadCue.HeavyTorpedo ? 1.08f : .62f;
@@ -106,8 +103,6 @@ namespace Tide
                 }
                 drawn++;
 
-                // Shallow, high-displacement runs throw up visible surface
-                // foam. Only submerged bubbles survive at depth.
                 bool heavy = span.Cue is PayloadCue.HiveScreen or PayloadCue.HeavyTorpedo;
                 float strength = (heavy ? .92f : .21f) * Mathf.Clamp01(1 + .58f * span.B.y);
                 if (strength > 0 && drawn < 2048)
@@ -136,9 +131,6 @@ namespace Tide
                 Point = point;
                 Time = path.Born + age;
                 Scale = look.Scale * look.Width;
-                // Keep the repeated launches distinct. A salvo leaves a short
-                // dark boost cloud, gliders vent intermittent pale vapor, and
-                // the marker's low-power engine burns almost clean.
                 float boost = path.Cue == PayloadCue.EstuarySalvo ?
                     1 - Mathf.SmoothStep(0, 1, age / .22f) : 0;
                 if (path.Cue == PayloadCue.EstuarySalvo) Scale *= 1.18f + .57f * boost;
@@ -191,8 +183,6 @@ namespace Tide
                 if (t < 0 || drawn >= 1250 || !frame.Canvas.InView(puff.Point, 2)) continue;
                 float spread = Mathf.Sqrt(t);
                 float offset = Hash01(puff.Seed, 0) - .5f;
-                // Use elapsed seconds for drift. Slow-fading puffs travel farther
-                // downwind without separating from adjacent samples at birth.
                 Vector3 wind = new Vector3(.64f + offset * .39f, .89f, -.36f - offset * .52f);
                 Vector3 point = puff.Point + wind * (clock - puff.Time);
                 if (!Friendly(viewer, puff.Owner) && !world.Lit(viewer, Xz(point))) continue;
@@ -224,14 +214,12 @@ namespace Tide
                 var launch = smoke[i];
                 bool gun = launch.Blast.Life > 0;
                 float age = clock - launch.Born;
-                // A direct round may spend part of its first tick inside the barrel.
                 if (gun) age -= Mathf.Max(0, launch.MuzzleTime);
                 if (age >= (gun ? launch.Blast.Life : PlumeLife)) continue;
                 smoke[kept++] = launch;
                 Vector3 origin = launch.Port.Point;
                 if (age < 0 || !frame.Canvas.InView(origin, Mathf.Max(5, 2 * launch.Blast.Length)) ||
                     !Friendly(viewer, launch.Owner) && !world.Lit(viewer, Xz(origin))) continue;
-                // Long-lived clouds have a separate budget so they cannot starve new flashes.
                 bool cloud = gun && age >= launch.Blast.Flash;
                 if (cloud ? ++lingering > 96 : ++count > 170) continue;
                 if (gun)
@@ -240,7 +228,6 @@ namespace Tide
                     continue;
                 }
 
-                // Rocket ignition and exhaust.
                 float force = launch.Force;
                 bool heavy = launch.Heavy;
                 float scale = launch.Scale * .69f * (1 + force * .19f);

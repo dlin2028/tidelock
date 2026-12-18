@@ -16,8 +16,6 @@ namespace Tide
 
         readonly ConditionalWeakTable<Unit, Outage> outages = new();
 
-        // Preserve the phase of each shaft during brownouts. Repeated reads by
-        // other parts, cameras and highlights all see the same simulation time.
         internal float MachineryTime(Unit unit, float time)
         {
             if (!unit.Powered)
@@ -41,8 +39,6 @@ namespace Tide
             Vector3 axis = (to - from).normalized;
             Vector3 side = Vector3.Cross(outward, axis).normalized;
             Vector3 normal = Vector3.Cross(axis, side);
-            // Leave clearance between adjacent cable trays. Keep the terminal
-            // positions intact on short elbows and on articulated assemblies.
             width *= .76f;
             Vector3 Point(float t, float x, float y) =>
                 Vector3.Lerp(from, to, t) + (side * x + normal * y) * (width * Mathf.Lerp(1, taper, t));
@@ -130,8 +126,6 @@ namespace Tide
                             Vector3.back, .165f, faction == 1 ? .32f : .61f);
                     }
                 }
-                // The Iskur braces cross the old rail at mid-height. Bridge
-                // their two peaks to leave the full indicator stroke clear.
                 float track = faction == 2 ? 1.277f : faction == 3 ? 1.014f : .86f;
                 b.Box(0, 0, .458f, .086f, faction == 2 ? 1.144f : .835f, track - .009f, f.Carbon);
                 b.Box(0, 0, .449f, .036f, track - .009f, track, f.Conduit);
@@ -217,8 +211,6 @@ namespace Tide
 
         private static void SiteSlab(Forge b, Vector2[] bed, float width, float depth, float top)
         {
-            // Sink the retaining wall into the terrain, with a recessed seam
-            // under the perimeter lip so the deck reads as a thin slab.
             b.Hull(bed, 0, 0, width * .91f, depth * .91f, -.21f, -.01f, Footing, Joint, .04f);
             b.Hull(bed, 0, 0, width * .885f, depth * .885f, -.022f, .023f, Dark, Joint, .015f);
             b.Hull(bed, 0, 0, width, depth, .012f, top, Footing, Steel, .03f);
@@ -226,8 +218,6 @@ namespace Tide
 
         private static void SiteFooting(Forge b, Spec d, int tier, Finish f, Vector2[] shell, bool radial)
         {
-            // The deck follows the equipment above it. Keep the apron clear,
-            // narrow waterline platforms, and leave gaps between pier supports.
             bool water = d.Layer == Layer.Naval;
             bool apron = d.Role == Role.Staging;
             bool storage = d.Role is Role.MassStorage or Role.EnergyStorage;
@@ -283,7 +273,6 @@ namespace Tide
                         b.Hull(Pierced, end.x, end.z, .112f, .212f, -.159f, .014f, Joint, f.Edge, .14f, angle);
                         break;
                     case 3:
-                        // The shell lands on a broad shoe over the ground anchor.
                         b.Hull(Chamfer, end.x, end.z, .124f, .156f, -.147f, .068f, Joint, Steel, .13f, angle);
                         b.Rib(start, axis * .868f + Vector3.up * .217f, end + Vector3.up * .11f,
                             .136f, .103f, f, f.Plate, blunt: .76f);
@@ -381,7 +370,6 @@ namespace Tide
             }
         }
 
-        // One world unit is ten metres. Hull profiles stretch the mesh before instancing.
         const float HandrailMetres = 1.1f, DoorMetres = 2.1f;
         private static float ServiceHeight(Spec d, float vertical = 1) =>
             HandrailMetres * .1f / (ScaleOf(d) * vertical);
@@ -641,7 +629,6 @@ namespace Tide
                 }
             }
 
-            // Iskur's open span and control tower replace the standard gantry.
             if (faction != 2) FactoryFacade(b, d.Factory, faction, tier, roof, rear, rail, f);
             if (d.HQ)
             {
@@ -742,7 +729,6 @@ namespace Tide
                     }
                     if (f.Faction == 3)
                     {
-                        // Curved receiver sections meet at dark expansion joints.
                         Vector3 radial = arm * .727f;
                         Vector3 span = V(z, 0, -x) * (.328f * size);
                         Vector3 center = radial + Vector3.up * .177f;
@@ -776,7 +762,6 @@ namespace Tide
                     Vector3 tip = V(s * size * .958f, .337f, -.106f * size);
                     if (f.Faction == 1)
                     {
-                        // A folded backplane carries a row of replaceable antenna panels.
                         Vector3 root = V(s * .144f * size, .417f, 0);
                         Vector3 end = V(s * .97f * size, .417f, -.19f * size);
                         head.Tube(inner, Vector3.Lerp(root, end, .67f), size * .056f, size * .037f, Steel, 6);
@@ -837,8 +822,6 @@ namespace Tide
                 SiteBus(b, f, breakPoint, cap, V(x, 0, z), .055f, .82f);
                 Vector3 tangent = V(z, 0, -x) * .063f;
                 b.Tube(foot + tangent, cap + tangent * .4f, .012f, .008f, f.Stripe, 5);
-                // Alternating braces preserve the open lattice between the
-                // central column and the outer legs, even at the top tier.
                 for (int j = 0; j < 4; j++)
                 {
                     Vector3 joint = j <= 2 ? Vector3.Lerp(foot, breakPoint, j * .5f)
@@ -1019,7 +1002,6 @@ namespace Tide
                 {
                     SiteBus(b, f, V(s * .677f, .387f, -.283f), guide, Vector3.up, .133f);
                     SiteBus(b, f, guide, V(s * .802f, .163f, .74f), Vector3.up, .087f, .67f);
-                    // A covered service trench alongside the touchdown lane.
                     b.Hull(Chamfer, s * .937f, .371f, .183f, .616f, -.108f, .251f, Joint, f.Plate);
                     b.Panel(s * .954f, .385f, .108f, .375f, .255f, f);
                     if (tier == 2)
@@ -1027,13 +1009,11 @@ namespace Tide
                 }
                 else if (f.Faction == 1 && tier == 1)
                 {
-                    // Shield the air intakes from wash off the landing deck.
                     b.Hull(Chamfer, s * .929f, 0, .189f, .624f, -.09f, .25f, Joint, f.Plate);
                     BrigadeCooler(b, f, s, V(.894f, .259f, .633f), V(1.018f, .411f, -.591f), .169f);
                 }
                 else if (f.Faction == 2 && tier == 1)
                 {
-                    // A low triangular perimeter leaves a gap under each light rail.
                     IskurFork(b, f, V(s * .675f, .124f, .736f), V(s * 1.348f, .093f, .64f),
                         V(s * .794f, .288f, -.32f), .133f);
                     b.Post(s * 1.268f, .63f, -.128f, .092f, .068f, Joint);
@@ -1104,8 +1084,6 @@ namespace Tide
                         Vector3.forward, .093f);
                 }
                 ServiceTruss(b, V(-.513f, height - .148f, -.011f), V(.513f, height - .148f, -.011f), .116f, 8, f);
-                // The press bed stays at .557 on both tiers. Extend the piston
-                // into the taller housing while keeping the same working stroke.
                 const float ram = .557f + .047f + .188f;
                 b.Tube(V(0, height - .171f, 0), V(0, height - .039f, 0), .176f, .189f, Steel, 10, Joint);
                 var press = new Forge();
@@ -1422,7 +1400,6 @@ namespace Tide
             }
             if (intercept)
             {
-                // The independent scanner sits aft of the turning launch table.
                 b.Hull(shell, 0, -.85f, .206f, .352f, .08f, height, Joint, f.Plate);
                 b.Hull(shell, 0, -1.067f, .143f, .136f, height, height + .84f, Steel, f.Stripe, .224f);
                 ScannerHead(design, V(0, height + .856f, -1.067f), .271f, f, true);

@@ -41,7 +41,6 @@ namespace Tide
                     (Lead == null || !Lead.Def.Builder && Lead.Def.Factory == Branch.None);
                 if (PickPriority(keys) || (!spawning || keys.Control || keys.Alt) && HotInput(keys)) return;
             }
-            // Only unmodified 1–4 are borrowed from control groups while browsing plans.
             if (FieldHasAuthority && hudTab == HudTab.Equipment)
             {
                 for (int tier = 1; tier < hudTiers.Length; tier++)
@@ -218,7 +217,6 @@ namespace Tide
 
         static bool BuildTierKey(KeyCode key) => key >= KeyCode.Alpha1 && key <= KeyCode.Alpha4;
 
-        // Saved groups must stay reachable when selecting a producer opens Build.
         bool TierShortcut(KeyCode key)
         {
             if (Hot && (key == KeyCode.Alpha1 || key == KeyCode.Alpha2)) return false;

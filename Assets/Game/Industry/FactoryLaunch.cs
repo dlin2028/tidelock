@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Tide
 {
-    // Immutable so prepared movement and the live world can share the same departure.
     internal sealed class FactoryLaunch
     {
         internal readonly Vector2 Start, Gate;
@@ -25,7 +24,6 @@ namespace Tide
 
     public partial class World
     {
-        // The model under construction and the finished unit share this exact transform.
         internal readonly struct FactoryBay
         {
             internal readonly Vector2 Position, Forward;
@@ -50,13 +48,10 @@ namespace Tide
                     Branch.Naval when !rear => .12f,
                     _ => baseY + radius * (rear ? .594f : .218f)
                 };
-                // Long hulls unfold to full length as they clear the slipway.
                 Scale = product.MadeAt == Branch.Naval ? Mathf.Min(product.Radius, .51f * radius) : product.Radius;
             }
         }
 
-        // Face away from a blocked shoreline, map boundary or adjacent building
-        // at placement. Never rotate a built factory to chase a rally point.
         internal float FactoryFacing(Spec d, Vector2 center)
         {
             if (!FactoryLaunches || d.Role != Role.Factory) return 0;
@@ -110,12 +105,8 @@ namespace Tide
         {
             float radius = MotionRadius(d);
             float reach = MotionRadius(factory) + radius + Mathf.Min(radius + 1, 3);
-            // A vehicle may fit the lane even when the usual rollout would carry
-            // it into the next structure. Try the shared edge before turning back.
             bool shortExit = factory.Def.Building && d.Layer != Layer.Air &&
                 SiteRadius(factory.Def) > MotionRadius(factory) + radius;
-            // Keep the mouth clear for the next unit. Fan out around parked units,
-            // trying the far side only if the forward apron is completely blocked.
             for (int side = 0; side < 2; side++)
             for (int ring = 0; ring < (shortExit ? 3 : 2); ring++)
             for (int i = side == 0 ? 0 : 5; i < (side == 0 ? 5 : 12); i++)
@@ -144,7 +135,6 @@ namespace Tide
                     other.Launch != null && (other.Goal - end).sqrMagnitude < gap * gap) return false;
             }
             if (d.Layer == Layer.Air) return true;
-            // Inside the factory its deck supports the product, even over shallow water.
             int steps = Mathf.CeilToInt(Vector2.Distance(start, gate) + Vector2.Distance(gate, end));
             for (int i = 1; i < steps; i++)
             {
@@ -158,8 +148,6 @@ namespace Tide
             return true;
         }
 
-        // This short movement has priority over the editable order queue. Even Stop
-        // leaves the product outside, and the next order starts from the exit.
         bool AdvanceLaunch(Unit u)
         {
             FactoryLaunch launch = u.Launch;

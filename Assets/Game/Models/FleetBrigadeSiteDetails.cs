@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Air Snare
         static void BrigadeAirSnareDetails(Forge b, Finish f)
         {
-            // Brass guards form a V around the Air Snare's narrow tracking window.
             b.Shell(0, Joint, f.Carbon, .27f, (.13f, .784f, .086f, .142f),
                 (.183f, .779f, .111f, .137f), (.442f, .625f, .22f, .118f));
             b.Hull(Chamfer, 0, .667f, .223f, .136f, .415f, .477f, f.Plate, Steel);
@@ -18,10 +16,8 @@ namespace Tide
             b.Box(0, .846f, .044f, .005f, .354f, .372f, f.Core);
         }
 
-        // Wire Cage
         static void BrigadeWireCageDetails(Forge b, Finish f)
         {
-            // The Wire Cage's five brass ribs protect a raked cooling intake below the turntable.
             b.Shell(0, f.Carbon, Joint, .28f, (.176f, .765f, .19f, .126f),
                 (.231f, .765f, .19f, .126f), (.54f, .615f, .252f, .103f));
             b.Hull(Chamfer, 0, .827f, .202f, .104f, .165f, .241f, f.Plate, f.Edge);
@@ -36,8 +32,6 @@ namespace Tide
             b.Box(0, .699f, .066f, .015f, .596f, .606f, f.Core);
         }
 
-        // Fixed arrays use replaceable tiles in a sealed box. Keep the bezel narrow
-        // so even the largest antenna reads as an assembly of individual panels.
         static void BrigadeArrayPanel(Forge b, Finish f, Vector3 center, Vector3 axis, float width)
         {
             Vector3 across = Vector3.Cross(Vector3.up, axis).normalized;
@@ -64,17 +58,14 @@ namespace Tide
             }
         }
 
-        // Bright Needle
         static void BrigadeBrightNeedleDetails(Forge b, Finish f)
         {
             b.Hull(Chamfer, 0, .705f, .249f, .162f, .378f, .641f, f.Plate, Steel, .16f);
             BrigadeArrayPanel(b, f, V(0, .541f, .935f), V(0, .42f, .908f), .231f);
         }
 
-        // Aerie I
         static void BrigadeAerieIDetails(Spec d, Forge b, Finish f)
         {
-            // A low gallery overlooks the flight line from under a folded visor.
             float sill = d.FactoryRoof + .043f;
             float glazing = ServiceHeight(d);
             float lintel = sill + glazing * 1.34f;
@@ -90,10 +81,8 @@ namespace Tide
             }
         }
 
-        // Aerie HQ II
         static void BrigadeAerieHQIIDetails(Forge b, Finish f)
         {
-            // The alignment radar sits in a cradle on the gantry upper chord.
             b.Hull(Chamfer, 0, .141f, .17f, .081f, .769f, .956f, Joint, f.Plate);
             BrigadeArrayPanel(b, f, V(0, .946f, .224f), V(0, .28f, .96f), .162f);
             for (int s = -1; s <= 1; s += 2)
@@ -105,10 +94,8 @@ namespace Tide
             }
         }
 
-        // Aerie Annex II
         static void BrigadeAerieAnnexIIDetails(Spec d, Forge b, Finish f)
         {
-            // A folded skylight spans the gap between the hall and the launch truss.
             Vector3 nose = V(0, 1.038f, .218f), eave = V(.536f, .894f, .064f);
             Vector3 sweep = V(0, .058f, -.387f), lip = V(0, -.035f, 0);
             for (int s = -1; s <= 1; s += 2)
@@ -132,10 +119,8 @@ namespace Tide
             b.Tube(nose, nose + Vector3.forward * .016f, .036f, .028f, Joint, 6, f.Core);
         }
 
-        // Aerie HQ III
         static void BrigadeAerieHQIIIDetails(Forge b, Finish f)
         {
-            // Caged floodlights illuminate the launch deck from the overhead truss.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .367f;
@@ -155,10 +140,8 @@ namespace Tide
             }
         }
 
-        // Aerie Annex III
         static void BrigadeAerieAnnexIIIDetails(Forge b, Finish f)
         {
-            // The annex vents hot air through a pair of hinged, louvred hoods.
             b.Hull(Chamfer, 0, .141f, .626f, .099f, .933f, .992f, Joint, Steel);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -172,10 +155,8 @@ namespace Tide
             }
         }
 
-        // Wide Needle
         static void BrigadeWideNeedleDetails(Forge b, Finish f)
         {
-            // A bank of hexagonal receivers looks up from the sloped apron ahead of the doors.
             Vector3 normal = V(0, .8f, .6f), slope = V(0, -.6f, .8f);
             b.Loft(0, f.Plate, f.Carbon, .23f,
                 (.461f, .6055f, .331f, .125f), (.538f, .54775f, .394f, .125f),
@@ -199,10 +180,8 @@ namespace Tide
             }
         }
 
-        // Brood Cell
         static void BrigadeBroodCellDetails(Spec d, Forge b, Finish f)
         {
-            // The six brood wells feed a honeycomb manifold over the workshop doors.
             float lid = d.FactoryRoof + .243f;
             b.Hull(Circle6, 0, -.023f, .351f, .319f, d.FactoryRoof, lid - .104f, Joint, f.Edge, .071f);
             b.Hull(Circle6, 0, -.023f, .325f, .298f, lid - .115f, lid - .031f, f.Plate, f.Edge, .113f);
@@ -226,10 +205,8 @@ namespace Tide
             }
         }
 
-        // Flux Cache
         static void BrigadeFluxCacheDetails(Forge b, Finish f)
         {
-            // A triangular copper bus ties the three capacitor terminals around the fan.
             for (int i = 0; i < 3; i++)
             {
                 float angle = 60f + 120f * i;
@@ -243,10 +220,8 @@ namespace Tide
             }
         }
 
-        // Matter Stitch
         static void BrigadeMatterStitchDetails(Forge b, Finish f)
         {
-            // A horizontal take-up reel draws three strands off the lip of the press.
             Vector3 Axle(float x) => V(x, .438f, .777f);
             b.Tube(Axle(-.17f), Axle(.17f), .106f, .106f, f.Carbon, 12);
             for (int s = -1; s <= 1; s += 2)
@@ -263,10 +238,8 @@ namespace Tide
             }
         }
 
-        // Matter Loom
         static void BrigadeMatterLoomDetails(Forge b, Finish f)
         {
-            // Two cantilevered wire reels feed the loom above the louvred side cells.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .898f;
@@ -288,10 +261,8 @@ namespace Tide
             }
         }
 
-        // Flux Spindle I
         static void BrigadeFluxSpindleIDetails(Forge b, Finish f)
         {
-            // Three bronze pole shoes turn the raised bus tips inward around the spindle.
             for (int i = 0; i < 3; i++)
             {
                 float angle = 60 + 120 * i;
@@ -305,10 +276,8 @@ namespace Tide
             }
         }
 
-        // Flux Spindle II
         static void BrigadeFluxSpindleIIDetails(Forge b, Finish f)
         {
-            // A triangular busbar joins the three swept terminals above the spindle.
             Vector3 Terminal(int i) => Quaternion.Euler(0, 60 + 120 * i, 0) * V(.27f, 1.284f, .498f);
             for (int i = 0; i < 3; i++)
             {
@@ -321,10 +290,8 @@ namespace Tide
             }
         }
 
-        // Flux Spindle III
         static void BrigadeFluxSpindleIIIDetails(Forge b, Finish f)
         {
-            // Three ribbed transformer bushings feed the swept terminals above the spindle.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 120 * i, 0);
@@ -347,10 +314,8 @@ namespace Tide
             }
         }
 
-        // Riven Mortar
         static void BrigadeRivenMortarDetails(Forge b, Finish f)
         {
-            // Each outboard buffer links the two stabilizer knees below the turntable.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 Axle(float x) => V(s * x, .345f, 0);
@@ -377,10 +342,8 @@ namespace Tide
             }
         }
 
-        // Headwater
         static void BrigadeHeadwaterDetails(Forge b, Finish f)
         {
-            // A hexagonal inspection cap seals the fork where the intake feeds both turbines.
             Vector3 fork = V(0, .506f, .792f), axis = V(0, .8f, .6f);
             b.Tube(V(0, .123f, .792f), fork, .119f, .106f, Joint, 10);
             for (int s = -1; s <= 1; s += 2)
@@ -394,17 +357,14 @@ namespace Tide
             b.Tube(fork + axis * .075f, fork + axis * .103f, .072f, .057f, Steel, 6, f.Stripe);
         }
 
-        // Break Needle
         static void BrigadeBreakNeedleDetails(Forge b, Finish f)
         {
-            // A fixed, inclined tracking panel scans the approach under the rotating rack.
             Vector3 axis = V(0, .8f, .6f);
             Vector3 panel = V(0, .405f, .772f);
             b.Tube(panel - axis * .239f, panel - axis * .058f, .174f, .127f, Joint, 10, f.Edge);
             BrigadeArrayPanel(b, f, panel, axis, .204f);
         }
 
-        // Dead Air
         static void BrigadeDeadAirDetails(Forge b, Finish f)
         {
             b.Hull(Circle6, 0, 0, .141f, .141f, .514f, 1.146f, f.Carbon, Joint, .08f);
@@ -421,10 +381,8 @@ namespace Tide
             }
         }
 
-        // Assembly Den I
         static void BrigadeAssemblyDenIDetails(Forge b, Finish f)
         {
-            // Twin counterbalance drums sit in swept bearing housings above the split doors.
             Vector3 spindle = V(0, .754f, .042f);
             b.Tube(spindle - Vector3.right * .429f, spindle + Vector3.right * .429f, .082f, .082f, f.Carbon, 16);
             b.Tube(spindle - Vector3.right * .029f, spindle + Vector3.right * .029f, .124f, .124f, f.Edge, 16);
@@ -447,10 +405,8 @@ namespace Tide
             }
         }
 
-        // Assembly Den HQ II
         static void BrigadeAssemblyDenHQIIDetails(Spec d, Forge b, Finish f)
         {
-            // Three overlapping shutters and a vented heat shield above the weld gantry.
             for (int i = 0; i < 3; i++)
             {
                 float z = .146f - .152f * i, y = .985f - .046f * i, span = .624f - .033f * i;
@@ -473,10 +429,8 @@ namespace Tide
             }
         }
 
-        // Assembly Den Annex II
         static void BrigadeAssemblyDenAnnexIIDetails(Forge b, Finish f)
         {
-            // Twin welding-wire reels feed the guides on the front gantry.
             Vector3 axle = V(0, .981f, -.119f);
             b.Tube(axle - Vector3.right * .461f, axle + Vector3.right * .461f, .057f, .057f, Steel);
             b.Tube(axle - Vector3.right * .034f, axle + Vector3.right * .034f, .154f, .154f, f.Plate, 14, Joint);
@@ -503,10 +457,8 @@ namespace Tide
             }
         }
 
-        // Assembly Den HQ III
         static void BrigadeAssemblyDenHQIIIDetails(Forge b, Finish f)
         {
-            // The assembly foremen's gallery straddles the lintel above the moving weld heads.
             b.Hull(Carapace, 0, .153f, .561f, .179f, .994f, 1.096f, Joint, f.Stripe, .052f);
             b.Hull(Carapace, 0, .153f, .526f, .165f, 1.091f, 1.156f, Glass.Shade(1.72f), Steel, .024f);
             b.Hull(Carapace, 0, .153f, .648f, .219f, 1.151f, 1.174f, f.Edge, f.Edge, .055f);
@@ -527,10 +479,8 @@ namespace Tide
                 b.Box(i * .052f, .153f, .012f, .071f, 1.235f, 1.238f, f.Stripe);
         }
 
-        // Assembly Den Annex III
         static void BrigadeAssemblyDenAnnexIIIDetails(Spec d, Forge b, Finish f)
         {
-            // Split extraction hood. The two ducts fold inward above the weld rails.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .426f;
@@ -555,10 +505,8 @@ namespace Tide
             }
         }
 
-        // Hopper
         static void BrigadeHopperDetails(Forge b, Finish f)
         {
-            // A lifting yoke spans each bank of three removable storage cells.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .821f;
@@ -573,10 +521,8 @@ namespace Tide
             }
         }
 
-        // Silt Tap I
         static void BrigadeSiltTapIDetails(Forge b, Finish f)
         {
-            // A recessed pressure dial on each outrigger reads the load on its ram.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .759f;
@@ -588,10 +534,8 @@ namespace Tide
             }
         }
 
-        // Silt Tap II
         static void BrigadeSiltTapIIDetails(Forge b, Finish f)
         {
-            // Three vented drill guards sit between the feed lines on the stationary collar.
             for (int angle = 72; angle < 360; angle += 120)
             {
                 float x = Mathf.Sin(angle * Mathf.Deg2Rad), z = Mathf.Cos(angle * Mathf.Deg2Rad);
@@ -603,10 +547,8 @@ namespace Tide
             }
         }
 
-        // Silt Tap III
         static void BrigadeSiltTapIIIDetails(Forge b, Finish f)
         {
-            // Each three-leg bank shares a hydraulic manifold above the knee pins.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .937f;
@@ -627,10 +569,8 @@ namespace Tide
             }
         }
 
-        // Throwing Hook
         static void BrigadeThrowingHookDetails(Forge b, Finish f)
         {
-            // Canted purge vents flank the forward stabilizer below the rotating rack.
             Vector3 normal = V(0, .8f, .6f), slope = V(0, -.6f, .8f);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -646,10 +586,8 @@ namespace Tide
             }
         }
 
-        // Deep Berth I
         static void BrigadeDeepBerthIDetails(Spec d, Forge b, Finish f)
         {
-            // The berth's plate grab hangs from a stayed A-frame above the rear sill.
             float head = d.FactoryRoof + .496f;
             Vector3 Drum(float x) => V(x, head, -.253f);
             b.Tube(Drum(-.174f), Drum(.174f), .098f, .098f, Steel, 16);
@@ -675,10 +613,8 @@ namespace Tide
             }
         }
 
-        // Deep Berth HQ II
         static void BrigadeDeepBerthHQIIDetails(Forge b, Finish f)
         {
-            // Paired tide lights stand forward of the retracting gate pockets.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .902f;
@@ -702,10 +638,8 @@ namespace Tide
             }
         }
 
-        // Deep Berth Annex II
         static void BrigadeDeepBerthAnnexIIDetails(Spec d, Forge b, Finish f)
         {
-            // Paired ballast pumps turn their bronze discharge elbows down into the dock wall.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .178f, y = d.FactoryRoof + .324f;
@@ -729,10 +663,8 @@ namespace Tide
             }
         }
 
-        // Deep Berth HQ III
         static void BrigadeDeepBerthHQIIIDetails(Forge b, Finish f)
         {
-            // Caged harbor lights mark the two pontoon tips beyond the gate pockets.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .716f;
@@ -756,10 +688,8 @@ namespace Tide
             }
         }
 
-        // Deep Berth Annex III
         static void BrigadeDeepBerthAnnexIIIDetails(Forge b, Finish f)
         {
-            // Mooring winches sit beyond the sliding gate pockets on both pontoon noses.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = .69f * s;
@@ -782,7 +712,6 @@ namespace Tide
                 }
             }
 
-            // Hooded work lights cantilever over the outboard bearings, clear of the gate.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -800,10 +729,8 @@ namespace Tide
             }
         }
 
-        // Counterveil
         static void BrigadeCounterveilDetails(Forge b, Finish f)
         {
-            // A fixed receiving panel covers each arc below the scanning head.
             for (int side = -1; side <= 1; side += 2)
             for (int end = -1; end <= 1; end += 2)
             {
@@ -814,10 +741,8 @@ namespace Tide
             }
         }
 
-        // Raster Spike
         static void BrigadeRasterSpikeDetails(Forge b, Finish f)
         {
-            // The outriggers clamp a hexagonal receiver to the mast, with one eye per open bay.
             b.Hull(Circle6, 0, 0, .203f, .203f, 1.022f, 1.076f, f.Edge, Joint, .08f);
             b.Hull(Circle6, 0, 0, .213f, .213f, 1.068f, 1.251f, f.Plate, Steel, .055f);
             b.Hull(Circle6, 0, 0, .226f, .226f, 1.245f, 1.296f, f.Edge, f.Plate, .21f);
@@ -832,10 +757,8 @@ namespace Tide
             }
         }
 
-        // Wide Raster
         static void BrigadeWideRasterDetails(Forge b, Finish f)
         {
-            // The hexagonal receiver clamps both stabilizer roots to the mast. Each eye looks between two stays.
             b.Hull(Circle6, 0, 0, .249f, .249f, 1.006f, 1.126f, f.Edge, Joint, .17f);
             b.Hull(Circle6, 0, 0, .222f, .222f, 1.084f, 1.281f, f.Plate, Joint, .07f);
             b.Hull(Circle6, 0, 0, .268f, .268f, 1.252f, 1.363f, f.Edge, f.Plate, .36f);
@@ -850,10 +773,8 @@ namespace Tide
             }
         }
 
-        // Quiet Cover
         static void BrigadeQuietCoverDetails(Forge b, Finish f)
         {
-            // Three raised capacitor cells close a hexagonal circuit between the existing shield pylons.
             for (int angle = 60; angle < 360; angle += 120)
             {
                 float a = angle * Mathf.Deg2Rad;
@@ -867,10 +788,8 @@ namespace Tide
             }
         }
 
-        // Silence Vault
         static void BrigadeSilenceVaultDetails(Forge b, Finish f)
         {
-            // Fixed emitter banks sit in the three open bays below the shield rotor.
             for (int i = -1; i <= 1; i++)
             {
                 float angle = i == 0 ? 180f : i * 39f;
@@ -888,10 +807,8 @@ namespace Tide
             }
         }
 
-        // Mute Silo
         static void BrigadeMuteSiloDetails(Forge b, Finish f)
         {
-            // Swept exhaust louvers flank the pressure regulator ahead of the split hatch.
             b.Hull(Wedge, 0, .684f, .518f, .235f, .281f, .509f, f.Plate, f.Edge, .105f);
             b.Hull(Wedge, 0, .684f, .451f, .202f, .504f, .527f, Joint, f.Carbon, .043f);
             for (int s = -1; s <= 1; s += 2)
@@ -914,10 +831,8 @@ namespace Tide
                 b.Box(i * .034f, .776f, .009f, .037f, .675f, .682f, i == 0 ? f.Core : f.Stripe);
         }
 
-        // Echo Node
         static void BrigadeEchoNodeDetails(Forge b, Finish f)
         {
-            // Dipping probes pivot from a bracket bolted to the side casing.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 pivot = V(s * .982f, .149f, .612f);
@@ -930,10 +845,8 @@ namespace Tide
             }
         }
 
-        // Echo Lattice
         static void BrigadeEchoLatticeDetails(Forge b, Finish f)
         {
-            // Three forked stays pin the listening mast to the dome below the rotating head.
             b.Hull(Circle6, 0, 0, .236f, .236f, .856f, .969f, f.Edge, Joint, .12f);
             for (int i = 0; i < 3; i++)
             {
@@ -949,10 +862,8 @@ namespace Tide
             }
         }
 
-        // Rooftop Berth I
         static void BrigadeRooftopBerthIDetails(Forge b, Finish f)
         {
-            // Brass-flanged fuel reels feed hexagonal couplings on the runway shoulders.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .697f;
@@ -967,10 +878,8 @@ namespace Tide
             }
         }
 
-        // Rooftop Berth II
         static void BrigadeRooftopBerthIIDetails(Forge b, Finish f)
         {
-            // Brass straps secure a fuel cylinder to each shoulder under the folding leg.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .762f;
@@ -989,10 +898,8 @@ namespace Tide
             }
         }
 
-        // Stitch Bay
         static void BrigadeStitchBayDetails(Forge b, Finish f)
         {
-            // A transverse spool of welding wire sits below the two tool arms.
             Vector3 Spindle(float x) => V(x, .492f, .666f);
             b.Tube(Spindle(-.192f), Spindle(.192f), .087f, .087f, Joint, 16);
             var copper = new Alloy(.874f, .376f, .136f, metal: .57f, roughness: .35f);
@@ -1006,10 +913,8 @@ namespace Tide
             }
         }
 
-        // Loom Bay
         static void BrigadeLoomBayDetails(Forge b, Finish f)
         {
-            // A shared wire drum feeds the three loom arms between the sloping cable trays.
             Vector3 Axle(float x) => V(x, .39f, .793f);
             b.Tube(Axle(-.188f), Axle(.188f), .114f, .114f, f.Carbon, 16);
             for (int i = -3; i <= 3; i++)
@@ -1029,10 +934,8 @@ namespace Tide
             }
         }
 
-        // Spindle Veil
         static void BrigadeSpindleVeilDetails(Forge b, Finish f)
         {
-            // Two opposing sets of bronze windings pinch around the Veil's central mast.
             b.Hull(Circle6, 0, 0, .284f, .284f, .515f, .582f, f.Plate, f.Edge, .08f);
             b.Hull(Circle6, 0, 0, .284f, .284f, 1.118f, 1.181f, f.Edge, f.Plate, .08f);
             b.Tube(V(0, .575f, 0), V(0, 1.125f, 0), .098f, .098f, f.Carbon, 12);
@@ -1054,10 +957,8 @@ namespace Tide
             }
         }
 
-        // Undertow Cell
         static void BrigadeUndertowCellDetails(Forge b, Finish f)
         {
-            // Each pressure cell carries a swept intake vane outside the turbine's blade tips.
             for (int i = 0; i < 6; i++)
             {
                 float a = 30f + 60f * i;
@@ -1069,10 +970,8 @@ namespace Tide
             }
         }
 
-        // Weed Hook
         static void BrigadeWeedHookDetails(Forge b, Finish f)
         {
-            // Mirrored ballast intakes sit in the striped shoulders between the floats and scanner.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .746f;
@@ -1084,10 +983,8 @@ namespace Tide
             }
         }
 
-        // Sea Stitch
         static void BrigadeSeaStitchDetails(Forge b, Finish f)
         {
-            // Five hydrophones follow the curve of the bow beneath a shared brow.
             b.Hull(Wedge, 0, .79f, .279f, .237f, -.098f, .311f, f.Carbon, Joint, .072f);
             for (int i = -2; i <= 2; i++)
             {
@@ -1101,10 +998,8 @@ namespace Tide
             b.Box(0, .757f, .055f, .014f, .407f, .414f, f.Core);
         }
 
-        // Rasp
         static void BrigadeRaspDetails(Forge b, Finish f)
         {
-            // A low, twin-eyed sensor hood follows the slope below the Rasp's traverse ring.
             b.Loft(0, f.Plate, f.Carbon, .48f, (.492f, .344f, .194f, .069f),
                 (.614f, .296f, .264f, .092f), (.753f, .211f, .214f, .051f));
             for (int s = -1; s <= 1; s += 2)
@@ -1117,10 +1012,8 @@ namespace Tide
             }
         }
 
-        // Razor Coil
         static void BrigadeRazorCoilDetails(Forge b, Finish f)
         {
-            // Three overlapping chitin shutters protect the intake between the front braces.
             b.Hull(Wedge, 0, .70f, .286f, .179f, .188f, .334f, Joint, f.Carbon, .12f);
             b.Hull(Wedge, 0, .617f, .265f, .158f, .319f, .443f, f.Carbon, f.Carbon, .16f);
             for (int i = 0; i < 3; i++)
@@ -1133,10 +1026,8 @@ namespace Tide
             }
         }
 
-        // Meshwall
         static void BrigadeMeshwallDetails(Forge b, Finish f)
         {
-            // Hexagonal anchor blocks tie the two raised crests back to the wall.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .575f;

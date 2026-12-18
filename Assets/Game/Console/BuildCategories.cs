@@ -6,7 +6,6 @@ namespace Tide
 {
     public partial class Game
     {
-        // The tab strip, catalogs and grouped queue share this order.
         enum BuildCategory { All, Production, Eco, Offense, Defense, Support, Intel, Special }
         static readonly string[] categoryNames = Enum.GetNames(typeof(BuildCategory));
         readonly bool[] categoryAvailable = new bool[categoryNames.Length];
@@ -17,7 +16,6 @@ namespace Tide
             if (d.Tier >= 4 || d.Role == Role.Commander) return BuildCategory.Special;
             if (d.Factory != Branch.None) return BuildCategory.Production;
 
-            // Use the primary job, not incidental sensors, storage or secondary guns.
             if (!string.IsNullOrEmpty(d.ClassName))
             {
                 switch (d.Id)
@@ -68,7 +66,6 @@ namespace Tide
 
         void CategoryFilters(Rect r, bool sandbox)
         {
-            // Keep every label in the same place even when this tier has no matches.
             int first = sandbox ? 0 : 1;
             int weight = 0;
             for (int i = first; i < categoryNames.Length; i++) weight += categoryNames[i].Length + 2;
@@ -90,8 +87,6 @@ namespace Tide
             }
         }
 
-        // Sort display positions only. Actions, progress and numbering always use
-        // the real index, including the leading refit in a factory's queue.
         bool queueByCategory;
         readonly List<(int Category, int Slot)> queueView = new();
 

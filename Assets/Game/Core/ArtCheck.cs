@@ -27,8 +27,6 @@ namespace Tide
                 chart.Yaw = chart.DesiredYaw = yaw;
                 ApplyChart(chart);
             }
-            // Repeatable material inspection at a fixed lighting angle. Include
-            // a small hull, broad upper decks and articulated limbs.
             var plates = new RenderTexture(1600, 1100, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var still = new Texture2D(plates.width, plates.height, TextureFormat.RGBA32, false);
             foreach (string id in new[] { "0.bastion4", "0.tank1", "0.battleship3", "1.walker4",
@@ -195,7 +193,6 @@ namespace Tide
                 Frame(W.Map.Starts[0], 47, 44, 40);
                 yield return Capture(directory, map.ToString());
             }
-            // Compare gait, stance and silhouette at the same scale on terrain.
             Begin(new Setup { Mode = Rule.Sandbox, Fog = false, Km = 5 });
             Paused = true;
             Selected.Clear();
@@ -210,7 +207,6 @@ namespace Tide
             Frame(patch, 11, 24, 180);
             yield return null;
             yield return Capture(directory, "commanders");
-            // Real production, release and fire on the same unoccupied start pad.
             Begin(new Setup { Mode = Rule.Sandbox, Fog = false, Army = 0, Km = 10 });
             Paused = true;
             Selected.Clear();
@@ -251,9 +247,6 @@ namespace Tide
 
     public sealed partial class Fleet
     {
-        // A level 128 m test surface removes the distracting geometry of an
-        // actual model. Check horizontal and vertical repetition after shading,
-        // including the new sheets' native periods and the original 8 m repeat.
         internal bool CheckFinishes(string directory, Color team)
         {
             const int side = 1024;
@@ -276,8 +269,6 @@ namespace Tide
                 RenderTexture.active = old;
                 File.WriteAllBytes(Path.Combine(directory, "material-" + family + ".png"), pixels.EncodeToPNG());
 
-                // Local differences isolate panel joints and microdetail from
-                // broad livery bands. Correlation approaches 1 for a tiled map.
                 var texels = pixels.GetRawTextureData<Color32>();
                 for (int i = side + 1; i < texels.Length; ++i)
                     values[i] = Brightness(texels[i]) - Brightness(texels[i - side - 1]);
@@ -312,7 +303,6 @@ namespace Tide
             }
         }
 
-        // Optional, full-size art direction views. Keep ordinary art checks fast.
         internal IEnumerator CaptureDetails(string directory, Spec[] roster, Color team, bool full)
         {
             var counts = new System.Text.StringBuilder("Id\tHeight\tWidth\tLength\tTriangles\tDistant\n");

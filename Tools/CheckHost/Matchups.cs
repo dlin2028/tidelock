@@ -6,8 +6,6 @@ using System.Linq;
 using UnityEngine;
 using Tide;
 
-// Editor-only playtest. Compare the four playbook forces in both starting positions.
-// No direct HP changes, visibility cheats, scripted hits, or off-map placements.
 public static class Matchups
 {
     static readonly Dictionary<(MapKind, int, int), string> armies = new();
@@ -22,7 +20,6 @@ public static class Matchups
             string[] col = row.Split('\t');
             armies.Add(((MapKind)Enum.Parse(typeof(MapKind), col[0]), int.Parse(col[1]), int.Parse(col[2])), col[3]);
         }
-        // Compare one reserve swap at a time. Keep the other side on its original plan.
         var reserves = new HashSet<(MapKind, int, int)>();
         if (Setting("MATCH_ADAPT", 0) != 0)
         {
@@ -80,7 +77,6 @@ public static class Matchups
 
     static void TopUp(World w, List<Spec> group, bool sea, int tier, float target)
     {
-        // Keep the playbook's specialist mix. Spend any difference on ordinary line units.
         string[] options = sea ? new[] {"battlecruiser3","destroyer2","frigate1","submarine1"} :
             new[] {"heavy3","heavy2","tank1"};
         int f = group[0].Faction;
@@ -146,7 +142,6 @@ public static class Matchups
         var center = Site(w, Vector2.one*(w.Size*.5f), sea ? Layer.Naval : Layer.Land, 3, false);
         if (sea)
         {
-            // Follow the clearest open channel around the central reef.
             int best = -1;
             for (int j=0; j<20; j++)
             {
@@ -183,7 +178,6 @@ public static class Matchups
         {
             for (int side=0; side<2; side++)
             {
-                // Both players have the same off-field upkeep allowance, no reinforcements.
                 w.Players[side].Energy=3000;
                 if (tick%55==0)
                     Order(w,actors[side],side,center,axis*(side==0?1:-1),lateral*(side==0?1:-1));

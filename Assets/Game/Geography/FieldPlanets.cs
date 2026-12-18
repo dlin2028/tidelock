@@ -5,7 +5,6 @@ namespace Tide
 {
     public sealed partial class Field
     {
-        // Keep both random pools stable for saved setups and replays.
         static readonly MapKind[] Planets =
         {
             MapKind.Ares, MapKind.Nix, MapKind.Pelagos, MapKind.Umbra, MapKind.Viridia
@@ -35,7 +34,6 @@ namespace Tide
                     return NavalTerrain(dx, dz, n, rough, plain, relief);
                 case MapKind.Ares:
                 {
-                    // The isthmus is the only dry route between two long, deep bays.
                     float channel = u - .135f + .025f * Mathf.Cos(17 * v + phase) + .07f * n;
                     float bend = dx * (.25f * Mathf.Cos(phase)) + .014f * Mathf.Sin(17 * dx);
                     float bridge = Mathf.Max(.032f, 10 / Size) - Mathf.Abs(dz - bend) + .009f * rough;
@@ -46,7 +44,6 @@ namespace Tide
                 }
                 case MapKind.Nix:
                 {
-                    // Leave a continuous low shelf around the crater lake, with ice peaks beyond it.
                     float radius = new Vector2(dx * 1.10f, dz * .88f).magnitude;
                     float rim = radius - .26f + .04f * n + .009f * rough + .008f * Mathf.Cos(v * 40 + phase);
                     float ice = Smooth(.51f, .64f, radius + .045f * n) * (27 + 44 * n);
@@ -54,7 +51,6 @@ namespace Tide
                 }
                 case MapKind.Pelagos:
                 {
-                    // Four large home islands and a staggered chain of smaller reef outposts.
                     float island = .144f - new Vector2(u - .315f, (v - .225f) * .76f).magnitude;
                     float reef = .056f - new Vector2(dx + .087f * Mathf.Sin(11 * dz), dz).magnitude;
                     float offset = .048f + .034f * Mathf.Sin(phase);
@@ -64,7 +60,6 @@ namespace Tide
                 }
                 case MapKind.Umbra:
                 {
-                    // Impact rims break along a fault, allowing a push through the main bowl.
                     float fault = Mathf.Abs(dz + dx * Mathf.Sin(phase) * .54f);
                     float main = Crater(new Vector2(dx, dz).magnitude + .027f * n, .178f);
                     float p = Mathf.Sign(dz) * dx;
@@ -72,9 +67,8 @@ namespace Tide
                     float pit = Crater(new Vector2(p + .099f, v - .362f).magnitude + .015f * n, .065f);
                     return plain + relief * (main * Smooth(.035f, .085f, fault) + satellite + pit);
                 }
-                default: // Viridia
+                default:
                 {
-                    // Twin folded ranges with three broad valleys and a long central ravine.
                     float fold = u - .105f + .021f * Mathf.Sin(22 * v + phase) + .042f * n;
                     float ridge = 1 - Smooth(.009f, .079f, Mathf.Abs(fold));
                     float pass = Mathf.Min(v, Mathf.Abs(v - .29f));
@@ -91,8 +85,6 @@ namespace Tide
             return radius * (108 * rim - 7 * (1 - Smooth(.46f, .90f, r)));
         }
 
-        // The two banks each contain two groups of four build sites. Opposite
-        // slots always share a pair index so their local deposits mirror too.
         static readonly int[] SpreadSlots = { 0, 4, 3, 7, 1, 5, 2, 6 };
 
         Vector2[] PlanetStarts(int[] spawnOrder)
@@ -133,8 +125,6 @@ namespace Tide
             groups.Sort((a, b) => teams[a].Count != teams[b].Count
                 ? teams[b].Count.CompareTo(teams[a].Count) : a.CompareTo(b));
 
-            // Give the largest teams first choice of opposite sectors. A fifth
-            // ally takes the adjacent sector on the same side before crossing.
             foreach (int team in groups)
             {
                 int sector = 0;

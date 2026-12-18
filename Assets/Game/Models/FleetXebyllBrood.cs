@@ -23,8 +23,6 @@ namespace Tide
                 (top.z + length, top.y - .41f * depth, width * .78f, .26f * depth));
         }
 
-        // Two ceramic lips carry the load around the observation glass. The
-        // feeder branches follow its crown, leaving a clear view on either side.
         static void BroodCell(Forge b, Vector3 center, float width, float length, float depth, Finish f)
         {
             float x = center.x, y = center.y, z = center.z;
@@ -42,7 +40,6 @@ namespace Tide
             {
                 b.Rib(At(s * .327f, .95f, .072f), At(s * 1.222f, -.08f, .681f),
                     At(s * .373f, -.929f, .162f), width * .336f, depth * .29f, f, f.Plate, blunt: .49f);
-                // Narrow pressure bands land on the ceramic lips.
                 float rBand = Mathf.Min(.012f, length * .041f);
                 b.Tube(At(-.816f, s * .373f, .523f), At(-.369f, s * .373f, .601f), rBand * 1.23f, rBand, BroodBronze, 6);
                 b.Tube(At(-.369f, s * .373f, .601f), At(.369f, s * .373f, .601f), rBand, rBand, Joint, 6);
@@ -61,7 +58,6 @@ namespace Tide
             }
         }
 
-        // Recessed service hatch with two latches and a vented insert.
         static void XebyllHatch(Forge b, Vector3 center, float width, float length, float depth, Finish f)
         {
             float x = center.x, y = center.y, z = center.z;
@@ -81,8 +77,6 @@ namespace Tide
             else XebyllCrawler(design, d, tier, f);
         }
 
-        // One swivel per independently aimed bank. All ports on a bank pitch
-        // together and keep the same firing order as their simulation slot.
         void XebyllMouth(Design design, Spec d, Finish f, int slot, Vector3 root, float size)
         {
             Gun gun = d.Guns[slot];
@@ -96,8 +90,6 @@ namespace Tide
             float pitch = d.Role == Role.AA && d.Tier >= 2 ? .209f : count <= 2 ? .181f : .135f;
             float span = .148f + (count - 1) * pitch * .5f;
             var swivel = new Forge();
-            // Clear the recoil stroke and the rotating back of the bank. The
-            // inverted chin unit has a shallow cup to leave room for the gear.
             bool chin = sign < 0;
             float rise = chin ? .16f : d.Role == Role.Artillery ? .348f : .274f;
             Vector3 hinge = P(0, rise, .055f);
@@ -106,8 +98,6 @@ namespace Tide
             swivel.Tube(P(0, -.047f, 0), P(0, .008f, 0), .88f * ring, .79f * ring, FieldBronze, 12, Dark);
             if (!chin && d.Role is Role.Tank or Role.Heavy or Role.Artillery or Role.AA)
             {
-                // Tapered cheek plates follow the traverse ring, leaving the
-                // central slot clear for elevation and independent recoil.
                 float back = d.Role == Role.Artillery ? .526f : d.Role == Role.AA ? .252f : .394f;
                 float w = (span + .122f) * size;
                 swivel.Shell(0, f.Plate, BroodBronze, .597f,
@@ -130,8 +120,6 @@ namespace Tide
                         P(s * (span + .125f), rise - .021f, .04f), .011f * size);
                 }
             }
-            // Alternating quills slide separately but all of their sockets
-            // turn about the same axle, including the middle ones.
             if (alternate)
                 swivel.Tube(hinge - P(span, 0, 0), hinge + P(span, 0, 0), .038f * size, .038f * size, Joint, 10);
             for (int s = -1; s <= 1; s += 2)
@@ -150,7 +138,6 @@ namespace Tide
             }
             if (d.Role == Role.AA && slot == 0)
             {
-                // The skyward sensor follows the swivel but stays level on elevation.
                 float mast = -.364f * size;
                 swivel.Tube(P(0, -.014f, -.092f), P(0, .104f, -.364f), .109f * size, .074f * size, Joint);
                 swivel.Post(0, mast, .096f * size, .379f * size, .062f * size, FieldBronze);
@@ -186,8 +173,6 @@ namespace Tide
                 Vector3 inlet = P(x, 0, .084f);
                 if (ray)
                 {
-                    // The focusing collar turns with the lens instead of
-                    // projecting a beam sideways through the end of a tube.
                     BroodOptic(bank, inlet, tip, radius);
                     tips[i] = tip;
                     continue;
@@ -269,8 +254,6 @@ namespace Tide
                 XebyllFurnace(b, f);
                 for (int side = -1; side <= 1; side += 2)
                     ServiceDecks(design, d, b, f, side, 1.019f, -.738f, .641f, .613f, 3);
-                // The forward mount sits beyond the front armor. Offset the dorsal
-                // air defense to sight past the four-port siege bank.
                 b.Loft(0, Joint, FieldBronze, .58f, (1.13f, .535f, .314f, .118f),
                     (1.52f, .493f, .236f, .128f), (1.943f, .485f, .145f, .096f));
                 XebyllMouth(design, d, f, 0, V(0, .599f, 1.808f), .847f);
@@ -285,8 +268,6 @@ namespace Tide
             design.Width = frame.Axle + frame.Belt;
             design.Length = frame.Length;
             bool rover = d.Role is Role.Engineer or Role.Scout or Role.Shield || d.Role == Role.AA && tier == 1;
-            // Keep wheel hubs at their authored radius. Tracked machines can sit
-            // lower with a longer tread run, especially the wide heavy frames.
             design.Profile = rover ? V(.91f, 1, 1.12f) :
                 d.Role == Role.Heavy ? V(.89f, .86f, 1.18f) : V(.92f, .89f, 1.11f);
             if (rover) XebyllWheels(design, frame, d, f);
@@ -294,8 +275,6 @@ namespace Tide
             float deck = frame.Deck + .08f;
             XebyllGround(design, d, frame, deck, rover, f);
             XebyllEquipment(b, f, d, frame, deck);
-            // The sensor carriers and the sower already have a recessed bow
-            // array. Keep their exposed forward culture windows unobstructed.
             if (d.Role is Role.Tank or Role.Heavy or Role.Engineer || d.Role == Role.Artillery && tier == 2)
                 VisionBlocks(b, f, V(-.175f, deck - .016f, frame.Length * .648f), .124f);
             RadioWhip(b, V(-frame.Axle * .59f, deck - .056f, -.663f * frame.Length),
@@ -320,16 +299,12 @@ namespace Tide
                     XebyllFeelers(design, f, deck + .712f, 7, .836f);
                     break;
                 case Role.Heavy when tier == 2:
-                    // Mire Ox's two independent banks used to face across the
-                    // same plane. Put the larger one on a raised rear saddle.
                     b.Shell(-.296f, Joint, f.Plate, .62f, (deck - .083f, -.043f, .264f, .331f),
                         (deck + .17f, -.093f, .196f, .246f), (deck + .244f, -.093f, .191f, .189f));
                     XebyllMouth(design, d, f, 0, V(-.296f, deck + .297f, -.093f), 1.02f);
                     XebyllMouth(design, d, f, 1, V(.303f, deck + .076f, .475f), .736f);
                     break;
                 case Role.Heavy:
-                    // Both the rear fan and the acid volley need clearance
-                    // above the paired growth cradles on the track guards.
                     b.Hull(Circle12, 0, .377f, .418f, .418f, deck - .047f,
                         deck + .124f, Joint, f.Plate, .14f);
                     b.Shell(0, Joint, f.Plate, .58f, (deck - .05f, -.614f, .291f, .358f),
@@ -338,8 +313,6 @@ namespace Tide
                     XebyllMouth(design, d, f, 1, V(0, deck + .402f, -.633f), .71f);
                     break;
                 case Role.AA when tier == 3:
-                    // Coal Wasp's independent close-range optic must see over
-                    // the sensor bar when both mounts face forward.
                     b.Shell(0, Joint, f.Plate, .53f,
                         (deck - .081f, -.811f, .333f, .317f), (deck + .174f, -.853f, .258f, .259f),
                         (deck + .518f, -.873f, .153f, .153f));

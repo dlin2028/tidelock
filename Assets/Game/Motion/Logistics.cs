@@ -214,7 +214,6 @@ namespace Tide
             float cruise = MotionCruise(u, throttle);
             if (UsesBankedFlight(u))
             {
-                // Reserve the low-speed deck and landing-site correction for touchdown.
                 float settle = u.Def.Speed * .1f;
                 if (!landing || delta.sqrMagnitude > settle * settle || u.Velocity.magnitude > u.Def.Speed * .35f)
                 {
@@ -273,12 +272,10 @@ namespace Tide
                     float cruise = Mathf.Max(0, terrain) + height;
                     if (UsesBankedFlight(u) && !state.Landing.HasValue)
                     {
-                        // Start climbing before a ridge moves underneath the plane.
                         float ahead = Map.Height(u.Pos + u.Velocity * .75f);
                         cruise = Mathf.Max(cruise, ahead + height * .8f);
                     }
                     float altitude = state?.Landing ?? cruise;
-                    // Scout landing gear is shorter than the normal flight clearance.
                     float clearance = landIdleAircraft && state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;
                     u.Y = Mathf.Max(terrain + clearance, Mathf.MoveTowards(u.Y, altitude, Mathf.Max(4, u.Def.Speed * .36f) * Dt));
                     break;
@@ -324,7 +321,6 @@ namespace Tide
             };
         }
 
-        // A naval escort has to stop short of the shoreline on both legs.
         private static float MotionBoardingRange(Unit transport, Unit passenger) =>
             transport.Layer == Layer.Naval ? 10 : transport.Def.Radius + passenger.Def.Radius + 2.2f;
 
@@ -346,7 +342,6 @@ namespace Tide
             if (target == null || !Allies(actor.Owner, target.Owner))
                 return MotionPop(actor);
             Unit transport = actor.Def.Capacity > 0 ? actor : target;
-            // An empty surface carrier may itself be a passenger of a larger lift.
             if (Doctrines && transport == actor && target.Def.Capacity > 0 && !MotionCanCarry(actor, target))
                 transport = target;
             Unit passenger = transport == actor ? target : actor;
@@ -390,8 +385,6 @@ namespace Tide
             if (passenger.First?.Kind == ActionKind.Load && passenger.First.Target == transport.Id)
                 passenger.Orders.RemoveAt(0);
             else if (transport.Def.Id == "0.mobileshield2" && passenger.Owner == transport.Owner)
-                // A recovery order recalls this vehicle. Leave it at the workshop
-                // instead of immediately resuming its previous advance.
                 passenger.Orders.Clear();
             transport.Cargo.Add(passenger.Id);
             passenger.Carrier = transport.Id;
@@ -437,8 +430,6 @@ namespace Tide
                 return false;
             }
 
-            // A ferry returning to water must reach its original pier. Stopping at
-            // shore-transfer distance again can put the next passenger out of reach.
             bool precise = transport.Layer != Layer.Air && Map.Pass(pickup, transport.Layer, transport.Def.Radius);
             if (precise ? MotionTravel(transport, state, pickup, 1) : MotionTouchdownTravel(transport, state, pickup))
                 return true;

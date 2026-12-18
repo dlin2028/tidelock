@@ -455,7 +455,6 @@ namespace Tide
                 }
                 var spec=engineers[tier-1];
                 Give(w,land,ActionKind.Train,spec.Id);
-                // Advance the simulation so the engineer can leave the factory.
                 FundAndStep(w,()=>w.Units.Any(u=>u.Owner==0 && u.Def==spec && u.Ready && u.Launch==null),2300);
                 built[tier-1]=w.Units.Count(u=>u.Owner==0 && u.Def==spec && u.Ready);
             }

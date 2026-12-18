@@ -45,8 +45,6 @@ Shader "Tidelock/Flight"
                 o.scatter = 0;
                 if (v.particle.z >= 2.0 && v.particle.z < 2.75)
                 {
-                    // Puffs are in the camera plane. Project the sun onto that
-                    // plane to keep the lit side consistent when the view turns.
                     o.surface = mul((float3x3)GetWorldToViewMatrix(), _MainLightPosition.xyz).xy;
                     o.scatter = FlightScatter(v.position);
                 }
@@ -94,7 +92,6 @@ Shader "Tidelock/Flight"
                 half strength = saturate(i.color.a);
                 if (mode < .75)
                 {
-                    // A short hot highlight over a very faint scattering tail.
                     float hot = exp2(-52.0 * rr);
                     float halo = .145 * (1.0 - smoothstep(0.0, .95, rr)) / (1.0 + 12.0 * rr);
                     half3 core = lerp(tint, luminance.xxx, .32 * hot);
@@ -110,8 +107,6 @@ Shader "Tidelock/Flight"
                 float2 offset = float2(i.style.y, i.style.y * .487);
                 if (mode < 2.75)
                 {
-                    // Large eddies displace the mass while smaller ones break
-                    // up its edges. Let the column thin as it entrains air.
                     float2 flow = p * (1.92 + .73 * age) + offset + float2(.41, -1.06) * age;
                     float3 noise = Eddies(flow) - .5;
                     float2 q = p + noise.xy * (.47 + .34 * age);
@@ -130,8 +125,6 @@ Shader "Tidelock/Flight"
                 {
                     if (mode >= 5.0)
                     {
-                        // Interpolate distance and width separately so the two
-                        // shoulders stay straight across the quad's diagonal.
                         float x = i.uv.x / max(.00001, i.surface.x);
                         float t = i.uv.y;
                         float travel = t - (mode - 5.0);
@@ -142,8 +135,6 @@ Shader "Tidelock/Flight"
                         density *= saturate(.82 + .58 * eddy.y + .35 * eddy.z);
                         density *= (1.0 - smoothstep(.82, 1.0, abs(x))) *
                             smoothstep(0.0, .055, t) * (1.0 - smoothstep(.83, 1.0, t));
-                        // A shaded inner face remains visible over sand. The
-                        // outer rim and nearby flashes catch light over water.
                         half rim = smoothstep(-.16, .11, flank + .11 * eddy.z);
                         half3 vapor = tint * (.35 + rim * (.52 + .23 * i.surface.y));
                         vapor += half3(.08, .09, .10) + min(i.scatter, 1.5) * .21;

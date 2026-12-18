@@ -16,8 +16,6 @@ namespace Tide
 
         public static GroundFrame For(Role role, int tier, int faction)
         {
-            // Xebyll's repair and incubation equipment need very different beds.
-            // Keep impacts on the same wheelbase and deck as the rendered hull.
             if (faction == 3)
             {
                 switch (role)

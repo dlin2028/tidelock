@@ -71,17 +71,14 @@ namespace Tide
                 Vector3 origin = shot.Origin;
                 if (shot.Launch is FreeFlight launch)
                 {
-                    // Fit the path from the visible barrel to the same predicted contact.
                     float time = instant ? shot.ContactSeconds : launch.AimTime;
                     if (aligned && time > .0001f)
                     {
                         Vector3 velocity = launch.Velocity + (origin - port.Point) / time;
-                        // Point-blank contacts can occur behind the visible muzzle.
                         if (Vector3.Dot(velocity, launch.Velocity) > 0f)
                         {
                             if (shot.Gun.DirectProjectile)
                             {
-                                // Account for travel inside the barrel without slowing nearby shots.
                                 float ratio = velocity.magnitude / launch.Velocity.magnitude;
                                 MuzzleTime = time * (1f - ratio);
                                 velocity /= ratio;
@@ -97,16 +94,10 @@ namespace Tide
                 offset = port.Point - origin;
                 if (instant) return;
 
-                // Carry the real outlet's displacement along the approach. Pulling
-                // it back to the hull centreline just after launch makes a high
-                // or outboard rack dive sideways and then straighten again.
                 Vector3 firstStep = (shot.Pos - shot.Prev) / World.Dt;
                 if (firstStep.sqrMagnitude < .0001f) firstStep = shot.Velocity;
                 float eta = Vector3.Distance(shot.Goal, origin) / Mathf.Max(1, firstStep.magnitude);
                 bool guided = Motor(Kind) || Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo;
-                // A hit partway through a tick gets a full contact interval.
-                // Spread the difference from an average half tick over the
-                // approach so a fast round doesn't outrun the target and return.
                 travel = Mathf.Clamp(eta + ContactTime - .5f * World.Dt, World.Dt + ContactTime, guided ? 1.2f : .3f);
                 if (guided) reserve = firstStep * Mathf.Max(0, travel - eta);
                 turn = Mathf.Min(travel, .56f);
@@ -142,15 +133,12 @@ namespace Tide
                 Vector3 p = Vector3.Lerp(start, end, t);
                 if (step > oldest)
                 {
-                    // Ease across a course change at a simulation tick, retaining
-                    // both knots and the incoming tangent for the smoke samples.
                     Vector3 incoming = start - history[(step - 1) % history.Length];
                     p += (incoming - (end - start)) * (t * (1 - t) * (1 - t));
                 }
                 return Sample(p, (step + t) * World.Dt);
             }
 
-            // Opposing directions need room to turn rather than reversing in place.
             static Vector3 TurnSide(Vector3 from, Vector3 to)
             {
                 float bend = Mathf.InverseLerp(-.35f, -.98f, Vector3.Dot(from, to));
@@ -160,8 +148,6 @@ namespace Tide
                 return side * (.26f * bend);
             }
 
-            // Build this once for the rendered interval. The head, body tangent and
-            // all exhaust samples must use the same entry velocity and endpoint.
             public readonly struct ContactCurve
             {
                 readonly Vector3 start, chord, bend, side;
@@ -186,8 +172,6 @@ namespace Tide
 
                 public Vector3 At(float t)
                 {
-                    // A grazing contact may have almost no distance left. Ease
-                    // down without overshooting, or catch up on a longer segment.
                     float u = ratio > 1 ? ratio * t / (1 + (ratio - 1) * t)
                         : t + (ratio - 1) * t * (1 - t) * (1 - t);
                     float arc = u * (1 - u);
@@ -216,8 +200,6 @@ namespace Tide
                 }
                 if (age >= travel * 1.25f + .24f || travel <= 0) return raw;
                 float progress = age / travel;
-                // Feather the last quarter of the correction if the target moves
-                // out of the way and the shot continues past the original aim.
                 float remaining = Mathf.Max(0, 1.25f - progress);
                 float carry = progress < .75f ? 1 - progress : remaining * remaining;
                 float recover = age <= travel ? 1 : 1 - Mathf.SmoothStep(0, 1, (age - travel) / .24f);
@@ -243,7 +225,6 @@ namespace Tide
                 if (!torpedo && !Motor(shot.Gun.Kind)) return null;
                 port = new Fleet.Outlet(shot.Slot, shot.Origin, shot.Velocity.normalized);
             }
-            // Match the brief release plume to the size of this mount's visible round.
             float departure = look.Scale * .46f + look.Radius * 3.1f;
             path = new FlightPath(shot, port, clock - age, world.Tick, departure, aligned, look);
             paths.Add(shot, path);
@@ -253,8 +234,6 @@ namespace Tide
 
         float TorpedoHeight(Vector3 point, float launchHeight, float time, float radius)
         {
-            // Surface targets are aimed at just below the waterline. Give the fins
-            // clearance while preserving the deeper course of a shot tracking a sub.
             float bed = world.Map.Height(Xz(point));
             if (bed >= 0) return point.y;
             float floor = bed + Mathf.Min(1.5f * radius, -.5f * bed);
@@ -280,8 +259,6 @@ namespace Tide
             int step = Mathf.Max(0, Mathf.FloorToInt((shot.Age - .0001f) / World.Dt));
             float startTime = step * World.Dt;
             var path = FindFlight(shot, clock, age, look);
-            // If the two hulls overlap the end of the barrel, leave the flash
-            // and contact in place without drawing a second shot from inside the hull.
             if (path?.NoClearance == true) return;
             float muzzleTime = path?.MuzzleTime ?? 0f;
             if (age < muzzleTime) return;
@@ -292,8 +269,6 @@ namespace Tide
             float duration = final ? ContactTime : World.Dt;
             float fraction = final ? finalFraction : Mathf.Clamp01((age - startTime) / duration);
             Vector3 endpoint = fraction > 0 ? shot.Prev + (raw - shot.Prev) / fraction : raw;
-            // Fit the final curve to the underwater hit before sampling it.
-            // Clipping the whole rising curve to the deck created a hard elbow.
             if (torpedo && final && shot.Prev.y < 0) endpoint.y = Mathf.Min(endpoint.y, shot.Prev.y);
             var contact = final && !launch.HasValue && path != null ? path.Contact(endpoint, step) : default;
             Vector3 Trajectory(float time)
@@ -351,7 +326,6 @@ namespace Tide
             bool salientMotor = strategic || look.Cue is PayloadCue.EstuarySalvo or PayloadCue.Scoriac;
             if (rocket && detail > .2f && pixel < (salientMotor ? .18f : .1f))
             {
-                // Sample by distance. Wide plumes need fewer overlapping particles.
                 float spacing = .27f * scale * Mathf.Max(.73f, look.Width);
                 float interval = Mathf.Clamp(spacing / speed, .002f, .016f);
                 path.NextPuff = Mathf.Max(path.NextPuff, age - World.Dt);
@@ -373,8 +347,6 @@ namespace Tide
             float radius = look.Radius;
             if (shot.Gun.Deck.Active && shot.Gun.DirectProjectile && detail > .03f)
             {
-                // Keep a short, bright thread visible against water. Grow it from the muzzle
-                // and fade it as the tactical marker takes over at map zoom.
                 float span = Mathf.Min(distance - length, Mathf.Clamp(14f * pixel, 1.2f, 2.5f));
                 Vector3 tail = rear - direction * span;
                 if (span > pixel && (friendly || world.Lit(viewer, Xz(tail)) && world.Lit(viewer, Xz((point + tail) * .5f))))
@@ -400,16 +372,12 @@ namespace Tide
             }
             if (!close)
             {
-                // Preserve the silhouette's taper when the model falls below a pixel.
                 float thickness = Mathf.Max(radius, pixel);
                 fx.Streak(rear, point, thickness, thickness * .81f,
                     Opacity(look.Tint, drop ? .31f : .44f), Opacity(Ivory, .23f));
             }
 
             float clearance = distance - length;
-            // Project recent travel onto the moving round's axis. This keeps
-            // the attached pressure cone tangent at the apex of an arc and
-            // shortens it in tight turns. Detached smoke stays on the track.
             bool signature = false;
             if (!torpedo && clearance > pixel && detail > .08f &&
                 (strategic || look.Cue != PayloadCue.Standard || kind == ShotKind.Bomb && radius >= .2f) &&
@@ -429,7 +397,6 @@ namespace Tide
             if (world.SiegeRules && shot.Gun.Battery && launch is FreeFlight ballistic &&
                 clearance > look.Length && fx.Count < 3200)
             {
-                // Sample only the travelled arc. Never extend an enemy streak through fog.
                 float start = Mathf.Max(0, age - (length + SignatureSpan(kind, look)) / speed);
                 float span = Mathf.Min(start, Mathf.Min(ballistic.AimTime * .24f, 2.8f));
                 float width = Mathf.Max(pixel * 1.09f, radius * .68f);
@@ -452,8 +419,6 @@ namespace Tide
             }
             if (!drop && clearance > 0)
             {
-                // Thin metal disappears against broken ground as it approaches a pixel.
-                // Preserve a few pixels of reflected light, fading out at map zoom.
                 float glint = detail * Mathf.InverseLerp(pixel * 2.25f, pixel * .66f, radius);
                 float minimum = detail * Mathf.Min(.46f, pixel * (4.1f + .93f * look.Reach));
                 if (rocket)
@@ -468,13 +433,11 @@ namespace Tide
             Vector2 p = canvas.Project(point);
             if (!canvas.Contains(p, 12)) return;
             float opacity = IconOpacity(detail);
-            // Each tenfold increase adds about one pixel of radius, from light rounds to warheads.
             float radius = Mathf.Min(6f, 1.7f + 1.2f * Mathf.Log10(1 + Mathf.Max(0, shot.Damage) / 10));
             if (strategic)
             {
                 ShotKind kind = shot.Gun.Kind;
                 float size = kind == ShotKind.Nuke ? 7.6f : 5.7f;
-                // Leave room inside the warning diamond for the dot and its outline.
                 size = Mathf.Lerp(size, Mathf.Max(size, (radius + 1.5f) * Mathf.Sqrt(2)), opacity);
                 Color marker = kind == ShotKind.Nuke ? Gold : kind == ShotKind.AntiNuke ? Teal : Coral;
                 marker = Mods.Effect(world, shot.Gun.Effect, marker);
@@ -484,8 +447,6 @@ namespace Tide
                 canvas.Polygon(p, radius, radius, 12, 0, Opacity(Color.yellow, opacity), Opacity(NearBlack, .88f * opacity));
         }
 
-        // Lengths are relative to the flying body. Leave a gap in a ripple
-        // barrage, while a single high-speed driver can carry a long wake.
         static float SignatureSpan(ShotKind kind, ProjectileLook look) => look.Length * (look.Cue switch
         {
             PayloadCue.MeridianDriver => 2.57f,
@@ -508,9 +469,6 @@ namespace Tide
         static void DrawSignature(FlightMesh fx, ProjectileLook look, ShotKind kind, Vector3 rear,
             Vector3 tail, Vector3 axis, float pixel, float detail, float age, int seed)
         {
-            // Give the shoulders a few pixels to resolve independently at
-            // play zoom. Retain space between linked shots and cap the flare
-            // relative to the body as the view approaches strategic scale.
             float footprint = look.Cue switch
             {
                 PayloadCue.Marker => 1.65f,
@@ -534,7 +492,6 @@ namespace Tide
             switch (look.Cue)
             {
                 case PayloadCue.MeridianDriver:
-                    // The ice-blue shoulders pinch in around a fine hot filament.
                     Pressure(1.94f, .34f, DriverHeat, .83f);
                     Trace(.63f, .16f, 1, DriverHeat, .79f);
                     Trace(.27f, .08f, .59f, Ivory, .39f);
@@ -542,8 +499,6 @@ namespace Tide
                 case PayloadCue.CopperRain:
                 case PayloadCue.FoundrySiege:
                 case PayloadCue.Broadside:
-                    // Heavy indirect fire carries a rolled pressure front. The
-                    // naval batteries throw a thinner, humid streak in volleys.
                     bool naval = look.Cue == PayloadCue.Broadside;
                     bool copper = look.Cue == PayloadCue.CopperRain;
                     Pressure(1.37f, naval ? 2.2f : copper ? 3.7f : 4.5f,
@@ -567,8 +522,6 @@ namespace Tide
                     break;
                 case PayloadCue.Caldera:
                 case PayloadCue.Furnace:
-                    // Hot gas rolls out of the flutes, peeling away from the
-                    // spinning airflow in two uneven streams.
                     bool twin = look.Cue == PayloadCue.Caldera;
                     Pressure(1.26f, twin ? 4.1f : 2.85f, CalderaHeat, .75f);
                     Vector3 side = WakeNormal(axis);
@@ -588,7 +541,6 @@ namespace Tide
                     Pressure(spore ? 1.72f : 1.46f, spore ? 4.56f : 2.21f, mist, .78f);
                     if (spore)
                     {
-                        // A billowing seed cloud catches light at the pod's base.
                         float roll = .5f + .35f * Mathf.Sin(age * 9 + seed);
                         fx.Puff(Vector3.Lerp(rear, tail, .45f), width * (1.85f + roll),
                             Opacity(mist, .45f * detail), seed, roll);
@@ -622,8 +574,6 @@ namespace Tide
         static void DrawJet(FlightMesh fx, ProjectileLook look, ShotKind kind, Vector3 rear, Vector3 axis, float age,
             float pixel, float clearance, int seed, float minimum, float glint)
         {
-            // The hot core stays on the rear nozzle. Cooler gas and smoke
-            // follow the sampled course as the round steers away.
             bool vapor = look.Trail == TrailStyle.VaporJet;
             bool heavy = look.Trail == TrailStyle.HeavyJet;
             bool salvo = look.Cue == PayloadCue.EstuarySalvo;
@@ -635,8 +585,6 @@ namespace Tide
             float extent = look.Scale * look.Reach * (vapor ? .26f : heavy ? .5f : .39f);
             if (booster || salvo)
             {
-                // A brief boost lights up each staggered release, then decays
-                // to a narrower sustained burn along the approach.
                 float boost = 1 - Mathf.SmoothStep(0, 1, age / (booster ? .71f : .22f));
                 extent = look.Length * (.64f + boost * .4f);
                 pulse *= 1 + boost * .14f;
@@ -651,15 +599,12 @@ namespace Tide
             float intensity = prominent ? .82f : vapor ? .32f : .54f;
             fx.Streak(rear, end, width, width * (heavy ? .54f : .23f),
                 Opacity(hot, (intensity + .19f * glint) * pulse), Opacity(look.Tint, 0));
-            // Only split the hot core when the source is large enough to
-            // resolve its edges. Use the same axes as the in-flight mesh.
             if (pixel < look.Radius * 1.65f && fx.Count < 3072)
             {
                 Vector3 side = Vector3.Cross(Mathf.Abs(axis.y) > .98f ? Vector3.right : Vector3.up, axis).normalized;
                 switch (look.Form.Faction)
                 {
                     case 1:
-                        // Two copper cheeks leave short scalloped tongues.
                         for (int sign = -1; sign <= 1; sign += 2)
                         {
                             Vector3 lip = side * (look.Radius * sign * .49f);
@@ -669,13 +614,11 @@ namespace Tide
                         }
                         break;
                     case 2:
-                        // Clear violet waist with a white thread along its axis.
                         fx.Streak(rear, end, width * .36f, width * .06f, Opacity(Ivory, .83f), Opacity(hot, 0));
                         fx.Streak(rear, Vector3.Lerp(rear, end, .56f), width * 1.76f, 0,
                             Opacity(DriverHeat, .44f * pulse), Opacity(hot, 0));
                         break;
                     case 3:
-                        // Small wisps peel away from a pulsing vent.
                         Vector3 drift = side * (width * Mathf.Sin(age * 37 + seed));
                         fx.Puff(Vector3.Lerp(rear, end, .43f) + drift * .36f, width * 1.46f,
                             Opacity(look.Tint, .34f * pulse), seed, Mathf.Repeat(age * 4, 1));
@@ -691,8 +634,6 @@ namespace Tide
         static void DrawTracer(FlightMesh fx, ProjectileLook look, Vector3 rear, Vector3 axis, float pixel,
             float clearance, float speed, bool close, float minimum, float glint)
         {
-            // Keep fast rounds distinct at a distance without letting a streak
-            // cross the launcher. Each mount supplies its own reach, width and metal tint.
             var (exposure, taper, gain) = look.Trail switch
             {
                 TrailStyle.Rails  => (.008f, .09f, .48f),

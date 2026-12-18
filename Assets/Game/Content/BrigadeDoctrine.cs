@@ -25,7 +25,6 @@ namespace Tide
             Spec needle = specs["1.tank1"];
             needle.Description = "A light escort. Each Needleback with two others within 140 m gains 20% damage. Pay for each separately.";
 
-            // A pack still needs an escort that can keep it together under pressure.
             specs["1.arty1"].Guns[0].Range = 52;
             specs["1.arty1"].Guns[0].Damage *= 1.28f;
             var dogleg = specs["1.arty2"].Guns[0];
@@ -61,7 +60,6 @@ namespace Tide
             specs["1.airscout3"].Description =
                 "A stealth scout with radar. Patrol to relay orders to Brood Cells within 900 m. Ground a Latch nearby before the plane refuels.";
 
-            // The T4 platform pays for stealth and production with a smaller reserve of hull.
             specs["1.battlecruiser3"].HP *= 1.12f;
             specs["1.battlecruiser3"].Guns[0].Range = 67;
             specs["1.submarine2"].Guns[0].Damage *= .9f;
@@ -101,8 +99,6 @@ namespace Tide
         bool BrigadePatrol(Unit u) => (UnitClasses || u.First?.Kind == ActionKind.Patrol) && u.Fuel > 0 &&
             FlightPhase(u) == FlightMode.Cruise && motionStates.TryGetValue(u.Id, out var state) && state.Dock == 0;
 
-        // Run after power allocation. The relay and guard assignments are rebuilt
-        // from paid, deployed units, so loading or losing a group removes its effect.
         void BrigadeStep()
         {
             if (FieldSupport)
@@ -149,7 +145,6 @@ namespace Tide
                         u.BrigadeAnchored = BrigadePatrol(u);
                         break;
                 }
-                // Escort through turns and pauses to engage on an advance order.
                 if (!UnitClasses && BrigadeLight(u) &&
                     u.First?.Kind is ActionKind.Move or ActionKind.Advance or ActionKind.Formation)
                     BrigadeEscort(u);
@@ -162,7 +157,6 @@ namespace Tide
                 return;
             }
 
-            // v24 replays require a stationary relay, then two staffed nests.
             foreach (Unit nest in brigadeCells)
             {
                 foreach (Unit relay in Nearby(nest.Pos, BrigadeAirRange))
@@ -183,8 +177,6 @@ namespace Tide
                 brigadeNestCount[nest.Owner]++;
             }
 
-            // A staffed Cell outside this group must have its own trio. Checking
-            // local groups also handles a third Cell between two distant nests.
             if (brigadeStaffed.Count < 2) return;
             int coordinated = 0;
             foreach (Unit nest in brigadeCells)
@@ -212,7 +204,6 @@ namespace Tide
         static bool BrigadeLight(Unit u) => u.Def.Tier == 1 && !u.Def.Building && u.Role != Role.Commander &&
             u.Layer is Layer.Land or Layer.Amphibious;
 
-        // Scan from the few guards, so a large idle pack without guards does no escort queries.
         void BrigadeCover()
         {
             foreach (Unit guard in brigadeGuards)
@@ -235,7 +226,6 @@ namespace Tide
             }
             foreach (Unit nest in brigadeCells)
             {
-                // A Cell can always build its first Latch. A relay changes rate, never cost.
                 nest.BrigadeRelay = (connected & (1 << nest.Owner)) != 0 ? 2 : 1;
                 if (nest.BrigadeRelay == 2) continue;
                 foreach (Unit relay in Nearby(nest.Pos, BrigadeAirRange))

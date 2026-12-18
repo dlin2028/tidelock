@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Recess the objective in a ceramic sunshade. The top lip projects
-        // farther than the sill so reflections miss the dark return optic.
         static void IskurObjective(Forge b, Finish f, Vector3 mount, Vector3 sight, float size)
         {
             Vector3 axis = sight.normalized;
@@ -32,10 +30,8 @@ namespace Tide
             }
         }
 
-        // Star Pin
         static void IskurStarPinDetails(Forge b, Finish f)
         {
-            // The three swept cage tips carry fixed, skyward optical pickups.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 60 + 120 * i, 0);
@@ -46,10 +42,8 @@ namespace Tide
             }
         }
 
-        // Star Point
         static void IskurStarPointDetails(Forge b, Finish f)
         {
-            // A single upward-facing tracker caps each of Star Point's five swept spars.
             for (int i = 0; i < 5; i++)
             {
                 var turn = Quaternion.Euler(0, 36 + 72 * i, 0);
@@ -59,10 +53,8 @@ namespace Tide
             }
         }
 
-        // North Star
         static void IskurNorthStarDetails(Forge b, Finish f)
         {
-            // Each swept cage tip carries a pair of skyward rangefinders below the rotating rack.
             for (int i = 0; i < 6; i++)
             {
                 var turn = Quaternion.Euler(0, 30 + i * 60, 0);
@@ -76,10 +68,8 @@ namespace Tide
             }
         }
 
-        // Spindle I
         static void IskurSpindleIDetails(Forge b, Finish f)
         {
-            // Tapered intake vanes span the two inclined spars of each outboard wing.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 tip = V(s * 1.32f, .466f, -.224f);
@@ -103,10 +93,8 @@ namespace Tide
             }
         }
 
-        // Spindle HQ II
         static void IskurSpindleHQIIDetails(Forge b, Finish f)
         {
-            // Paired approach lights on the outer wing frames, clear of the lift fans.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * 1.183f;
@@ -126,10 +114,8 @@ namespace Tide
             }
         }
 
-        // Spindle Annex II
         static void IskurSpindleAnnexIIDetails(Forge b, Finish f)
         {
-            // Swept marker fins lock into the two spars at each wingtip.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * 1.294f;
@@ -149,10 +135,8 @@ namespace Tide
             }
         }
 
-        // Spindle HQ III
         static void IskurSpindleHQIIIDetails(Spec d, Forge b, Finish f)
         {
-            // The high optical spars meet the runway pylons at twin approach light banks.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .459f;
@@ -175,11 +159,8 @@ namespace Tide
             }
         }
 
-        // Spindle Annex III
         static void IskurSpindleAnnexIIIDetails(Spec d, Forge b, Finish f)
         {
-            // The cooling towers carry an open diamond above the roof chevrons.
-            // Its forward lens looks down the launch lane from behind the blast shield.
             float eye = d.FactoryRoof + .564f;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -200,10 +181,8 @@ namespace Tide
             IskurObjective(b, f, V(0, eye - .031f, -.255f), V(0, -.42f, .908f), .076f);
         }
 
-        // Aegis Lens
         static void IskurAegisLensDetails(Forge b, Finish f)
         {
-            // The two fork tips carry a wide pair of skyward tracking lenses.
             Vector3 sight = V(0, .8f, .6f);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -222,10 +201,8 @@ namespace Tide
             }
         }
 
-        // Capacitor Rack
         static void IskurCapacitorRackDetails(Forge b, Finish f)
         {
-            // Ribbed ceramic bushings link the three capacitor terminals to the triangular bus.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 60 + 120 * i, 0);
@@ -240,10 +217,8 @@ namespace Tide
             }
         }
 
-        // Lattice Forge
         static void IskurLatticeForgeDetails(Forge b, Finish f)
         {
-            // Ceramic jaws cradle a faceted billet beyond the moving die.
             b.Hull(Pierced, 0, .647f, .302f, .268f, .118f, .491f, f.Edge, f.Badge, .12f);
             b.Hull(Rectangle, 0, .654f, .143f, .143f, .482f, .554f, Steel, f.Carbon, .12f, 45);
             b.Hull(Rectangle, 0, .654f, .108f, .108f, .548f, .607f, f.Conduit, f.Stripe, .11f, 45);
@@ -257,10 +232,8 @@ namespace Tide
             }
         }
 
-        // Grid Crucible
         static void IskurGridCrucibleDetails(Forge b, Finish f)
         {
-            // The induction coil hangs from the pitched crosshead, clear of the fan below.
             Vector3 center = V(0, 1.678f, .024f), normal = V(0, .5f, .866f);
             Vector3 Spoke(int n) => V(Circle6[n].x, .866f * Circle6[n].y, -.5f * Circle6[n].y);
             for (int i = 0; i < 6; i++)
@@ -282,10 +255,8 @@ namespace Tide
                 IskurSpar(b, f, V(s * .55f, 1.645f, -.028f), V(s * .287f, center.y, center.z), .087f, .056f, .061f, normal);
         }
 
-        // Light Cell I
         static void IskurLightCellIDetails(Forge b, Finish f)
         {
-            // The five feed arms carry a pentagonal induction loop above the rotor.
             for (int i = 0; i < 5; i++)
             {
                 float angle = 36 + 72 * i;
@@ -296,10 +267,8 @@ namespace Tide
             }
         }
 
-        // Light Cell II
         static void IskurLightCellIIDetails(Forge b, Finish f)
         {
-            // Four folded cage tips carry induction contacts above the rotor.
             for (int i = 0; i < 4; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 45 + i * 90, 0);
@@ -312,10 +281,8 @@ namespace Tide
             }
         }
 
-        // Light Cell III
         static void IskurLightCellIIIDetails(Forge b, Finish f)
         {
-            // Six ceramic vanes turn in from the cage joints to an open induction ring.
             for (int i = 0; i < 6; i++)
             {
                 float angle = 30 + 60 * i;
@@ -333,10 +300,8 @@ namespace Tide
             }
         }
 
-        // Zenith Gun
         static void IskurZenithGunDetails(Forge b, Finish f)
         {
-            // The four spar tips seat on leveling jacks. The aft forks sit higher off the ground.
             for (int s = -1; s <= 1; s += 2)
             {
                 void Jack(float x, float z, float seat, float angle)
@@ -357,10 +322,8 @@ namespace Tide
             }
         }
 
-        // Weir Cell
         static void IskurWeirCellDetails(Forge b, Finish f)
         {
-            // Three rim mounts hold each ceramic bearing bridge above the spinning fan.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 hub = V(s * .435f, .796f, .16f);
@@ -376,10 +339,8 @@ namespace Tide
             }
         }
 
-        // Counterphase
         static void IskurCounterphaseDetails(Forge b, Finish f)
         {
-            // A pair of splayed tracking lenses bridges the forward fins below the turntable.
             b.Hull(Wedge, 0, .678f, .331f, .167f, .274f, .421f, f.Edge, f.Carbon, .122f);
             b.Hull(Pierced, 0, .699f, .081f, .169f, .357f, .449f, f.Plate, f.Stripe, .16f);
             for (int s = -1; s <= 1; s += 2)
@@ -389,7 +350,6 @@ namespace Tide
             }
         }
 
-        // False Prism
         static void IskurFalsePrismDetails(Forge b, Finish f)
         {
             for (int i = 0; i < 3; i++)
@@ -402,10 +362,8 @@ namespace Tide
             }
         }
 
-        // Keelworks I
         static void IskurKeelworksIDetails(Forge b, Finish f)
         {
-            // Recessed work lights on the arch shoulders illuminate the assembly rails.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .762f;
@@ -416,7 +374,6 @@ namespace Tide
                 b.Hull(Wedge, x, .239f, .164f, .211f, .893f, .941f, f.Edge, f.Plate, .12f, 180);
                 b.Box(x, .27f, .03f, .133f, .938f, .947f, f.Stripe);
                 Vector3 aim = V(-s * .29f, -.55f, .783f);
-                // Short baffles and separate lamps keep the fixtures at human scale.
                 b.Box(x, .416f, .104f, .019f, .815f, .869f, f.Carbon);
                 for (int j = -3; j <= 3; j++)
                 {
@@ -427,10 +384,8 @@ namespace Tide
             }
         }
 
-        // Keelworks HQ II
         static void IskurKeelworksHQIIDetails(Forge b, Finish f)
         {
-            // A stereo inspection head hangs from the arch, looking down the outbound rails.
             b.Hull(Wedge, 0, .172f, .238f, .169f, .986f, 1.043f, f.Edge, f.Plate, .11f, 180);
             b.Hull(Wedge, 0, .181f, .216f, .184f, 1.035f, 1.148f, Glass, f.Carbon, .055f, 180);
             b.Hull(Wedge, 0, .189f, .249f, .219f, 1.14f, 1.201f, f.Plate, f.Plate, .126f, 180);
@@ -451,10 +406,8 @@ namespace Tide
             }
         }
 
-        // Keelworks Annex II
         static void IskurKeelworksAnnexIIDetails(Forge b, Finish f)
         {
-            // Twin hydraulic stays brace the forward corners of the open assembly arch.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 foot = V(s * .764f, .218f, .853f);
@@ -475,10 +428,8 @@ namespace Tide
             }
         }
 
-        // Keelworks HQ III
         static void IskurKeelworksHQIIIDetails(Forge b, Finish f)
         {
-            // The two high spars fold over the arch into glazed inspection bays above the rails.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .441f;
@@ -503,10 +454,8 @@ namespace Tide
             }
         }
 
-        // Keelworks Annex III
         static void IskurKeelworksAnnexIIIDetails(Forge b, Finish f)
         {
-            // A ceramic inspection hood straddles the arch, sighted down the exit ramp.
             b.Hull(Wedge, 0, .138f, .255f, .206f, 1.198f, 1.273f, f.Edge, Steel, .12f, 180);
             b.Hull(Wedge, 0, .144f, .265f, .218f, 1.267f, 1.369f, Glass, f.Carbon, .038f, 180);
             b.Hull(Pierced, 0, .128f, .292f, .258f, 1.357f, 1.399f, f.Edge, f.Plate, .09f, 180);
@@ -526,10 +475,8 @@ namespace Tide
             }
         }
 
-        // Balance Vault
         static void IskurBalanceVaultDetails(Forge b, Finish f)
         {
-            // Paired transfer ports clamp the two banks of the Balance Vault together.
             for (int s = -1; s <= 1; s += 2)
             {
                 b.Hull(Chamfer, 0, s * .648f, .107f, .109f, .113f, .623f, f.Edge, Joint);
@@ -541,10 +488,8 @@ namespace Tide
             }
         }
 
-        // Vein Bore I
         static void IskurVeinBoreIDetails(Forge b, Finish f)
         {
-            // Three hydraulic ground anchors damp the bore through the swept cage arms.
             for (int i = 0; i < 3; i++)
             {
                 float angle = 60 + i * 120;
@@ -558,10 +503,8 @@ namespace Tide
             }
         }
 
-        // Vein Bore II
         static void IskurVeinBoreIIDetails(Forge b, Finish f)
         {
-            // Three struts brace the feed head above the rotating spindle.
             Vector3 Feed(float y) => V(0, y, 0);
             b.Tube(Feed(1.413f), Feed(1.532f), .061f, .107f, f.Conduit, 9);
             b.Tube(Feed(1.521f), Feed(1.637f), .128f, .153f, f.Carbon, 9, f.Edge);
@@ -577,10 +520,8 @@ namespace Tide
             }
         }
 
-        // Vein Bore III
         static void IskurVeinBoreIIIDetails(Forge b, Finish f)
         {
-            // Twin hoists on the unloading head lower the drill by its two shoulder pins.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 Axle(float x) => V(s * x, 1.96f, .005f);
@@ -596,10 +537,8 @@ namespace Tide
             }
         }
 
-        // Vector Cell
         static void IskurVectorCellDetails(Forge b, Finish f)
         {
-            // The forward footing carries a stereo rangefinder below the turning rack.
             b.Hull(Pierced, 0, .721f, .412f, .212f, .138f, .409f, f.Edge, Steel, .18f);
             b.Hull(Pierced, 0, .744f, .389f, .162f, .399f, .514f, f.Carbon, Glass, .07f);
             b.Hull(Pierced, 0, .735f, .419f, .184f, .505f, .558f, f.Edge, f.Plate, .09f);
@@ -611,10 +550,8 @@ namespace Tide
             }
         }
 
-        // Shoal Yard I
         static void IskurShoalYardIDetails(Forge b, Finish f)
         {
-            // Raked masts stay the two dock booms back to the rear pylons, clear of the slewing welders.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 heel = V(s * 1.08f, .78f, -.194f);
@@ -637,10 +574,8 @@ namespace Tide
             }
         }
 
-        // Shoal Yard HQ II
         static void IskurShoalYardHQIIDetails(Forge b, Finish f)
         {
-            // The forward davits hold magnetic lifting shoes above the parked welders.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .883f;
@@ -662,15 +597,12 @@ namespace Tide
             }
         }
 
-        // Shoal Yard Annex II
         static void IskurShoalYardAnnexIIDetails(Forge b, Finish f)
         {
-            // A glazed slipway office spans the rear outriggers, behind both crane pivots.
             const float z = -.329f;
             b.Hull(Wedge, 0, z, .358f, .156f, .905f, .974f, f.Edge, f.Plate, .09f, 180);
             b.Hull(Wedge, 0, z, .323f, .144f, .971f, 1.054f, Joint, Steel, .045f, 180);
             b.Hull(Wedge, 0, z, .374f, .169f, 1.047f, 1.098f, f.Edge, f.Plate, .105f, 180);
-            // Two storeys with the same glazing height as the main hall.
             for (int i = 0; i < 2; i++)
                 FactoryWindows(b, 0, z + .143f, .982f + i * .054f, .216f, .022f);
             for (int s = -1; s <= 1; s += 2)
@@ -688,10 +620,8 @@ namespace Tide
             }
         }
 
-        // Shoal Yard HQ III
         static void IskurShoalYardHQIIIDetails(Forge b, Finish f)
         {
-            // A stereo inspection bridge links the four aft spar tips above the rotating array.
             b.Hull(Wedge, 0, -.614f, .256f, .248f, 1.632f, 1.709f, f.Edge, Joint, .12f, 180);
             b.Hull(Wedge, 0, -.602f, .263f, .252f, 1.697f, 1.835f, Glass, f.Carbon, .045f, 180);
             b.Hull(Wedge, 0, -.608f, .298f, .284f, 1.824f, 1.895f, f.Edge, f.Plate, .107f, 180);
@@ -712,10 +642,8 @@ namespace Tide
             }
         }
 
-        // Shoal Yard Annex III
         static void IskurShoalYardAnnexIIIDetails(Forge b, Finish f)
         {
-            // The davits share a plate hoist parked above the rear hall, behind the crane pivots.
             const float z = -.344f;
             b.Hull(Pierced, 0, z, .208f, .224f, 1.526f, 1.641f, f.Edge, f.Plate, .13f);
             b.Hull(Pierced, 0, z, .077f, .178f, 1.637f, 1.653f, Joint, f.Stripe);
@@ -739,10 +667,8 @@ namespace Tide
             }
         }
 
-        // Total Lens
         static void IskurTotalLensDetails(Forge b, Finish f)
         {
-            // Four horizon receivers sit on the swept cage tips, below the rotating array.
             for (int i = 0; i < 4; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 45 + 90 * i, 0);
@@ -759,10 +685,8 @@ namespace Tide
             }
         }
 
-        // Survey Lens
         static void IskurSurveyLensDetails(Forge b, Finish f)
         {
-            // Each rear fork carries a fixed sky lens below the rotating array.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 elbow = V(s * .648f, .743f, -.749f);
@@ -775,10 +699,8 @@ namespace Tide
             }
         }
 
-        // Horizon Glass
         static void IskurHorizonGlassDetails(Forge b, Finish f)
         {
-            // The two outer fork joints carry fixed horizon receivers below the sweeping array.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 joint = V(.946f * s, 1.439f, -.37f);
@@ -792,10 +714,8 @@ namespace Tide
             }
         }
 
-        // Lens Shield
         static void IskurLensShieldDetails(Forge b, Finish f)
         {
-            // A split focusing ring rides on the two fixed forks outside the scanner's sweep.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 hub = V(s * .923f, 1.29f, .048f);
@@ -811,10 +731,8 @@ namespace Tide
             }
         }
 
-        // Great Facet
         static void IskurGreatFacetDetails(Forge b, Finish f)
         {
-            // Five inward-facing prism mounts sit on the twisted cage above the rotating array.
             for (int i = 0; i < 5; i++)
             {
                 Vector3 joint = Quaternion.Euler(0, 36 + 72 * i, 0) * V(.514f, 1.821f, .957f);
@@ -834,10 +752,8 @@ namespace Tide
             }
         }
 
-        // Azimuth Silo
         static void IskurAzimuthSiloDetails(Forge b, Finish f)
         {
-            // The rear fins carry an optical gantry aft of the sliding doors.
             const float bridge = -.736f;
             b.Hull(Pierced, 0, bridge, .182f, .171f, 1.207f, 1.305f, f.Edge, Steel, .14f, 180);
             b.Hull(Pierced, 0, bridge, .171f, .161f, 1.296f, 1.388f, Glass, f.Carbon, .055f, 180);
@@ -861,10 +777,8 @@ namespace Tide
             }
         }
 
-        // Depth Lens
         static void IskurDepthLensDetails(Forge b, Finish f)
         {
-            // The two outrigger tips suspend hydrophones below the waterline.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 tip = V(s * 1.227f, .212f, .224f);
@@ -877,10 +791,8 @@ namespace Tide
             }
         }
 
-        // Depth Grid
         static void IskurDepthGridDetails(Forge b, Finish f)
         {
-            // The forward spars carry three dipping hydrophones on a shallow chevron.
             Vector3 crown = V(0, .242f, 1.265f);
             Vector3 tip = V(.594f, .116f, 1.177f);
             for (int s = -1; s <= 1; s += 2)
@@ -896,10 +808,8 @@ namespace Tide
             }
         }
 
-        // Runway Cell I
         static void IskurRunwayCellIDetails(Forge b, Finish f)
         {
-            // Low service hatch at the berth, with amber guides inside the approach lights.
             b.Hull(Chamfer, 0, 0, .202f, .202f, .209f, .220f, f.Edge, f.Stripe, .09f, 45);
             b.Box(0, 0, .152f, .152f, .221f, .221f, f.Carbon, 45);
             b.Box(0, 0, .118f, .035f, .223f, .223f, f.Plate);
@@ -911,10 +821,8 @@ namespace Tide
             }
         }
 
-        // Runway Cell II
         static void IskurRunwayCellIIDetails(Forge b, Finish f)
         {
-            // The two outboard forks cradle hose reels with ceramic flanges and violet hub lights.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 Hub(float y) => V(s * 1.004f, y, .166f);
@@ -929,7 +837,6 @@ namespace Tide
             }
         }
 
-        // Auxiliary Lens
         static void IskurAuxiliaryLensDetails(Forge b, Finish f)
         {
             IskurObjective(b, f, V(0, .43f, .457f), V(0, .56f, .828f), .142f);
@@ -941,10 +848,8 @@ namespace Tide
             }
         }
 
-        // Array Gantry
         static void IskurArrayGantryDetails(Forge b, Finish f)
         {
-            // The gantry's open diamond truss carries two inspection lenses above the tool sweep.
             Vector3 crown = V(0, 1.913f, -.787f);
             b.Hull(Pierced, 0, crown.z, .221f, .163f, 1.804f, 1.951f, f.Carbon, f.Stripe);
             b.Hull(Pierced, 0, crown.z, .174f, .149f, 1.934f, 1.997f, f.Edge, f.Plate);
@@ -960,10 +865,8 @@ namespace Tide
             }
         }
 
-        // Blank Lens
         static void IskurBlankLensDetails(Forge b, Finish f)
         {
-            // The fork tips carry a split waveguide, pitched down at the two forward lenses.
             Vector3 bridge = V(0, 2.342f, -1.067f);
             b.Hull(Pierced, 0, bridge.z, .154f, .162f, 2.246f, 2.385f, f.Edge, f.Plate);
             b.Hull(Pierced, 0, bridge.z, .086f, .121f, 2.38f, 2.407f, f.Carbon, f.Stripe);
@@ -986,10 +889,8 @@ namespace Tide
             }
         }
 
-        // Current Coil
         static void IskurCurrentCoilDetails(Forge b, Finish f)
         {
-            // Swept intake guides tie the four flared cage tips to the fixed turbine rim.
             for (int i = 0; i < 4; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 45 + i * 90, 0);
@@ -1002,10 +903,8 @@ namespace Tide
             }
         }
 
-        // Depth Pin
         static void IskurDepthPinDetails(Forge b, Finish f)
         {
-            // A forked yoke braces the Depth Pin's forward hydrophone at the waterline.
             Vector3 Pin(float y) => V(0, y, .868f);
             b.Tube(Pin(-.186f), Pin(.173f), .129f, .15f, f.Carbon, 10);
             b.Tube(Pin(.138f), Pin(.201f), .166f, .161f, f.Stripe, 10);
@@ -1017,10 +916,8 @@ namespace Tide
             b.Tube(Pin(.328f), Pin(.347f), .05f, .037f, f.Conduit, 8, f.Core);
         }
 
-        // Counterdepth
         static void IskurCounterdepthDetails(Forge b, Finish f)
         {
-            // A ceramic brow shelters the paired hydrophone banks between the launch pontoons.
             b.Hull(Pierced, 0, .695f, .315f, .222f, .077f, .222f, f.Edge, Joint, .062f);
             b.Hull(Pierced, 0, .695f, .30f, .207f, .216f, .343f, Glass, f.Carbon, .02f);
             b.Hull(Pierced, 0, .695f, .333f, .232f, .337f, .39f, f.Plate, f.Plate, .096f);
@@ -1034,10 +931,8 @@ namespace Tide
                 }
         }
 
-        // Optical Pin
         static void IskurOpticalPinDetails(Forge b, Finish f)
         {
-            // The forward rangefinder sits between two tapered banks of cooling vanes.
             b.Hull(Pierced, 0, .695f, .309f, .192f, .132f, .338f, f.Edge, f.Carbon, .12f);
             b.Hull(Pierced, 0, .696f, .087f, .194f, .315f, .369f, f.Plate, f.Stripe, .08f);
             IskurObjective(b, f, V(0, .258f, .824f), V(0, .342f, .94f), .078f);
@@ -1049,10 +944,8 @@ namespace Tide
                 }
         }
 
-        // Farsight Pin
         static void IskurFarsightPinDetails(Forge b, Finish f)
         {
-            // Stepped ceramic heat sinks fill the two open bays below the traverse ring.
             for (int s = -1; s <= 1; s += 2)
             {
                 float angle = s * 90f;
@@ -1068,12 +961,10 @@ namespace Tide
             }
         }
 
-        // Faceplate
         static void IskurFaceplateDetails(Forge b, Finish f)
         {
             for (int s = -1; s <= 1; s += 2)
             {
-                // Seat the indicator rail on the outer forks, clear of the sliding beacon.
                 float x = s * .526f;
                 IskurSpar(b, f, V(x, 1.184f, 0), V(s * .809f, 1.043f, .022f), .108f, .079f, .062f);
                 b.Hull(Chamfer, x, 0, .076f, .126f, 1.111f, 1.294f, f.Plate, f.Plate, .21f);

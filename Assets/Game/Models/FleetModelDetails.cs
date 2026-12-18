@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Shared fittings follow the role except where a doctrine repurposes
-        // the same hull for a different job.
         static void FitEquipment(Design design, Spec d, Forge b, Finish f)
         {
             Role model = d.Id switch
@@ -67,12 +65,8 @@ namespace Tide
             }
         }
 
-        // Build in the existing mesh frame so the detailing follows its parent
-        // through articulation, inspection, construction and wreck rendering.
         static void ModelDetails(Design design, Spec d, Forge b, Finish f)
         {
-            // Preserve silhouettes at tactical zoom. Fine deck hardware and
-            // smaller vehicles' fittings only need the full mesh.
             bool ship = d.HullLength > 0 && d.Layer != Layer.Sub;
             if (!ship && d.Tier < 4 && d.Role != Role.Commander) b.BeginCloseUp();
             FitEquipment(design, d, b, f);

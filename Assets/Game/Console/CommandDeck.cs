@@ -15,8 +15,6 @@ namespace Tide
             return new Rect(r.x + column * pitch, r.y + 30 + row * (height + 3), pitch - 3, height);
         }
 
-        // The left five columns follow the order keys on the keyboard.
-        // Builders and transports get extra columns without moving the main commands.
         void HudOrderStrip(Rect r, Unit lead, OrderOptions options)
         {
             bool focused = OrdersFocused(lead);
@@ -233,7 +231,6 @@ namespace Tide
 
         static Rect PlanCell(Rect r, int index)
         {
-            // Keep portraits compact on panoramic displays.
             float pitch = Mathf.Min(94, (r.width + 4) / DeckSize);
             return new Rect(r.x + index * pitch, r.y, pitch - 4, r.height);
         }

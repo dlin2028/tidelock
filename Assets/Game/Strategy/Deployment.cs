@@ -14,7 +14,6 @@ namespace Tide
             var key=(faction,role,tier,branch);
             if (!strategySpecCache.TryGetValue(key,out var spec))
             {
-                // Prism occupies the original indirect support slot in prebuilt armies.
                 spec=Doctrines && faction==2 && tier==1 && role==Role.Artillery && branch==Branch.Land
                     ? Specs["2.arty1"] : Find(faction,role,tier,branch);
                 if (spec!=null && !Allowed(spec)) spec=null;

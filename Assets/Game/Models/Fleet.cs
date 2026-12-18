@@ -81,8 +81,6 @@ namespace Tide
             return V(0, gait.Lift * .85f * arc, gait.Length * stride * movement);
         }
 
-        // Stable across runs and draw order. Use the upper 24 bits so every
-        // resulting seed is exactly representable by a shader float.
         private static float FinishSeed(uint bits)
         {
             unchecked
@@ -103,8 +101,6 @@ namespace Tide
                 if (spec.Debris) return;
                 uint hash = 2166136261u;
                 foreach (char c in spec.Id ?? "") hash = unchecked((hash ^ c) * 16777619u);
-                // Deck launches and studio previews rescale the display mesh.
-                // Hold material coordinates at the blueprint's physical scale.
                 int plates = 1 + Mathf.Clamp(spec.Faction, 0, 3);
                 Surface = new Vector4(FinishSeed(hash), 0, ScaleOf(spec), plates);
             }
@@ -118,7 +114,6 @@ namespace Tide
             public readonly List<(int Slot, Vector3[] Tips, Vector3 Direction)> Fixed = new List<(int, Vector3[], Vector3)>();
             public float Height;
             public float Width = .90f, Length = .93f;
-            // Running gear supplies its own footprint. Skirts and screws only kick up dust.
             public (Plume Kind, float Axle, float Belt) Contact = (Plume.Dust, 0, 0);
             public float Draft;
             public Vector2 TwinKeels;
@@ -237,7 +232,6 @@ namespace Tide
             Shader shadow = Resources.Load<Shader>("TideFleet/Contact");
             armorMaterial = MakeMaterial(armor ?? throw new InvalidOperationException("Missing TideFleet/Armor shader"), "Fleet armor");
             brokenPlate = MakeBrokenPlate();
-            // Packed, linear material masks shared by all models and studio cameras.
             weather = SurfaceMap("Abrasion");
             armorMaterial.SetTexture("_FieldPlates", SurfaceMap("Field"));
             armorMaterial.SetTexture("_CarapacePlates", SurfaceMap("Carapace"));
@@ -288,7 +282,6 @@ namespace Tide
             float radiusThreshold = cam.orthographic ? Mathf.Clamp(cam.orthographicSize * .0019f, .12f, .68f) : .12f;
             float visualTime = (world.Tick - 1 + game.Alpha) * World.Dt;
             float unitAlpha = 1 - Mathf.Clamp01((1 - detail) * 1.45f);
-            // Signals draws immediately after this camera. Only retain poses for its selected models.
             selectionPoses.Clear();
             if (unitAlpha > .015f)
                 foreach (int id in game.Selected) selectionPoses[id] = null;
@@ -319,8 +312,6 @@ namespace Tide
             FlushTrails(cam);
         }
 
-        // The transport owns the pose. Passengers stay inert and are only drawn
-        // after the carrier passes the visibility and camera checks.
         void DrawSling(Game game, Camera camera, Unit lift, Vector3 origin, Quaternion rotation,
             float scale, float alpha, bool small)
         {
@@ -377,7 +368,6 @@ namespace Tide
             var rotation = Quaternion.Euler(0, world.FactoryFacing(spec, point), 0);
             Matrix4x4 frame = Matrix4x4.TRS(position, rotation, Vector3.one * scale);
             bool small = scale * camera.pixelHeight < 27 * camera.orthographicSize;
-            // Completion 2 selects the dithered, shadowless preview in the armor shader.
             var state = new Vector4(.78f, 0, 2, 0);
             DrawConstruction(camera, design, frame, tint, state, small);
         }
@@ -434,7 +424,6 @@ namespace Tide
                 Ground(design, d, faction, tier, finish);
                 if (mounts > 1) AuxiliaryMounts(design, d, mounts, finish);
             }
-            // Walkers carry their faction armor on the independently moving torso.
             if (!d.Debris && d.Role is not (Role.Commander or Role.Walker))
             {
                 switch (faction)
@@ -479,14 +468,12 @@ namespace Tide
                 rotation = pose.Rotation;
             }
 
-            // Rotate the ray into the model's frame so long hulls stay narrow when turned.
             Quaternion inverse = Quaternion.Inverse(rotation);
             Ray local = new Ray(inverse * (ray.origin - V(p.x, y, p.y)), inverse * ray.direction);
             Bounds bounds = design.SelectionBounds;
             float scale = ScaleOf(unit);
             bounds.center *= scale;
             bounds.size *= scale;
-            // Only check the original hull for depth ordering if the padded box was hit.
             Bounds padded = bounds;
             padded.Expand(2 * padding);
             nearModel = padded.IntersectRay(local);
@@ -594,7 +581,6 @@ namespace Tide
             return travel * Mathf.PI / (2 * gait.Length * gait.Cadence);
         }
 
-        // The colony walker aims a central rack, not a shoulder on the right arm.
         static bool CentralRack(Spec d) => d.Id == "1.walker4" && !string.IsNullOrEmpty(d.ClassName);
         internal static bool Biped(Spec d) => d.Role == Role.Commander || d.Role == Role.Walker && !CentralRack(d);
 
@@ -614,7 +600,6 @@ namespace Tide
                 time = MachineryTime(u, time);
             else if (u != null && !u.Powered)
             {
-                // Economy stalls disable equipment but moving chassis still need propulsion.
                 if (!u.Ready || d.Building || part.Motion is not (Motion.Wheel or Motion.Drive or Motion.Auger
                     or Motion.BrigadeLeg or Motion.Stride or Motion.Shin or Motion.Foot or Motion.Flap
                     or Motion.Aileron or Motion.Rotor or Motion.Fan)) return;
@@ -665,7 +650,6 @@ namespace Tide
                     if (drive != null)
                     {
                         travel -= part.Batch.Bounds.center.x * drive.Turn;
-                        // Belt shoes stay on the ground plane as the hull rocks above them.
                         pivot.y += drive.Compression;
                         local = Quaternion.Inverse(Quaternion.Euler(drive.Pitch, 0, drive.Roll));
                     }
@@ -722,8 +706,6 @@ namespace Tide
                     if (u == null) aperture = .5f - .5f * Mathf.Cos(time * 1.65f);
                     else if (d.Role is Role.Silo or Role.AntiNuke)
                     {
-                        // Clear the well as the first round finishes, then keep
-                        // the hatch open until the last launch is clear.
                         aperture = u.Ammo > 0 ? 1 : Mathf.SmoothStep(0, 1, (u.Project - .95f) / .05f);
                         int fired = u.Mounts[0].Fired;
                         if (fired >= 0)
@@ -806,7 +788,6 @@ namespace Tide
             if (!neutral) ReactToFire(u, scale, ref position, ref orientation);
             if (stride != null)
             {
-                // Transfer weight over the planted leg without moving either ground contact.
                 float shift = Mathf.Cos(phase * gait.Cadence) * movement * scale * (u.Role == Role.Walker ? .087f : .055f);
                 position += orientation * (Vector3.right * shift);
                 stride.Solve(game, u, scale, orientation, ref position);
@@ -852,8 +833,6 @@ namespace Tide
                 if (cycle.Product != null) DrawFactoryProject(cam, u, deck, cycle, livery, alpha);
             }
             int index = 0;
-            // A traverse and its sliding barrels all use one solution. Keep it local
-            // to this hull draw so another view, time or pose cannot reuse it.
             Span<Vector2?> sights = stackalloc Vector2?[6];
             sights.Clear();
             float nearestTool = float.PositiveInfinity;
@@ -891,7 +870,6 @@ namespace Tide
 
             if (!neutral && trailVisibility > 0 && !u.Def.Building && u.Ready)
             {
-                // Counter-rotating belts throw dirt during a stationary turn as well.
                 float effort = movement;
                 if (design.Contact.Kind == Plume.Tread)
                 {
@@ -935,7 +913,6 @@ namespace Tide
             Vector4 contact = new Vector4(opacity, spread, stain, (u.Id % 29) * .047f);
             groundShadow.Add(cam, Matrix4x4.TRS(pos, rotation, size), Vector4.zero, contact);
 
-            // The outer tracks of a wide chassis can be several metres above or below its centre.
             float weight = Mathf.InverseLerp(1.7f, 3.5f, scale) * (1 - Mathf.InverseLerp(36, 66, cam.orthographicSize));
             if (weight <= 0 || gap > 1 || !(design.Contact.Kind is Plume.Tread or Plume.Tire)) return;
             var bearing = Quaternion.Euler(0, yaw, 0);

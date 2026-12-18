@@ -4,10 +4,8 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Roof Hook
         static void GeuRoofHookDetails(Forge b, Finish f)
         {
-            // A single sky-facing optic sits in a guarded recess between the forward braces.
             b.Shell(0, Joint, f.Plate, .26f, (.114f, .778f, .179f, .121f),
                 (.19f, .793f, .192f, .131f), (.411f, .654f, .163f, .065f));
             Vector3 Lens(float t) => V(0, .303f + .68f * t, .819f + .733f * t);
@@ -19,10 +17,8 @@ namespace Tide
                 b.Tube(V(s * .155f, .185f, .919f), V(s * .15f, .407f, .719f), .024f, .018f, f.Edge, 6, Warning);
         }
 
-        // Skyward
         static void GeuSkywardDetails(Forge b, Finish f)
         {
-            // Three sky-facing optical ports share a sloped housing between the forward buttresses.
             b.Shell(0, Joint, f.Plate, .26f, (.119f, .771f, .207f, .133f),
                 (.216f, .77f, .212f, .14f), (.376f, .71f, .203f, .08f));
             b.Hull(Chamfer, 0, .738f, .188f, .061f, .367f, .394f, f.Edge, f.Stripe, .09f);
@@ -35,10 +31,8 @@ namespace Tide
             }
         }
 
-        // Ceiling Rail
         static void GeuCeilingRailDetails(Forge b, Finish f)
         {
-            // A skyward phased array nestles between the two forward buttresses.
             b.Shell(0, f.Plate, f.Edge, .25f, (.183f, .785f, .209f, .148f),
                 (.26f, .794f, .262f, .19f), (.61f, .604f, .262f, .17f));
             Vector3 FacePoint(float x, float y, float lift = 0) => V(x, y, 1.14f - .6f * y + lift);
@@ -62,10 +56,8 @@ namespace Tide
                 b.Box(i * .063f, .73f, .019f, .058f, .649f, .656f, f.Badge);
         }
 
-        // Flight Works I
         static void GeuFlightWorksIDetails(Spec d, Forge b, Finish f)
         {
-            // A single row of dispatch windows overlooks the apron.
             float deck = d.FactoryRoof + .059f;
             b.Hull(Chamfer, 0, -.25f, .359f, .092f, deck - .116f, deck, f.Plate, f.Edge, .068f);
             GeuCab(b, f, 0, -.23f, deck - .012f, .263f, .105f, .074f, ServiceHeight(d));
@@ -76,10 +68,8 @@ namespace Tide
             }
         }
 
-        // Flight Works HQ II
         static void GeuFlightWorksHQIIDetails(Spec d, Forge b, Finish f)
         {
-            // The two dispatch cabins share a steel floor above the launch truss.
             b.Hull(Chamfer, 0, .139f, .168f, .078f, .838f, .925f, Joint, f.Edge);
             b.Box(0, .09f, .59f, .157f, .916f, .935f, f.Plate);
             for (int s = -1; s <= 1; s += 2)
@@ -91,10 +81,8 @@ namespace Tide
             }
         }
 
-        // Flight Works Annex II
         static void GeuFlightWorksAnnexIIDetails(Forge b, Finish f)
         {
-            // The wing-service tanks sit in saddles on the annex's folded outriggers.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * 1.122f;
@@ -118,11 +106,8 @@ namespace Tide
             }
         }
 
-        // Flight Works HQ III
         static void GeuFlightWorksHQIIIDetails(Spec d, Forge b, Finish f)
         {
-            // A continuous gallery spans both piers. Its two floors use the
-            // same window height and pitch as the occupied factory hall.
             float rail = ServiceHeight(d);
             b.Hull(Chamfer, 0, .14f, .196f, .086f, .943f, 1.087f, Joint, f.Plate);
             b.Box(0, .14f, .866f, .121f, 1.067f, 1.09f, Steel);
@@ -140,10 +125,8 @@ namespace Tide
             }
         }
 
-        // Flight Works Annex III
         static void GeuFlightWorksAnnexIIIDetails(Forge b, Finish f)
         {
-            // Twin engine test stands on the forward pylons, with counter-swept intake vanes.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .93f;
@@ -166,10 +149,8 @@ namespace Tide
             }
         }
 
-        // Overwatch
         static void GeuOverwatchDetails(Forge b, Finish f)
         {
-            // A sky-facing optical tracker sits in a pinned cradle ahead of the sliding hatches.
             Vector3 eye = V(0, .602f, .675f);
             Vector3 Lens(float depth) => eye + V(0, .8f, .6f) * depth;
             b.Hull(Chamfer, 0, .702f, .349f, .163f, .367f, .431f, Joint, Steel, .09f);
@@ -194,10 +175,8 @@ namespace Tide
             }
         }
 
-        // Power Bank
         static void GeuPowerBankDetails(Forge b, Finish f)
         {
-            // Each capacitor supports one corner of the triangular bus around the cooling fan.
             for (int i = 0; i < 3; i++)
             {
                 float angle = 60f + 120f * i;
@@ -213,10 +192,8 @@ namespace Tide
             }
         }
 
-        // Sinter Press
         static void GeuSinterPressDetails(Forge b, Finish f)
         {
-            // Outfeed rollers meet the die bed at .557, beyond the ram's stroke.
             b.Hull(Chamfer, 0, .668f, .318f, .216f, .11f, .462f, f.Plate, f.Carbon, .08f);
             b.Box(0, .414f, .246f, .036f, .506f, .557f, Steel);
             for (int i = 0; i < 5; i++)
@@ -232,10 +209,8 @@ namespace Tide
             }
         }
 
-        // Sinter Combine
         static void GeuSinterCombineDetails(Forge b, Finish f)
         {
-            // Canted cooling intakes on the two press columns, with fixed radial guards.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .516f;
@@ -259,10 +234,8 @@ namespace Tide
             }
         }
 
-        // Drum Dynamo I
         static void GeuDrumDynamoIDetails(Forge b, Finish f)
         {
-            // Twin insulated feeders descend from the drum to the apron junction box.
             b.Hull(Chamfer, 0, .782f, .19f, .115f, .098f, .298f, f.Plate, f.Edge, .16f);
             b.Box(0, .895f, .129f, .012f, .156f, .237f, Joint);
             for (int side = -1; side <= 1; side += 2)
@@ -277,10 +250,8 @@ namespace Tide
             }
         }
 
-        // Drum Dynamo II
         static void GeuDrumDynamoIIDetails(Forge b, Finish f)
         {
-            // A flanged coolant crossover links the stack necks behind the spinning drum.
             Vector3 Pipe(float x) => V(x, 1.118f, -.529f);
             b.Tube(Pipe(-.456f), Pipe(.456f), .057f, .057f, f.Edge, 12);
             b.Hull(Chamfer, 0, -.529f, .115f, .092f, 1.031f, 1.206f, Joint, f.Stripe);
@@ -294,10 +265,8 @@ namespace Tide
             }
         }
 
-        // Drum Dynamo III
         static void GeuDrumDynamoIIIDetails(Forge b, Finish f)
         {
-            // Mirrored exhaust fans sit in reinforced collars on the two waisted cooling towers.
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .744f;
@@ -319,10 +288,8 @@ namespace Tide
             }
         }
 
-        // High Battery
         static void GeuHighBatteryDetails(Forge b, Finish f)
         {
-            // Paired hydraulic braces tie the battery's side saddles to the transverse footing cleats.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 Saddle(float z) => V(s * .874f, .485f, z);
@@ -347,10 +314,8 @@ namespace Tide
             }
         }
 
-        // Floodwheel
         static void GeuFloodwheelDetails(Forge b, Finish f)
         {
-            // A handwheel throttles the equalizer between the two intake grilles.
             b.Tube(V(-.46f, .347f, .785f), V(.46f, .347f, .785f), .068f, .068f, Steel, 10);
             for (int s = -1; s <= 1; s += 2)
                 b.Tube(V(s * .322f, .347f, .785f), V(s * .278f, .347f, .785f), .089f, .089f, Joint, 10, f.Edge);
@@ -363,10 +328,8 @@ namespace Tide
                 b.Tube(Rim(i * Mathf.PI / 4 - .045f), Rim((i + 1) * Mathf.PI / 4 + .045f), .015f, .015f, Warning, 6);
         }
 
-        // Screen Coil
         static void GeuScreenCoilDetails(Forge b, Finish f)
         {
-            // Twin skyward tracking optics set into the sloping front glacis.
             b.Shell(0, Joint, f.Plate, .27f, (.243f, .692f, .282f, .133f),
                 (.295f, .703f, .31f, .157f), (.475f, .57f, .267f, .11f));
             b.Box(0, .612f, .215f, .043f, .471f, .486f, f.Stripe);
@@ -380,10 +343,8 @@ namespace Tide
             }
         }
 
-        // Ghost Mast
         static void GeuGhostMastDetails(Forge b, Finish f)
         {
-            // Graduated dipoles on the two fixed booms flank the spinning decoy array.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 heel = V(s * .696f, 1.186f, -.244f), boom = V(s * .169f, .77f, -.204f);
@@ -398,10 +359,8 @@ namespace Tide
             }
         }
 
-        // Foundry I
         static void GeuFoundryIDetails(Forge b, Finish f)
         {
-            // The two rising conduits feed a bank of smoke extractors above the foundry doors.
             b.Loft(0, Joint, f.Carbon, .26f, (-.324f, .753f, .445f, .139f),
                 (-.233f, .769f, .457f, .156f), (.077f, .643f, .457f, .082f), (.114f, .634f, .443f, .047f));
             b.Hull(Chamfer, 0, -.271f, .522f, .064f, .864f, .972f, Joint, f.Stripe, .075f);
@@ -426,10 +385,8 @@ namespace Tide
             }
         }
 
-        // Foundry HQ II
         static void GeuFoundryHQIIDetails(Forge b, Finish f)
         {
-            // Twin cable drums on the lintel, with the lifting beam stowed against the frame.
             Vector3 Shaft(float x) => V(x, .982f, .312f);
             b.Hull(Chamfer, 0, .147f, .394f, .084f, .835f, .947f, Joint, f.Plate);
             b.Hull(Chamfer, 0, .231f, .124f, .184f, .878f, 1.081f, f.Plate, f.Edge);
@@ -455,10 +412,8 @@ namespace Tide
             }
         }
 
-        // Foundry Annex II
         static void GeuFoundryAnnexIIDetails(Forge b, Finish f)
         {
-            // A flared extraction hood feeds both stacks above the spinning roof fans.
             const float ductZ = -.273f, ductY = 1.049f;
             b.Shell(0, f.Plate, Joint, .34f, (.681f, -.233f, .311f, .122f),
                 (.774f, -.233f, .303f, .121f), (.938f, ductZ, .167f, .083f));
@@ -484,10 +439,8 @@ namespace Tide
             }
         }
 
-        // Foundry HQ III
         static void GeuFoundryHQIIIDetails(Forge b, Finish f)
         {
-            // The lookout towers carry a hydraulic inspection canopy over the rollout lane.
             b.Hull(Chamfer, 0, .514f, .748f, .169f, 1.076f, 1.132f, Joint, f.Plate, .072f);
             b.Hull(Chamfer, 0, .562f, .234f, .192f, 1.098f, 1.194f, f.Plate, f.Edge, .093f);
             b.Hull(Chamfer, 0, .562f, .188f, .158f, 1.189f, 1.205f, Joint, f.Stripe, .079f);
@@ -511,10 +464,8 @@ namespace Tide
             }
         }
 
-        // Foundry Annex III
         static void GeuFoundryAnnexIIIDetails(Forge b, Finish f)
         {
-            // A twin-girder crane rides the annex rails with its lifting beam parked above the rear workbench.
             const float bridge = -.08f, trolley = -.265f;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -538,10 +489,8 @@ namespace Tide
             b.Box(trolley, bridge, .122f, .048f, 1.043f, 1.071f, f.Carbon);
         }
 
-        // Stockpile
         static void GeuStockpileDetails(Forge b, Finish f)
         {
-            // A rail trolley on the loading beam grips the lid of the forward stock bin.
             const float x = .377f;
             b.Box(x, .564f, .144f, .087f, .781f, .923f, Joint);
             b.Hull(Chamfer, x, .542f, .133f, .12f, .902f, 1.008f, f.Plate, f.Edge, .21f);
@@ -557,10 +506,8 @@ namespace Tide
             }
         }
 
-        // Derrick I
         static void GeuDerrickIDetails(Forge b, Finish f)
         {
-            // Bolt the drill guard to the four offset brace tips, clear of the spinning teeth.
             for (int i = 0; i < 4; i++)
             {
                 float a = i * 90f + 4.086f;
@@ -573,10 +520,8 @@ namespace Tide
             }
         }
 
-        // Derrick II
         static void GeuDerrickIIDetails(Forge b, Finish f)
         {
-            // Independent tower winches pull on the stationary collar below the drill teeth.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 hub = V(s * .516f, 1.213f, -.492f), axle = V(.69f, 0, s * .724f);
@@ -592,10 +537,8 @@ namespace Tide
             }
         }
 
-        // Derrick III
         static void GeuDerrickIIIDetails(Forge b, Finish f)
         {
-            // A twin-line winch takes the load of the rear drill brace through both tower heads.
             Vector3 Drum(float x) => V(x, 1.762f, -.322f);
             b.Box(0, -.493f, .527f, .046f, 1.598f, 1.649f, Joint);
             b.Tube(Drum(-.264f), Drum(.264f), .04f, .04f, Joint, 10);
@@ -618,10 +561,8 @@ namespace Tide
             }
         }
 
-        // Signal Pike
         static void GeuSignalPikeDetails(Forge b, Finish f)
         {
-            // Stepped exhaust louvres follow the 13-degree sweep of the outboard skids.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * 1.036f, angle = s * 13f;
@@ -636,10 +577,8 @@ namespace Tide
             }
         }
 
-        // Tidal Wharf I
         static void GeuTidalWharfIDetails(Spec d, Forge b, Finish f)
         {
-            // A twin-drum slipway winch between the two raised cable trays.
             float hub = d.FactoryRoof + .333f;
             Vector3 Axle(float x) => V(x, hub, -.354f);
             b.Tube(Axle(-.225f), Axle(.225f), .105f, .105f, f.Carbon, 16);
@@ -666,10 +605,8 @@ namespace Tide
             }
         }
 
-        // Tidal Wharf HQ II
         static void GeuTidalWharfHQIIDetails(Spec d, Forge b, Finish f)
         {
-            // Raked kingposts carry the dock cranes' stays above the moving welders.
             float boom = d.FactoryRoof + .592f;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -694,10 +631,8 @@ namespace Tide
             }
         }
 
-        // Tidal Wharf Annex II
         static void GeuTidalWharfAnnexIIDetails(Forge b, Finish f)
         {
-            // A hauling winch occupies the unused crane shoe opposite the jib.
             const float x = -.97f, z = -.434f, axle = .686f;
             b.Hull(Chamfer, x, -.405f, .157f, .188f, .482f, .526f, Joint, f.Plate, .06f);
             b.Tube(V(x - .09f, axle, z), V(x + .09f, axle, z), .104f, .104f, Dark, 16);
@@ -722,10 +657,8 @@ namespace Tide
             b.Tube(V(x, .553f, -.241f), V(x, .519f, -.241f), .009f, .009f, Steel);
         }
 
-        // Tidal Wharf HQ III
         static void GeuTidalWharfHQIIIDetails(Spec d, Forge b, Finish f)
         {
-            // A-frame derricks carry the long wharf jibs on paired stays over the slipway walls.
             float boom = d.FactoryRoof + .85f;
             for (int s = -1; s <= 1; s += 2)
             {
@@ -750,10 +683,8 @@ namespace Tide
             }
         }
 
-        // Tidal Wharf Annex III
         static void GeuTidalWharfAnnexIIIDetails(Forge b, Finish f)
         {
-            // A hawser winch rides the short pedestal opposite the annex crane.
             const float x = -1.067f, z = -.463f;
             Vector3 Axle(float offset) => V(x, .782f, z + offset);
             b.Hull(Chamfer, -1.044f, z, .157f, .253f, .493f, .563f, Joint, f.Plate);
@@ -772,7 +703,6 @@ namespace Tide
                 b.Tube(Axle(s * .246f), Axle(s * .256f), .021f, .021f, Joint, 6, f.Badge);
             }
 
-            // The cable travels over a high fairlead and returns down the outside of the drum.
             Vector3 sheave = V(x, 1.327f, z);
             b.Tube(sheave - Vector3.forward * .068f, sheave + Vector3.forward * .068f,
                 .117f, .117f, Joint, 16);
@@ -795,10 +725,8 @@ namespace Tide
             b.Box(x, z + .164f, .071f, .008f, 1.456f, 1.479f, Lamp);
         }
 
-        // Far Survey
         static void GeuFarSurveyDetails(Forge b, Finish f)
         {
-            // Four fixed horizon receivers sit below the rotating survey array.
             for (int i = 0; i < 4; i++)
             {
                 float a = 90f * i;
@@ -820,10 +748,8 @@ namespace Tide
             }
         }
 
-        // Contact Mast
         static void GeuContactMastDetails(Forge b, Finish f)
         {
-            // A fixed microwave link clamps to the forward leg below the sweep head.
             Vector3 hub = V(0, .988f, .557f), axis = V(0, .31f, .95f);
             b.Hull(Chamfer, 0, .436f, .068f, .07f, .878f, 1.029f, Joint, f.Edge);
             b.Tube(hub - axis * .12f, hub, .048f, .071f, Steel);
@@ -836,10 +762,8 @@ namespace Tide
             b.Tube(feed - axis * .037f, feed + axis * .016f, .043f, .028f, Joint, 8, f.Core);
         }
 
-        // Range Mast
         static void GeuRangeMastDetails(Forge b, Finish f)
         {
-            // Fixed relay dishes clamp to the two diagonal cab braces below the sweep.
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 mount = V(s * .389f, 1.24f, .282f);
@@ -855,10 +779,8 @@ namespace Tide
             }
         }
 
-        // Fort Dome
         static void GeuFortDomeDetails(Forge b, Finish f)
         {
-            // Two open induction yokes rise from the battery shoulders beside the rotating crown.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .823f;
@@ -873,10 +795,8 @@ namespace Tide
             }
         }
 
-        // Holdfast
         static void GeuHoldfastDetails(Forge b, Finish f)
         {
-            // The four pylon tips support a segmented induction loop outside the scanner's sweep.
             Vector3 Ring(float degrees) => V(Mathf.Sin(degrees * Mathf.Deg2Rad), 0, Mathf.Cos(degrees * Mathf.Deg2Rad));
             for (int i = 0; i < 12; i++)
             {
@@ -898,10 +818,8 @@ namespace Tide
             }
         }
 
-        // Long Dispatch
         static void GeuLongDispatchDetails(Forge b, Finish f)
         {
-            // Rear service bridge sits beyond both sliding leaves of the launch hatch.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .793f;
@@ -921,10 +839,8 @@ namespace Tide
                 b.Box(i * .078f, -.619f, .022f, .077f, 1.215f, 1.226f, Warning, -22);
         }
 
-        // Sound Buoy
         static void GeuSoundBuoyDetails(Forge b, Finish f)
         {
-            // Three flush hydrophones sit in a common shoe on each pontoon.
             for (int s = -1; s <= 1; s += 2)
             {
                 b.Hull(Chamfer, s * 1.003f, 0, .061f, .374f, -.024f, .279f, f.Carbon, f.Edge, .09f);
@@ -938,10 +854,8 @@ namespace Tide
             }
         }
 
-        // Sound Array
         static void GeuSoundArrayDetails(Forge b, Finish f)
         {
-            // Bow davits lower a pair of hydrophones clear of the pontoons.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .868f;
@@ -955,10 +869,8 @@ namespace Tide
             }
         }
 
-        // Service Apron I
         static void GeuServiceApronIDetails(Forge b, Finish f)
         {
-            // Short refuelling reels sit in cradles outboard of the approach lights.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .987f;
@@ -975,10 +887,8 @@ namespace Tide
             }
         }
 
-        // Service Apron II
         static void GeuServiceApronIIDetails(Forge b, Finish f)
         {
-            // Each berth draws from a saddle tank strapped over its outboard service trench.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .982f;
@@ -995,10 +905,8 @@ namespace Tide
             }
         }
 
-        // Machine Gantry
         static void GeuMachineGantryDetails(Forge b, Finish f)
         {
-            // The gantry trolley carries a cable drum and a lifting magnet parked above the stack.
             const float trolley = -.243f;
             b.Tube(V(trolley, 1.218f, -.702f), V(trolley, 1.218f, -.558f), .096f, .096f, Joint, 12);
             for (int s = -1; s <= 1; s += 2)
@@ -1012,10 +920,8 @@ namespace Tide
             b.Tube(V(trolley, .945f, -.63f), V(trolley, .911f, -.63f), .065f, .105f, Joint, 10, Steel);
         }
 
-        // Industrial Gantry
         static void GeuIndustrialGantryDetails(Forge b, Finish f)
         {
-            // The cab roofs carry a feed bridge aft of the central arm's sweep.
             const float rail = -.829f;
             b.Box(0, rail, .654f, .041f, 1.374f, 1.409f, Joint);
             b.Hull(Chamfer, 0, rail, .753f, .086f, 1.52f, 1.568f, f.Plate, f.Edge, .067f);
@@ -1040,10 +946,8 @@ namespace Tide
             }
         }
 
-        // Blanket
         static void GeuBlanketDetails(Forge b, Finish f)
         {
-            // The four existing antenna posts carry an octagonal waveguide beneath the rotor.
             for (int i = 0; i < 8; i++)
             {
                 float a = 45f * i, face = a + 22.5f;
@@ -1062,7 +966,6 @@ namespace Tide
             }
         }
 
-        // Deep Dynamo
         static void GeuDeepDynamoDetails(Forge b, Finish f)
         {
             for (int i = 0; i < 3; i++)
@@ -1079,10 +982,8 @@ namespace Tide
             b.Tube(V(0, .967f, 0), V(0, .976f, 0), .032f, .029f, Steel, 8, f.Core);
         }
 
-        // Coast Fang
         static void GeuCoastFangDetails(Forge b, Finish f)
         {
-            // A cable winch sits in the notch between the forward pontoons.
             Vector3 Drum(float x) => V(x, .292f, .786f);
             b.Hull(Chamfer, 0, .786f, .305f, .127f, .075f, .157f, Joint, f.Plate);
             b.Tube(Drum(-.214f), Drum(.214f), .085f, .085f, f.Carbon, 12);
@@ -1096,10 +997,8 @@ namespace Tide
             }
         }
 
-        // Harbor Chain
         static void GeuHarborChainDetails(Forge b, Finish f)
         {
-            // Two banks of hydrophones cover the approaches between the pontoons.
             b.Hull(Chamfer, 0, .772f, .347f, .178f, .051f, .239f, Joint, f.Plate);
             b.Hull(Chamfer, 0, .874f, .063f, .138f, .154f, .406f, f.Plate, f.Edge);
             for (int s = -1; s <= 1; s += 2)
@@ -1117,10 +1016,8 @@ namespace Tide
             }
         }
 
-        // Coast Pin
         static void GeuCoastPinDetails(Forge b, Finish f)
         {
-            // Hooded rangefinders terminate the two exposed cable trays.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .925f;
@@ -1133,10 +1030,8 @@ namespace Tide
             }
         }
 
-        // Watch Fort
         static void GeuWatchFortDetails(Forge b, Finish f)
         {
-            // A low observation slit with protected optics fits between the forward buttresses.
             b.Hull(Chamfer, 0, .731f, .303f, .161f, .109f, .306f, f.Plate, Steel, .13f);
             b.Hull(Chamfer, 0, .736f, .271f, .127f, .298f, .404f, Glass, Joint, .08f);
             b.Hull(Chamfer, 0, .726f, .319f, .183f, .397f, .472f, f.Edge, f.Plate, .19f);
@@ -1151,10 +1046,8 @@ namespace Tide
             }
         }
 
-        // Breakwall
         static void GeuBreakwallDetails(Forge b, Finish f)
         {
-            // Lifting pins on the two end piers leave the indicator rail clear.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .746f;

@@ -4,8 +4,6 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Each outer panel ends at its hinge line. Only the trailing edge moves
-        // when banking, so the engines and gear stay on a rigid centre section.
         private void BrigadePlane(Design design, Spec d, float beam, Finish f)
         {
             Forge b = design.Hull;
@@ -43,8 +41,6 @@ namespace Tide
                 Airfoil(flap, Vector3.zero, hinge, hinge + Vector3.back * (depth * .48f),
                     Vector3.back * depth, .014f, .007f, f, false);
                 b.Tube(rear, rear + hinge, .009f, .007f, Joint, 6);
-                // Small external fairings at the flap hinges establish a finer
-                // rhythm than the continuous team band across the outer wing.
                 for (int j = 0; j < 3; j++)
                 {
                     float t = .17f + .31f * j;
@@ -62,15 +58,11 @@ namespace Tide
                     continue;
                 }
                 float r = relay ? .073f : maritime ? .101f : .104f;
-                // Keep the compressor face ahead of the local leading edge.
-                // Cricket and Seamripper have their own dorsal inlet trunks.
                 float intake = d.Role == Role.Bomber && !maritime ? .164f
                     : Mathf.Lerp(root, elbow, Mathf.InverseLerp(beam * .38f, joint, engine)) + r * .7f;
                 FlightPod(b, s * engine, .031f, -.962f, r, .962f + intake, 1, f);
                 if (array || maritime)
                 {
-                    // Receiver housings travel on the tips of the forward swept
-                    // array. The maritime wing carries a longer fairing inboard.
                     Vector3 at = array ? outer : Vector3.Lerp(front, outer, .67f);
                     b.Loft(at.x, Joint, f.Plate, .55f, (at.z - .58f, at.y, .033f, .037f),
                         (at.z - .26f, at.y, .058f, .061f), (at.z + .17f, at.y, .048f, .049f),
@@ -78,7 +70,6 @@ namespace Tide
                     b.Tube(at + Vector3.forward * .229f, at + Vector3.forward * .252f,
                         .038f, .034f, Steel, 8, Glass);
                 }
-                // The two stealth wings use flush dorsal fairings instead of fins.
                 if (d.Stealth || d.Tier == 3)
                     b.Loft(s * beam * .65f, Joint, f.Plate, .44f,
                         (-.971f, .029f, .035f, .026f), (-.386f, .099f, .086f, .042f),
@@ -89,7 +80,6 @@ namespace Tide
             if (spotter)
             {
                 FlightPod(b, 0, .082f, -1.164f, .066f, .947f, 1, f);
-                // Keep the optical pod aft of the forward-folding nose gear.
                 b.Shell(0, Glass, Steel, .89f, (-.161f, .354f, .049f, .052f),
                     (-.108f, .354f, .079f, .076f), (-.035f, .354f, .071f, .084f));
             }
@@ -116,7 +106,6 @@ namespace Tide
             design.Width = width + r;
             for (int side = -1; side <= 1; side += 2)
             {
-                // End each spar inside the casing, leaving a clear rotor disc.
                 for (int i = 0; i < rows; i++)
                 {
                     float z = (i - (rows - 1) * .5f) * (rows == 2 ? 1.219f : .835f);
@@ -127,8 +116,6 @@ namespace Tide
                         V(rim, .026f, z - .119f), V(0, .026f, z * .81f - chord), .061f, .046f, f, false);
                     b.Hull(Chamfer, rim, z, .098f * r, .081f, -.047f, .091f, Joint, f.Edge);
                     LiftFan(design, x, z, r, 1, f);
-                    // Outboard motor controller with an angled, vented cover
-                    // set on the hoop, clear of both the disc and its stators.
                     float edge = x + side * r;
                     b.Loft(edge, Joint, f.Plate, .39f,
                         (z - r * .51f, .025f, r * .032f, .041f),
@@ -141,7 +128,6 @@ namespace Tide
                 }
                 if (freight)
                 {
-                    // One reinforced tie-down per cargo position on either side.
                     float rail = side * (beam + .045f);
                     float step = d.Capacity == 2 ? .53f : .323f;
                     float length = d.Capacity * step * .5f;
@@ -156,7 +142,6 @@ namespace Tide
                 }
                 else
                 {
-                    // Keep the heat exchangers below the dorsal mounts.
                     BrigadeCooler(b, f, side, V(beam * .74f, .089f, .601f),
                         V(beam + .036f, .126f, -.831f), .098f);
                 }
@@ -188,8 +173,6 @@ namespace Tide
             float glazing = Mathf.Min(beam, .167f / d.Radius);
             FlightCabin(b, d.Role, tier, glazing, h, nose, f);
             b.Chevrons(0, .309f, h + .003f, beam * .268f, f.Edge, tier);
-            // On the scout the main wheels fold into slim pods under the
-            // wing. The larger aircraft can house the pivots in the wing box.
             if (spotter)
             {
                 for (int s = -1; s <= 1; s += 2)
@@ -214,19 +197,13 @@ namespace Tide
                     BrigadePorts(design, d, i, V(0, -.052f, nose + .087f), Vector3.forward, .051f, f);
                 else
                 {
-                    // Carry the optics forward of the yaw bearing so the
-                    // muzzle can dip over the cabin and lift fan rims.
                     if (d.Id == "1.gunship2")
                         BrigadeRack(design, d, i, V(0, -.226f, i == 0 ? .463f : -.534f),
                             i == 0 ? .056f : .046f, f, -.096f);
                     else if (i == 0)
                     {
-                        // Black Stitch's rear pod can point straight up while
-                        // the long dorsal arm passes over it on a reverse turn.
                         const float reach = 1.19f;
                         float height = d.Id == "1.fighter2" ? .686f : .546f;
-                        // A tapered pylon takes the bending load at the base
-                        // of the bearing. Leave the rotating boom above its lip.
                         float collar = height - .118f;
                         b.Shell(0, Joint, f.Plate, .41f,
                             (.079f, -.021f, .147f, .271f),
