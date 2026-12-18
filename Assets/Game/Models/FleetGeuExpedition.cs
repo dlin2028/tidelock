@@ -248,6 +248,47 @@ namespace Tide
             b.Chevrons(x, rear + l * .831f, .168f, w * .267f, f.Badge);
         }
 
+        private void ListeningPostBridge(Design design, Spec d, Finish f)
+        {
+            var b = design.Hull;
+            // The survey cabin ends short of the cable drum. A rear window overlooks the tow.
+            Deckhouse(b, f.Plate, Steel, (.186f, .264f, .222f, .435f),
+                (.318f, .264f, .211f, .427f));
+            b.Box(0, -.162f, .127f, .006f, .253f, .298f, Glass);
+            b.Box(0, -.168f, .006f, .004f, .25f, .301f, f.Edge);
+            b.Hull(Chamfer, 0, .264f, .236f, .445f, .317f, .337f, Joint, f.Edge);
+
+            // Forward-raked glazing beneath the projecting sun visor.
+            Deckhouse(b, f.Plate, Steel, (.336f, .496f, .182f, .178f),
+                (.381f, .496f, .178f, .176f));
+            Deckhouse(b, Glass, Joint, (.381f, .496f, .178f, .176f),
+                (.446f, .506f, .192f, .186f));
+            b.Hull(Chamfer, 0, .506f, .213f, .202f, .445f, .468f, f.Plate, f.Edge);
+            for (int i = -2; i <= 2; i++)
+                b.Tube(V(i * .071f, .38f, .672f), V(i * .077f, .447f, .692f), .005f, .005f, f.Edge, 4);
+
+            float rail = ServiceHeight(d, design.Profile.y);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(s * .178f, .38f, .496f + i * .117f),
+                        V(s * .192f, .447f, .506f + i * .124f), .005f, .005f, f.Edge, 4);
+                GeuCatwalk(b, s * .231f, -.102f, .623f, .337f, rail);
+                GeuCatwalk(b, s * .291f, -.497f, .638f, .19f, rail);
+                for (int i = 0; i < 5; i++)
+                    b.Box(s * .217f, .197f + i * .088f, .006f, .033f, .257f, .294f, Glass);
+
+                // Paired louvred intakes flank the mast on the aft gallery.
+                b.Hull(Chamfer, s * .132f, .026f, .048f, .088f, .336f, .412f, Steel, f.Plate);
+                b.Box(s * .132f, .026f, .034f, .069f, .411f, .415f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .132f, .026f + i * .026f, .034f, .004f, .415f, .422f, f.Edge);
+            }
+            Deckhouse(b, Joint, f.Plate, (.336f, .198f, .081f, .104f),
+                (.476f, .164f, .049f, .053f));
+            GeuForemast(design, f, V(0, .476f, .164f), .182f);
+        }
+
         private void GeuWheelhouse(Design design, Spec d, Finish f, float z, float width, float height, float deck)
         {
             Forge b = design.Hull;
@@ -418,7 +459,7 @@ namespace Tide
                 b.Hull(Chamfer, 0, -.064f, x * 1.09f, l * .84f, .072f, .19f, Joint, f.Plate);
                 if (sonar)
                 {
-                    GeuWheelhouse(design, d, f, .456f, .182f, .217f, .19f);
+                    ListeningPostBridge(design, d, f);
                     GeuShip(b, d.Role, tier, f);
                     b.Tube(V(0, .415f, -.426f), V(0, .351f, -1.025f), .017f, .017f, Dark, 6);
                     b.Tube(V(0, .193f, -1.277f), V(0, -.062f, -1.653f), .016f, .016f, Joint, 6);
