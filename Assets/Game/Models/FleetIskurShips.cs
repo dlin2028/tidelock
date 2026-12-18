@@ -89,8 +89,8 @@ namespace Tide
                 }
                 Articulate(design, planes, hinge, Motion.Flap);
                 IskurHatch(b, f, 0, .484f * length, h, .071f / d.Radius);
-                if (d.Id == "2.submarine1" || d.Id == "2.submarine2")
-                    IskurFoilSail(design, f, h, sail, pursuit);
+                if (d.Id == "2.submarine1" || d.Id == "2.submarine2" || d.Id == "2.missilesub3")
+                    IskurFoilSail(design, f, h, sail, pursuit, d.Id == "2.missilesub3");
                 else
                 {
                     b.Shell(0, f.Plate, f.Edge, .56f,

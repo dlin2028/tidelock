@@ -588,17 +588,6 @@ namespace Tide
             }
             PressureCollar(-.119f, .125f);
             PressureCollar(-.539f, .101f);
-
-            b.Shell(0, f.Edge, f.Plate, .52f, (.248f, .59f, .076f, .209f),
-                (.279f, .577f, .088f, .191f), (.294f, .57f, .083f, .175f));
-            b.Shell(0, Glass, Glass, .52f, (.293f, .57f, .079f, .169f), (.331f, .56f, .071f, .143f));
-            b.Shell(0, f.Stripe, f.Plate, .52f, (.329f, .56f, .073f, .148f),
-                (.34f, .559f, .077f, .153f), (.355f, .556f, .054f, .106f));
-            for (int side = -1; side <= 1; side += 2)
-            {
-                b.Tube(V(.08f * side, .29f, .617f), V(.07f * side, .334f, .595f), .007f, .006f, Piston, 6);
-                b.Box(.075f * side, .52f, .005f, .026f, .306f, .314f, f.Core);
-            }
         }
 
         // Hydroline
@@ -684,20 +673,28 @@ namespace Tide
             }
         }
 
-        // Blind Angle and Ghost Foil
+        // Blind Angle, Ghost Foil and Low Meridian
         static readonly Vector2[] IskurSailPlan = Outline(
             -.08f, -1, .08f, -1, 1, .05f, 1, .76f, .43f, 1, -.43f, 1, -1, .76f, -1, .05f);
 
-        void IskurFoilSail(Design design, Finish f, float h, float sail, bool pursuit)
+        void IskurFoilSail(Design design, Finish f, float h, float sail, bool pursuit, bool missile)
         {
             Forge b = design.Hull;
             // Ghost Foil carries a lower sail with a longer run aft into the pressure hull.
-            float roof = h + (pursuit ? .108f : .129f);
-            float root = pursuit ? .322f : .256f;
-            float chord = pursuit ? .194f : .152f;
+            float roof = h + (missile ? .145f : pursuit ? .108f : .129f);
+            // Low Meridian's foot ends just forward of the missile casing.
+            float root = missile ? .238f : pursuit ? .322f : .256f;
+            float chord = missile ? .171f : pursuit ? .194f : .152f;
             b.Hull(IskurSailPlan, 0, sail + .198f - root, .069f, root, h - .032f, h + .032f, f.Edge, f.Plate, .31f);
             b.Hull(IskurSailPlan, 0, sail + .12f - chord, .044f, chord, h + .01f, roof, f.Plate, f.Carbon, .09f);
-            if (pursuit)
+            if (missile)
+            {
+                float aerial = sail - .145f;
+                b.Post(0, aerial, roof - .004f, roof + .019f, .012f, f.Edge);
+                b.Post(0, aerial, roof + .018f, roof + .083f, .006f, Joint);
+                b.Post(0, aerial, roof + .083f, roof + .092f, .006f, f.Stripe);
+            }
+            else if (pursuit)
             {
                 b.Post(0, sail - .157f, roof - .004f, roof + .038f, .009f, Joint);
                 b.Post(0, sail - .157f, roof + .037f, roof + .043f, .01f, Steel);
