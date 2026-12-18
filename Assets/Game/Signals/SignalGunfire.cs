@@ -39,22 +39,19 @@ namespace Tide
                 if (unit?.Role == Role.Commander && !shell && shot.Gun.Damage >= 500)
                     return Burst(1.65f, 75, .43f, 2, Discharge.Arc);
                 if (unit?.Role == Role.Battleship && shell)
-                    return new GunBlast(Discharge.Broadside, unit.Radius * (unit.Faction == 3 ? .86f : 1.04f),
-                        .105f, unit.Faction == 3 ? 1.1f : 1.45f, 7);
+                    return new GunBlast(Discharge.Broadside, unit.Radius * 1.04f, .105f, 1.45f, 7);
 
                 return unit?.Id switch
                 {
-                    "0.battleship3" or "1.battleship3" => Auto(1.02f, 55, .32f),
-                    "2.battleship3" => Auto(.94f, 45, .35f),
-                    "3.battleship3" => Burst(.81f, 45, .2f, 2, Discharge.Mist),
+                    "0.battleship3" or "1.battleship3" or "2.battleship3" => Auto(1.02f, 55, .32f),
+                    "3.battleship3" => Burst(1.02f, 55, .32f, 2, Discharge.Mist),
                     "0.battlecruiser3" => Burst(1.6f, 55, .4f, 2),
                     "3.battlecruiser3" => Burst(1.98f, 65, .62f, 4),
-                    "0.destroyer2" => Burst(1.49f, 70, 1.2f, 4),
-                    "3.destroyer2" => Burst(1.35f, 60, .7f, 3),
+                    "0.destroyer2" or "3.destroyer2" => Burst(1.49f, 70, 1.2f, 4),
                     "0.cruiser2" or "1.cruiser2" or "2.cruiser2" => Auto(.93f, 50, .3f),
-                    "3.cruiser2" => Burst(.86f, 50, .18f, 1, Discharge.Mist),
+                    "3.cruiser2" => Burst(.93f, 50, .3f, 1, Discharge.Mist),
                     "0.frigate1" => Burst(.88f, 55, .45f, 2),
-                    "3.frigate1" => Burst(.8f, 55, .18f, 1, Discharge.Mist),
+                    "3.frigate1" => Burst(.88f, 55, .45f, 2, Discharge.Mist),
 
                     "0.aa1" or "0.aa3" => Auto(.85f, 35),
                     "0.fighter3" => Burst(.87f, 35, .14f, 1, Discharge.Airborne),

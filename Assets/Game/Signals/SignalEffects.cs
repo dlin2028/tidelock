@@ -7,7 +7,114 @@ namespace Tide
         static readonly Color Ember = new Color(1f, .43f, .18f);
         static readonly Color Smoke = new Color(.16f, .18f, .21f);
 
-        void DrawNavalImpact(CameraFrame frame, Vector3 pos, in Flash hit, in Impact impact, float age)
+        const float CapitalFireScale = 1.35f;
+
+        static float NavalFireSize(in Flash hit, in Impact impact)
+        {
+            // Include amphibious vessels and the experimental carrier. A beam pulse
+            // has a gun and an emitter but no projectile. Strategic blasts draw separately.
+            var ship = hit.Emitter;
+            if (ship == null || (ship.MadeAt != Branch.Naval && ship.Role != Role.Carrier) ||
+                hit.Gun == null || hit.Gun.Kind == ShotKind.Nuke) return 0;
+
+            // Narrow rays and split salvos can deliver the same punch as one large
+            // round. Set a floor for each battery, leaving flak and interceptors small.
+            float floor = ship.Tier == 1 ? .24f : .43f;
+            if (hit.Gun.Deck.Main)
+                floor = ship.Role switch
+                {
+                    Role.Frigate => .52f,
+                    Role.Cruiser => .45f,
+                    Role.Battlecruiser => 1.14f,
+                    Role.Destroyer when ship.Tier == 2 => 1.5f,
+                    // The Brigade battleship uses the destroyer movement role.
+                    Role.Battleship or Role.Destroyer => 2.5f,
+                    _ => floor
+                };
+            else if (hit.Gun.Kind == ShotKind.Torpedo)
+                floor = ship.Tier switch { 1 => .54f, 2 => .75f, _ => ship.Role == Role.MissileSub ? 1.6f : .95f };
+
+            float scale = ship.Tier switch { 1 => 1f, 2 => 1.22f, _ => CapitalFireScale };
+            return Mathf.Clamp(impact.Size * scale, floor, 4.8f);
+        }
+
+        static int NavalHitSeed(in Flash hit) =>
+            (hit.Tick * 31 + hit.Slot * 71 + (hit.Flight?.Source ?? hit.Source) * 43
+                + Mathf.RoundToInt(hit.Pos.x * 12 + hit.Pos.z * 7)) & 65535;
+
+        void DrawNavalFire(CameraFrame frame, Vector3 pos, in Flash hit, float size, float age, float duration)
+        {
+            bool submerged = hit.Pos.y < -.65f && world.Map.Height(Xz(hit.Pos)) < -.05f;
+            var fx = submerged ? frame.Submerged : frame.Flight;
+            if (fx.Count >= 2048) return;
+
+            float t = age / duration;
+            int seed = NavalHitSeed(hit);
+            // Keep an incandescent core and tint the expanding rim to match the weapon.
+            (Color flame, Color rim) = hit.Emitter.Faction switch
+            {
+                1 => (new Color(1f, .19f, .055f), new Color(1f, .62f, .17f)),
+                2 => (new Color(.41f, .38f, 1f), new Color(.44f, .91f, 1f)),
+                3 => (new Color(.65f, .9f, .13f), new Color(1f, .73f, .11f)),
+                _ => (new Color(1f, .31f, .045f), new Color(1f, .74f, .19f))
+            };
+            float ignition = 1 - Mathf.SmoothStep(0, 1, age / (.12f + .035f * size));
+            float burning = 1 - Mathf.SmoothStep(0, 1, age / (.34f + .11f * size));
+            float expansion = Mathf.Sqrt(Mathf.Clamp01(age / (.3f + .1f * size)));
+
+            if (submerged)
+            {
+                // Keep the hot gas below the water. The pressure front reaches the
+                // surface a little later, even when the hull hides the flash.
+                fx.Glow(hit.Pos, size * (1 + .45f * expansion), Opacity(flame, burning * .8f));
+                fx.Glow(hit.Pos, size * .66f, Opacity(Ivory, ignition));
+                float ripple = (age + hit.Pos.y * .025f) / (.38f + .12f * size);
+                if (ripple >= 0 && ripple < 1 && frame.Flight.Count < 2048)
+                {
+                    pos.y = .08f;
+                    DrawPressureRing(frame.Flight, pos, size, ripple, Hash01(seed, 19) * Mathf.PI * 2);
+                }
+                return;
+            }
+
+            pos.y += size * .12f;
+            Vector3 core = pos + Vector3.up * (size * (.12f + .34f * expansion));
+            if (burning > 0)
+            {
+                frame.Lights.Add(core, flame, size * 3.1f, burning * 1.25f);
+                fx.Glow(core, size * (.92f + .55f * expansion), Opacity(flame, burning));
+                fx.Glow(core, size * .72f, Opacity(Ivory, ignition));
+                // Several expanding tongues give the fireball an uneven, incandescent rim.
+                for (int i = 0; i < 5; i++)
+                {
+                    Vector3 direction = Radial(i * 2.4f + Hash01(seed, i) * Mathf.PI);
+                    Vector3 tip = core + size * (direction * (.25f + .75f * expansion)
+                        + Vector3.up * (.45f + .66f * Hash01(seed + 12, i)) * expansion);
+                    fx.Flame(core, tip, size * (.28f + .28f * expansion),
+                        Opacity(Color.Lerp(flame, rim, Hash01(seed + 29, i)), .86f * burning), seed + i, 1 - burning);
+                }
+            }
+
+            // Leave gaps between repeated pulses and rapid salvos.
+            int puffs = hit.Flight == null || hit.Gun.Salvo > 3 || hit.Emitter.Tier == 1 ? 2 : 5;
+            BurstCloud(fx, pos, size * .92f, t, seed, flame, false, puffs);
+        }
+
+        static void DrawPressureRing(FlightMesh fx, Vector3 pos, float size, float t, float angle)
+        {
+            float radius = size * (.28f + 2.2f * Mathf.Sqrt(t));
+            float width = size * (.08f + .14f * t);
+            Color foam = Opacity(Spindrift, .86f * (1 - t));
+            Vector3 last = pos + Radial(angle) * radius;
+            for (int i = 1; i <= 16; i++)
+            {
+                Vector3 next = pos + Radial(angle + i * Mathf.PI / 8) * radius;
+                fx.Wake(last, next, width, width, foam, foam);
+                last = next;
+            }
+        }
+
+        void DrawNavalImpact(CameraFrame frame, Vector3 pos, in Flash hit, in Impact impact, float age, float size)
         {
             var kind = hit.Gun.Kind;
             bool torpedo = kind is ShotKind.Torpedo or ShotKind.AntiTorpedo;
@@ -21,8 +128,7 @@ namespace Tide
             if (water) pos.y = deep ? hit.Pos.y : .08f;
 
             float t = age / impact.Duration;
-            float size = impact.Size;
-            int seed = (hit.Tick * 31 + hit.Slot * 71 + hit.Flight.Source * 43 + Mathf.RoundToInt(pos.x * 12 + pos.z * 7)) & 65535;
+            int seed = NavalHitSeed(hit);
             float angle = Hash01(seed, 19) * Mathf.PI * 2;
             Color hot = Color.Lerp(impact.Tint, Ivory, .62f);
             Color edge = water ? Spindrift : kind == ShotKind.Bolt ? impact.Tint : Ember;
@@ -35,20 +141,7 @@ namespace Tide
                 fx.Streak(pos, pos - flare, size * .11f, 0, Opacity(hot, pulse), Opacity(hot, 0));
             }
 
-            // The pressure wave runs ahead of the falling spray. Keep deep charges below the surface.
-            if (water && !deep)
-            {
-                float radius = size * (.28f + 2.2f * Mathf.Sqrt(t));
-                float width = size * (.08f + .14f * t);
-                Color foam = Opacity(Spindrift, .86f * (1 - t));
-                Vector3 last = pos + Radial(angle) * radius;
-                for (int i = 1; i <= 16; i++)
-                {
-                    Vector3 next = pos + Radial(angle + i * Mathf.PI / 8) * radius;
-                    fx.Wake(last, next, width, width, foam, foam);
-                    last = next;
-                }
-            }
+            if (water && !deep) DrawPressureRing(fx, pos, size, t, angle);
 
             // Stagger the jets so the crown breaks up as the fragments cool.
             int count = kind == ShotKind.Shell || torpedo ? 8 : 5;
@@ -87,6 +180,7 @@ namespace Tide
             int largeBursts = 0;
             int heavyBursts = 0;
             int navalBursts = 0;
+            int fireBursts = 0;
             int projectiles = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
@@ -187,6 +281,8 @@ namespace Tide
                 float margin = Mathf.Max(4, flash.Radius * 1.6f);
                 if (fixedContact && !frame.Canvas.InView(flash.Pos, margin)) continue;
                 var impact = contact ? Contact(flash) : default;
+                float fireSize = contact && detail > .2f ? NavalFireSize(flash, impact) : 0;
+                if (fireSize * camera.pixelHeight <= camera.orthographicSize * 4) fireSize = 0;
                 float force = 0;
                 if (flash.Ruin != null) force = flash.Ruin.Weight;
                 else if (flash.Kind == "nuke") force = 1;
@@ -194,6 +290,11 @@ namespace Tide
                     force = Mathf.Clamp(flash.Radius / 26, .36f, 1);
                 bool rupture = !contact && force > 0 && (detail > .08f || flash.Kind == "nuke");
                 float duration = contact ? impact.Duration : linger;
+                if (fireSize > 0)
+                {
+                    float lingerTime = flash.Emitter.Tier == 1 || flash.Flight == null ? .55f : .85f;
+                    duration = Mathf.Max(duration, lingerTime + .15f * Mathf.Min(3, impact.Size));
+                }
                 if (duration <= 0) duration = rupture ? 2 : FlashDuration(flash.Kind);
                 if (age >= duration) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
@@ -211,16 +312,27 @@ namespace Tide
                 }
                 else if (contact)
                 {
-                    bool heavy = (impact.Size > Impact.HeavySize || flash.ArcTargets != null)
-                        && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
-                    DrawImpact(frame, camera, origin, flash, impact, age, detail, heavy);
-                    if (flash.Emitter is { Tier: 3, MadeAt: Branch.Naval } && flash.Flight != null && flash.Gun != null &&
-                        detail > .24f && navalBursts < 16 && impact.Size * camera.pixelHeight > camera.orthographicSize * 6)
+                    if (age < impact.Duration)
                     {
-                        DrawNavalImpact(frame, origin, flash, impact, age);
-                        navalBursts++;
+                        bool heavy = (impact.Size > Impact.HeavySize || flash.ArcTargets != null)
+                            && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
+                        DrawImpact(frame, camera, origin, flash, impact, age, detail, heavy);
+                        if (fireSize > 0 && flash.Emitter.Tier >= 3 && detail > .24f && navalBursts < 16)
+                        {
+                            float size = Mathf.Max(impact.Size, fireSize / CapitalFireScale);
+                            if (size * camera.pixelHeight > camera.orthographicSize * 6)
+                            {
+                                DrawNavalImpact(frame, origin, flash, impact, age, size);
+                                navalBursts++;
+                            }
+                        }
+                        if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age, impact.Tint);
                     }
-                    if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age, impact.Tint);
+                    if (fireSize > 0 && fireBursts < 16)
+                    {
+                        DrawNavalFire(frame, origin, flash, fireSize, age, duration);
+                        fireBursts++;
+                    }
                 }
                 else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
                 if (priority) lingeringBlasts++;
