@@ -272,7 +272,7 @@ namespace Tide
         static void BattlecruiserOutfit(Design design, Spec d, Forge b, Finish f)
         {
             if (d.Id == "0.battlecruiser3" && d.MainBattery != null) return;
-            if (d.Id == "1.battlecruiser3")
+            if (d.Id == "1.battlecruiser3" || d.Id == "2.battlecruiser3")
             {
                 OutriggerBoats(b, f);
                 return;

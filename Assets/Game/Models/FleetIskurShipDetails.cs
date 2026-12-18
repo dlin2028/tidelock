@@ -4,6 +4,46 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        private void PaleCurrentSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Both fast battlecruisers carry their forward launcher on this gallery.
+            const float gallery = BreakPulseGallery;
+            Deckhouse(b, f.Plate, Steel, (deck - .008f, .041f, .16f, .628f),
+                (gallery, .115f, .133f, .49f));
+            b.Hull(Chamfer, 0, .115f, .147f, .498f, gallery - .018f, gallery, Steel, f.Edge);
+
+            // Forward-canted wheelhouse with clear views along both sides of the magazine.
+            Deckhouse(b, f.Plate, Steel, (gallery, .016f, .129f, .226f),
+                (.466f, .029f, .148f, .18f));
+            b.Hull(Chamfer, 0, .029f, .173f, .19f, .457f, .471f, Joint, f.Edge);
+            Deckhouse(b, Glass, Joint, (.471f, .075f, .149f, .13f), (.514f, .08f, .161f, .139f));
+            b.Hull(Chamfer, 0, .08f, .173f, .151f, .514f, .528f, Steel, f.Plate);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .035f, .471f, .205f), V(i * .038f, .514f, .219f), .004f, .004f, Steel, 4);
+
+            // Short integrated mast with a sweeping planar antenna.
+            Deckhouse(b, f.Plate, Steel, (gallery, -.155f, .113f, .106f),
+                (.575f, -.196f, .058f, .052f));
+            var array = new Forge();
+            array.Hull(Chamfer, 0, 0, .106f, .028f, 0, .046f, Joint, f.Edge);
+            array.Box(0, .028f, .087f, .003f, .007f, .039f, Steel);
+            Articulate(design, array, V(0, .575f, -.196f), Motion.Sweep);
+
+            // Raked exhaust casing with two recessed grilles.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.692f, .147f, .241f),
+                (.368f, -.737f, .109f, .128f));
+            b.Hull(Chamfer, 0, -.737f, .113f, .133f, .361f, .385f, Joint, Steel);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                RadioWhip(b, V(s * .134f, .527f, .051f), .132f);
+                GeuCatwalk(b, s * .143f, -.258f, -.138f, gallery, .035f);
+                b.Box(s * .048f, -.737f, .039f, .093f, .385f, .39f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .048f, -.737f + i * .034f, .04f, .004f, .389f, .395f, Steel);
+            }
+        }
+
         // Pale Current
         static void IskurPaleCurrentDetails(Forge b, Finish f)
         {
