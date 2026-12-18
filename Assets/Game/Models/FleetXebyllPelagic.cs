@@ -318,16 +318,21 @@ namespace Tide
             Articulate(design, planes, V(0, 0, .397f * l), Motion.Flap);
             b.Shell(0, f.Plate, FieldBronze, .723f, (.008f, -.817f * l, .042f, .174f),
                 (.224f, -.869f * l, .018f, .077f));
-            b.Shell(0, FieldBronze, f.Plate, .683f, (h * .78f, sail, .081f, .263f),
-                (h + .09f, sail, .063f, .167f), (h + .171f, sail - .04f, .045f, .108f));
-            b.Hull(Chamfer, 0, sail, .056f, .108f, h + .124f, h + .147f, Glass, FieldBronze);
-            b.Post(0, sail - .085f, h + .14f, h + .231f, .014f, Steel);
-            b.Post(0, sail + .013f, h + .148f, h + .252f, .007f, Joint);
-            var scope = new Forge();
-            scope.Hull(Chamfer, 0, .008f, .053f, .044f, -.009f, .043f, Joint, FieldBronze);
-            scope.Box(0, .05f, .042f, .006f, .009f, .032f, FieldGlass);
-            scope.Box(0, -.012f, .031f, .007f, .041f, .046f, f.Stripe);
-            Articulate(design, scope, V(0, h + .226f, sail - .085f), Motion.Sweep);
+            if (d.Id == "3.submarine1")
+                XebyllGutterEelSail(design, h, sail, f);
+            else
+            {
+                b.Shell(0, FieldBronze, f.Plate, .683f, (h * .78f, sail, .081f, .263f),
+                    (h + .09f, sail, .063f, .167f), (h + .171f, sail - .04f, .045f, .108f));
+                b.Hull(Chamfer, 0, sail, .056f, .108f, h + .124f, h + .147f, Glass, FieldBronze);
+                b.Post(0, sail - .085f, h + .14f, h + .231f, .014f, Steel);
+                b.Post(0, sail + .013f, h + .148f, h + .252f, .007f, Joint);
+                var scope = new Forge();
+                scope.Hull(Chamfer, 0, .008f, .053f, .044f, -.009f, .043f, Joint, FieldBronze);
+                scope.Box(0, .05f, .042f, .006f, .009f, .032f, FieldGlass);
+                scope.Box(0, -.012f, .031f, .007f, .041f, .046f, f.Stripe);
+                Articulate(design, scope, V(0, h + .226f, sail - .085f), Motion.Sweep);
+            }
             if (vault)
             {
                 b.Hull(Chamfer, 0, -.182f, .226f, .409f, h * .83f, h + .064f, FieldBronze, f.Plate);
