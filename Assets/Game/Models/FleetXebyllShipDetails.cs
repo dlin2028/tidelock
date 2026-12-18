@@ -286,6 +286,54 @@ namespace Tide
         }
 
         // Siltfin
+        private void SiltfinSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // The bridge wings and their stays in FrigateOutfit meet the sill and lower yard.
+            const float sill = .562f, bridge = .448f, mast = .219f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .319f, .241f, .348f),
+                (sill - .018f, .302f, .184f, .268f));
+            b.Hull(Chamfer, 0, bridge, .246f, .179f, sill - .027f, sill, f.Edge, Steel, .04f);
+            Deckhouse(b, FieldGlass, Joint, (sill, bridge, .196f, .131f),
+                (.616f, bridge + .009f, .207f, .143f));
+            b.Hull(Chamfer, 0, bridge + .009f, .222f, .158f, .614f, .636f, f.Plate, f.Edge, .05f);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .051f, sill, .579f), V(i * .054f, .616f, .6f), .005f, .005f, FieldBronze, 4);
+            SightHead(b, f, V(.1f, .636f, .507f), .071f);
+            RadioWhip(b, V(-.1f, .636f, .467f), .221f, .031f);
+
+            Deckhouse(b, f.Plate, Steel, (.535f, .195f, .126f, .104f), (.66f, mast, .063f, .066f));
+            GeuForemast(design, f, V(0, .66f, mast), .181f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Tube(V(side * .147f, .54f, .104f), V(0, .78f, mast), .016f, .007f, Steel, 6);
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .196f, sill, bridge + i * .078f),
+                        V(side * .207f, .616f, bridge + .009f + i * .085f), .005f, .005f, FieldBronze, 4);
+            }
+
+            // A common intake trunk feeds two stepped, aft-raked funnels.
+            Deckhouse(b, f.Plate, Steel, (deck - .005f, -.607f, .216f, .422f),
+                (.415f, -.636f, .182f, .385f));
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = 0; i < 6; i++)
+                {
+                    float vent = -.353f - i * .105f;
+                    b.Tube(V(side * .214f, deck + .012f, vent), V(side * .185f, .409f, vent - .046f),
+                        .016f, .012f, FieldBronze, 4);
+                }
+            for (int i = 0; i < 2; i++)
+            {
+                float z = -.526f - i * .341f, lip = .559f - i * .054f;
+                Deckhouse(b, f.Plate, Joint, (.41f, z + .075f, .167f, .146f),
+                    (lip, z, .122f, .091f));
+                b.Hull(Chamfer, 0, z, .125f, .094f, lip - .004f, lip + .02f, f.Stripe, Steel, 0);
+                b.Hull(Chamfer, 0, z, .129f, .097f, lip + .019f, lip + .046f, Joint, Dark, .06f);
+                for (int j = -2; j <= 2; j++)
+                    b.Box(0, z + j * .031f, .112f, .004f, lip + .045f, lip + .052f, Steel);
+            }
+        }
+
         static void XebyllSiltfinDetails(Design design, Forge b, Finish f)
         {
             // Paired sonar fans fold back from the waterline, clear of both swivels.
