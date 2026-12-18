@@ -319,7 +319,14 @@ namespace Tide
             b.Shell(0, f.Plate, FieldBronze, .723f, (.008f, -.817f * l, .042f, .174f),
                 (.224f, -.869f * l, .018f, .077f));
             if (d.Id == "3.submarine1" || d.Id == "3.submarine2")
-                XebyllEelSail(design, h, sail, f, glassEel: d.Id == "3.submarine2");
+                XebyllEelSail(design, h, sail, f, longSail: d.Id == "3.submarine2");
+            else if (d.Id == "3.missilesub3")
+            {
+                // The raised sail fairing runs aft to the forward lip of the launch vault.
+                b.Hull(EelFoil, 0, sail + .023f, .104f, .339f, h - .044f, h + .043f,
+                    FieldBronze, f.Plate, .29f);
+                XebyllEelSail(design, h + .027f, sail + .045f, f, longSail: true);
+            }
             else
             {
                 b.Shell(0, FieldBronze, f.Plate, .683f, (h * .78f, sail, .081f, .263f),
