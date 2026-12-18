@@ -88,7 +88,7 @@ namespace Tide
             if (diameter < 1.5f) return;
 
             Design design = GetDesign(r.Def, r.Id);
-            bool mech = r.Def.Role == Role.Walker || r.Def.Role == Role.Commander;
+            bool mech = Biped(r.Def);
             bool falling = r.Drop > 0;
             bool airframe = r.Def.Layer == Layer.Air;
             float blend = 1 - Mathf.SmoothStep(0, 1, age / (mech ? .32f : .42f));
@@ -152,7 +152,7 @@ namespace Tide
                 roll = side * ((3 + 3 * seed) * fold + 3 * jolt);
                 yaw += side * (6 + 17 * seed) * speed * fold;
                 crush -= .16f * fold;
-                if (r.Def.Layer == Layer.Hover) center.y += scale * .13f * (1 - fold);
+                if (r.Def.Layer == Layer.Hover) center.y += scale * .13f * (1 - fold) * (last == null ? 1 : 1 - blend);
             }
 
             float contact = r.Sinks ? Mathf.SmoothStep(0, 1, (sink - .78f) / .22f)
@@ -176,20 +176,21 @@ namespace Tide
             bool small = diameter < 31;
             if (mech)
             {
-                point = DrawFallenStrider(cam, design, frame, r.Def.Faction, t, side, seed, livery, state, small, last, blend);
+                point = DrawFallenStrider(cam, design, frame, r.Def.Faction, t, side, seed, livery, state, small, last, blend, r.Id);
             }
             else
             {
-                design.Body.Add(cam, frame, livery, state, small);
-                if (last != null && last.Gear > 0 && !small)
-                    DrawGear(cam, center, facing, Vector3.one * scale, livery, state, last.Gear * blend);
+                design.Body.Add(cam, frame, livery, state, small, unitId: r.Id);
+                if (last != null && last.Gear > 0 && !small && !design.Skids)
+                    DrawGear(cam, r.Def, center, facing, Vector3.one * scale, livery, state, last.Gear * blend);
                 if (diameter >= 7)
                     for (int i = 0; i < design.Parts.Count; i++)
                     {
                         Part part = design.Parts[i];
-                        if (small && (part.Motion == Motion.Wheel || part.Motion == Motion.Fan || part.Motion == Motion.Drive)) continue;
+                        // Wheel parts carry the whole tire. A Drive part only carries the moving track links.
+                        if (small && (part.Motion == Motion.Fan || part.Motion == Motion.Drive)) continue;
                         Matrix4x4 local = r.Def.Building ? BrokenPart(part, side, t, seed) : DamagedPart(part, side, fold, seed, last, i, blend);
-                        part.Batch.Add(cam, frame * local, livery, state, small);
+                        part.Batch.Add(cam, frame * local, livery, state, small, unitId: r.Id);
                     }
             }
             if (groundShadow != null && !r.Sinks && age >= r.Drop)
@@ -199,7 +200,7 @@ namespace Tide
         }
 
         static Vector2 DrawFallenStrider(Camera cam, Design design, Matrix4x4 frame, int faction, float t,
-            float side, float seed, Vector4 livery, Vector4 state, bool small, HullPose last, float blend)
+            float side, float seed, Vector4 livery, Vector4 state, bool small, HullPose last, float blend, int unitId)
         {
             float bend = KneeOffset(faction);
             float direction = -Mathf.Sign(bend);
@@ -217,7 +218,7 @@ namespace Tide
             Quaternion legs = Quaternion.AngleAxis(direction * 77 * tip, Vector3.right);
             Vector3 hip = ankle + legs * V(0, 2 * half, 0);
             Quaternion torso = Quaternion.Euler(direction * (77 * tip + 4 * buckle), side * seed * 12 * tip, side * 5 * tip);
-            design.Body.Add(cam, frame * Matrix4x4.TRS(hip - legs * (Vector3.up * Hip), legs, Vector3.one), livery, state, small);
+            design.Body.Add(cam, frame * Matrix4x4.TRS(hip - legs * (Vector3.up * Hip), legs, Vector3.one), livery, state, small, unitId: unitId);
 
             for (int i = 0; i < design.Parts.Count; i++)
             {
@@ -252,7 +253,7 @@ namespace Tide
                     }
                 }
                 if (last != null) BlendJoint(last, i, blend, ref pivot, ref tilt);
-                part.Batch.Add(cam, frame * Matrix4x4.TRS(pivot, tilt, Vector3.one), livery, state, small);
+                part.Batch.Add(cam, frame * Matrix4x4.TRS(pivot, tilt, Vector3.one), livery, state, small, unitId: unitId);
             }
             Vector3 contact = frame.MultiplyPoint3x4(Vector3.forward * hip.z);
             return P(contact.x, contact.z);
@@ -262,10 +263,10 @@ namespace Tide
         {
             Vector3 pivot = part.Pivot;
             Quaternion rotation = Quaternion.identity;
-            if (part.Motion == Motion.Traverse || part.Motion == Motion.Gun)
+            if (part.Motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer)
             {
                 rotation = Quaternion.AngleAxis(side * fold * (11 + 24 * seed), Vector3.up);
-                if (part.Motion == Motion.Gun)
+                if (part.Motion is Motion.Gun or Motion.Housing or Motion.Rammer)
                 {
                     pivot += rotation * part.Axis - part.Axis;
                     rotation *= Quaternion.AngleAxis(5 * fold, Vector3.right);
@@ -284,7 +285,7 @@ namespace Tide
             Vector3 pivot = part.Pivot;
             if (part.Motion == Motion.Wheel || part.Motion == Motion.Drive || t <= 0)
                 return Matrix4x4.Translate(pivot);
-            bool mount = part.Motion == Motion.Traverse || part.Motion == Motion.Gun;
+            bool mount = part.Motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer;
             bool loose = mount || part.Motion == Motion.Sweep || part.Motion == Motion.Beacon || part.Motion == Motion.Rotor;
             Vector3 hinge = mount ? part.Axis : Vector3.zero;
             pivot -= hinge;

@@ -16,6 +16,32 @@ namespace Tide
 
         public static GroundFrame For(Role role, int tier, int faction)
         {
+            // Xebyll's repair and incubation equipment need very different beds.
+            // Keep impacts on the same wheelbase and deck as the rendered hull.
+            if (faction == 3)
+            {
+                switch (role)
+                {
+                    case Role.Engineer: return tier switch
+                    {
+                        1 => new GroundFrame(.438f, .111f, 1.01f, .43f),
+                        2 => new GroundFrame(.561f, .133f, 1.037f, .49f),
+                        _ => new GroundFrame(.604f, .162f, 1.303f, .556f)
+                    };
+                    case Role.AA: return tier switch
+                    {
+                        1 => new GroundFrame(.461f, .12f, .952f, .412f),
+                        2 => new GroundFrame(.576f, .171f, .97f, .468f),
+                        _ => new GroundFrame(.565f, .177f, 1.37f, .514f)
+                    };
+                    case Role.Artillery: return tier == 1
+                        ? new GroundFrame(.408f, .117f, 1.127f, .395f)
+                        : new GroundFrame(.591f, .182f, 1.268f, .511f);
+                    case Role.Shield: return new GroundFrame(.519f, .129f, 1.106f, .512f);
+                    case Role.Jammer: return new GroundFrame(.603f, .164f, 1.078f, .466f);
+                    case Role.Tank when tier == 2: return new GroundFrame(.554f, .174f, 1.335f, .483f);
+                }
+            }
             GroundFrame Frame(float axle, float belt, float length, float deck)
             {
                 switch (faction)

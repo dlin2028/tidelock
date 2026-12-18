@@ -4,10 +4,17 @@ Shader "Tide/Fleet Armor"
     {
         _FleetLivery ("Livery", Color) = (0.3,0.87,0.89,1)
         _FleetState ("Fade / Build altitude / Completion / Power", Vector) = (1,0,1,1)
-        [HideInInspector] _FleetPulse ("Local outlet / Heat or charge", Vector) = (0,0,0,0)
-        _Weather ("Finish", 2D) = "gray" {}
+        [HideInInspector] _FleetPulse ("Local outlet / Heat", Vector) = (0,0,0,0)
+        [HideInInspector] _FleetFinish ("Surface seeds, scale, family", Vector) = (0,0,0,0)
+        _Weather ("Abrasion and machining", 2D) = "gray" {}
+        _FieldPlates ("Field armour", 2D) = "gray" {}
+        _CarapacePlates ("Carapace", 2D) = "gray" {}
+        _CeramicPlates ("Ceramic", 2D) = "gray" {}
+        _GrownPlates ("Grown shell", 2D) = "gray" {}
+        _Machinery ("Exposed machinery", 2D) = "gray" {}
         _Stone ("Rock face", 2D) = "gray" {}
         _Studio ("Studio", Float) = 0
+        [HideInInspector] _StudioScale ("Model scale", Float) = 1
         [HideInInspector] _StudioTime ("Studio time", Float) = 0
     }
     SubShader
@@ -23,6 +30,8 @@ Shader "Tide/Fleet Armor"
             float4 _FleetLivery;
             float4 _FleetState;
             float4 _FleetPulse;
+            float4 _FleetFinish;
+            float _StudioScale;
             float _StudioTime;
             float _Studio;
         CBUFFER_END
@@ -32,6 +41,7 @@ Shader "Tide/Fleet Armor"
             UNITY_DEFINE_INSTANCED_PROP(float4, _FleetLivery)
             UNITY_DEFINE_INSTANCED_PROP(float4, _FleetState)
             UNITY_DEFINE_INSTANCED_PROP(float4, _FleetPulse)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _FleetFinish)
         UNITY_INSTANCING_BUFFER_END(Fleet)
         #endif
 
@@ -76,9 +86,8 @@ Shader "Tide/Fleet Armor"
         // Compute the signed distance before interpolation to keep world coordinates at full precision.
         float CutDistance(float3 world, float4 state)
         {
-            if (state.z < 0)
-                return state.y - dot(world, UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse).xyz);
-            return state.y - world.y;
+            float height = state.z < 0 ? dot(world, UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse).xyz) : world.y;
+            return state.y - height;
         }
 
         float Coverage(float2 pixel, float4 state)
@@ -88,6 +97,7 @@ Shader "Tide/Fleet Armor"
             if (state.z >= .999) return 0;
             float cut = state.y;
             clip(cut);
+            if (state.z < -1.5) return 0; // A departing round has no glowing assembly seam.
             return 1 - smoothstep(.025,.17,cut);
         }
         ENDHLSL
@@ -117,6 +127,8 @@ Shader "Tide/Fleet Armor"
                 half4 blendScale : TEXCOORD6;
                 float2 uv : TEXCOORD7;
                 nointerpolation half4 response : TEXCOORD8;
+                half4 coating : TEXCOORD9;
+                nointerpolation float4 identity : TEXCOORD10;
             };
 
             Varying ArtVertex(Attributes v)
@@ -134,33 +146,32 @@ Shader "Tide/Fleet Armor"
                 half3 team = livery.rgb;
                 o.state.w += step(.999, o.state.w) * livery.a;
                 half tactical = lerp(smoothstep(15, 49, unity_OrthoParams.y), 1 - smoothstep(220, 420, _ScreenParams.y), _Studio);
-                half accent = saturate(v.texcoord1.x);
+                // Decode before interpolation so lofts can blend from a steel
+                // underside to a coated upper shell without switching materials.
+                float kind = floor(max(0, v.texcoord1.x) * .5);
+                o.coating = saturate(1 - abs(kind - float4(1,2,3,4)));
+                half marking = v.texcoord1.x - 2 * kind;
+                half accent = saturate(marking);
                 half plate = step(.01, accent) * step(.31, v.texcoord1.w);
-                accent = saturate(accent + tactical * plate * .405);
+                half tint = lerp(.405, .105, saturate(kind));
+                accent = saturate(accent * lerp(.72, 1, tactical) + tactical * plate * tint);
                 half3 enamel = lerp(team * half3(.643,.524,.555) + half3(.093,.059,.045), team, tactical);
                 o.coat = half4(lerp(v.color.rgb, enamel, accent), v.color.a);
                 if (o.state.z > 1.5) o.coat.rgb = lerp(team, v.color.rgb, .25);
                 o.finish = v.texcoord1;
-                o.finish.x = v.texcoord1.x + tactical * plate * .38;
+                o.finish.x = marking + tactical * plate * tint;
                 o.uv = v.texcoord;
                 o.response = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse);
                 if (o.state.z < 0) o.response = 0;
                 if (o.state.w < 0) o.response.x = livery.a;
+                o.identity = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetFinish);
                 o.local = v.vertex;
                 half3 w = v.normal * v.normal;
                 o.blendScale = half4(w * w, length(GetObjectToWorldMatrix()._m00_m10_m20));
                 return o;
             }
 
-            half4 Weathering(Varying i)
-            {
-                float3 p = i.local * .72 + float3(.28,.41,.13);
-                half3 w = i.blendScale.xyz / max(.001, dot(i.blendScale.xyz, half3(1,1,1)));
-                half4 side = SAMPLE_TEXTURE2D(_Weather, sampler_Weather, p.zy);
-                half4 roof = SAMPLE_TEXTURE2D(_Weather, sampler_Weather, p.xz);
-                half4 front = SAMPLE_TEXTURE2D(_Weather, sampler_Weather, p.xy);
-                return side * w.x + roof * w.y + front * w.z;
-            }
+            #include "Assets/Game/Models/PlateFinish.hlsl"
 
             half3 CoatNormal(float3 position, half3 n, float height, float amount)
             {
@@ -202,38 +213,59 @@ Shader "Tide/Fleet Armor"
                     * nl * attenuation * lightColor * 1.78;
                 float up = saturate(n.y * .5 + .5);
                 float3 skylight = lerp(float3(.139,.126,.109), float3(.332,.387,.449), up * up);
-                float3 env = SkyReflection(reflect(-view,n), sun, roughness);
+                half3 reflected = reflect(-view, n);
+                float3 env = SkyReflection(reflected, sun, roughness);
                 float3 reflection = f0 + (max(1 - roughness,f0) - f0) * pow(1 - nv, 5);
                 float3 indirect = skylight * paint * (1 - metal) + env * reflection * (1 - .75 * roughness);
+                // A soft return on shadowed panels makes dark machinery legible
+                // against the black inspection stage without bleaching team paint.
+                float side = saturate(dot(n, half3(-.78,.28,-.56)));
+                float3 fill = lerp(float3(.038,.044,.055),float3(.16,.19,.24),_Studio);
+                indirect += fill * (paint + .018) * (.52 + side) * (1 - .72 * nl);
+                // Broad sky reflection from the sun's opposite side. The long
+                // strip is brighter in the studio and narrows on polished edges.
+                half3 strip = half3(-.793,.47,-.388);
+                half width = .028 + .39 * roughness * roughness;
+                half lobe = saturate(1 - (1 - dot(reflected, strip)) / width);
+                half rim = (1 - nv) * (1 - nv);
+                half returnLight = saturate(dot(n, strip) + .15);
+                float3 outline = half3(.60,.812,1) * lerp(.27, 1, _Studio);
+                indirect += outline * (lobe * lobe * reflection * (1.7 - roughness)
+                    + (.038 + paint * .33) * rim * (.19 + returnLight) * (1 - .56 * roughness));
                 return direct * lerp(.36,1,ao) + indirect * ao * lerp(.35,1,ao);
             }
 
-            float3 EmitterLight(float3 color, Varying i, half glow, half seam, half grain, half detail)
+            // Laser heat stays at the lens. The rest of the mount only receives
+            // light from actual flashes and beams in the scene.
+            float3 LensHeat(float3 color, Varying i, half grain)
             {
                 float3 delta = i.response.xyz - i.local;
-                float reach = clamp(i.response.z, .24, .97);
-                float back = delta.z / reach;
-                float radius = .05 + .078 * reach;
-                float radial = dot(delta.xy, delta.xy) / (radius * radius);
-                half mask = (1 - smoothstep(.55, 1.8, radial)) * smoothstep(-.17, -.04, back);
-                mask *= 1 - smoothstep(.075, .82, back);
-                half energy = abs(i.response.w) * mask;
-                if (i.response.w > 0)
-                {
-                    half temp = saturate(energy * (.95 + .16 * glow + .19 * seam + .31 * (grain - .5)));
-                    half red = temp * temp;
-                    half gold = red * red;
-                    half3 steel = half3(2.4 * red, 1.48 * gold, .73 * gold * gold);
-                    return color * (1 - .92 * smoothstep(.018, .67, temp)) + steel;
-                }
+                float radius = .05 + .078 * clamp(i.response.z, .24, .97);
+                half mask = 1 - smoothstep(.36, 1.6, dot(delta, delta) / (radius * radius));
+                half heat = saturate(i.response.w * mask * (.86 + .22 * grain));
+                half red = heat * heat;
+                half gold = red * red;
+                return color + half3(.95 * red, .39 * gold, .12 * gold * gold);
+            }
 
-                half wave = abs(frac(back * 5 + _FleetClock * 3) - .5);
-                half ring = lerp(.19, 1 - smoothstep(.025, .19, wave), detail);
-                half tip = 1 - smoothstep(.015, .18, back);
-                half current = energy * (.26 + .53 * glow + .65 * seam + ring + .58 * tip);
-                half arc = saturate(current * energy);
-                half3 coil = current * half3(.013,.68,1.84) + arc * arc * half3(.87,.54,.21);
-                return color * (1 - .86 * energy) + coil;
+            // Recessed apertures have an oxidised shoulder, a polished lip,
+            // and a convex inner lens. Fade out before the rings alias.
+            float3 Aperture(float3 color, float2 uv, float pixel, half3 view, half3 n,
+                half3 sun, half glow, half glass, half power)
+            {
+                float radius = length(uv);
+                half collar = smoothstep(.72,.76,radius) - smoothstep(.87,.93,radius);
+                half edge = smoothstep(.80,.825,radius) - smoothstep(.84,.865,radius);
+                half pupil = 1 - smoothstep(.15,.48,radius);
+                half iris = 1 - smoothstep(.018,.065,abs(radius - .58));
+                half spot = saturate(dot(reflect(-view,n),sun));
+                half sky = saturate(n.y * 1.24 + .4);
+                half3 lens = color * (.47 + .36 * iris + .86 * pupil);
+                lens += power * glow * (.23 * pupil + .055 * iris);
+                lens += max(glass,glow) * (.22 * pow(spot,36) + half3(.028,.053,.067) * sky * sky);
+                half3 trim = half3(.064,.073,.077) * (.34 + sky + edge * 1.68);
+                half3 lit = lerp(lens,trim,collar) * (1 - .65 * smoothstep(.87,.92,radius));
+                return lerp(lit, color, smoothstep(.055,.31,pixel));
             }
 
             half4 ArtFragment(Varying i) : SV_Target
@@ -252,7 +284,14 @@ Shader "Tide/Fleet Armor"
                 half3 sun = normalize(lerp(mainLight.direction, float3(.53,.81,.32), _Studio));
                 half shadow = mainLight.shadowAttenuation;
                 half attenuation = lerp(shadow, .38 + .62 * shadow, _Studio);
-                half4 grit = Weathering(i);
+                float partScale = i.identity.z > 0 ? i.identity.z : lerp(i.blendScale.w, _StudioScale, _Studio);
+                float3 metres = i.local * (10 * partScale);
+                float3 dx = ddx(metres), dy = ddy(metres);
+                float footprint = max(length(dx),length(dy));
+                half4 grit = Abrasion(metres, i.blendScale.xyz, i.identity.xy);
+                // Casings and auxiliary geometry get surface grain without hull fittings.
+                bool unitSkin = i.identity.w > .5 && i.finish.w >= 0;
+                i.finish.w = abs(i.finish.w);
                 if (i.finish.x < -2.5)
                 {
                     float3 p = i.world * .136;
@@ -280,32 +319,60 @@ Shader "Tide/Fleet Armor"
 
                 float2 pixel = fwidth(i.uv);
                 float2 margin = min(i.uv, 1 - i.uv) / max(pixel,.00001);
-                half edge = (1 - smoothstep(.03, 1.15, min(margin.x, margin.y))) *
+                half edge = step(i.uv.x, 1.5) * (1 - smoothstep(.03, 1.15, min(margin.x, margin.y))) *
                     (1 - smoothstep(.045, .35, max(pixel.x, pixel.y)));
-                half detail = 1 - smoothstep(.012, .051, length(fwidth(i.local)));
-                half lens = 1 - smoothstep(.20,.31,i.finish.w);
+                half detail = 1 - smoothstep(.19, .87, footprint);
+                half farMask = 1 - smoothstep(.56, 2.3, footprint);
+                half polished = smoothstep(.89,.95,i.finish.z);
+                half lens = (1 - smoothstep(.19,.25,i.finish.w)) * (1 - polished);
                 half glow = saturate(i.finish.y);
                 half mark = i.finish.x;
-                half panel = detail * (1 - lens) * (1 - glow);
-                half seam = saturate((.51 - grit.a) * 2.6) * panel;
-                half lip = saturate((grit.a - .715) * 4.8) * panel;
-                half scratch = smoothstep(.58,.94,grit.g);
-                half wornEdge = edge * smoothstep(.28,.71,grit.r) + lip * smoothstep(.27,.65,grit.r);
-                half wear = saturate(wornEdge + scratch * .89) * panel;
-                half pits = saturate((.45 - grit.b) * 3.6 + (1 - i.coat.a) * .91 + seam * .3);
-                half dust = pits * (1 - lens) * (1 - wear);
-                float metal = lerp(i.finish.z * (1 - dust * .67), .77, wear);
-                float rough = i.finish.w + (grit.r - .48) * .32 + dust * .19 - wear * .155;
+                half rubber = (1 - smoothstep(.08,.15,i.finish.z)) * smoothstep(.65,.75,i.finish.w);
+                half clean = max(lens, polished);
+                half tooling = smoothstep(.50,.86,i.finish.z);
+                half casing = 1 - saturate(clean + glow + rubber);
+                half coat = saturate(dot(i.coating,1.0.xxxx));
+                bool mechanism = coat < .25 && i.finish.z >= .55;
+                float4 surface = i.identity;
+                if (mechanism) surface.w = 5;
+                half cover = mechanism ? lerp(.95, .34, tooling * tooling) : lerp(.6, 1, coat);
+                half hull = unitSkin && i.finish.y >= 0 ? casing * (1 - smoothstep(.18,.67,mark)) * cover : 0;
+                half mask = hull * farMask;
+                half4 plate = half4(.5,.5,.5,0);
+                [branch] if (mask > .004)
+                    plate = Plating(metres, dx, dy, i.blendScale.xyz, surface);
+                half seam = saturate((.48 - plate.g) * 3.8) * mask;
+                half lip = saturate((plate.g - .54) * 4.7) * mask;
+                half scratch = smoothstep(.07,.78,grit.g);
+                half exposed = plate.a * mask;
+                half wornEdge = (edge + lip) * smoothstep(.17,.71,grit.r);
+                half wear = saturate(wornEdge * .47 + scratch * .75) * detail * casing *
+                    (1 - dot(i.coating,half4(.04,.34,.78,.90)));
+                half pits = saturate((grit.b - .44) * 2.8 + (1 - i.coat.a) * .91 + seam * .38);
+                half trapped = (1 - i.coat.a) * (1 - saturate(n.y)) + seam * .22;
+                half dust = saturate(pits * .43 + trapped + rubber * .12) * (1 - clean) * (1 - wear) * (1 - glow);
+                dust *= (1 - dot(i.coating,half4(0,.31,.69,.45))) * farMask;
+                half metallic = saturate(wear + exposed + saturate((plate.b-.64)*3) * mask * i.coating.y);
+                float metal = lerp(i.finish.z * (1 - dust * .7), surface.w == 4 ? .38 : .78, metallic);
+                float rough = i.finish.w + (grit.r - .48) * lerp(.33,.04,clean) + dust * .19 - metallic * .14
+                    + (grit.a - .5) * tooling * .31 + (grit.b - .47) * rubber * .25;
                 float3 spread = fwidth(n);
-                rough = clamp(sqrt(rough * rough + min(.12, .15 * dot(spread, spread))), .19, .90);
-                n = CoatNormal(i.world, n, grit.a * .0037 + grit.g * .00063 + grit.r * .00084, panel * i.blendScale.w);
-                float3 paint = i.coat.rgb * (.38 + .35 * grit.r + .48 * grit.b + .33 * grit.a);
-                half ochre = (1 - smoothstep(.035,.23,grit.g)) * panel;
-                paint = lerp(paint, half3(.87,.576,.185), ochre);
-                half3 grime = lerp(half3(.221,.153,.096), half3(.423,.348,.237), saturate(grit.r + .18));
-                paint = lerp(paint, grime, dust * .51 * saturate(.33 + i.finish.z));
-                paint = lerp(paint, half3(.67,.627,.548), wear * .88);
-                paint *= 1 - .59 * seam + .08 * lip;
+                rough = clamp(sqrt(rough * rough + min(.12, .15 * dot(spread, spread))), .17, .91);
+                float relief = (plate.g - .5) * mask * .012 +
+                    (grit.r - .5) * (.00056 + .0007 * rubber) * (1 - clean) -
+                    grit.g * .00048 * casing + (grit.a - .5) * .00067 * tooling;
+                n = CoatNormal(i.world, n, relief, detail * (1-glow) * i.blendScale.w / max(.001, partScale));
+                half rim = 1 - saturate(dot(view,n));
+                float3 paint = i.coat.rgb;
+                [branch] if (unitSkin)
+                    paint = ShellFinish(paint, metres, surface, i.coating, plate, grit, mask, rim, wear * .89);
+                half grain = (grit.r - .5) * .28 + (grit.a - .5) * tooling * .39;
+                paint *= 1 + grain * (1 - lens) * detail;
+                paint += half3(.08,.157,.18) * lens * rim * rim * (1 - glow);
+                half3 grime = lerp(half3(.178,.124,.082),half3(.40,.334,.213),saturate(grit.r + .11));
+                paint = lerp(paint, grime, dust * .56 * saturate(.52 + i.finish.z + rubber));
+                paint *= 1 - .36 * seam + .06 * lip;
+                paint *= 1 - .36 * saturate(trapped) * (1 - lens);
                 float ao = saturate(1 - (1 - i.coat.a) * 1.42) * (1 - .46 * seam);
                 if (i.finish.y < 0)
                 {
@@ -333,7 +400,7 @@ Shader "Tide/Fleet Armor"
                 if (i.state.w < 0)
                 {
                     half heat = saturate(-i.state.w - .125);
-                    half fissure = saturate((.40 - grit.a) * 5 + (grit.g - .36) * 1.7);
+                    half fissure = saturate((.40 - plate.g) * 5 + grit.g * 1.7);
                     half cooling = saturate(heat * 1.66 + grit.b * 2 - 1.4) * heat;
                     half ember = (.92 + .08 * sin(_FleetClock * 14 + i.world.x * 1.5 + i.world.z * 2));
                     half exposure = smoothstep(.37,.7,grit.b + grit.r * .28);
@@ -346,13 +413,15 @@ Shader "Tide/Fleet Armor"
                     half hot = smoothstep(1.32, 1.95, i.finish.y);
                     half3 source = i.coat.rgb * i.coat.rgb;
                     half3 light = source * lerp(.046,.363,hot) + .029 * hot;
-                    half current = (.764 + .62 * load + pulse * .19) * power * power;
-                    color = color * .104 + light * current * (.58 + .7 * grit.b);
+                    half current = (.46 + .35 * load + pulse * .065) * power * power;
+                    color = color * .104 + light * current * (.76 + .72 * grit.b);
                 }
-                else color += paint * (glow * pulse * .85 + .048 * mark) * power;
+                else color += paint * (glow * pulse * .63 + .021 * mark) * power;
+                [branch] if (i.uv.x > 1.5 && unitSkin && i.state.w > 0)
+                    color = Aperture(color, i.uv - float2(3,0), max(pixel.x,pixel.y), view, n, sun, glow, lens, power);
                 if (i.state.w >= 0) color += assembly * half3(.09,.81,.92);
-                if (i.response.w != 0 && i.state.w >= 0 && _Studio < .5)
-                    color = EmitterLight(color, i, glow, seam, grit.r, detail);
+                if (i.response.w > 0 && i.state.w >= 0 && _Studio < .5)
+                    color = LensHeat(color, i, grit.r);
                 float3 excess = max(color - .55, 0);
                 color = min(.55, color) + .45 * excess / (.45 + excess);
                 return half4(_Studio > .5 ? sqrt(saturate(color)) : TideAir(sqrt(saturate(color)), i.world), 1);

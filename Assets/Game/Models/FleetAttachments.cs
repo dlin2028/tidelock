@@ -19,6 +19,7 @@ namespace Tide
         }
 
         readonly Dictionary<(int unit, int slot), Outlet> outlets = new Dictionary<(int, int), Outlet>();
+        readonly Dictionary<(int unit, int slot, int barrel), Outlet> linkedOutlets = new();
         internal readonly List<(Unit unit, Outlet port, FiringPose pose)> Responses =
             new List<(Unit, Outlet, FiringPose)>(128);
         float PoseAlpha = 1;
@@ -28,28 +29,23 @@ namespace Tide
         {
             if (slot < 0 || slot >= unit.Mounts.Length) return default;
             var pose = FiringPose.Sample(unit, slot, world.Tick, PoseAlpha, barrel);
-            if (slot == 0 && unit.Role == Role.Commander)
-            {
-                for (int extra = unit.Def.Guns.Length; extra < unit.Mounts.Length; extra++)
-                {
-                    var other = FiringPose.Sample(unit, extra, world.Tick, PoseAlpha);
-                    if (!other.Visible || pose.Visible && other.Age >= pose.Age && other.Charge <= pose.Charge) continue;
-                    slot = extra;
-                    pose = other;
-                }
-            }
             if (!pose.Visible) return default;
             var tip = tips != null && tips.Length > 1 ? tips[pose.OutletIndex % tips.Length] : primary;
             if (Responses.Count < 128)
             {
-                var port = new Outlet(slot, position + rotation * (tip * scale), rotation * axis);
-                Responses.Add((unit, port, pose));
+                if (tips != null && tips.Length > 1 && unit.Mounts[slot].LastGun?.Linked == true)
+                {
+                    foreach (var linkedTip in tips)
+                        Responses.Add((unit, new Outlet(slot, position + rotation * (linkedTip * scale), rotation * axis), pose));
+                }
+                else Responses.Add((unit, new Outlet(slot, position + rotation * (tip * scale), rotation * axis), pose));
             }
-            return new Vector4(tip.x, tip.y, tip.z, pose.Charge > .01f ? -pose.Charge : pose.Heat);
+            return pose.Heat > 0 ? new Vector4(tip.x, tip.y, tip.z, pose.Heat) : default;
         }
 
-        static float ScaleOf(Unit u) =>
-            u.Def.Radius * (u.Role == Role.Tree ? 1.66f : u.Role == Role.Commander ? 1.28f : 1);
+        static float ScaleOf(Unit u) => ScaleOf(u.Def);
+        static float ScaleOf(Spec spec) =>
+            spec.Radius * (spec.Role == Role.Tree ? .71f : spec.Role == Role.Commander ? 1.28f : 1);
 
         float AimYaw(Mount m) => m.Fired >= 0 && m.Fired == world.Tick - 1
             ? m.Yaw : Mathf.LerpAngle(m.PrevYaw, m.Yaw, PoseAlpha);
@@ -62,7 +58,7 @@ namespace Tide
             if (!mount.BeamEnd.HasValue || mount.Fired < 0) return 0;
             if (mount.Sweep != null) return 1;
             float age = (world.Tick - 1 + PoseAlpha - mount.Fired) * World.Dt;
-            return 1 - Mathf.SmoothStep(0, 1, (age - FiringPose.Sustain(mount.LastGun) + .08f) / .18f);
+            return 1 - Mathf.SmoothStep(0, 1, (age - FiringPose.Sustain(mount.LastGun)) / .18f);
         }
 
         static float Bearing(Vector3 direction, float offset)
@@ -94,8 +90,37 @@ namespace Tide
             outlets[(unit, slot)] = new Outlet(slot, position + rotation * (tip * scale), rotation * direction);
         }
 
+        void AttachCommanderUpgrades(Unit unit, Part part, Vector3 position, Quaternion rotation, float scale, bool close)
+        {
+            if (part.Tips == null) return;
+            for (int i = 0; i < part.Tips.Length; i++)
+            {
+                Enhancement upgrade = i == 0 ? Enhancement.Torpedo : i == 1 ? Enhancement.Missile : Enhancement.Special;
+                if (!unit.Has(upgrade)) continue;
+                int slot = unit.Def.Guns.Length + i;
+                Vector3 axis = i == 1 ? Vector3.up : Vector3.forward;
+                Attach(unit.Id, slot, position, rotation, scale, part.Tips[i], axis);
+                if (close) Respond(unit, slot, -1, part.Tips[i], null, axis, position, rotation, scale);
+            }
+        }
+
+        void AttachWeapon(Unit unit, int slot, Vector3 position, Quaternion rotation, float scale,
+            Vector3 tip, Vector3[] tips, Vector3 direction, int barrel = -1)
+        {
+            Attach(unit.Id, slot, position, rotation, scale, ActiveTip(unit, slot, tip, tips), direction);
+            if (slot < 0 || slot >= unit.Def.Guns.Length || !unit.Def.Guns[slot].Linked) return;
+            if (tips != null && tips.Length > 1)
+            {
+                for (int i = 0; i < tips.Length; i++)
+                    linkedOutlets[(unit.Id, slot, i)] = new Outlet(slot, position + rotation * (tips[i] * scale), rotation * direction);
+            }
+            else if (barrel >= 0) linkedOutlets[(unit.Id, slot, barrel)] = outlets[(unit.Id, slot)];
+        }
+
+        internal bool TryOutlet(int unit, int slot, int barrel, out Outlet outlet) =>
+            linkedOutlets.TryGetValue((unit, slot, barrel), out outlet) || TryOutlet(unit, slot, out outlet);
+
         internal bool TryOutlet(int unit, int slot, out Outlet outlet) =>
-            outlets.TryGetValue((unit, slot), out outlet) ||
-            slot > 0 && world.Get(unit)?.Role == Role.Commander && outlets.TryGetValue((unit, 0), out outlet);
+            outlets.TryGetValue((unit, slot), out outlet);
     }
 }

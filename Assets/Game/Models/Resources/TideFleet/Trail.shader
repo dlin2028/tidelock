@@ -192,6 +192,9 @@ Shader "Tide/Fleet Trail"
                 float2 radial = float2(uv.x, uv.y * 2 - 1);
                 half shape = 1 - smoothstep(.023, .923, dot(radial, radial) * (.93 + .34 * noise));
                 half vapor = smoothstep(.181, .773, noise * .64 + grit * .36);
+                if (kind > 8.5)
+                    return Deposit(lerp(half3(.19, .18, .17), half3(.48, .50, .52), i.state.z),
+                        shape * (.09 + .26 * vapor) * i.state.y);
                 half3 color = mist ? half3(.764, .791, .783) : lerp(half3(.551, .482, .37), half3(.874, .768, .603), noise);
                 return Deposit(color, shape * (.266 + .734 * vapor) * (mist ? .174 : .323) * i.state.y);
             }

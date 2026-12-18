@@ -6,15 +6,20 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        // Each coating reserves two units of TEXCOORD1.x. The fractional part
+        // remains the team paint weight. Negative values belong to scenery.
+        private enum Coating { Standard, Field, Chitin, Ceramic, Grown }
+
         private readonly struct Alloy
         {
             public readonly Color Color;
             public readonly Vector4 Mark;
 
-            public Alloy(float r, float g, float b, float livery = 0, float emissive = 0, float metal = .14f, float roughness = .53f)
+            public Alloy(float r, float g, float b, float livery = 0, float emissive = 0, float metal = .14f,
+                float roughness = .53f, Coating coating = Coating.Standard)
             {
                 Color = new Color(r, g, b);
-                Mark = new Vector4(livery, emissive, metal, roughness);
+                Mark = new Vector4(2 * (int)coating + livery, emissive, metal, roughness);
             }
 
             private Alloy(Color color, Vector4 mark)
@@ -37,49 +42,94 @@ namespace Tide
         private readonly struct Finish
         {
             public readonly Alloy Plate, Edge, Stripe, Badge, Carbon, Conduit, Core;
+            public readonly int Faction;
 
-            public Finish(int faction)
+            public Finish(int faction, bool mobile = false, Layer layer = default)
             {
-                Carbon = new Alloy(.091f, .099f, .102f, 0, 0, .45f, .52f);
+                Faction = faction;
+                Carbon = new Alloy(.091f, .099f, .102f, 0, 0, .09f, .73f);
                 Color power = PowerColor(faction);
-                Core = new Alloy(power.r, power.g, power.b, 0, 2, .12f, .185f);
-                Conduit = new Alloy(power.r, power.g, power.b, 0, 1.28f, .25f, .235f);
+                // Small lenses stay readable. Long cable runs are insulated material.
+                Core = new Alloy(power.r, power.g, power.b, 0, mobile ? 1.67f : 2, .12f, .185f);
+                Conduit = mobile
+                    ? new Alloy(.16f + power.r * .26f, .16f + power.g * .26f, .16f + power.b * .26f, metal: .26f, roughness: .45f)
+                    : new Alloy(power.r, power.g, power.b, 0, 1.28f, .25f, .235f);
+                if (mobile && faction != 0)
+                {
+                    // Low-gloss service paint. Reserve livery and emission for
+                    // narrow markings and glass, even on the older cast shells.
+                    Plate = layer switch
+                    {
+                        Layer.Sub => new Alloy(.172f, .195f, .207f, metal: .09f, roughness: .73f),
+                        Layer.Naval when faction == 1 => new Alloy(.37f, .415f, .467f, .012f, 0, .22f, .58f, Coating.Field),
+                        Layer.Naval when faction == 2 => new Alloy(.593f, .628f, .638f, .012f, 0, .18f, .52f, Coating.Field),
+                        Layer.Naval => new Alloy(.405f, .466f, .465f, .012f, 0, .21f, .63f, Coating.Field),
+                        Layer.Air when faction == 1 => new Alloy(.279f, .319f, .36f, metal: .17f, roughness: .58f),
+                        Layer.Air when faction == 2 => new Alloy(.557f, .602f, .646f, metal: .16f, roughness: .57f),
+                        Layer.Air => new Alloy(.355f, .406f, .386f, metal: .2f, roughness: .63f),
+                        _ when faction == 1 => new Alloy(.312f, .333f, .325f, .012f, 0, .23f, .57f, Coating.Field),
+                        _ when faction == 2 => new Alloy(.583f, .586f, .551f, .012f, 0, .19f, .64f, Coating.Field),
+                        _ => new Alloy(.464f, .406f, .301f, .012f, 0, .18f, .63f, Coating.Field)
+                    };
+                    Edge = Plate.Shade(1.164f);
+                    Badge = faction == 2 ? Joint : new Alloy(.734f, .738f, .685f);
+                    Stripe = new Alloy(.344f, .366f, .357f, .387f, 0, .14f, .59f);
+                    Core = new Alloy(.23f, .428f, .487f, emissive: .21f, metal: .16f, roughness: .159f);
+                    Conduit = new Alloy(.215f, .257f, .271f, metal: .42f, roughness: .37f);
+                    return;
+                }
                 switch (faction)
                 {
                     case 1:
-                        Plate = new Alloy(.29f, .253f, .231f, .013f, 0, .27f, .52f);
-                        Edge = new Alloy(.467f, .435f, .39f, 0, 0, .52f, .43f);
-                        Stripe = new Alloy(.59f, .20f, .16f, .77f);
-                        Badge = new Alloy(.88f, .78f, .70f);
+                        Plate = new Alloy(.188f, .217f, .267f, .012f, 0, .33f, .36f, Coating.Chitin);
+                        Edge = new Alloy(.687f, .474f, .218f, 0, 0, .48f, .425f);
+                        Stripe = new Alloy(.64f, .27f, .1f, .86f);
+                        Badge = new Alloy(.967f, .673f, .299f);
                         break;
                     case 2:
-                        Plate = new Alloy(.642f, .623f, .566f, .016f, 0, .14f, .565f);
-                        Edge = new Alloy(.436f, .452f, .445f, 0, 0, .54f, .463f);
-                        Stripe = new Alloy(.36f, .55f, .75f, .84f);
-                        Badge = new Alloy(.09f, .20f, .26f);
+                        Plate = new Alloy(.768f, .81f, .847f, .012f, 0, .13f, .35f, Coating.Ceramic);
+                        Edge = new Alloy(.257f, .285f, .355f, 0, 0, .64f, .32f);
+                        Stripe = new Alloy(.32f, .37f, .74f, .88f);
+                        Badge = new Alloy(.144f, .138f, .211f);
                         break;
                     case 3:
-                        Plate = new Alloy(.463f, .341f, .209f, .018f, 0, .285f, .576f);
-                        Edge = new Alloy(.593f, .487f, .335f, 0, 0, .44f, .458f);
-                        Stripe = new Alloy(.58f, .30f, .23f, .70f);
-                        Badge = new Alloy(.95f, .78f, .62f);
+                        Carbon = new Alloy(.19f, .076f, .062f, 0, 0, .065f, .51f, Coating.Grown);
+                        Plate = new Alloy(.543f, .297f, .18f, .012f, 0, .042f, .555f, Coating.Grown);
+                        Edge = new Alloy(.8f, .634f, .409f, 0, 0, .089f, .491f, Coating.Grown);
+                        Stripe = new Alloy(.64f, .274f, .148f, .82f);
+                        Badge = new Alloy(.958f, .804f, .645f);
                         break;
                     default:
-                        Plate = new Alloy(.347f, .389f, .396f, .018f, 0, .28f, .552f);
-                        Edge = new Alloy(.519f, .538f, .506f, 0, 0, .55f, .437f);
-                        Stripe = new Alloy(.27f, .55f, .61f, .86f);
+                        Plate = new Alloy(.403f, .443f, .353f, .012f, 0, .17f, .616f, Coating.Field);
+                        Edge = new Alloy(.605f, .593f, .489f, 0, 0, .31f, .556f);
+                        Stripe = new Alloy(.315f, .454f, .385f, mobile ? .45f : .9f);
                         Badge = new Alloy(.91f, .89f, .75f);
+                        if (mobile && layer is (Layer.Air or Layer.Naval or Layer.Sub))
+                        {
+                            // Low-visibility aircraft paint, haze grey topsides and a dark submarine coating.
+                            Plate = layer switch
+                            {
+                                Layer.Sub => new Alloy(.195f, .219f, .235f, metal: .08f, roughness: .71f),
+                                Layer.Naval => new Alloy(.529f, .567f, .594f, metal: .12f, roughness: .59f),
+                                _ => new Alloy(.406f, .455f, .505f, metal: .19f, roughness: .54f)
+                            };
+                            Edge = Plate.Shade(1.18f);
+                            Stripe = new Alloy(.32f, .356f, .393f, .35f);
+                            Badge = new Alloy(.74f, .759f, .766f);
+                        }
                         break;
                 }
             }
         }
 
         private static readonly Alloy Dark = new Alloy(.102f, .112f, .119f, 0, 0, .06f, .77f);
-        private static readonly Alloy Steel = new Alloy(.376f, .394f, .402f, 0, 0, .78f, .345f);
-        private static readonly Alloy Joint = new Alloy(.195f, .213f, .221f, 0, 0, .58f, .425f);
+        private static readonly Alloy Steel = new Alloy(.376f, .394f, .402f, 0, 0, .85f, .285f);
+        // Oil-polished slides stay smooth under the articulated machine tools.
+        private static readonly Alloy Piston = new Alloy(.63f, .659f, .662f, metal: .96f, roughness: .213f);
+        private static readonly Alloy Joint = new Alloy(.195f, .213f, .221f, 0, 0, .65f, .49f);
         private static readonly Alloy Warning = new Alloy(.774f, .495f, .186f);
         private static readonly Alloy Glass = new Alloy(.049f, .119f, .144f, .038f, .015f, .18f, .153f);
-        private static readonly Alloy Lamp = new Alloy(.565f, .791f, .852f, .53f, .64f, .06f, .21f);
+        private static readonly Alloy Lamp = new Alloy(.71f, .759f, .734f, .19f, .41f, .06f, .21f);
         private static readonly Alloy Hot = new Alloy(.957f, .612f, .26f, .045f, .68f, .09f, .23f);
 
         private static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
@@ -92,7 +142,7 @@ namespace Tide
         }
 
         private static readonly Vector2[] Rectangle = Outline(-1,-1, 1,-1, 1,1, -1,1);
-        private static readonly Vector2[] Chamfer = Outline(-.72f,-1, .72f,-1, 1,-.72f, 1,.72f, .72f,1, -.72f,1, -1,.72f, -1,-.72f);
+        private static readonly Vector2[] Chamfer = Outline(-.84f,-1, .84f,-1, 1,-.84f, 1,.84f, .84f,1, -.84f,1, -1,.84f, -1,-.84f);
         private static readonly Vector2[] Wedge = Outline(-.70f,-1, .70f,-1, 1,-.38f, .61f,.68f, .24f,1, -.24f,1, -.61f,.68f, -1,-.38f);
         private static readonly Vector2[] Pierced = Outline(-.58f,-1, .58f,-1, 1,-.16f, .68f,.68f, 0,1, -.68f,.68f, -1,-.16f);
         private static readonly Vector2[] Carapace = Outline(-.47f,-1, .47f,-1, .83f,-.72f, 1,.02f, .80f,.66f, .38f,1, -.38f,1, -.80f,.66f, -1,.02f, -.83f,-.72f);
@@ -122,8 +172,67 @@ namespace Tide
             }
         }
 
-        private sealed class Forge
+        // Bake proportions once, before uploading meshes. Instance matrices stay
+        // uniform, so a rotating wheel or a sweeping arm cannot shear as it turns.
+        private static void ApplyHullProfile(Design design)
         {
+            Vector3 scale = design.Profile;
+            if (scale == Vector3.one) return;
+            design.Hull.Reshape(scale);
+            design.Width *= scale.x;
+            design.Length *= scale.z;
+            design.Draft *= scale.y;
+            var contact = design.Contact;
+            design.Contact = (contact.Kind, contact.Axle * scale.x, contact.Belt * scale.x);
+            for (int i = 0; i < design.Fixed.Count; i++)
+            {
+                var socket = design.Fixed[i];
+                for (int j = 0; j < socket.Tips.Length; j++)
+                    socket.Tips[j] = Vector3.Scale(socket.Tips[j], scale);
+                design.Fixed[i] = (socket.Slot, socket.Tips, Vector3.Scale(socket.Direction, scale).normalized);
+            }
+        }
+
+        private static void ApplyPartProfile(Forge part, Motion motion, Vector3 scale, ref Vector3 pivot,
+            ref Vector3 axis, ref Vector3 tip, Vector3[] tips, int barrel)
+        {
+            // The hinge offset belongs to the turntable, while the base rides the hull.
+            Vector3 local = motion switch
+            {
+                Motion.Wheel => V(scale.x, scale.y, scale.y),
+                Motion.Auger => V(scale.y, scale.y, scale.z),
+                Motion.Gun or Motion.Housing or Motion.Rammer or Motion.Traverse or Motion.Fan or Motion.Sweep or Motion.Beacon =>
+                    V(scale.x, scale.y, scale.x),
+                Motion.Rotor => Vector3.one * scale.x,
+                _ => scale
+            };
+            if (motion is Motion.Gun or Motion.Housing or Motion.Rammer)
+            {
+                Vector3 root = Vector3.Scale(pivot - axis, scale);
+                axis = Vector3.Scale(axis, local);
+                pivot = root + axis;
+            }
+            else
+            {
+                pivot = Vector3.Scale(pivot, scale);
+                if (motion == Motion.Aileron) axis = Vector3.Scale(axis, local).normalized;
+                if (motion == Motion.Fabricator) axis = Vector3.Scale(axis, scale);
+                if (motion == Motion.Ramp) axis.z *= scale.z;
+            }
+            part.Reshape(local);
+            tip = Vector3.Scale(tip, local);
+            if (tips == null) return;
+            // Independently moving sleeves populate one shared array in sequence.
+            if (barrel >= 0) tips[barrel] = Vector3.Scale(tips[barrel], local);
+            else for (int i = 0; i < tips.Length; i++) tips[i] = Vector3.Scale(tips[i], local);
+        }
+
+        private sealed partial class Forge
+        {
+            public List<(Vector3 Point, float Radius)> Exhausts;
+            public void Exhaust(Vector3 point, float radius) =>
+                (Exhausts ??= new List<(Vector3, float)>()).Add((point, radius));
+
             private readonly List<Vector3> vertices = new List<Vector3>();
             private readonly List<Vector3> normals = new List<Vector3>();
             private readonly List<Color> colors = new List<Color>();
@@ -132,6 +241,28 @@ namespace Tide
             private readonly List<int> indices = new List<int>();
 
             readonly List<(int Start, int End)> trim = new List<(int, int)>();
+
+            // Append fittings in the same mesh so all distances use one draw.
+            // The intermediate view retains the new silhouette on the compact
+            // chassis. Below 14 px radius we use just the compact chassis.
+            int closeUpStart = -1;
+            public void BeginCloseUp() => closeUpStart = indices.Count;
+
+            public void Reshape(Vector3 scale)
+            {
+                Vector3 inverse = V(1 / scale.x, 1 / scale.y, 1 / scale.z);
+                for (int i = 0; i < vertices.Count; i++)
+                {
+                    vertices[i] = Vector3.Scale(vertices[i], scale);
+                    normals[i] = Vector3.Scale(normals[i], inverse).normalized;
+                }
+                if (Exhausts == null) return;
+                for (int i = 0; i < Exhausts.Count; i++)
+                {
+                    var vent = Exhausts[i];
+                    Exhausts[i] = (Vector3.Scale(vent.Point, scale), vent.Radius * Mathf.Min(scale.x, scale.y));
+                }
+            }
 
             public void Face(Vector3 a, Vector3 b, Vector3 c, Alloy alloy, Vector3 expected)
             {
@@ -165,7 +296,9 @@ namespace Tide
 
             public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Alloy alloy, Vector3 expected)
             {
-                Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
+                // At centimetre scale a valid face on a large hull can fall below
+                // Unity's normalization epsilon. Scale the edges before crossing.
+                Vector3 normal = Vector3.Cross((b - a) * 100, (c - a) * 100).normalized;
                 int i = vertices.Count;
                 if (Vector3.Dot(normal, expected) < 0)
                 {
@@ -208,7 +341,9 @@ namespace Tide
                 float angle = rotation * Mathf.Deg2Rad;
                 float s = Mathf.Sin(angle), c = Mathf.Cos(angle);
                 int start = indices.Count;
-                float seam = Mathf.Lerp(bottom, top, .54f);
+                // Folded plate has a straight skirt and a narrow shoulder.
+                if (shape == Chamfer || shape == Rectangle) inset *= .69f;
+                float seam = Mathf.Lerp(bottom, top, shape == Chamfer || shape == Rectangle ? .76f : .54f);
                 Vector3 At(int i, float y, float size)
                 {
                     Vector2 p = shape[i] * size;
@@ -249,7 +384,7 @@ namespace Tide
                 }
                 if (sx > .068f && sz > .068f && top - bottom > .078f)
                 {
-                    float bevel = Mathf.Min(.021f, Mathf.Min(sx, sz) * .19f);
+                    float bevel = Mathf.Min(.012f, Mathf.Min(sx, sz) * .12f);
                     float shoulder = top - Mathf.Min(bevel, (top - bottom) * .16f);
                     Vector3 Rim(int i, float y, float inset)
                     {
@@ -302,6 +437,8 @@ namespace Tide
                 (float along, float center, float width, float radius)[] stations)
             {
                 const int sides = 16;
+                // Square off fabricated casings while preserving round fuselages.
+                if (power < 1) power *= Mathf.Lerp(.68f, 1, Mathf.InverseLerp(.48f, 1, power));
                 static float Curve(float t, float exponent) =>
                     Mathf.Abs(t) < .00001f ? 0 : Mathf.Sign(t) * Mathf.Pow(Mathf.Abs(t), exponent);
 
@@ -388,6 +525,13 @@ namespace Tide
                 int origin = vertices.Count;
                 SmoothVertex(from, -axis, baseColor);
                 SmoothVertex(to, axis, tipColor);
+                // UV0 outside the panel range marks the end of an optical
+                // tube or a dark port. Side walls keep their usual projection.
+                bool port = cap.HasValue && end > 0 && (tipColor.Mark.y > .25f ||
+                    (tipColor.Mark.w < .19f && tipColor.Mark.z < .4f) ||
+                    (tipColor.Mark.w > .67f && tipColor.Mark.z < .105f));
+                bool curved = port && (tipColor.Mark.y > .25f || tipColor.Mark.w < .19f);
+                if (port) panels[origin + 1] = P(3, 0);
                 for (int i = 0; i < count; i++)
                 {
                     float a = Mathf.PI * 2 * i / count;
@@ -397,7 +541,8 @@ namespace Tide
                     SmoothVertex(u, n, side);
                     SmoothVertex(v, n, side);
                     SmoothVertex(u, -axis, baseColor);
-                    SmoothVertex(v, axis, tipColor);
+                    SmoothVertex(v, curved ? (axis + .47f * r).normalized : axis, tipColor);
+                    if (port) panels[panels.Count - 1] = P(3 + Mathf.Cos(a), Mathf.Sin(a));
                     int p = origin + 2 + 4 * i, q = origin + 2 + 4 * ((i + 1) % count);
                     if (start > 0)
                     {
@@ -414,6 +559,25 @@ namespace Tide
                     trim.Add((first, indices.Count));
             }
 
+            // Track rollers are part of the fixed hull. Keep their circular
+            // cross sections round when the tread run is stretched.
+            public void Roller(Vector3 profile, Vector3 from, Vector3 to, float start, float end,
+                Alloy side, int count, Alloy? cap = null)
+            {
+                int first = vertices.Count;
+                Tube(from, to, start, end, side, count, cap);
+                if (profile.y == profile.z) return;
+                float factor = profile.y / profile.z;
+                for (int i = first; i < vertices.Count; i++)
+                {
+                    Vector3 v = vertices[i], n = normals[i];
+                    v.z = from.z + (v.z - from.z) * factor;
+                    n.z /= factor;
+                    vertices[i] = v;
+                    normals[i] = n.normalized;
+                }
+            }
+
             public void Post(float x, float z, float lower, float upper, float radius, Alloy color)
                 => Tube(V(x, lower, z), V(x, upper, z), radius, radius * .86f, color, 6);
 
@@ -425,7 +589,7 @@ namespace Tide
                 for (int i = -2; i <= 2; i++)
                 {
                     float offset = i * length * .30f;
-                    Box(x + s * offset, z + c * offset, width * .79f, length * .072f, y + .006f, y + .018f, finish.Edge.Shade(.71f), rotation);
+                    Box(x + s * offset, z + c * offset, width * .79f, length * .072f, y - .003f, y + .011f, finish.Edge.Shade(.71f), rotation);
                 }
             }
 
@@ -493,19 +657,27 @@ namespace Tide
                 mesh.SetUVs(0, panels);
                 mesh.SetUVs(1, marks);
                 mesh.SetTriangles(indices, 0);
-                if (indices.Count > 600 && trim.Count > 0)
+                int end = closeUpStart >= 0 ? closeUpStart : indices.Count;
+                if ((indices.Count > 600 && trim.Count > 0) || end < indices.Count)
                 {
                     int compact = 0, first = 0;
                     foreach (var range in trim)
                     {
+                        if (range.Start >= end) break;
                         for (int i = first; i < range.Start; i++) indices[compact++] = indices[i];
                         first = range.End;
                     }
-                    for (int i = first; i < indices.Count; i++) indices[compact++] = indices[i];
-                    if (compact > 0 && compact < indices.Count * .85f)
+                    for (int i = first; i < end; i++) indices[compact++] = indices[i];
+                    if (compact > 0 && (compact < indices.Count * .85f || end < indices.Count))
                     {
-                        mesh.subMeshCount = 2;
-                        mesh.SetTriangles(indices, 0, compact, 1, false);
+                        bool middle = end < indices.Count && compact < end * .85f;
+                        mesh.subMeshCount = middle ? 3 : 2;
+                        mesh.SetTriangles(indices, 0, compact, mesh.subMeshCount - 1, false);
+                        if (middle)
+                        {
+                            for (int i = end; i < indices.Count; i++) indices[compact++] = indices[i];
+                            mesh.SetTriangles(indices, 0, compact, 1, false);
+                        }
                     }
                 }
                 mesh.UploadMeshData(true);

@@ -13,16 +13,28 @@ namespace Tide
         readonly struct FactoryCycle
         {
             public readonly Spec Product;
-            public readonly float Open, Assembly, Work, Release;
+            public readonly float Open, Assembly, Work, Carriage, Release;
 
             public FactoryCycle(Spec product, float progress, float hold)
             {
                 Product = product;
-                float doors = Mathf.SmoothStep(0, 1, progress / .14f);
-                Open = Mathf.Max(hold, doors);
-                Assembly = Mathf.InverseLerp(.08f, .9f, progress);
-                Work = doors * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.90f, .99f, progress));
+                Open = Mathf.Max(hold, Mathf.SmoothStep(0, 1, progress / .14f));
+                // Raise the welders, follow the assembly seam, then fold away
+                // from the product before driving the carriages back to park.
+                Assembly = Mathf.InverseLerp(.08f, .84f, progress);
+                Work = Mathf.SmoothStep(0, 1, progress / .08f) *
+                    Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.84f, .91f, progress));
+                Carriage = Assembly * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.91f, 1, progress));
                 Release = Mathf.Max(hold, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.78f, .98f, progress)));
+            }
+
+            public static FactoryCycle Preview(float time)
+            {
+                // The inspector runs one forward build, holds for departure,
+                // then closes the empty bay without replaying assembly backwards.
+                float t = Mathf.Repeat(time, 5.6f);
+                if (t < 4.4f) return new FactoryCycle(null, t / 4.4f, 0);
+                return new FactoryCycle(null, 0, Mathf.SmoothStep(1, 0, Mathf.InverseLerp(4.85f, 5.5f, t)));
             }
         }
 
@@ -30,7 +42,9 @@ namespace Tide
         {
             // A new queue item can start while the previous load is still on the ramp.
             float remaining = (factory.DoorOpenUntil - world.Tick + 1 - PoseAlpha) * World.Dt;
-            float hold = factory.DoorOpenUntil > 0 ? Mathf.SmoothStep(0, 1, remaining / .38f) : 0;
+            // DoorOpenUntil is the last tick of the launch. A quick scout can
+            // still be on the ramp .38 seconds before that tick.
+            float hold = factory.DoorOpenUntil > 0 ? Mathf.SmoothStep(1, 0, -remaining / .38f) : 0;
             if (factory.Project > 0 && factory.Upgrade.Length == 0 && factory.Enhancing == Enhancement.None &&
                 factory.Queue.Count > 0 && world.Specs.TryGetValue(factory.Queue[0], out var product) &&
                 product.MadeAt == factory.Def.Factory)
@@ -46,10 +60,17 @@ namespace Tide
             switch (part.Motion)
             {
                 case Motion.Door:
-                    pivot.x += part.Index * cycle.Open * .32f;
+                    pivot.x += part.Index * cycle.Open * .32f * part.TravelScale;
+                    return true;
+                case Motion.Hoist:
+                    // Cross the assembly line while it is being welded. Clear
+                    // the centre before the next vehicle reaches the ramp.
+                    float across = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.06f, .5f, cycle.Assembly));
+                    float park = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.63f, .91f, cycle.Assembly));
+                    pivot.x += -2 * part.Pivot.x * across * park;
                     return true;
                 case Motion.Fabricator:
-                    pivot += part.Axis * (cycle.Assembly * cycle.Work);
+                    pivot += part.Axis * cycle.Carriage;
                     local = Quaternion.AngleAxis(part.Index * Mathf.Lerp(-73, 12, cycle.Work), Vector3.forward);
                     return true;
                 case Motion.Tool: // The shipyard cranes slew over the slip, then park alongside it.
@@ -58,8 +79,9 @@ namespace Tide
                     return true;
                 case Motion.Ramp:
                     // The deck extension slides out of a pocket before its outer edge drops.
-                    pivot.z += part.Axis.z * cycle.Release;
-                    pivot.y -= .045f * (1 - cycle.Release);
+                    float extension = Mathf.SmoothStep(0, 1, cycle.Release / .55f);
+                    pivot.z += part.Axis.z * extension;
+                    pivot.y -= .045f * (1 - extension);
                     local = Quaternion.AngleAxis(part.Axis.x * Mathf.SmoothStep(0, 1,
                         Mathf.InverseLerp(.55f, 1, cycle.Release)), Vector3.right);
                     return true;
@@ -90,9 +112,11 @@ namespace Tide
             Spec product = cycle.Product;
             var bay = new World.FactoryBay(factory, product, PoseAlpha);
             var pose = DeckPose(factory, bay, deck);
+            if (product.Layer == Layer.Air)
+                pose.position += pose.rotation * Vector3.up * (GearDrop(product) * bay.Scale);
             Design design = GetDesign(product, 0);
             Bounds bounds = design.SelectionBounds;
-            if (product.Layer == Layer.Air) bounds.Encapsulate(V(0, -.32f, 0));
+            if (product.Layer == Layer.Air) bounds.Encapsulate(V(0, -.32f - GearDrop(product), 0));
 
             // A tilted cutting plane exposes the chassis first, then sweeps toward the nose.
             // Share one world plane across the body, articulated parts, landing gear and shadows.
@@ -107,8 +131,8 @@ namespace Tide
             bool small = bay.Scale * camera.pixelHeight < 27 * camera.orthographicSize;
             Vector3 size = Vector3.one * bay.Scale;
             DrawConstruction(camera, design, Matrix4x4.TRS(pose.position, pose.rotation, size), tint, state, small, plane);
-            if (!small && product.Layer == Layer.Air)
-                DrawGear(camera, pose.position, pose.rotation, size, tint, state, 1, plane);
+            if (!small && product.Layer == Layer.Air && !design.Skids)
+                DrawGear(camera, product, pose.position, pose.rotation, size, tint, state, 1, plane);
             if (assembling && factory.Power > 0 && !factory.Paused)
                 outlets[(factory.Id, WeldPoint)] = new Outlet(WeldPoint, seam, pose.rotation * Vector3.right);
         }
@@ -124,7 +148,11 @@ namespace Tide
             {
                 float rotate = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.4f, .67f, t));
                 gear = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.57f, .94f, t));
-                pitch = Mathf.Lerp(-12 * rotate, pitch, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.69f, 1, t)));
+                // Planes rotate for liftoff. Lift fans clear the deck level
+                // and tip forward as they start accelerating.
+                pitch = unit.Def.FixedWing
+                    ? Mathf.Lerp(-12 * rotate, pitch, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.69f, 1, t)))
+                    : pitch * rotate;
                 roll *= rotate;
             }
             else
@@ -152,6 +180,39 @@ namespace Tide
             orientation = Quaternion.Slerp(orientation, cradle.rotation, contact);
         }
 
+        void FoundryHoist(Design design, Finish f)
+        {
+            var b = new Forge();
+            var enamel = f.Edge.Shade(1.16f);
+            const float bridge = 0;
+            const float trolley = 0;
+            b.Hull(Chamfer, trolley, bridge, .167f, .112f, 1.113f, 1.184f, Joint, Steel);
+            b.Hull(Chamfer, trolley, bridge, .132f, .081f, .953f, .999f, Steel, Warning);
+            b.Box(trolley, bridge, .096f, .067f, .936f, .959f, Joint);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float z = bridge + s * .09f;
+                b.Box(trolley, z, .159f, .026f, 1.154f, 1.248f, Warning);
+                b.Box(trolley, z + s * .027f, .132f, .004f, 1.179f, 1.221f, Joint);
+                for (int i = -2; i <= 2; ++i)
+                {
+                    float x = trolley + i * .048f, face = z + s * .032f;
+                    b.Quad(V(x - .022f, 1.179f, face), V(x, 1.179f, face),
+                        V(x + .022f, 1.221f, face), V(x, 1.221f, face), Warning, s * Vector3.forward);
+                }
+                b.Tube(V(trolley - .122f, 1.12f, z), V(trolley + .122f, 1.12f, z), .041f, .041f, Steel, 10);
+                for (int j = -1; j <= 1; j += 2)
+                {
+                    float x = trolley + j * .118f;
+                    b.Tube(V(x, 1.12f, z), V(x + j * .018f, 1.12f, z), .052f, .052f, Joint, 10, enamel);
+                    b.Tube(V(trolley + j * .099f, 1.119f, z), V(trolley + j * .064f, .992f, bridge + s * .042f),
+                        .007f, .007f, Piston, 6);
+                }
+                b.Box(trolley, bridge + s * .08f, .071f, .005f, .968f, .982f, Hot);
+            }
+            Articulate(design, b, V(-.426f, 0, -1.218f), Motion.Hoist);
+        }
+
         void FactoryEquipment(Design design, Spec d, Finish f)
         {
             bool rear = !d.Building && d.Factory != Branch.Air;
@@ -167,24 +228,44 @@ namespace Tide
                 float x = lane + side * rail;
                 var head = new Forge();
                 float arm = carrier ? .086f : .165f;
-                head.Tube(V(0, 0, -.073f), V(0, 0, .073f), .043f, .043f, Joint, 8, f.Edge);
-                head.Box(0, 0, .029f, .044f, 0, arm, f.Plate);
-                head.Box(0, 0, .034f, .047f, arm * .42f, arm * .62f, Warning);
-                head.Hull(Chamfer, 0, 0, .051f, .069f, arm - .014f, arm + .043f, Steel, f.Stripe);
+                head.Tube(V(0, 0, -.057f), V(0, 0, .057f), .028f, .028f, Joint, 8, f.Edge);
+                // Two open struts support a compact carriage. The tool still
+                // travels the full length of the original assembly track.
+                for (int j = -1; j <= 1; j += 2)
+                {
+                    head.Box(0, j * .024f, .014f, .008f, 0, arm, f.Plate);
+                    head.Box(0, j * .024f, .015f, .009f, arm * .49f, arm * .58f, Warning);
+                }
+                head.Hull(Chamfer, 0, 0, .035f, .043f, arm - .008f, arm + .031f, Steel, f.Stripe);
+                if (!d.Building)
+                {
+                    // Paired polished rods, rubber sleeves and an amber traveling
+                    // light make each weld head visible against the dark launch bed.
+                    for (int j = -1; j <= 1; j += 2)
+                    {
+                        float z = .039f * j;
+                        head.Tube(V(0, 0, z), V(0, arm, z), .009f, .009f, Piston, 8);
+                        head.Tube(V(0, .013f, z), V(0, arm * .49f, z), .016f, .014f, Dark, 8, Steel);
+                    }
+                    head.Box(0, 0, .021f, .037f, arm + .031f, arm + .04f, Hot);
+                }
                 var tip = V(-side * .072f, arm + .014f, 0);
-                head.Tube(V(0, tip.y, 0), tip, .033f, .025f, Joint, 8, f.Core);
-                design.Hull.Box(x, (start + end) * .5f, .032f, Mathf.Abs(end - start) * .5f + .052f, level - .055f, level, Steel);
+                head.Tube(V(0, tip.y, 0), tip, .017f, .009f, Joint, 8, f.Core);
+                float center = (start + end) * .5f, run = Mathf.Abs(end - start) * .5f + .052f;
+                design.Hull.Box(x, center, .024f, run, level - .055f, level - .005f, Joint);
+                for (int j = -1; j <= 1; j += 2)
+                    design.Hull.Box(x + j * .011f, center, .004f, run, level - .006f, level + .002f, Steel);
                 Articulate(design, head, V(x, level + .024f, start), Motion.Fabricator, side, Vector3.forward * (end - start), tip);
                 if (!dock) continue;
                 var gate = new Forge();
-                gate.Box(0, 0, .214f, .043f, -.12f, .161f, f.Plate);
-                gate.Box(0, 0, .216f, .047f, .15f, .176f, Steel);
-                for (int j = -2; j <= 2; ++j)
+                gate.Box(0, 0, .214f, .028f, -.12f, .156f, f.Plate);
+                gate.Box(0, 0, .216f, .035f, .152f, .163f, Steel);
+                for (int j = -4; j <= 4; ++j)
                 {
-                    gate.Box(.081f * j, .046f, .024f, .011f, .006f, .146f, Joint);
-                    gate.Box(.081f * j, 0, .021f, .039f, .176f, .181f, Warning, 28);
+                    gate.Box(.045f * j, .03f, .006f, .006f, -.008f, .154f, Joint);
+                    gate.Box(.045f * j, 0, .009f, .028f, .163f, .165f, Warning, 28);
                 }
-                gate.Box(-side * .189f, 0, .021f, .052f, .07f, .19f, f.Core);
+                gate.Box(-side * .202f, 0, .008f, .018f, .161f, .178f, f.Core);
                 Articulate(design, gate, V(side * .216f, 0, 1.06f), Motion.DockGate, side);
             }
             if (dock) return;
@@ -209,12 +290,29 @@ namespace Tide
             float span = rear ? .259f : .391f;
             float length = rear ? -.87f : .49f;
             plate.Box(0, length * .5f, span, Mathf.Abs(length) * .5f, -.043f, -.012f, Joint);
-            for (int i = 0; i < 8; ++i)
+            const int treads = 14;
+            for (int i = 0; i < treads; ++i)
             {
-                float z = length * ((i + .5f) / 8);
-                plate.Box(0, z, span * .92f, Mathf.Abs(length) * .051f, -.013f, 0, Steel);
+                float z = length * ((i + .5f) / treads);
+                plate.Box(0, z, span * .935f, Mathf.Abs(length) * .446f / treads, -.013f, 0, Steel);
                 for (int side = -1; side <= 1; side += 2)
-                    plate.Box(side * span * .935f, z, .021f, Mathf.Abs(length) * .06f, -.01f, .008f, i % 2 == 0 ? Warning : Joint);
+                    plate.Box(side * span * .963f, z, .011f, Mathf.Abs(length) * .49f / treads, -.013f, .004f, i % 2 == 0 ? Warning : Joint);
+            }
+            if (rear)
+            {
+                // Guide strips lead from the rising chassis down the hinged ramp.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = side * .184f;
+                    design.Hull.Box(x, -.909f, .014f, .427f, .579f, .591f, Warning);
+                    plate.Box(x, length * .5f, .014f, Mathf.Abs(length) * .5f, 0, .002f, Warning);
+                    for (int i = 0; i < 6; ++i)
+                    {
+                        float z = -.61f - i * .139f;
+                        design.Hull.Box(x, z, .012f, .032f, .591f, .593f, Lamp);
+                        plate.Box(x, z + .50f, .012f, .032f, .002f, .004f, Lamp);
+                    }
+                }
             }
             float hinge = rear ? -1.33f : .918f;
             Articulate(design, plate, V(0, rear ? .588f : .202f, hinge - length), Motion.Ramp,

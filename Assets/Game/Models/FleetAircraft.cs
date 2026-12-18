@@ -3,50 +3,183 @@ using UnityEngine;
 
 namespace Tide
 {
+    public partial class World
+    {
+        internal int AircraftDock(Unit aircraft) =>
+            motionStates.TryGetValue(aircraft.Id, out var state) ? state.Dock : 0;
+    }
+
     public sealed partial class Fleet
     {
         sealed class AircraftAttitude
         {
             public AircraftAttitude() { }
-            public float Last = float.NegativeInfinity, Pitch, Roll, Gear;
+            public float Last = float.NegativeInfinity, Pitch, Roll, Heave, Gear, Rotor, Spin;
+            public int Dock;
         }
 
         readonly ConditionalWeakTable<Unit, AircraftAttitude> attitudes = new ConditionalWeakTable<Unit, AircraftAttitude>();
 
-        float PoseAircraft(Unit u, float time, ref float movement, out float pitch, out float roll)
+        float PoseAircraft(Unit u, float time, float scale, ref float y, ref float movement,
+            out float pitch, out float roll)
         {
-            bool grounded = world.AircraftGrounded(u);
+            bool grounded = world.AircraftGrounded(u) || !u.Ready && world.Map.BuildsAircraftOnGround(u.Def);
             bool landing = grounded || world.AircraftLanding(u);
             if (grounded) movement = 0;
             AircraftAttitude pose = attitudes.GetOrCreateValue(u);
             float elapsed = time - pose.Last;
             pose.Last = time;
-            float bank, airspeed = u.Def.Speed;
-            if (world.UsesBankedFlight(u))
+            bool reset = elapsed < 0 || elapsed > .5f;
+            float bank = 0, tilt = 0, heave = 0;
+            if (!grounded && u.Def.FixedWing)
             {
-                float maxBank = u.Role == Role.Fighter ? 56 : u.Role == Role.Scout ? 47 : 38;
-                bank = -world.PlaneBank(u) * Mathf.Clamp01(movement * 1.5f) * (landing ? 14 : maxBank);
-                airspeed *= Mathf.Max(.35f, movement);
+                float airspeed = u.Def.Speed;
+                if (world.UsesBankedFlight(u))
+                {
+                    float maxBank = u.Role == Role.Fighter ? 56 : u.Role == Role.Scout ? 47 : 38;
+                    bank = -world.PlaneBank(u) * Mathf.Clamp01(movement * 1.5f) * (landing ? 14 : maxBank);
+                    airspeed *= Mathf.Max(.35f, movement);
+                }
+                else
+                {
+                    float turn = Mathf.DeltaAngle(u.PrevFacing, u.Facing) / (Mathf.Max(1, u.Def.Turn) * World.Dt);
+                    bank = Mathf.Clamp(-turn, -1, 1) * movement * (landing ? 14 : 49);
+                }
+                float climb = (u.Y - u.PrevHeight) / World.Dt;
+                tilt = -Mathf.Atan2(climb, airspeed) * Mathf.Rad2Deg;
+                tilt = Mathf.Clamp(tilt, -19, landing ? 9 : 15) * Mathf.Clamp01(movement * 2);
             }
-            else
+            else if (!grounded && !landing)
             {
-                float turn = Mathf.DeltaAngle(u.PrevFacing, u.Facing) / (Mathf.Max(1, u.Def.Turn) * World.Dt);
-                bank = Mathf.Clamp(-turn, -1, 1) * movement * (landing ? 14 : 49);
+                // Lift craft tilt into acceleration and flare when braking.
+                // Resolve it in body space so a side slip isn't a nose dive.
+                float yaw = Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha) * Mathf.Deg2Rad;
+                Vector2 front = P(Mathf.Sin(yaw), Mathf.Cos(yaw));
+                Vector2 acceleration = (u.Velocity - u.PrevVelocity) / (World.Dt * Mathf.Max(1, u.Def.Accel));
+                Vector2 drift = Vector2.Lerp(u.PrevVelocity, u.Velocity, PoseAlpha) / Mathf.Max(.1f, u.Def.Speed);
+                Vector2 lean = Vector2.ClampMagnitude(acceleration, 1) * 7 + drift * 4;
+                float response = u.Role == Role.FlyingCarrier ? .25f : 1;
+                tilt = Vector2.Dot(lean, front) * response;
+                bank = (-Vector2.Dot(lean, P(front.y, -front.x)) + Mathf.Sin(time * 1.2f)) * response;
+                heave = Mathf.Sin(time * 1.575f) * .034f * response;
             }
-            float climb = (u.Y - u.PrevHeight) / World.Dt;
-            float tilt = -Mathf.Atan2(climb, airspeed) * Mathf.Rad2Deg;
-            tilt = Mathf.Clamp(tilt, -19, landing ? 9 : 15) * Mathf.Clamp01(movement * 2);
-            bool reset = grounded || elapsed < 0 || elapsed > .5f;
-            float blend = reset ? 1 : 1 - Mathf.Exp(-7 * elapsed);
+            float blend = reset || grounded ? 1 : 1 - Mathf.Exp(-7 * elapsed);
             roll = pose.Roll = Mathf.Lerp(pose.Roll, bank, blend);
             pitch = pose.Pitch = Mathf.Lerp(pose.Pitch, tilt, blend);
-            pose.Gear = Mathf.MoveTowards(pose.Gear, landing ? 1 : 0, reset ? 1 : elapsed * 1.8f);
+            pose.Heave = Mathf.Lerp(pose.Heave, heave, blend);
+            y += pose.Heave * scale;
+            // Keep the long carrier struts slower than the minimum climb rate
+            // so that retracting them can't pull a rising hull downwards.
+            float rate = Mathf.Min(1.8f, 2 / Mathf.Max(1, GearDrop(u.Def) * scale));
+            pose.Gear = Mathf.MoveTowards(pose.Gear, landing ? 1 : 0, reset || grounded ? 1 : elapsed * rate);
+            if (landing || pose.Gear == 0 || reset) pose.Dock = world.AircraftDock(u);
+
+            // Integrate shaft angle once per airframe. On touchdown the rotors
+            // coast to a stop where they are, then spin up from that same phase.
+            if (!u.Def.FixedWing)
+            {
+                if (reset)
+                {
+                    bool stopped = grounded || u.Launch != null && world.Tick - 1 <= u.Birth;
+                    pose.Spin = stopped ? 0 : 1;
+                    pose.Rotor = stopped ? 0 : Mathf.Repeat(time * 465, 360);
+                }
+                else
+                {
+                    float spin = Mathf.MoveTowards(pose.Spin, grounded ? 0 : 1, elapsed * (grounded ? 1.5f : 4));
+                    pose.Rotor = Mathf.Repeat(pose.Rotor + 465 * elapsed * .5f * (pose.Spin + spin), 360);
+                    pose.Spin = spin;
+                }
+            }
             return pose.Gear;
         }
 
-        Batch landingGear;
+        Quaternion RotorRotation(Part part, Spec d, Unit u, float time)
+        {
+            float angle = u != null && d.Layer == Layer.Air && attitudes.TryGetValue(u, out var pose)
+                ? pose.Rotor : time * 465;
+            return Quaternion.AngleAxis(part.Index == 0 ? angle : -angle,
+                part.Axis == Vector3.zero ? Vector3.up : part.Axis);
+        }
 
-        void DrawGear(Camera camera, Vector3 position, Quaternion orientation, Vector3 size, Color livery,
+        // The simulation uses a common .32-radius contact plane. Deeper
+        // ventral assemblies need a longer leg on each side of the keel.
+        static float GearDrop(Spec d) => string.IsNullOrEmpty(d.ClassName) ? 0 : d.Id switch
+        {
+            "1.gunship2" => .065f,
+            "2.fighter2" => .17f,
+            "2.gunship2" => .25f,
+            "2.flyingcarrier4" => .54f,
+            _ => 0
+        };
+
+        void SettleOnTerrain(Unit u, Vector2 p, float scale, float gear, ref Vector3 position, ref Quaternion orientation)
+        {
+            float ground = world.Map.Height(p);
+            if (position.y - ground > 1.2f * scale) return;
+            // The flight planner clears the highest point of the entire wing
+            // footprint. Seat the wheels at the actual surface under the hull.
+            if (!world.Map.AircraftFooting(p, scale, out float height)) return;
+            float contact = Mathf.SmoothStep(1, 0, (position.y - height) / (.55f * scale)) * gear;
+            float yaw = Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha);
+            Quaternion slope = Quaternion.RotateTowards(Quaternion.identity, SurfaceTilt(p, scale * .65f), 12);
+            orientation = Quaternion.Slerp(orientation, slope * Quaternion.Euler(0, yaw, 0), contact);
+            position.y += (ground + .32f * scale - height) * contact;
+        }
+
+        void SettleAircraft(Unit u, Vector2 p, float scale, float gear, ref Vector3 position, ref Quaternion orientation)
+        {
+            if (u.Launch == null)
+            {
+                var dock = attitudes.TryGetValue(u, out var pose) ? world.Get(pose.Dock) : null;
+                if (dock == null || world.Seen(poseViewer, dock) != Visibility.Visible)
+                    SettleOnTerrain(u, p, scale, gear, ref position, ref orientation);
+                else
+                    SettleOnDeck(u, dock, p, scale, gear, ref position, ref orientation);
+            }
+            position += orientation * Vector3.up * (GearDrop(u.Def) * gear * scale);
+        }
+
+        void SettleOnDeck(Unit u, Unit dock, Vector2 p, float scale, float gear,
+            ref Vector3 position, ref Quaternion orientation)
+        {
+            // Keep the deck's visual waterline and attitude through
+            // touchdown, including when the pilot draws before the ship.
+            float radius = ScaleOf(dock);
+            float level = World.AircraftDeckLevel(dock.Def) * radius + .32f * scale;
+            float baseY = Mathf.Lerp(dock.PrevHeight, dock.Y, PoseAlpha);
+            float contact = gear * Mathf.SmoothStep(1, 0, (position.y - baseY - level) / scale);
+            if (contact <= 0) return;
+            Vector2 center = Vector2.Lerp(dock.Prev, dock.Pos, PoseAlpha);
+            float heading = Mathf.LerpAngle(dock.PrevFacing, dock.Facing, PoseAlpha);
+            float time = (world.Tick - 1 + PoseAlpha) * World.Dt + dock.Id * .1564f;
+            float speed = Mathf.Clamp01(Vector2.Lerp(dock.PrevVelocity, dock.Velocity, PoseAlpha).magnitude /
+                Mathf.Max(.1f, dock.Def.Speed));
+            float y = baseY, pitch = 0, roll = 0, legs = 0;
+            if (dock.Layer == Layer.Naval)
+                PoseVessel(dock, GetDesign(dock.Def, dock.Id), center, radius, time, speed, 1,
+                    ref y, ref pitch, ref roll);
+            else if (dock.Layer == Layer.Air)
+                legs = PoseAircraft(dock, time, radius, ref y, ref speed, out pitch, out roll);
+            Vector3 deck = V(center.x, y, center.y);
+            Quaternion facing = Quaternion.Euler(pitch, heading, roll);
+            if (legs > 0)
+            {
+                SettleOnTerrain(dock, center, radius, legs, ref deck, ref facing);
+                deck += facing * Vector3.up * (GearDrop(dock.Def) * legs * radius);
+            }
+            var tilt = facing * Quaternion.Euler(0, -heading, 0);
+            Vector3 offset = V(p.x - center.x, level, p.y - center.y);
+            if (dock.Role == Role.Staging && dock.Def.Tier == 2)
+                deck += facing * Vector3.forward * (.21f * radius);
+            position += (deck + tilt * offset - V(p.x, baseY + level, p.y)) * contact;
+            float yaw = Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha);
+            orientation = Quaternion.Slerp(orientation, tilt * Quaternion.Euler(0, yaw, 0), contact);
+        }
+
+        Batch landingGear, landingStrut;
+
+        void DrawGear(Camera camera, Spec d, Vector3 position, Quaternion orientation, Vector3 size, Color livery,
             Vector4 state, float extension, Vector4 plane = default)
         {
             if (landingGear == null)
@@ -59,11 +192,28 @@ namespace Tide
                 leg.Tube(center + Vector3.left * .029f, center + Vector3.right * .029f, .027f, .027f, Steel, 10);
                 landingGear = Register(leg, "Aircraft gear");
             }
-            Quaternion tilt = orientation * Quaternion.AngleAxis(-90 * (1 - extension), Vector3.right);
-            for (int i = -1; i <= 1; i++)
+            float drop = GearDrop(d) * extension;
+            if (drop > 0 && landingStrut == null)
             {
-                Vector3 pivot = V(i * .308f, -.02f, i == 0 ? .57f : -.34f);
+                var post = new Forge();
+                post.Tube(Vector3.zero, Vector3.down, .033f, .033f, Steel, 10);
+                landingStrut = Register(post, "Aircraft telescopic strut");
+            }
+            for (int i = 0; i < (drop > 0 ? 4 : 3); i++)
+            {
+                bool front = i >= 2;
+                float x = i % 2 == 0 ? -1 : 1;
+                Vector3 pivot = drop > 0
+                    ? V(x * (d.Role == Role.FlyingCarrier ? .36f : .193f), -.02f, front ? .47f : -.41f)
+                    : V(front ? 0 : x * .308f, -.02f, front ? .57f : -.34f);
                 Vector3 origin = position + orientation * (pivot * size.x);
+                if (drop > 0)
+                {
+                    landingStrut.Add(camera, Matrix4x4.TRS(origin, orientation, V(1, drop, 1) * size.x), livery, state, pulse: plane);
+                    origin += orientation * Vector3.down * (drop * size.x);
+                }
+                float fold = front && drop > 0 ? 90 : -90;
+                Quaternion tilt = orientation * Quaternion.AngleAxis(fold * (1 - extension), Vector3.right);
                 landingGear.Add(camera, Matrix4x4.TRS(origin, tilt, size), livery, state, pulse: plane);
             }
         }
@@ -158,8 +308,8 @@ namespace Tide
             bool cargo = role == Role.Transport;
             bool drone = role == Role.Scout;
             float z = nose * (cargo ? .69f : role == Role.Gunship ? .64f : drone ? .54f : .53f);
-            float w = Mathf.Min(beam * .49f, cargo ? .146f : tier >= 3 ? .078f : .097f);
-            float l = drone ? .143f : cargo ? .211f : tier >= 3 ? .242f : .283f;
+            float w = Mathf.Min(beam * .46f, cargo ? .125f : tier >= 3 ? .067f : .087f);
+            float l = drone ? .133f : cargo ? .192f : tier >= 3 ? .202f : .255f;
             float y = h * (cargo ? .71f : role == Role.Gunship ? .76f : .91f) - .004f;
             float cap = w * (cargo ? .52f : drone ? .75f : .89f);
             b.Loft(0, f.Carbon, f.Conduit, .56f,
@@ -180,7 +330,18 @@ namespace Tide
                 (z - l * .86f, y + cap * .46f, w * .21f, cap * .22f),
                 (z - l * .52f, y + cap * .78f, w * .52f, cap * .23f),
                 (crown.z, y + cap * .96f, w * .33f, cap * .16f));
-            b.Tube(crown, V(0, y + cap * .89f - .006f, z + l * .21f), w * .112f, w * .076f, f.Core, 5);
+            // Narrow framing and a dark seal give the glazing a human scale.
+            float seal = w * .05f;
+            b.Tube(crown, V(0, y + cap * .89f - .006f, z + l * .21f), seal, seal, Steel, 5);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 corner = crown + V(side * w * .73f, -cap * .23f, 0);
+                b.Tube(crown, corner, seal, seal, f.Carbon, 5);
+                b.Tube(corner, V(side * w, y, crown.z), seal, seal, f.Carbon, 5);
+                if (cargo)
+                    b.Tube(V(side * w * .73f, y - .027f, z + l * .62f),
+                        V(0, y + cap * .57f - .027f, z + l * .62f), seal, seal, Steel, 5);
+            }
         }
 
         private static void FlightRail(Forge b, Vector3 heel, Vector3 ridge, Vector3 nose,
@@ -230,6 +391,16 @@ namespace Tide
 
         private void FixedWing(Design design, Role role, int faction, int tier, float beam, float nose, Finish f)
         {
+            if (faction == 0)
+            {
+                GeuWing(design, role, tier, beam, nose, f);
+                return;
+            }
+            if (faction == 2)
+            {
+                IskurWing(design, role, tier, beam, nose, f);
+                return;
+            }
             Forge b = design.Hull;
             bool fighter = role == Role.Fighter;
             bool radar = role == Role.Radar;
@@ -248,14 +419,17 @@ namespace Tide
                 _ => giant ? (1.78f, .96f, -.44f, .34f, -.83f) : wide ? (1.65f, .86f, -.82f, .195f, -.73f) :
                     coastal ? (1.53f, .52f, -.14f, .196f, -.39f) : (1.25f, .62f, -.32f, .29f, -.49f)
             };
-            span *= faction == 1 ? 1.09f : faction == 2 ? 1.13f : faction == 3 ? .962f : 1;
-            sweep += faction == 1 ? -.34f : faction == 2 ? .49f : faction == 3 ? -.13f : .056f;
-            chord += faction == 1 ? .041f : faction == 2 ? .063f : faction == 3 ? .206f : .154f;
-            float bend = coastal || diver ? -.078f : faction == 3 ? .078f : .033f;
-            float rise = faction == 2 ? .223f : faction == 1 ? -.12f : faction == 3 ? -.056f : .118f;
-            float mid = faction == 1 ? .47f : faction == 3 ? .667f : wide ? .633f : .547f;
+            // The tandem insect wing and the marine wing use a shared inner
+            // spar. Each has its own outer skin and load-bearing leading edge.
+            bool tandem = faction == 1;
+            span *= tandem ? 1.09f : .962f;
+            sweep -= tandem ? .34f : .13f;
+            chord = tandem ? chord * .78f : chord + .206f;
+            float bend = coastal || diver ? -.078f : tandem ? .033f : .078f;
+            float rise = tandem ? -.12f : -.056f;
+            float mid = tandem ? .47f : .667f;
             float shoulder = Mathf.Max(trailing + .32f, Mathf.Lerp(root, sweep, mid)
-                + (faction == 2 ? -.236f : faction == 3 ? .108f : faction == 1 ? .127f : -.036f));
+                + (tandem ? .127f : .108f));
             float xJet = fighter ? .308f : scout ? .24f : .419f;
             design.Width = span;
             var flap = new Forge();
@@ -270,26 +444,14 @@ namespace Tide
                 Vector3 aft = V(a.x, bend, trailing);
                 float thickness = scout ? .041f : wide ? .089f : .063f;
                 Airfoil(b, a, m, corner, aft, thickness, .033f, f, false);
-                float slot = faction == 3 ? .59f : faction == 1 ? .32f : .43f;
+                float slot = tandem ? .32f : .59f;
                 Airfoil(b, m, end, Vector3.Lerp(end, tail, slot), Vector3.Lerp(m, corner, slot), .033f, .018f, f, true);
+                // A dark recessed membrane joins the two edges on Xebyll.
+                if (!tandem)
+                    Airfoil(b, Vector3.Lerp(m, corner, slot), Vector3.Lerp(end, tail, slot),
+                        Vector3.Lerp(end, tail, slot + .24f), Vector3.Lerp(m, corner, slot + .24f), .016f, .009f, f, false);
                 Airfoil(b, Vector3.Lerp(m, corner, slot + .24f), Vector3.Lerp(end, tail, slot + .24f),
                     tail, corner, .024f, .013f, f, false);
-                float fore = faction == 2 ? .493f : faction == 1 ? .12f : faction == 3 ? .17f : .28f;
-                float back = faction == 1 ? .29f : faction == 3 ? .19f : .12f;
-                float hook = faction == 2 ? -.174f : faction == 1 ? -.072f : .015f;
-                FlightRail(b, tail + V(s * (faction == 1 ? .141f : 0), .032f, -back),
-                    Vector3.Lerp(tail, end, .49f), end + V(s * hook, faction == 2 ? .074f : -.015f, fore),
-                    faction == 3 ? .105f : .069f, faction == 3 ? .093f : .063f, faction, f);
-                if (tier >= 3 && (wide || fighter))
-                {
-                    // Project the wing shoulders ahead of the leading edge without touching the flaps.
-                    float bulk = giant ? .147f : wide ? .113f : .084f;
-                    Vector3 ridge = m + V(0, bulk * .44f, -.099f);
-                    Vector3 prow = m + V(s * bulk * .8f, -.036f, bulk * (fighter ? 6.8f : 5.1f));
-                    FlightRail(b, Vector3.Lerp(corner, m, .12f), ridge, prow, bulk, bulk * 1.07f, faction, f);
-                    StriderVane(b, ridge, prow, ridge + V(s * bulk * 1.82f, bulk * 1.96f, -bulk * 2.72f),
-                        bulk * .47f, f.Plate, f.Conduit);
-                }
                 var axis = V(0, bend, trailing);
                 Vector3 tab = Vector3.Lerp(aft, corner, .96f);
                 Vector3 inner = Vector3.Lerp(aft, corner, .19f);
@@ -333,18 +495,6 @@ namespace Tide
                         (-.12f, .016f, .054f, .051f), (.17f, .019f, .015f, .014f));
                     FlightFin(b, s, .316f, .038f, -.72f, .179f, faction, f);
                 }
-                if (fighter || scout || wide)
-                {
-                    float lead = nose * (fighter ? .72f + .071f * tier : scout ? .79f : .86f);
-                    float reach = xJet * (faction == 1 ? 1.51f : faction == 2 ? 1.19f : 1.34f);
-                    float rootZ = fighter ? .38f : scout ? .15f : .32f;
-                    Airfoil(b, V(s * beam * .48f, .043f, nose * .64f), V(s * reach, .057f, rootZ + .167f),
-                        V(s * reach, .059f, rootZ - .073f), V(s * beam * .48f, .033f, rootZ - .18f),
-                        .021f, .014f, f, false);
-                    float pinch = faction == 2 ? .72f : faction == 1 ? 1.27f : .97f;
-                    FlightRail(b, V(s * reach, .042f, rootZ - .107f), V(s * reach, .084f, rootZ + .128f),
-                        V(s * reach * pinch, -.034f, lead), scout ? .049f : .074f, scout ? .046f : .074f, faction, f);
-                }
                 if (coastal || diver)
                 {
                     float pod = s * (diver ? .715f : .837f);
@@ -364,7 +514,7 @@ namespace Tide
                 b.Tube(V(0, -.116f, nose * .65f), V(0, -.123f, nose * .65f + .064f), .037f, .029f, Joint, 10, Glass);
                 if (tier == 1)
                 {
-                    FlightPod(b, 0, .014f, -.90f, .093f, .55f, faction, f);
+                    FlightPod(b, 0, .014f, -1.166f, .093f, .816f, faction, f);
                     Airfoil(b, V(-.39f, .063f, -.758f), V(.39f, .063f, -.758f),
                         V(.39f, .063f, -.941f), V(-.39f, .063f, -.941f), .015f, .015f, f, false);
                 }
@@ -411,11 +561,14 @@ namespace Tide
                 b.Face(rightCenter, z, u, Steel, outward);
             }
             bool powered = rootDepth >= .03f;
+            // On painted airframes the leading-edge joints are narrow lap
+            // seams in the skin. Keep the spar covers close to the base grey.
+            Alloy seam = f.Plate.Shade(.83f);
             Strip(0, .053f, 0, .58f, f.Edge, Vector3.up);
             Strip(.053f, .16f, .58f, .91f, f.Plate.Shade(.93f), Vector3.up);
-            Strip(.16f, .22f, .91f, .83f, f.Carbon, Vector3.up);
-            Strip(.22f, .31f, .83f, .88f, powered ? f.Conduit : Steel, Vector3.up);
-            Strip(.31f, .37f, .88f, 1, f.Carbon, Vector3.up);
+            Strip(.16f, .22f, .91f, .83f, seam, Vector3.up);
+            Strip(.22f, .31f, .83f, .88f, powered ? f.Plate : Steel, Vector3.up);
+            Strip(.31f, .37f, .88f, 1, seam, Vector3.up);
             Strip(.37f, .69f, 1, .68f, f.Plate, Vector3.up);
             Strip(.69f, .705f, .68f, .66f, Joint, Vector3.up);
             Strip(.705f, 1, .66f, 0, f.Plate.Shade(.78f), Vector3.up);
@@ -428,12 +581,13 @@ namespace Tide
                 float t = .14f + .26f * i;
                 var lip = Vector3.up * .0015f;
                 b.Quad(At(t, .37f, 1) + lip, At(t + .009f, .37f, 1) + lip, At(t + .166f, .69f, .68f) + lip,
-                    At(t + .148f, .69f, .68f) + lip, f.Carbon, Vector3.up);
+                    At(t + .148f, .69f, .68f) + lip, seam, Vector3.up);
             }
         }
 
         private static void FlightPod(Forge b, float x, float y, float tail, float r, float length, int faction, Finish f)
         {
+            b.Exhaust(V(x, y, tail - .006f), r);
             float front = tail + length;
             Vector3 At(float t) => V(x, y, tail + t * length);
             float profile = faction == 2 ? .77f : faction == 3 ? .34f : .46f;
@@ -444,13 +598,22 @@ namespace Tide
                 (tail + .68f * length, y, r * 1.17f, r * 1.04f),
                 (tail + .91f * length, y, r * 1.04f, r * .85f),
                 (front, y, r * .89f, r * .61f));
-            b.Loft(x, f.Conduit, f.Conduit, profile,
+            b.Loft(x, Steel, Dark, profile,
                 (tail - .006f, y, r * .61f, r * .282f),
                 (tail + .003f, y, r * .66f, r * .321f));
             b.Loft(x, f.Carbon, f.Carbon, profile, (front - .002f, y, r * .77f, r * .53f),
                 (front + r * .17f, y, r * .711f, r * .44f));
-            b.Loft(x, f.Core, f.Core, profile, (front + r * .148f, y, r * .57f, r * .17f),
+            b.Loft(x, Joint, Steel, profile, (front + r * .148f, y, r * .57f, r * .17f),
                 (front + r * .182f, y, r * .61f, r * .22f));
+            if (faction == 0)
+            {
+                // Keep the nacelle flush except for the nozzle bands and
+                // access panel. The intake is recessed in the leading lip.
+                b.Tube(At(.011f), At(.089f), r * .831f, r * .91f, Joint, 12, Steel);
+                b.Tube(At(.086f), At(.104f), r * .919f, r * .929f, Steel, 12);
+                b.Box(x, At(.586f).z, r * .569f, .119f * length, y + .81f * r, y + 1.043f * r, f.Plate.Shade(.91f));
+                return;
+            }
             float top = y + r * 1.035f;
             b.Hull(Chamfer, x, At(.586f).z, r * .811f, length * .306f, top - r * .321f, top + r * .042f,
                 f.Edge, f.Carbon);
@@ -459,7 +622,7 @@ namespace Tide
             {
                 float z = At(.587f + .425f * ((i + .5f) / slots - .5f)).z;
                 b.Box(x, z, r * (.58f - .24f * i / slots), length * .128f / slots,
-                    top + r * .026f, top + r * .069f, i == 0 ? f.Core : f.Conduit);
+                    top + r * .026f, top + r * .069f, i == 0 ? f.Edge : Joint);
             }
         }
 
@@ -658,21 +821,24 @@ namespace Tide
                 Band(1, .014f, .975f, .098f, paint, outward);
                 Band(.975f, .098f, .925f, .12f, paint, Vector3.up);
                 int period = faction == 1 ? 8 : faction == 3 ? 4 : 6;
-                Band(.925f, .12f, .847f, .116f, i % period == 0 ? f.Carbon : f.Core, Vector3.up);
+                Band(.925f, .12f, .847f, .116f, i % period == 0 ? f.Conduit : Steel, Vector3.up);
                 Band(.847f, .116f, .801f, .083f, f.Carbon, Vector3.up);
-                Band(.801f, .083f, .771f, -.114f, i % period < 2 ? f.Conduit : f.Carbon, -outward);
+                Band(.801f, .083f, .771f, -.114f, i % period < 2 ? Joint : f.Carbon, -outward);
                 Band(.771f, -.114f, .865f, -.114f, Joint, Vector3.down);
                 if (i % 6 == 0)
                     b.Tube(V(x, -.033f, z), Point(i, .812f, -.056f), .016f, .012f, Steel, 5);
             }
             b.Tube(V(x, -.088f, z), V(x, .037f, z), r * .201f, r * .144f, Joint, 10);
             int count = faction == 1 ? 7 : faction == 3 ? 11 : 9;
+            // Opposite shafts counter-rotate. Mirror the blade rake as well
+            // so both rows have the high edge leading and push air downward.
+            float hand = x < 0 ? 1 : -1;
             var rotor = new Forge();
             for (int i = 0; i < count; ++i)
             {
                 float angle = i * 2 * Mathf.PI / count;
                 Vector3 Blade(float radius, float turn, float y)
-                    => V(Mathf.Sin(angle + turn) * radius * r, y, Mathf.Cos(angle + turn) * radius * r);
+                    => V(hand * Mathf.Sin(angle + turn) * radius * r, y, Mathf.Cos(angle + turn) * radius * r);
                 Vector3 root = Blade(.127f, -.13f, -.013f);
                 Vector3 tip = Blade(.766f, .11f, -.008f);
                 Vector3 back = Blade(.751f, .354f, .013f);
@@ -680,10 +846,10 @@ namespace Tide
                 Vector3 a = Vector3.Lerp(root, tip, .82f);
                 Vector3 c = Vector3.Lerp(heel, back, .82f);
                 rotor.Quad(root, a, c, heel, i == 0 ? f.Stripe : Steel, Vector3.up);
-                rotor.Quad(a, tip, back, c, i % 3 == 0 ? f.Conduit : f.Edge, Vector3.up);
+                rotor.Quad(a, tip, back, c, i % 3 == 0 ? Warning : f.Edge, Vector3.up);
                 rotor.Quad(root, tip, back, heel, Joint, Vector3.down);
             }
-            rotor.Shell(0, f.Carbon, f.Core, .68f, (-.021f, 0, r * .177f, r * .177f),
+            rotor.Shell(0, f.Carbon, faction == 3 ? f.Core : f.Edge, .68f, (-.021f, 0, r * .177f, r * .177f),
                 (.024f, 0, r * .194f, r * .194f), (.058f, 0, r * .096f, r * .096f));
             Articulate(design, rotor, V(x, .039f, z), Motion.Rotor, x < 0 ? 0 : 1);
         }

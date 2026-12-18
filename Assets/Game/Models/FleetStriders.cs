@@ -17,13 +17,13 @@ namespace Tide
             return 1 - Mathf.SmoothStep(0, 1, (age - .1f) / .24f);
         }
 
-        private Mount TrackingArm(Unit u)
+        private Mount TrackingArm(Unit u, int slot = 0)
         {
-            if (u.Def.Guns.Length == 0 || u.Mounts == null || u.Mounts.Length == 0 || u.Mounts[0] == null)
+            if (slot >= u.Def.Guns.Length || u.Mounts == null || slot >= u.Mounts.Length || u.Mounts[slot] == null)
                 return null;
-            Mount arm = u.Mounts[0];
-            return arm.Tracking || u.First?.Kind == ActionKind.Ground ||
-                u.First?.Kind == ActionKind.Coordinate || ArmRelease(arm) > 0 ? arm : null;
+            Mount arm = u.Mounts[slot];
+            bool directed = slot == 0 && u.First?.Kind is ActionKind.Ground or ActionKind.Coordinate;
+            return arm.Tracking || BeamWeight(arm) > 0 || directed || ArmRelease(arm) > 0 ? arm : null;
         }
 
         private float StriderBearing(Unit u)
@@ -52,73 +52,72 @@ namespace Tide
 
         private Quaternion WaistRotation(Unit u, Quaternion hips, float time, float phase, float movement)
         {
-            if (u == null) return Quaternion.AngleAxis(15 * Mathf.Sin(time * 1.12f), Vector3.up);
+            if (u == null) return Quaternion.AngleAxis(-4 * movement * Mathf.Sin(time), Vector3.up);
+            if (!u.Powered) return Quaternion.identity;
             Vector3 forward = hips * Vector3.forward;
             float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
             float turn = Mathf.DeltaAngle(heading, StriderBearing(u));
             if (u.Power <= .01f && TrackingArm(u) == null)
-                turn += 4 * movement * Mathf.Sin(phase * StriderGait(u.Def.Faction).Cadence);
+                turn -= 4 * movement * Mathf.Sin(phase * StriderGait(u.Def.Faction).Cadence);
             Quaternion yaw = Quaternion.AngleAxis(Mathf.Clamp(turn, -WaistLimit, WaistLimit), Vector3.up);
             FiringImpulse(u, hips, out _, out Vector3 rock);
             if (rock == Vector3.zero) return yaw;
             return Quaternion.Euler(-rock.z * 2.4f, 0, rock.x * 2.4f) * yaw;
         }
 
-        private Quaternion ForearmRotation(Unit u, Quaternion torso, Vector3 elbow, float time, float phase, float movement,
-            Vector3 position, float offset)
+        private Quaternion ForearmRotation(Unit u, Quaternion torso, float time, float phase, float movement,
+            Vector3 position, Part part, ref Vector3 elbow)
         {
-            if (u == null) return Quaternion.Euler(7 + 13 * Mathf.Sin(time), 7 * Mathf.Sin(time * 1.3f), 0);
-            Mount arm = TrackingArm(u);
+            int slot = part.Index;
+            float side = Mathf.Sign(elbow.x);
+            Mount arm = u == null ? null : TrackingArm(u, slot);
             if (arm == null)
             {
-                float swing = movement * Mathf.Sin(phase * StriderGait(u.Def.Faction).Cadence);
-                return Quaternion.Euler(13 + 7 * swing, 4, 0);
+                float swing = movement * Mathf.Sin(u == null ? time : phase * StriderGait(u.Def.Faction).Cadence);
+                return side < 0 ? Quaternion.Euler(8 + 7 * swing, -10, 0) : Quaternion.Euler(13 - 7 * swing, 4, 0);
             }
 
-            Gun gun = u.Def.Guns[0];
-            Vector3 aim = Quaternion.Euler(-AimPitch(arm), AimYaw(arm), 0) * Vector3.forward;
-            float release = ArmRelease(arm);
-            if (release > 0) aim = Vector3.Slerp(aim, arm.FiredDirection, release);
-            Vector3 direction = Quaternion.Inverse(torso) * aim;
-            Unit target = world.Get(arm.Target);
-            bool ground = u.First?.Kind == ActionKind.Ground || u.First?.Kind == ActionKind.Coordinate;
-            if (target != null || ground)
-            {
-                float range = Vector2.Distance(u.Pos, target?.Pos ?? u.First.Pos);
-                float span = Mathf.Max(.1f, Mathf.Sqrt(aim.x * aim.x + aim.z * aim.z));
-                float height = World.CombatMuzzle(u, gun).y - u.Y;
-                direction = Quaternion.Inverse(torso) * (aim * (range / span) + Vector3.up * height) - elbow * ScaleOf(u);
-            }
-            float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
-            float pitch = Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
-            float weight = BeamWeight(arm);
-            if (weight > 0)
-            {
-                Vector3 toHit = Quaternion.Inverse(torso) * (arm.BeamEnd.Value - position) / ScaleOf(u) - elbow;
-                float bearing = Bearing(toHit, offset);
-                float forward = (Quaternion.AngleAxis(-bearing, Vector3.up) * toHit).z;
-                yaw = Mathf.LerpAngle(yaw, bearing, weight);
-                pitch = Mathf.LerpAngle(pitch, Mathf.Atan2(toHit.y, forward) * Mathf.Rad2Deg, weight);
-            }
-            pitch += 5.5f * FiringPose.Barrel(u, 0, -1, world.Tick, PoseAlpha) * (1 - weight);
-            return Quaternion.Euler(-Mathf.Clamp(pitch, -43, 39), Mathf.Clamp(yaw, -17, 46), 0);
+            Gun gun = u.Def.Guns[slot];
+            Vector3 tip = part.Gimbal.Sight(arm, gun);
+            AimMount(u, slot, torso, position, elbow, Vector3.zero, part.Gimbal, out float yaw, out float pitch);
+            // Keep the glove on its own side of the torso as it reaches inwards.
+            float inward = Mathf.Asin(Mathf.Clamp01((Mathf.Abs(elbow.x) - .15f) / tip.z)) * Mathf.Rad2Deg;
+            Quaternion aim = Quaternion.Euler(-Mathf.Clamp(pitch, -76, 69), side * Mathf.Clamp(side * yaw, -inward, 65), 0);
+            // Recoil retracts the forearm into its socket without tilting the shot.
+            if (gun.Kind is ShotKind.Bolt or ShotKind.Shell)
+                elbow -= aim * Vector3.forward * (.046f * FiringPose.Barrel(u, slot, -1, world.Tick, PoseAlpha));
+            return aim;
         }
 
-        private Quaternion ToolRotation(Part part, Unit u, Quaternion frame, float time, bool strider)
+        // Field repairs can run while idle or guarding someone other than the patient.
+        private Unit ToolTarget(Unit u) => u.ServiceTarget != 0 ? world.Get(u.ServiceTarget) :
+            u.First != null ? world.Get(u.First.Target) : world.AutomaticStationTarget(u);
+
+        private Quaternion ToolRotation(Part part, Unit u, Quaternion frame, float time, bool strider, Spec spec = null)
         {
+            if (u == null && strider) return Quaternion.Euler(20 + 6 * Mathf.Sin(time), 0, 0);
+            // Threaders carry two or three closely spaced arms. Turn them in
+            // parallel so the claws don't converge as the work site approaches.
+            bool parallel = spec?.Faction == 1 && spec.Role == Role.Engineer && spec.Tier >= 2 &&
+                !string.IsNullOrEmpty(spec.ClassName);
             float cycle = time * 2.9f;
             float yaw = 0;
             float down = strider ? 20 : 8;
-            if (u == null || u.Power > .01f)
+            bool servicing = u != null && u.ServiceTarget != 0;
+            if (u == null || servicing || u.Power > .01f)
             {
                 yaw = Mathf.Sin(time * 1.4f) * 18;
                 down = strider ? 20 + 10 * Mathf.Sin(cycle) : -6 + 8 * Mathf.Sin(cycle);
-                if (u != null && u.First != null)
+                Unit target = u == null ? null : ToolTarget(u);
+                if (target != null || !servicing && u?.First != null)
                 {
-                    Unit target = world.Get(u.First.Target);
-                    Vector2 offset = (target?.Pos ?? u.First.Pos) - u.Pos;
-                    float height = target == null ? world.Map.Height(u.First.Pos) : target.Y + target.Def.Radius * (.33f + .34f * target.Progress);
-                    Vector3 to = Quaternion.Inverse(frame) * V(offset.x, height - u.Y, offset.y) - part.Pivot * ScaleOf(u);
+                    Vector2 point = target == null ? u.First.Pos : Vector2.Lerp(target.Prev, target.Pos, PoseAlpha);
+                    Vector2 offset = point - Vector2.Lerp(u.Prev, u.Pos, PoseAlpha);
+                    float height = target == null ? world.Map.Height(point) : Mathf.Max(.1f, target.Y) +
+                        target.Def.Radius * (.33f + .34f * target.Progress);
+                    Vector3 pivot = part.Pivot;
+                    if (parallel) pivot.x = 0;
+                    Vector3 to = Quaternion.Inverse(frame) * V(offset.x, height - u.Y, offset.y) - pivot * ScaleOf(u);
                     yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
                     down = Mathf.Atan2(-to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg
                         + Mathf.Atan2(part.Tip.y, part.Tip.z) * Mathf.Rad2Deg + 2 * Mathf.Sin(cycle);
@@ -126,12 +125,18 @@ namespace Tide
             }
             float side = Mathf.Sign(part.Pivot.x);
             float inward = strider ? 16 : Mathf.Abs(part.Pivot.x) < .01f ? 50 : 10;
-            yaw = side * Mathf.Clamp(yaw * side, -inward, 50);
+            // A neighboring vehicle can be alongside the workshop. Its outboard arm
+            // can reach directly to the side without sweeping through the cab.
+            yaw = parallel ? Mathf.Clamp(yaw, -18, 18) : side * Mathf.Clamp(yaw * side, -inward, servicing ? 90 : 50);
             down = strider ? Mathf.Clamp(down, 7, 51) : Mathf.Clamp(down, -18, 9);
             return Quaternion.Euler(down, yaw, 0);
         }
 
-        static float LegRail(Role role) => role == Role.Walker ? .417f : .329f;
+        // Narrow the span across the shoulders and hips without changing the
+        // sagittal plane of the legs. The gait solver works in posed coordinates.
+        static float StriderWidth(bool walker) => walker ? .925f : .878f;
+        static float HipSocket(bool walker) => walker ? .417f : .329f;
+        static float LegRail(Role role) => HipSocket(role == Role.Walker) * StriderWidth(role == Role.Walker);
 
         struct Leg
         {
@@ -140,11 +145,11 @@ namespace Tide
             public Vector3 Foot, Knee;
             public Quaternion Sole, Thigh, Shin;
 
-            public void Plant(Vector2 center, float heading, float rail, float reach, float scale, float clock)
+            public void Plant(Vector2 center, float heading, float rail, float scale, float clock)
             {
                 float angle = heading * Mathf.Deg2Rad;
                 Vector2 forward = P(Mathf.Sin(angle), Mathf.Cos(angle));
-                Print = center + (P(forward.y, -forward.x) * rail + forward * (reach + .06f)) * scale;
+                Print = center + (P(forward.y, -forward.x) * rail + forward * .06f) * scale;
                 Yaw = heading;
                 Touch = clock;
             }
@@ -165,88 +170,158 @@ namespace Tide
         {
             public Leg Left, Right;
             public float Step, Weight;
-            float lead, standingYaw;
-            bool standing, opening;
+            bool active, opening;
+            Leg landing;
+            float swingWeight, carry;
 
             public void Reset(Unit unit, Vector2 center, float yaw, float scale)
             {
-                standing = true;
-                standingYaw = yaw;
-                Step = Weight = lead = 0;
+                active = opening = false;
+                Step = Weight = swingWeight = carry = 0;
                 float rail = LegRail(unit.Role);
-                Left.Plant(center, yaw, -rail, 0, scale, -1);
-                Right.Plant(center, yaw, rail, 0, scale, -1);
+                Left.Plant(center, yaw, -rail, scale, -1);
+                Right.Plant(center, yaw, rail, scale, -1);
             }
 
             public void Advance(Unit unit, Odometer previous, Vector2 center, float yaw, float scale,
-                float elapsed, float distance, float clock)
+                float elapsed, float clock)
             {
-                float turn = Mathf.Abs(Mathf.DeltaAngle(previous.Heading, yaw)) * Mathf.Deg2Rad;
-                float travel = distance / scale + .64f * turn;
-                bool walking = travel > .02f * elapsed;
-                if (standing && distance < .0002f * scale && Mathf.Abs(Mathf.DeltaAngle(standingYaw, yaw)) < 8)
-                    walking = false;
-                float effort = walking ? Mathf.Clamp01(2 * travel / elapsed) : 0;
-                if (!standing) effort = Mathf.Max(.42f, effort);
-                Weight = Mathf.MoveTowards(Weight, effort, elapsed * 5);
-                if (standing && !walking)
+                // Integrate long frames in small pieces so a landing cannot skip the next support phase.
+                int pieces = Mathf.Max(1, Mathf.CeilToInt(elapsed * 60 - .001f));
+                Vector2 velocity = (center - previous.Position) / (scale * elapsed);
+                float turn = Mathf.DeltaAngle(previous.Heading, yaw) / elapsed;
+                for (int i = 1; i <= pieces; i++)
                 {
-                    lead = 0;
-                    return;
+                    float f = (float)i / pieces;
+                    StepTo(unit, Vector2.Lerp(previous.Position, center, f), Mathf.LerpAngle(previous.Heading, yaw, f),
+                        scale, elapsed / pieces, velocity, turn, clock);
                 }
-                if (standing) opening = true;
-                float length = StriderGait(unit.Def.Faction).Length;
-                float increment = travel / (2 * length);
-                if (opening) increment += Mathf.Min(increment, .5f * (Mathf.Floor(Step) + 1 - Step));
-                float next = walking ? Step + increment : Mathf.MoveTowards(Step, Mathf.Ceil(Step), elapsed * 4);
-                float angle = yaw * Mathf.Deg2Rad;
-                float advance = Vector2.Dot(center - previous.Position, P(Mathf.Sin(angle), Mathf.Cos(angle)));
-                float target = walking ? length * advance / (scale * travel)
-                    : lead * Mathf.SmoothStep(0, 1, Mathf.Repeat(Step, 1) * 1.25f);
-                lead = Mathf.MoveTowards(lead, target, elapsed * 3.5f);
-                for (int landing = Mathf.FloorToInt(Step) + 1; landing <= next; landing++)
-                {
-                    opening = false;
-                    float f = (landing - Step) / (next - Step);
-                    float heading = Mathf.LerpAngle(previous.Heading, yaw, f);
-                    Vector2 point = Vector2.Lerp(previous.Position, center, f);
-                    float rail = LegRail(unit.Role);
-                    if ((landing & 1) == 1) Left.Plant(point, heading, -rail, lead, scale, clock);
-                    else Right.Plant(point, heading, rail, lead, scale, clock);
-                }
-                Step = Mathf.Repeat(next, 2);
-                standing = !walking && Step == Mathf.Floor(Step);
-                if (standing) standingYaw = yaw;
             }
 
-            public void Solve(Game game, Unit unit, float yaw, float phase, float scale, Quaternion body, ref Vector3 root)
+            static float Misalignment(Leg leg, Leg rest, float scale)
+            {
+                float error = Vector2.Distance(leg.Print, rest.Print) / scale;
+                return Mathf.Max(error, Mathf.Abs(Mathf.DeltaAngle(leg.Yaw, rest.Yaw)) * Mathf.Deg2Rad);
+            }
+
+            void StepTo(Unit unit, Vector2 center, float yaw, float scale, float dt, Vector2 velocity, float turn, float clock)
+            {
+                bool heavy = unit.Role == Role.Walker;
+                float rail = LegRail(unit.Role);
+                float length = StriderGait(unit.Def.Faction).Length;
+                float speed = velocity.magnitude;
+                float hipAngle = yaw * Mathf.Deg2Rad;
+                float lateral = Vector2.Dot(velocity, P(Mathf.Cos(hipAngle), -Mathf.Sin(hipAngle)));
+                bool moving = speed > .025f;
+                if (!active)
+                {
+                    Leg left = default, right = default;
+                    left.Plant(center, yaw, -rail, scale, clock);
+                    right.Plant(center, yaw, rail, scale, clock);
+                    float l = Misalignment(Left, left, scale), r = Misalignment(Right, right, scale);
+                    // Even after the chassis stops turning the trailing foot has to catch up.
+                    if (!moving && Mathf.Max(l, r) < .14f)
+                    {
+                        Weight = Mathf.MoveTowards(Weight, 0, dt * 4);
+                        return;
+                    }
+                    if (Mathf.Abs(l - r) > .025f) Step = l > r ? 0 : 1;
+                    else if (Mathf.Abs(lateral) > .1f) Step = lateral > 0 ? 1 : 0;
+                    else if (Mathf.Abs(turn) > 1) Step = turn > 0 ? 0 : 1;
+                    opening = true;
+                    active = true;
+                }
+
+                bool swingLeft = Step < 1;
+                Leg start = swingLeft ? Left : Right;
+                Leg target = default;
+                float t = swingLeft ? Step : Step - 1;
+                float rate = (speed + .65f * Mathf.Abs(turn) * Mathf.Deg2Rad)
+                    / (length * (opening ? 1.1f : 2));
+                // Shorten side steps so the body doesn't overtake the planted foot.
+                rate = Mathf.Max(rate, Mathf.Abs(lateral) / (1.5f * rail));
+                rate = Mathf.Clamp(rate, heavy ? 1.45f : 1.95f, heavy ? 2.2f : 3.7f);
+                // Finish the short recovery steps after stopping without dragging out a full walking cycle.
+                if (!moving && Mathf.Abs(turn) < 1) rate = Mathf.Max(rate, heavy ? 1.85f : 2.35f);
+                float next = t + (dt + carry) * rate;
+                carry = 0;
+
+                // Aim for the center of the upcoming stance. Use actual travel, including side steps.
+                float remaining = Mathf.Max(0, 1 - next) / rate;
+                float bearing = yaw + turn * Mathf.Min(moving ? .18f : .08f, remaining + .06f);
+                float angle = bearing * Mathf.Deg2Rad;
+                Vector2 forward = P(Mathf.Sin(angle), Mathf.Cos(angle));
+                Vector2 side = P(forward.y, -forward.x);
+                float timeAhead = remaining + Mathf.Min(length / Mathf.Max(speed, .01f), .5f / rate * (opening ? 1.6f : 1));
+                float along = Vector2.Dot(velocity, forward);
+                // The outside foot opens the stance first. The trailing foot then
+                // closes the gap without crossing the support foot during a turn.
+                Vector2 outward = swingLeft ? -side : side;
+                float across = Vector2.Dot(velocity, outward);
+                float sideTime = remaining + (across > 0 ? .85f : .15f) / rate;
+                Vector2 lead = forward * (along * timeAhead) + outward * (across * sideTime);
+                target.Plant(center + lead * scale, bearing, swingLeft ? -rail : rail, scale, clock);
+                Vector2 planted = swingLeft ? Right.Print : Left.Print;
+                float clearance = Vector2.Dot(target.Print - planted, outward);
+                target.Print += outward * Mathf.Max(0, 1.35f * rail * scale - clearance);
+                if (t == 0) landing = target;
+                else
+                {
+                    // Stop chasing a changing destination just before contact.
+                    float follow = Mathf.SmoothStep(1, 0, (t - .50f) / .43f);
+                    float change = (landing.Print - target.Print).magnitude / scale;
+                    follow *= Mathf.Min(1 - Mathf.Exp(-dt * 22), dt * 2.5f / Mathf.Max(.001f, change));
+                    landing.Print = Vector2.Lerp(landing.Print, target.Print, follow);
+                    float heading = Mathf.LerpAngle(landing.Yaw, target.Yaw, follow);
+                    landing.Yaw = Mathf.MoveTowardsAngle(landing.Yaw, heading, dt * (heavy ? 95 : 160));
+                }
+                float span = Vector2.Distance(start.Print, landing.Print) / scale;
+                float effort = Mathf.Clamp(span / (3 * length), .32f, 1);
+                swingWeight = t == 0 ? effort : Mathf.MoveTowards(swingWeight, effort, dt * 3);
+                Weight = Mathf.MoveTowards(Weight, swingWeight, dt * 4);
+                if (next >= 1)
+                {
+                    if (moving) carry = (next - 1) / rate;
+                    landing.Touch = clock;
+                    if (swingLeft) Left = landing;
+                    else Right = landing;
+                    Step = swingLeft ? 1 : 0;
+                    active = moving;
+                    opening = false;
+                }
+                else Step = (swingLeft ? 0 : 1) + next;
+            }
+
+            public void Solve(Game game, Unit unit, float scale, Quaternion body, ref Vector3 root)
             {
                 float rail = LegRail(unit.Role);
                 float bend = KneeOffset(unit.Def.Faction);
                 float span2 = 4 * (LegHalf * LegHalf + bend * bend);
                 Gait gait = StriderGait(unit.Def.Faction);
-                Vector2 center = P(root.x, root.z);
+                Vector2 hips = P(root.x, root.z);
 
                 float Place(ref Leg leg, int foot, float lateral)
                 {
                     float t = Mathf.Clamp01(Mathf.Repeat(Step + foot, 2));
-                    float lift = StrideLeg(gait, phase, Weight, foot, out float pitch).y;
+                    // Keep both feet grounded during the first part of weight
+                    // transfer. The support leg never interpolates its world mark.
+                    t = Mathf.InverseLerp(unit.Role == Role.Walker ? .17f : .09f, 1, t);
+                    float swingPhase = (t - .5f - foot) * Mathf.PI / gait.Cadence;
+                    float lift = StrideLeg(gait, swingPhase, swingWeight, foot, out float pitch).y;
                     Vector2 at = leg.Print;
                     float heading = leg.Yaw;
                     if (t > 0 && t < 1)
                     {
-                        Leg next = default;
-                        next.Plant(center, yaw, lateral, lead * (opening ? 2 - t : 3 - 2 * t), scale, -1);
                         float swing = Mathf.SmoothStep(0, 1, t);
-                        at = Vector2.Lerp(at, next.Print, swing);
-                        heading = Mathf.LerpAngle(heading, yaw, swing);
+                        at = Vector2.Lerp(at, landing.Print, swing);
+                        heading = Mathf.LerpAngle(heading, landing.Yaw, swing);
                     }
                     float span = unit.Def.Faction == 1 ? .37f : .33f;
                     leg.Sole = PrintSlope(game, at, span * scale) * Quaternion.Euler(pitch, heading, 0);
                     leg.Foot = V(at.x, game.SurfaceHeight(at) + lift * scale, at.y)
                         + leg.Sole * (V(0, Ankle, -.06f) * scale);
                     Vector3 offset = body * V(lateral, Hip, 0);
-                    Vector2 gap = (P(leg.Foot.x, leg.Foot.z) - center) / scale - P(offset.x, offset.z);
+                    Vector2 gap = (P(leg.Foot.x, leg.Foot.z) - hips) / scale - P(offset.x, offset.z);
                     float down = Mathf.Sqrt(Mathf.Max(.49f, span2 - .018f - gap.sqrMagnitude));
                     return leg.Foot.y + (down - offset.y) * scale;
                 }
@@ -327,9 +402,9 @@ namespace Tide
         private void StriderLeg(Design design, int side, int faction, bool walker, Finish f)
         {
             int index = side < 0 ? 0 : 1;
-            float x = side * LegRail(walker ? Role.Walker : Role.Commander);
+            float x = side * HipSocket(walker);
             float bend = KneeOffset(faction);
-            float r = walker ? .186f : faction == 1 ? .127f : .151f;
+            float r = walker ? .175f : faction == 1 ? .132f : .14f;
             float power = faction == 0 ? .49f : faction == 1 ? .62f : .87f;
             var thigh = new Forge();
             thigh.Tube(V(-r, 0, 0), V(r, 0, 0), r, r, Dark, 12, Steel);
@@ -343,17 +418,17 @@ namespace Tide
             for (int i = -1; i <= 1; i += 2)
             {
                 float pin = i * r * .74f;
-                StriderPiston(thigh, V(pin, -.041f, -bend * .41f), V(pin, -LegHalf, bend * .92f), .033f);
+                StriderPiston(thigh, V(pin, -.041f, -bend * .41f), V(pin, -LegHalf, bend * .92f), .024f);
                 thigh.Tube(V(pin, -.045f, -bend * .37f), V(pin, -.052f, .004f), .042f, .048f, Joint, 7);
             }
-            thigh.Tube(V(side * r * .94f, -.174f, bend * .24f), V(side * r * 1.01f, -.317f, bend * .6f), .023f, .022f, f.Stripe, 6);
+            thigh.Tube(V(side * r * .94f, -.174f, bend * .24f), V(side * r * 1.01f, -.317f, bend * .6f), .014f, .012f, f.Stripe, 6);
             Articulate(design, thigh, V(x, Hip, 0), Motion.Stride, index);
 
             var shin = new Forge();
             float cap = side * (r + .011f);
             shin.Tube(V(-cap, 0, 0), V(cap, 0, 0), .117f, .117f, Joint, 12, Dark);
             shin.Tube(V(cap, 0, 0), V(cap + side * .022f, 0, 0), .096f, .085f, f.Plate, 12, Steel);
-            shin.Tube(V(cap, 0, 0), V(cap + side * .029f, 0, 0), .051f, .044f, f.Carbon, 8, f.Conduit);
+            shin.Tube(V(cap, 0, 0), V(cap + side * .029f, 0, 0), .051f, .044f, f.Carbon, 8, Steel);
             shin.Tube(Vector3.zero, V(0, -LegHalf, -bend), .78f * r, .49f * r, Dark, 10);
             shin.Shell(0, f.Plate, f.Plate.Shade(1.14f), power,
                 (-.529f, -bend * .9f + .024f, .55f * r, .093f),
@@ -374,6 +449,31 @@ namespace Tide
             }
             StriderChannel(shin, V(side * r * .983f, -.209f, -bend * .353f + .084f),
                 V(side * r * .715f, -.447f, -bend * .76f + .078f), side * Vector3.right, .044f, f);
+            ShinArmor(shin, side, r, bend, faction, f);
+            if (walker && faction == 3)
+            {
+                // Fold the knee scales over the moving shin. Open gaps at
+                // the back preserve the exposed bundles and piston travel.
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    float y = .045f - .148f * layer, z = .186f - .074f * layer;
+                    float width = .168f - .016f * layer;
+                    shin.Shell(0, f.Plate, FieldBronze, .66f,
+                        (y - .166f, z - .041f, width * .36f, .056f),
+                        (y - .042f, z - .067f, width, .117f),
+                        (y + .064f, z - .084f, width * .85f, .087f));
+                    shin.Tube(V(0, y - .145f, z + .016f), V(0, y - .039f, z + .052f),
+                        .012f, .028f, layer == 0 ? FieldTrim : FieldGlass, 6);
+                }
+            }
+            // Recessed joint with a ring of small fasteners. Leave the piston visible below it.
+            float rim = faction == 1 ? r + .055f : r + .034f;
+            for (int pin = 0; pin < 6; pin++)
+            {
+                float a = pin * Mathf.PI / 3;
+                Vector3 seat = V(side * rim, .067f * Mathf.Cos(a), .067f * Mathf.Sin(a));
+                shin.Tube(seat - Vector3.right * (side * .01f), seat, .009f, .008f, Joint, 5, Steel);
+            }
             Articulate(design, shin, V(x, Hip - LegHalf, bend), Motion.Shin, index);
 
             var foot = new Forge();
@@ -385,14 +485,60 @@ namespace Tide
             for (int i = -1; i <= 1; i += 2)
             {
                 float toe = i * r * .534f;
-                float length = faction == 1 ? .44f : .36f;
-                foot.Hull(Chamfer, toe, .223f, r * .48f, length * .39f, -Ankle, -.083f, Dark, Joint, .087f);
+                float length = faction == 1 ? .361f : .322f;
+                foot.Hull(Chamfer, toe, length * .61f, r * .48f, length * .39f, -Ankle, -.083f, Dark, Joint, .087f);
                 foot.Loft(toe, Steel, f.Plate, power,
                     (.081f, -.032f, r * .39f, .045f), (.161f, -.041f, r * .519f, .069f),
-                    (length * .77f, -.067f, r * .444f, .057f), (length, -.095f, r * .33f, .028f));
-                foot.Box(toe, .225f, r * .29f, .013f, -.007f, .011f, Warning);
+                    (length * .77f, -.067f, r * .444f, .057f), (length, -.095f, r * .39f, .028f));
+                foot.Box(toe, .186f, r * .29f, .009f, -.019f, .009f, faction == 0 ? Warning : f.Stripe);
             }
             Articulate(design, foot, V(x, Ankle, 0), Motion.Foot, index);
+        }
+
+        // Keep the pads and braces local to the lower leg so the articulated
+        // knee, ankle and terrain contact follow the same rig at every scale.
+        private static void ShinArmor(Forge shin, int side, float radius, float bend, int faction, Finish f)
+        {
+            float x = side * radius;
+            Vector3 outward = Vector3.right * side;
+            switch (faction)
+            {
+                case 0:
+                    shin.Shell(0, f.Plate, f.Edge, .35f,
+                        (-.49f, -.137f, radius * .84f, .062f),
+                        (-.28f, .005f, radius * 1.13f, .107f),
+                        (-.091f, .119f, radius * 1.09f, .118f),
+                        (.031f, .177f, radius * .72f, .068f));
+                    shin.Box(0, .232f, radius * .71f, .012f, -.083f, -.049f, f.Stripe);
+                    break;
+                case 1:
+                    // Outer hinge cheek and parallel link on the reverse knee.
+                    shin.Tube(outward * radius, outward * (radius + .041f), .14f, .126f, Joint, 12, f.Edge);
+                    shin.Tube(outward * (radius + .04f), outward * (radius + .053f), .093f, .087f, Dark, 10, Steel);
+                    StriderPiston(shin, V(x, -.063f, -.043f), V(x * .68f, -.51f, -bend * .73f), .036f);
+                    break;
+                case 2:
+                    shin.Shell(0, f.Edge, f.Plate, .49f,
+                        (-.46f, -bend * .78f + .117f, radius * .59f, .033f),
+                        (-.271f, -bend * .46f + .174f, radius * .91f, .065f),
+                        (-.087f, .173f, radius * .84f, .074f),
+                        (-.026f, .157f, radius * .69f, .059f));
+                    break;
+                case 3:
+                    // Parallel bundles terminate in two clamped sockets on the shin.
+                    Vector3 a = V(1.05f * x, -.081f, -.023f);
+                    Vector3 b = V(.76f * x, -.485f, -.82f * bend);
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        Vector3 shift = Vector3.forward * (.039f * i);
+                        Vector3 mid = (a + b) * .5f + shift + outward * .022f;
+                        shin.Tube(a + shift, mid, .014f, .024f, FieldRubber, 6);
+                        shin.Tube(mid, b + shift, .024f, .014f, FieldRubber, 6);
+                    }
+                    shin.Tube(a - outward * .054f, a + outward * .034f, .077f, .064f, Joint, 8, FieldGlass);
+                    shin.Tube(b - outward * .048f, b + outward * .034f, .073f, .059f, Dark, 8, FieldBronze);
+                    break;
+            }
         }
 
         private static void StriderVane(Forge b, Vector3 baseA, Vector3 baseB, Vector3 tip, float width, Alloy body, Alloy edge)
@@ -406,12 +552,14 @@ namespace Tide
             b.Face(baseB - offset, baseA - offset, baseB + offset, Joint, baseA - tip);
         }
 
-        private void Strider(Design design, bool walker, int faction, Finish f)
+        private void Strider(Design design, Spec d, int faction, Finish f, int ports)
         {
+            bool walker = d.Role == Role.Walker;
+            design.Profile = V(StriderWidth(walker), 1, 1);
             Forge b = design.Hull;
             float shoulder = walker ? .812f : faction == 1 ? .587f : .654f;
-            float bulk = walker ? .566f : faction == 1 ? .362f : .416f;
-            float depth = walker ? .383f : .297f;
+            float bulk = walker ? .536f : faction == 1 ? .336f : .374f;
+            float depth = walker ? .354f : .262f;
             float power = faction == 0 ? .31f : faction == 3 ? .684f : .51f;
             design.Width = shoulder + .156f;
             design.Length = walker ? .822f : .587f;
@@ -470,7 +618,7 @@ namespace Tide
                 b.Tube(V(side * .266f, 1.951f, .023f), V(side * shoulder, 2.024f, 0), .143f, .153f, Joint, 12);
                 b.Tube(V(side * bulk, 2.038f, .072f), V(side * shoulder, 1.904f, .078f), .042f, .051f, Steel);
                 float arm = side * shoulder;
-                float width = walker ? .161f : .124f;
+                float width = walker ? .145f : .107f;
                 b.Shell(arm, Joint, Steel, .69f,
                     (ElbowHeight, ElbowReach, .79f * width, .092f), (1.688f, -.016f, width, .124f),
                     (1.918f, -.048f, 1.12f * width, .147f), (2.056f, .017f, 1.17f * width, .15f));
@@ -502,46 +650,62 @@ namespace Tide
                 StriderCrown(design, b, faction, f);
             }
             else StriderHelmet(design, b, faction, f);
-            Articulate(design, b, Vector3.zero, Motion.Torso);
-            StriderGauntlet(design, shoulder, faction, walker, f);
-            if (!walker) EngineerArm(design, V(-shoulder, ElbowHeight, ElbowReach), .698f, f);
+            switch (faction)
+            {
+                case 0: GeuTorso(b, walker, f, ServiceHeight(d)); break;
+                case 1: BrigadeTorso(b, walker, f); break;
+                case 2: IskurTorso(b, walker, f); break;
+                case 3:
+                    XebyllTorso(b, walker, f);
+                    if (walker)
+                        for (int side = -1; side <= 1; side += 2)
+                            ServiceDecks(design, d, b, f, side, 1.054f, -.411f, -.142f, 2.213f, 2);
+                    break;
+            }
+            ModelDetails(design, d, b, f);
+            Articulate(design, b, Vector3.zero, Motion.Torso,
+                tips: walker ? null : CommanderPorts(b, shoulder, faction, f));
+            StriderGauntlet(design, shoulder, faction, walker, f, Mathf.Max(1, ports));
+            if (walker) StriderClaw(design, shoulder, f, System.Array.FindIndex(d.Guns, gun => gun.OffHand));
+            else EngineerArm(design, V(-shoulder, ElbowHeight, ElbowReach), .698f, f);
+        }
+
+        const float ShoulderPortRadius = .054f, ChestPortRadius = .033f;
+        const int CommanderPortSides = 10;
+
+        // These sockets follow the torso through the waist turn and walking cycle.
+        // Their order matches the optional slots following the base guns in CombatGunAt.
+        static Vector3[] CommanderPorts(Forge body, float shoulder, int faction, Finish f)
+        {
+            var left = V(-shoulder, 1.99f, .434f);
+            var right = V(shoulder, 2.287f, .252f);
+            body.Tube(left - Vector3.forward * .081f, left, .073f, ShoulderPortRadius, Steel, CommanderPortSides, Dark);
+            body.Tube(right - Vector3.up * .25f, right, .089f, ShoulderPortRadius, f.Plate, CommanderPortSides, Dark);
+            if (faction != 3) return new[] { left, right };
+            var chest = V(0, 1.935f, .533f);
+            body.Tube(chest - Vector3.forward * .046f, chest, .055f, ChestPortRadius, Joint, CommanderPortSides, Glass);
+            return new[] { left, right, chest };
         }
 
         private void StriderHelmet(Design design, Forge b, int faction, Finish f)
         {
-            bool visor = faction == 1 || faction == 2;
-            float end = visor ? .549f : .488f;
-            float power = faction == 0 ? .465f : .755f;
-            b.Tube(V(0, 2.051f, .171f), V(0, 2.226f, .226f), .141f, .123f, Joint, 12);
-            b.Loft(0, Dark, Glass, power,
-                (.112f, 2.216f, .114f, .086f), (.263f, 2.196f, .157f, .116f),
-                (.394f, 2.178f, .142f, .095f), (end, 2.154f, visor ? .051f : .106f, .048f));
-            b.Loft(0, f.Plate, f.Plate.Shade(1.12f), power,
-                (.052f, 2.237f, .087f, .066f), (.187f, 2.279f, .153f, .098f),
-                (.289f, 2.284f, .176f, .098f), (.418f, 2.251f, .153f, .064f),
-                (end + .017f, 2.211f, visor ? .047f : .131f, .019f));
+            // Recess the optical strip between the roof plate and the chest.
+            float width = faction == 1 ? .259f : .282f;
+            b.Hull(Chamfer, 0, .243f, width, .214f, 2.023f, 2.19f, Joint, Dark, .09f);
+            b.Box(0, .456f, width * .81f, .008f, 2.117f, 2.154f, Glass);
+            for (int i = -2; i <= 2; i++)
+                b.Box(i * width * .264f, .463f, .004f, .004f, 2.111f, 2.157f, Steel);
+            b.Hull(faction == 2 ? Carapace : Chamfer, 0, .218f, width + .022f, .267f,
+                2.157f, 2.223f, f.Plate, f.Plate.Shade(1.09f), .1f);
+            b.Panel(-.094f, .182f, .083f, .078f, 2.228f, f);
+            b.Hull(Chamfer, .112f, .206f, .063f, .076f, 2.221f, 2.237f, Joint, f.Plate);
+            b.Box(.112f, .207f, .025f, .004f, 2.234f, 2.243f, Steel);
             for (int s = -1; s <= 1; s += 2)
             {
-                StriderChannel(b, V(s * .127f, 2.18f, .435f), V(s * .006f, 2.155f, end + .014f),
-                    Vector3.forward, .042f, f);
-                b.Tube(V(s * .117f, 2.217f, .259f), V(s * .176f, 2.217f, .259f), .082f, .063f, Steel, 10, Joint);
-                b.Tube(V(s * .147f, 2.213f, .287f), V(s * .108f, 2.117f, .449f), .032f, .024f, f.Plate, 6);
+                b.Box(s * width * .69f, .465f, .018f, .004f, 2.126f, 2.139f, Lamp);
+                b.Box(s * width * .84f, .435f, .013f, .034f, 2.073f, 2.169f, f.Edge);
+                b.Box(s * width * .71f, .332f, .012f, .079f, 2.22f, 2.227f, f.Stripe);
             }
-            if (faction == 0)
-            {
-                b.Tube(V(.066f, 2.269f, .399f), V(.066f, 2.267f, .47f), .034f, .029f, Joint, 8, Glass);
-                for (int side = -1; side <= 1; side += 2)
-                    b.Loft(side * .079f, f.Carbon, f.Edge, .47f,
-                        (.034f, 2.305f, .031f, .026f), (.219f, 2.375f, .038f, .037f), (.364f, 2.334f, .029f, .016f));
-            }
-            else if (faction == 1)
-                StriderVane(b, V(0, 2.24f, .449f), V(0, 2.123f, .412f), V(0, 2.095f, .617f), .034f, f.Plate, f.Stripe);
-            else if (faction == 2)
-                b.Loft(0, Steel, f.Stripe, .61f, (.051f, 2.322f, .03f, .017f), (.242f, 2.383f, .041f, .036f),
-                    (.427f, 2.304f, .031f, .018f));
-            else
-                for (int s = -1; s <= 1; s += 2)
-                    b.Tube(V(s * .104f, 2.126f, .366f), V(s * .136f, 2.079f, .572f), .038f, .007f, f.Edge, 7);
 
             var scanner = new Forge();
             scanner.Tube(V(0, -.072f, 0), V(0, .069f, 0), .083f, .065f, Joint, 10);
@@ -628,7 +792,7 @@ namespace Tide
         private static void StriderMantle(Forge b, int faction, int side, float shoulder, bool walker, Finish f)
         {
             float x = side * shoulder;
-            float r = walker ? .291f : .226f;
+            float r = walker ? .263f : .197f;
             float power = faction == 0 ? .29f : faction == 1 ? .41f : .68f;
             float rise = walker ? .069f : 0;
             b.Loft(x, f.Plate, f.Plate.Shade(1.14f), power,
@@ -643,6 +807,10 @@ namespace Tide
                 .033f, .027f, Joint, 8, Steel);
             float plate = x + side * r * .943f;
             b.Hull(Chamfer, plate, -.148f, .055f, .14f, 1.969f, 2.154f + rise, Joint, f.Edge, .16f);
+            if (side < 0)
+                RadioWhip(b, V(plate, 2.141f + rise, -.233f), walker ? .747f : .611f, .216f);
+            else
+                SightHead(b, f, V(plate, 2.142f + rise, -.104f), .146f);
             float outer = plate + side * .055f;
             b.Box(outer, -.148f, .009f, .091f, 2.018f, 2.107f + rise, f.Plate);
             for (int pin = -1; pin <= 1; pin += 2)
@@ -661,15 +829,17 @@ namespace Tide
             switch (faction)
             {
                 case 0:
-                    b.Loft(x, f.Carbon, f.Carbon, .47f,
-                        (-.473f, 2.149f, .128f, .03f), (-.25f, 2.182f, .166f, .056f), (.041f, 2.191f, .118f, .037f));
+                    float roof = 2.25f + rise;
+                    b.Hull(Chamfer, x, -.074f, r * 1.09f, .366f, 2.083f, roof, f.Plate, f.Plate, .12f);
+                    b.Panel(x, -.238f, r * .54f, .099f, roof + .004f, f);
+                    b.Box(x, .073f, r * .69f, .109f, roof - .005f, roof + .008f, Joint);
+                    b.Box(x, .073f, r * .64f, .097f, roof + .006f, roof + .016f, f.Plate);
                     for (int rail = -1; rail <= 1; rail += 2)
                     {
-                        float dx = x + rail * .104f;
-                        b.Loft(dx, Steel, f.Plate, .38f, (-.522f, 2.214f, .042f, .052f),
-                            (-.251f, 2.225f, .067f, .074f), (.081f, 2.202f, .053f, .036f), (.213f, 2.121f, .043f, .021f));
+                        float dx = x + rail * r * .8f;
+                        b.Box(dx, -.047f, .009f, .185f, roof - .01f, roof + .006f, f.Edge);
+                        b.Post(dx, .157f, roof - .01f, roof + .013f, .015f, Steel);
                     }
-                    StriderChannel(b, V(x, 2.237f, -.315f), V(x, 2.227f, .021f), Vector3.up, .053f, f);
                     b.Box(x, .39f, .089f, .011f, 1.921f, 1.954f, f.Carbon);
                     b.Box(x, .402f, .037f, .004f, 1.926f, 1.949f, Lamp);
                     b.Shell(side * .352f, f.Plate, Steel, .578f,
@@ -684,70 +854,43 @@ namespace Tide
                     b.Post(pod, -.632f, 2.512f, 2.555f, .026f, Steel);
                     b.Tube(V(pod, 2.55f, -.632f), V(pod, 2.786f, -.681f), .009f, .004f, Joint, 5);
                     break;
-                case 1:
-                    float sweep = walker ? .698f : .317f;
-                    float span = walker ? -1.247f : -.773f;
-                    float tip = x + side * sweep;
+                case 1 when walker:
+                    const float span = -1.247f;
+                    float tip = x + side * .698f;
                     StriderArch(b, V(x + side * .067f, 2.098f, .177f), V(x + side * .12f, 2.027f, -.263f),
                         V(tip, 2.254f + rise, span + .103f), V(tip, 2.17f + rise, span), r * .368f, f);
                     StriderArch(b, V(x - side * .083f, 2.158f, .118f), V(x - side * .104f, 2.089f, -.341f),
                         V(tip - side * .247f, 2.487f + rise, span + .117f),
                         V(tip - side * .247f, 2.397f + rise, span - .061f), r * .279f, f);
-                    if (walker)
-                        StriderVane(b, V(x, 2.24f, -.12f), V(tip - side * .247f, 2.48f, span),
-                            V(tip - side * .31f, 2.971f, -.988f), .085f, f.Plate, f.Conduit);
                     StriderChannel(b, V(x, 2.161f + rise, .151f), V(x, 2.039f, .339f), Vector3.forward, .073f, f);
                     break;
                 case 2:
                     b.Loft(x, Steel, f.Edge, .744f, (-.428f, 2.079f, .079f, .07f),
                         (-.185f, 2.192f, .132f, .079f), (.049f, 2.189f, .094f, .046f),
                         (.104f, 2.161f, .055f, .023f));
-                    float fin = side * .419f;
-                    StriderArch(b, V(fin, 2.066f, -.077f), V(fin, 1.971f, -.421f),
-                        V(side * .555f, 2.704f, -.586f), V(side * .555f, 2.684f, -.746f), .086f, f);
-                    StriderArch(b, V(x + side * .069f, 2.11f, .097f), V(x, 1.978f, -.404f),
-                        V(x + side * .236f, 2.43f, -.449f), V(x + side * .236f, 2.384f, -.577f), .077f, f);
                     StriderChannel(b, V(x, 2.266f, -.19f), V(x, 2.231f, .061f), Vector3.up, .064f, f);
-                    break;
-                default:
-                    for (int i = 0; i < (walker ? 4 : 3); i++)
-                    {
-                        float z = .167f - i * .157f;
-                        float end = 2.192f + i * .073f + rise;
-                        b.Shell(x, f.Carbon, i == 1 ? f.Stripe : f.Plate, .544f,
-                            (1.967f, z, .966f * r, .132f), (2.087f + rise, z - .039f, r, .134f),
-                            (end - .028f, z - .11f, .883f * r, .099f), (end, z - .128f, .726f * r, .082f));
-                        b.Hull(Chamfer, x, z - .132f, .621f * r, .055f, end - .008f, end + .013f,
-                            f.Carbon, f.Carbon, .105f);
-                        b.Box(x, z - .131f, .468f * r, .028f, end + .011f, end + .017f, i == 1 ? f.Core : f.Conduit);
-                        if (walker)
-                            StriderVane(b, V(x + side * .186f, end - .024f, z - .115f),
-                                V(x + side * .198f, end - .208f, z),
-                                V(x + side * (.39f + i * .061f), end + .169f + i * .074f, z - .386f),
-                                .085f, f.Plate, f.Conduit);
-                    }
                     break;
             }
         }
 
-        private void StriderGauntlet(Design design, float shoulder, int faction, bool walker, Finish f)
+        private void StriderGauntlet(Design design, float shoulder, int faction, bool walker, Finish f, int count)
         {
             var arm = new Forge();
-            int count = faction == 1 ? 3 : faction == 3 && walker ? 2 : 1;
-            float width = walker ? .228f : .164f;
-            float reach = walker ? 1.084f : .866f;
+            float width = walker ? .149f : .113f;
+            float reach = walker ? 1.107f : 1.003f;
             arm.Loft(0, Joint, f.Plate, .532f,
-                (-.15f, -.023f, .73f * width, .107f), (.069f, -.021f, width, .156f),
-                (.286f, -.007f, .936f * width, .139f), (.435f, .004f, .68f * width, .085f));
+                (-.15f, -.023f, .73f * width, .107f), (.069f, -.021f, width, .136f),
+                (.286f, -.007f, .936f * width, .116f), (.435f, .004f, .68f * width, .085f));
             float crest = width * (walker ? .903f : .916f);
             arm.Loft(0, Joint, f.Plate, .31f,
                 (.107f, .006f, width * .784f, crest * .713f),
                 (.297f, .014f, width * 1.031f, crest),
                 (reach * .543f, .013f, width, crest * .914f),
                 (reach * .774f, .002f, width * .812f, crest * .54f));
-            arm.Hull(Chamfer, 0, .326f, width * .739f, .099f, crest - .03f, crest + .031f, Joint, f.Stripe);
-            for (int row = -1; row <= 1; row++)
-                arm.Box(0, .324f + .04f * row, width * .48f, .011f, crest + .029f, crest + .047f, Steel);
+            arm.Hull(Chamfer, 0, .326f, width * .676f, .115f, crest - .03f, crest + .026f, Joint, Dark);
+            for (int row = -3; row <= 3; row++)
+                arm.Box(0, .324f + .028f * row, width * .525f, .006f, crest + .023f, crest + .036f,
+                    row == 3 ? f.Stripe : Steel);
             if (walker)
             {
                 for (int s = -1; s <= 1; s += 2)
@@ -757,9 +900,9 @@ namespace Tide
                         (.081f, .008f, .039f, .044f), (.28f, .013f, .053f, .145f),
                         (.609f, .011f, .058f, .124f), (.818f, 0, .041f, .065f));
                     FlightRail(arm, V(edge, .086f, .397f), V(edge * 1.48f, .132f, .894f),
-                        V(edge * 1.17f, .034f, 1.604f), .087f, .125f, faction, f);
+                        V(edge * 1.17f, .034f, 1.604f), .044f, .061f, faction, f);
                     StriderVane(arm, V(edge, .117f, .424f), V(edge, .049f, .927f),
-                        V(edge * 1.75f, .335f, .17f), .084f, f.Plate, f.Conduit);
+                        V(edge * 1.75f, .335f, .17f), .041f, f.Plate, f.Conduit);
                     for (int layer = 0; layer < 3; layer++)
                         arm.Box(edge + s * .047f, .321f + layer * .103f, .019f, .031f,
                             -.056f, .093f, layer == 2 ? Warning : Joint);
@@ -772,7 +915,7 @@ namespace Tide
             for (int i = 0; i < count; i++)
             {
                 float x = (i - (count - 1) * .5f) * width * (count == 2 ? .699f : .533f);
-                float radius = width * (count == 1 ? .492f : count == 2 ? .297f : .254f);
+                float radius = width * (count == 1 ? .338f : count == 2 ? .218f : .184f);
                 tips[i] = V(x, 0, reach * (walker ? 1.483f : 1) + .009f);
                 arm.Tube(V(x, 0, .343f), tips[i] - Vector3.forward * .071f, radius, radius * .94f, Steel, 10, Dark);
                 if (walker)
@@ -783,34 +926,96 @@ namespace Tide
                     arm.Box(x, 1.01f, radius * .723f, .043f, radius * 1.746f, radius * 2.056f, f.Stripe);
                     arm.Tube(V(x, 0, 1.29f), V(x, 0, 1.36f), radius * 1.04f, radius * 1.04f, Joint, 10);
                 }
-                EmitterCollar(arm, tips[i], reach * (walker ? .207f : .148f), radius, radius * (walker ? 1.824f : 1),
+                EmitterCollar(arm, tips[i], reach * (walker ? .207f : .148f), radius, radius * (walker ? 1.248f : 1),
                     f.Plate, walker ? Dark : f.Core);
             }
             for (int s = -1; s <= 1; s += 2)
             {
                 StriderChannel(arm, V(s * width * .806f, crest * .961f, .301f),
                     V(s * width * .694f, crest * .689f, reach * .708f), Vector3.up, .033f, f);
-                if (faction == 2)
-                    StriderVane(arm, V(0, s * .084f, .352f), V(0, s * .143f, .21f),
-                        V(0, s * .091f, reach * 1.08f), .061f, f.Edge, f.Stripe);
             }
             if (count > 1) (tips[0], tips[count / 2]) = (tips[count / 2], tips[0]);
             Articulate(design, arm, V(shoulder, ElbowHeight, ElbowReach), Motion.Gun, tips: tips);
-            if (!walker) return;
+        }
+
+        private void StriderClaw(Design design, float shoulder, Finish f, int slot)
+        {
             var claw = new Forge();
             claw.Loft(0, Steel, f.Plate, .774f, (-.135f, 0, .122f, .079f), (.119f, -.022f, .194f, .144f),
                 (.314f, -.075f, .167f, .123f), (.453f, -.084f, .141f, .078f));
+            // A saddle over the wrist leaves the pair of actuator rods visible.
+            claw.Loft(0, FieldBronze, f.Plate, .63f, (.016f, .04f, .151f, .048f),
+                (.159f, .052f, .211f, .108f), (.342f, .015f, .194f, .094f),
+                (.521f, -.014f, .083f, .041f));
+            claw.Rib(V(0, .126f, .112f), V(0, .196f, .218f), V(0, .027f, .512f),
+                .076f, .042f, f, FieldGlass);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 wrist = V(s * .113f, -.084f, .391f);
                 Vector3 knuckle = V(s * .184f, -.122f, .681f);
-                Vector3 tip = V(s * .066f, -.335f, .976f);
                 claw.Tube(wrist, knuckle, .084f, .067f, Steel);
                 claw.Tube(knuckle - Vector3.right * .065f, knuckle + Vector3.right * .065f, .074f, .074f, Joint, 10, Steel);
-                StriderVane(claw, knuckle + Vector3.up * .079f, knuckle - Vector3.up * .084f, tip, .053f, f.Plate, f.Conduit);
                 StriderPiston(claw, wrist + Vector3.up * .053f, knuckle + Vector3.up * .054f, .027f);
+                Vector3 outboard = Vector3.right * s;
+                claw.Rib(wrist + outboard * .042f, V(s * .264f, .021f, .509f), knuckle,
+                    .091f, .07f, f, FieldBronze, outboard, .56f);
+                claw.Rib(knuckle, V(s * .331f, -.013f, 1.036f), V(s * .038f, -.396f, 1.163f),
+                    .102f, .107f, f, FieldGlass, outboard);
+                claw.Tube(knuckle + outboard * .046f, knuckle + outboard * .119f,
+                    .101f, .087f, FieldBronze, 10, Joint);
+                claw.Tube(knuckle + outboard * .118f, knuckle + outboard * .132f,
+                    .063f, .048f, FieldGlass, 10, FieldTrim);
             }
-            Articulate(design, claw, V(-shoulder, ElbowHeight, ElbowReach), Motion.Flap);
+            var elbow = V(-shoulder, ElbowHeight, ElbowReach);
+            if (slot < 0) Articulate(design, claw, elbow, Motion.Flap);
+            else Articulate(design, claw, elbow, Motion.Gun, slot, tip: CalderaBarrel(claw, f));
+        }
+
+        static Vector3 CalderaBarrel(Forge b, Finish f)
+        {
+            // The existing pincers cradle the receiver. Leave the knuckle
+            // bearings exposed and carry the cooling fins out past the claws.
+            Vector3 Axis(float z) => V(0, 0, z);
+            b.Tube(Axis(.244f), Axis(.896f), .144f, .18f, Joint, 16, Steel);
+            b.Loft(0, FieldBronze, f.Plate, .68f,
+                (.272f, .05f, .138f, .076f), (.469f, .07f, .191f, .135f),
+                (.763f, .074f, .207f, .151f), (.947f, .057f, .159f, .102f));
+            b.Rib(V(0, .139f, .398f), V(0, .31f, .686f), V(0, .137f, .943f),
+                .082f, .041f, f, FieldGlass, blunt: .26f);
+            b.Loft(0, FieldBronze, FieldGlass, .58f,
+                (.441f, .194f, .022f, .013f), (.564f, .236f, .066f, .034f),
+                (.715f, .245f, .062f, .029f), (.876f, .197f, .018f, .012f));
+            b.Tube(Axis(.82f), Axis(1.526f), .134f, .111f, f.Carbon, 16);
+            for (int i = 0; i < 5; i++)
+            {
+                float z = .903f + .076f * i;
+                float radius = .18f - .009f * i;
+                b.Tube(Axis(z), Axis(z + .049f), radius, radius - .009f, Steel, 16, FieldBronze);
+                b.Tube(Axis(z + .047f), Axis(z + .066f), radius - .008f, radius - .014f,
+                    i == 4 ? Hot : FieldGlass, 16);
+            }
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector3 At(float x, float y, float z) => V(s * x, y, z);
+                b.Rib(At(.144f, .068f, .596f), At(.309f, .147f, .898f), At(.126f, .047f, 1.334f),
+                    .088f, .067f, f, FieldBronze, Vector3.right * s, .23f);
+                b.Tube(At(.122f, -.098f, .782f), At(.079f, -.075f, 1.386f), .038f, .026f, Piston, 8);
+            }
+            // A short flared brake with bronze lips and a dark recessed bore.
+            b.Tube(Axis(1.302f), Axis(1.355f), .117f, .157f, FieldBronze, 16);
+            b.Tube(Axis(1.353f), Axis(1.533f), .157f, .148f, Joint, 16);
+            for (int i = 0; i < 8; ++i)
+            {
+                float angle = i * Mathf.PI / 4;
+                Vector3 rib = V(Mathf.Sin(angle), Mathf.Cos(angle), 0);
+                b.Tube(Axis(1.354f) + rib * .144f, Axis(1.537f) + rib * .137f,
+                    .035f, .029f, f.Plate, 6, FieldBronze);
+            }
+            b.Tube(Axis(1.523f), Axis(1.562f), .17f, .153f, FieldBronze, 16, Steel);
+            b.Tube(Axis(1.56f), Axis(1.58f), .117f, .109f, Joint, 16, FieldGlass);
+            Vector3 tip = Axis(1.586f);
+            b.Tube(Axis(1.578f), tip, .089f, .089f, Steel, 16, Dark);
+            return tip;
         }
 
         private void Crawler(Design design, Spec d, int faction, Finish f)
@@ -862,8 +1067,11 @@ namespace Tide
                     return;
                 default:
                     FoundryPods(design, amphibious, f);
-                    Cannon(design, V(0, .744f, .487f), 0, amphibious ? .303f : .392f,
-                        amphibious ? 1.151f : 1.464f, amphibious ? .053f : .068f, f, 4, !amphibious);
+                    if (faction == 0 && !string.IsNullOrEmpty(d.ClassName))
+                        GeuMount(design, d, f, 0, V(0, .744f, .487f), amphibious ? .35f : .441f, amphibious ? 1.151f : 1.464f);
+                    else
+                        Cannon(design, V(0, .744f, .487f), 0, amphibious ? .303f : .392f,
+                            amphibious ? 1.151f : 1.464f, amphibious ? .053f : .068f, f, 4, !amphibious);
                     break;
             }
 
@@ -883,8 +1091,9 @@ namespace Tide
             }
         }
 
-        private static void FoundryTracks(Forge b, Forge belt, float x, float z, int side, Finish f)
+        private static void FoundryTracks(Design design, Forge belt, float x, float z, int side, Finish f)
         {
+            var b = design.Hull;
             b.Loft(x, Dark, Joint, .326f,
                 (z - .665f, .192f, .154f, .045f), (z - .598f, .167f, .186f, .133f),
                 (z - .494f, .166f, .186f, .148f), (z + .484f, .166f, .186f, .148f),
@@ -892,8 +1101,8 @@ namespace Tide
             for (int wheel = -2; wheel <= 2; wheel++)
             {
                 float at = z + wheel * .224f;
-                b.Tube(V(x, .139f, at), V(x + side * .198f, .139f, at), .109f, .109f, Dark, 12, Steel);
-                b.Tube(V(x + side * .198f, .139f, at), V(x + side * .209f, .139f, at), .071f, .068f, Joint, 10, f.Plate);
+                b.Roller(design.Profile, V(x, .139f, at), V(x + side * .198f, .139f, at), .109f, .109f, Dark, 12, Steel);
+                b.Roller(design.Profile, V(x + side * .198f, .139f, at), V(x + side * .209f, .139f, at), .071f, .068f, Joint, 10, f.Plate);
             }
             for (int link = -5; link <= 5; link++)
                 belt.Box(x, z + link * .10f, .204f, .036f, .002f, .038f, Steel);
@@ -929,15 +1138,14 @@ namespace Tide
         private void FoundryPods(Design design, bool amphibious, Finish f)
         {
             var b = design.Hull;
-            var belt = new Forge();
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .744f;
                 if (amphibious)
                 {
                     b.Loft(x, Joint, f.Plate, .537f,
-                        (-1.382f, .215f, .164f, .122f), (-1.12f, .23f, .226f, .23f),
-                        (-.51f, .255f, .239f, .255f), (.6f, .231f, .224f, .221f),
+                        (-1.382f, .215f, .164f, .122f), (-1.12f, .27f, .226f, .19f),
+                        (-.51f, .295f, .239f, .215f), (.6f, .266f, .224f, .186f),
                         (1.141f, .282f, .174f, .193f), (1.573f, .369f, .047f, .062f));
                     b.Loft(x, f.Plate, Steel, .544f,
                         (-1.209f, .402f, .149f, .062f), (-.871f, .483f, .221f, .172f),
@@ -958,8 +1166,10 @@ namespace Tide
                 }
                 else
                 {
-                    FoundryTracks(b, belt, x, -.742f, side, f);
-                    FoundryTracks(b, belt, x, .742f, side, f);
+                    var belt = new Forge();
+                    FoundryTracks(design, belt, x, -.742f, side, f);
+                    FoundryTracks(design, belt, x, .742f, side, f);
+                    Articulate(design, belt, Vector3.zero, Motion.Drive, side);
                     b.Hull(Chamfer, x, 0, .173f, .144f, .184f, .411f, Steel, f.Plate);
                 }
                 float stack = amphibious ? .847f : .938f;
@@ -976,7 +1186,7 @@ namespace Tide
                 b.Box(x, front, .074f, .041f, .408f, .449f, Joint);
                 b.Box(x, front + .041f, .043f, .007f, .418f, .439f, f.Core);
             }
-            if (!amphibious) Articulate(design, belt, Vector3.zero, Motion.Drive);
+            if (!amphibious) design.Contact = (Plume.Tread, .744f, .204f);
             b.Shell(0, f.Plate, Steel, .39f,
                 (.527f, -.114f, .263f, .195f), (.802f, -.153f, .226f, .169f),
                 (.919f, -.19f, .168f, .121f));
@@ -1019,10 +1229,17 @@ namespace Tide
                     b.Hull(Circle12, x, z - .027f, .124f, .124f, .663f, .681f, f.Carbon, f.Core, .089f);
                     b.Tube(V(x, .66f, z - .03f), V(x, .694f, z - .03f), .081f, .064f, f.Plate, 10, f.Carbon);
                 }
-                StriderArch(b, V(x, .511f, .229f), V(x, .472f, -.697f),
-                    V(side * .991f, 1.413f, -.959f), V(side * .991f, 1.355f, -1.303f), .119f, f);
+                // Carry the rear stations on the float braces. The old high
+                // vanes stood outside the pivots and blocked both broadsides.
+                float station = side * .52f;
+                b.Shell(station, f.Edge, f.Plate, .53f,
+                    (.843f, -.651f, .165f, .201f), (.996f, -.837f, .129f, .131f),
+                    (1.19f, -.837f, .159f, .157f));
+                b.Hull(Circle12, station, -.837f, .17f, .17f, 1.171f, 1.219f, Steel, f.Plate);
+                StriderArch(b, V(x, .511f, -.346f), V(x, .472f, -.766f),
+                    V(side * .632f, 1.161f, -.816f), V(side * .632f, 1.119f, -.962f), .119f, f);
                 StriderArch(b, V(x + side * .12f, .409f, .524f), V(x + side * .103f, .464f, .02f),
-                    V(side * 1.162f, .962f, -.113f), V(side * 1.162f, .922f, -.352f), .074f, f);
+                    V(side * 1.162f, .717f, -.113f), V(side * 1.162f, .688f, -.352f), .074f, f);
                 StriderChannel(b, V(x, .5f, 1.081f), V(x, .374f, 1.489f), Vector3.up, .067f, f);
             }
             b.Hull(Circle12, 0, -.214f, .182f, .182f, .603f, .811f, Steel, f.Plate);
@@ -1033,9 +1250,9 @@ namespace Tide
         private void FurnaceSpine(Design design, Finish f)
         {
             var b = design.Hull;
-            var pads = new Forge();
             for (int side = -1; side <= 1; side += 2)
             {
+                var pads = new Forge();
                 float x = side * .717f;
                 b.Loft(x, Dark, Joint, .737f,
                     (-1.405f, .237f, .082f, .135f), (-1.057f, .247f, .196f, .23f),
@@ -1063,8 +1280,9 @@ namespace Tide
                 b.Tube(V(side * .312f, .387f, .83f), V(side * .426f, .31f, 1.224f), .122f, .093f, f.Plate, 10);
                 b.Tube(V(side * .426f, .31f, 1.224f), V(side * .252f, .484f, 1.689f), .094f, .006f, f.Edge, 10);
                 b.Tube(V(side * .194f, .512f, 1.061f), V(side * .212f, .494f, 1.21f), .047f, .041f, f.Carbon, 8, f.Core);
+                Articulate(design, pads, Vector3.zero, Motion.Drive, side);
             }
-            Articulate(design, pads, Vector3.zero, Motion.Drive);
+            design.Contact = (Plume.Tread, .96f, .148f);
             b.Shell(0, f.Plate, Steel, .855f,
                 (.424f, -.412f, .371f, .881f), (.691f, -.461f, .469f, .819f),
                 (.929f, -.426f, .438f, .619f), (1.122f, -.404f, .33f, .376f));

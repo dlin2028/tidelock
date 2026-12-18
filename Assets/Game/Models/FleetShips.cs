@@ -1,9 +1,69 @@
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Tide
 {
     public sealed partial class Fleet
     {
+        sealed class Ballast
+        {
+            public Ballast() { }
+            public float Clock = float.NegativeInfinity, Height, Trim;
+        }
+
+        readonly ConditionalWeakTable<Unit, Ballast> ballast = new();
+
+        float DivePlanePitch(Unit u, float movement) =>
+            u != null && ballast.TryGetValue(u, out var tank) ? tank.Trim * movement : 0;
+
+        void PoseVessel(Unit u, Design design, Vector2 p, float scale, float time, float movement, float launch,
+            ref float y, ref float pitch, ref float roll)
+        {
+            // The simulation tracks a point above the surface. Hulls are built
+            // around their waterline, except landing craft whose origin is the tread.
+            bool landing = u.Def.Layer == Layer.Amphibious;
+            float bed = landing || u.Def.CanDive ? world.Map.Height(p) : 0;
+            float draft = design.Draft * scale;
+            float surface = landing ? Mathf.Max(bed, -draft) : 0;
+            float free = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.4f, .88f, launch));
+            float afloat = landing ? Mathf.Clamp01(-bed / Mathf.Max(.1f, draft)) : 1;
+            float target = surface;
+            float trim = 0;
+            if (u.Def.CanDive)
+            {
+                // A change of layer is instantaneous. Ease the hull through the
+                // water even for Cutwater, whose simulation returns straight to the bed.
+                float bottom = Mathf.Min(surface, bed + .06f - Mathf.Min(0, design.Body.Bounds.min.y) * scale);
+                if (u.Diving) target = Mathf.Max(bottom, Mathf.Min(y, -design.Height * scale - .31f));
+                var tank = ballast.GetOrCreateValue(u);
+                float dt = time - tank.Clock;
+                if (dt < 0 || dt > .4f || u.Launch != null)
+                {
+                    tank.Height = target;
+                    tank.Trim = 0;
+                }
+                else if (dt > 0)
+                {
+                    float rate = Mathf.Max(1.7f, design.Height * scale * .57f);
+                    float next = Mathf.MoveTowards(tank.Height, target, rate * dt);
+                    float dive = (tank.Height - next) / (rate * dt);
+                    tank.Trim = Mathf.Lerp(tank.Trim, 12 * dive, 1 - Mathf.Exp(-dt * 6));
+                    tank.Height = Mathf.Clamp(next, bottom, surface);
+                }
+                tank.Clock = time;
+                target = tank.Height;
+                trim = tank.Trim * movement;
+            }
+            y = Mathf.Lerp(y, target, free);
+            float depth = Mathf.Max(0, surface - y);
+            float swell = Mathf.Clamp(2.2f / scale, .32f, 1);
+            float waveTime = time * (.48f + .52f * swell);
+            float waves = swell * swell * Mathf.SmoothStep(1, 0, depth / scale);
+            y += Mathf.Sin(waveTime + u.Id) * (.014f * scale * waves * afloat * free);
+            pitch = Mathf.Lerp(pitch, Mathf.Sin(waveTime * 1.3f + u.Id) * (.62f * waves) + trim * .28f, afloat);
+            roll = Mathf.Lerp(roll, Mathf.Cos(waveTime * 1.2f + u.Id) * (.93f * waves), afloat);
+        }
+
         private void Ship(Design design, Spec d, int faction, int tier, int mounts, Finish f)
         {
             if (d.Layer == Layer.Sub || d.Role == Role.Submarine || d.Role == Role.MissileSub)
@@ -399,8 +459,22 @@ namespace Tide
             b.Hull(Armor(faction), x, cabin, width * .857f, width * 1.194f, y + .478f * h, y + .537f * h, Joint, f.Edge, .05f);
             var plan = Armor(faction);
             b.Hull(plan, x, roof, width * 1.06f, width * .858f, top - .31f * h, top - .23f * h, f.Edge, f.Carbon, .046f);
-            b.Hull(plan, x, roof, width * .996f, width * .814f, top - .242f * h, top - .038f * h, Glass, f.Carbon, .042f);
-            b.Hull(plan, x, roof, width * 1.004f, width * .822f, top - .142f * h, top - .081f * h, f.Core, f.Conduit, .011f);
+            b.Hull(plan, x, roof, width * .996f, width * .814f, top - .242f * h, top - .038f * h, f.Plate, f.Carbon, .042f);
+            float sill = top - .178f * h;
+            b.Hull(plan, x, roof, width * 1.004f, width * .822f, sill, top - .086f * h, Glass, f.Carbon, .011f);
+            // The bridge follows the deck outline. Use the actual polygon so
+            // the mullions meet the glass on the curved as well as tapered bows.
+            for (int i = 0; i < plan.Length; i++)
+            {
+                Vector2 a = plan[i], c = plan[(i + 1) % plan.Length];
+                int panes = Mathf.Max(1, Mathf.CeilToInt((c - a).magnitude * width / .043f));
+                for (int pane = 0; pane < panes; pane++)
+                {
+                    Vector2 mullion = Vector2.Lerp(a, c, (float)pane / panes);
+                    b.Box(x + mullion.x * width, roof + mullion.y * width * .82f, .0035f, .0035f,
+                        sill - .002f, top - .075f * h, Steel);
+                }
+            }
             b.Hull(plan, x, roof, width * 1.031f, width * .873f, top - .082f * h, top, f.Plate, f.Edge, .119f);
             b.Box(x, roof + width * .43f, width * .295f, width * .112f, top, top + .004f, f.Stripe);
 
@@ -431,9 +505,9 @@ namespace Tide
 
             var scope = new Forge();
             scope.Post(0, 0, -.016f, .033f, .019f, Steel);
-            scope.Hull(plan, 0, 0, width * .91f, .033f, .011f, .054f, f.Carbon, f.Plate, .159f);
-            scope.Box(0, .028f, width * .544f, .004f, .023f, .043f, f.Core);
-            scope.Box(0, 0, width * .33f, .012f, .053f, .059f, f.Stripe);
+            scope.Hull(plan, 0, 0, width * .84f, .019f, .017f, .044f, f.Carbon, f.Plate, .159f);
+            scope.Box(0, .016f, width * .544f, .004f, .024f, .031f, f.Core);
+            scope.Box(0, 0, width * .27f, .008f, .043f, .047f, f.Stripe);
             Articulate(design, scope, V(x, top + mast, cap), Motion.Sweep);
         }
 

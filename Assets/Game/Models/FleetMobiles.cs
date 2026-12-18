@@ -8,10 +8,6 @@ namespace Tide
         {
             switch (d.Role)
             {
-                case Role.Commander:
-                case Role.Walker:
-                    Strider(design, d.Role == Role.Walker, faction, f);
-                    return;
                 case Role.Ark:
                 case Role.Behemoth:
                     Crawler(design, d, faction, f);
@@ -39,7 +35,7 @@ namespace Tide
                 case Role.Jammer:
                 case Role.Stealth:
                 case Role.Radar:
-                    RelayRig(design, d, deck, f);
+                    if (d.Id != "0.mobileshield2" || d.Capacity == 0) RelayRig(design, d, deck, f);
                     break;
                 case Role.AA:
                     SkyMount(design, V(0, deck + .066f, -.055f), 0, f, true, tier, faction);
@@ -118,48 +114,48 @@ namespace Tide
 
         private void RoverWheels(Design design, GroundFrame frame, Spec d, Finish f)
         {
+            design.Contact = (Plume.Tire, frame.Axle, frame.Belt);
             bool scout = d.Role == Role.Scout;
             int axles = scout || d.Tier == 1 ? 2 : 3;
             float tire = scout ? .209f : .235f;
+            float hub = tire + .012f;
             Forge b = design.Hull;
             for (int row = 0; row < axles; row++)
             {
                 float z = frame.Length * Mathf.Lerp(-.677f, .626f, (float)row / (axles - 1));
-                float span = frame.Axle - (scout && row == 1 ? .049f : 0);
-                var wheels = new Forge();
-                b.Tube(V(-span, tire, z), V(span, tire, z), .058f, .058f, Joint, 8);
+                float span = frame.Axle;
+                b.Tube(V(-span, hub, z), V(span, hub, z), .058f, .058f, Joint, 8);
                 for (int side = -1; side <= 1; side += 2)
                 {
+                    var wheels = new Forge();
                     float x = side * span, r = side * frame.Belt;
-                    wheels.Tube(V(x - r, 0, 0), V(x + r, 0, 0), tire, tire, Dark, 18);
-                    wheels.Tube(V(x + r * .94f, 0, 0), V(x + r * 1.09f, 0, 0), tire * .86f, tire * .74f, Dark, 16);
-                    wheels.Tube(V(x + r * 1.08f, 0, 0), V(x + r * 1.13f, 0, 0), tire * .72f, tire * .67f, Steel, 14, f.Conduit);
-                    wheels.Tube(V(x + r * 1.11f, 0, 0), V(x + r * 1.24f, 0, 0), tire * .55f, tire * .46f, f.Carbon, 8, f.Plate);
+                    wheels.Tube(V(-r, 0, 0), V(r, 0, 0), tire, tire, Dark, 18);
+                    wheels.Tube(V(r * .94f, 0, 0), V(r * 1.09f, 0, 0), tire * .86f, tire * .74f, Dark, 16);
+                    wheels.Tube(V(r * 1.08f, 0, 0), V(r * 1.13f, 0, 0), tire * .72f, tire * .67f, Steel, 14, Joint);
+                    wheels.Tube(V(r * 1.11f, 0, 0), V(r * 1.24f, 0, 0), tire * .55f, tire * .46f, f.Carbon, 8, f.Plate);
                     for (int i = 0; i < 20; i++)
                     {
                         float angle = i * Mathf.PI / 10;
                         Vector3 radial = V(0, Mathf.Sin(angle), Mathf.Cos(angle));
-                        Vector3 pad = V(x, 0, 0) + radial * (tire * .97f);
+                        Vector3 pad = radial * (tire - .022f);
                         wheels.Tube(pad - Vector3.right * r, pad + Vector3.right * r, .022f, .022f, Joint.Shade(.66f), 4);
                         if (i % 4 == 0)
                         {
-                            Vector3 spoke = V(x + r * 1.249f, 0, 0);
-                            wheels.Tube(spoke + radial * .04f, spoke + radial * (tire * .54f), .016f, .009f, f.Core, 4);
+                            Vector3 spoke = V(r * 1.249f, 0, 0);
+                            wheels.Tube(spoke + radial * .04f, spoke + radial * (tire * .54f), .016f, .009f, Steel, 4);
                         }
                     }
-                    b.Tube(V(x * .48f, .30f, z - .15f), V(x * .87f, tire, z), .023f, .031f, f.Conduit, 6);
+                    b.Tube(V(x * .48f, .30f, z - .15f), V(x * .87f, hub, z), .023f, .031f, Steel, 6);
                     float h = 2 * tire + .047f;
                     float w = frame.Belt * 1.26f;
                     float a = Mathf.Abs(x);
-                    float sweep = d.Faction == 1 ? .106f : d.Faction == 2 ? -.072f : 0;
-                    float nose = d.Faction == 2 ? 1.9f : scout ? 1.65f : 1.4f;
-                    DriveBlade(b, f, side, (z - tire * 1.47f, a + sweep, h - .075f, w * .58f, .096f),
-                        (z - tire * .71f, a + sweep * .41f, h + .05f, w, .104f),
-                        (z + tire * .38f, a, h + .063f, w * .95f, .086f),
-                        (z + tire * nose, a + .05f, h - .095f, w * (d.Faction == 3 ? .83f : .31f), .104f));
+                    DriveBlade(b, f, side, (z - tire * 1.19f, a, h - .079f, w * .89f, .066f),
+                        (z - tire * .54f, a, h + .04f, w, .078f),
+                        (z + tire * .41f, a, h + .045f, w, .078f),
+                        (z + tire * 1.21f, a, h - .072f, w * .86f, .061f));
                     b.Tube(V(x * .6f, frame.Deck - .062f, z), V(x - r * .71f, h, z), .024f, .018f, Joint, 5);
+                    MountWheel(design, wheels, V(x, hub, z), r * 1.25f, f);
                 }
-                Articulate(design, wheels, V(0, tire + .012f, z), Motion.Wheel);
             }
         }
 
@@ -191,14 +187,15 @@ namespace Tide
 
         private void Treads(Design design, GroundFrame frame, Spec d, Finish f)
         {
+            design.Contact = (Plume.Tread, frame.Axle, frame.Belt);
             Forge b = design.Hull;
-            var shoes = new Forge();
             float belt = frame.Belt;
             float height = frame.Deck * .805f;
             float half = frame.Length - height * .44f;
             int rollers = d.Role == Role.Heavy ? 7 : 6;
             for (int side = -1; side <= 1; side += 2)
             {
+                var shoes = new Forge();
                 float x = side * frame.Axle, edge = side * belt;
                 b.Box(x - edge * .38f, 0, belt * .56f, half, height * .214f, height * .93f, Dark);
                 float outer = frame.Length;
@@ -208,9 +205,9 @@ namespace Tide
                     float z = Mathf.Lerp(-run + .056f, run - .056f, (float)i / (rollers - 1));
                     float r = Mathf.Min(height * .395f, (run - .056f) / (rollers - 1) * .96f);
                     float y = r + .039f;
-                    b.Tube(V(x, y, z), V(x + edge * .874f, y, z), r, r, Dark, 12);
-                    b.Tube(V(x + edge * .84f, y, z), V(x + edge * .91f, y, z), r * .817f, r * .727f, Steel, 10, f.Plate.Shade(.65f));
-                    b.Tube(V(x + edge * .89f, y, z), V(x + edge * 1.012f, y, z), r * .385f, r * .32f, Joint, 8, Steel);
+                    b.Roller(design.Profile, V(x, y, z), V(x + edge * .874f, y, z), r, r, Dark, 12);
+                    b.Roller(design.Profile, V(x + edge * .84f, y, z), V(x + edge * .91f, y, z), r * .817f, r * .727f, Steel, 10, f.Plate.Shade(.65f));
+                    b.Roller(design.Profile, V(x + edge * .89f, y, z), V(x + edge * 1.012f, y, z), r * .385f, r * .32f, Joint, 8, Steel);
                 }
                 for (int i = -Mathf.RoundToInt(run * 10); i <= Mathf.RoundToInt(run * 10); i++)
                 {
@@ -225,8 +222,8 @@ namespace Tide
                 {
                     float y = height * .616f;
                     float z = end * half;
-                    b.Tube(V(x, y, z), V(x + edge * .95f, y, z), height * .29f, height * .29f, Joint, 12, Steel);
-                    b.Tube(V(x + edge * .94f, y, z), V(x + edge, y, z), height * .19f, height * .173f, f.Plate, 10, Dark);
+                    b.Roller(design.Profile, V(x, y, z), V(x + edge * .95f, y, z), height * .29f, height * .29f, Joint, 12, Steel);
+                    b.Roller(design.Profile, V(x + edge * .94f, y, z), V(x + edge, y, z), height * .19f, height * .173f, f.Plate, 10, Dark);
                     Vector3 prev = V(x, .011f, end * run);
                     for (int i = 0; i <= 9; i++)
                     {
@@ -249,8 +246,8 @@ namespace Tide
                     }
                 }
                 TrackArmor(b, x, side, frame, d, f);
+                Articulate(design, shoes, Vector3.zero, Motion.Drive, side);
             }
-            Articulate(design, shoes, Vector3.zero, Motion.Drive);
         }
 
         private static void TrackArmor(Forge b, float x, int side, GroundFrame frame, Spec d, Finish f)
@@ -262,20 +259,20 @@ namespace Tide
             float width = w + outset;
             float tip = marine ? 1.081f : d.Faction == 2 ? 1.017f : .93f;
             float back = d.Faction == 1 ? 1.077f : .955f;
-            float round = d.Faction == 3 ? .79f : d.Faction == 2 ? .626f : .355f;
+            float round = d.Faction == 3 ? .58f : d.Faction == 2 ? .46f : .28f;
             b.Loft(x, Joint, f.Plate, round,
                 (-l * back, y * .826f, width * .74f, y * .09f),
                 (-l * .76f, y * .874f, width, y * .143f),
                 (-l * .346f, y * .845f, w, y * .195f),
                 (l * .425f, y * .862f, w, y * .144f),
                 (l * .742f, y * .855f, w, y * .129f),
-                (l * tip, y * .771f, marine ? .043f : w * .706f, .027f));
+                (l * tip, y * .771f, w * .706f, .027f));
             float edge = x + side * w * .976f;
             if (marine)
             {
                 b.Loft(x + side * w * .74f, f.Plate, f.Edge, .773f,
                     (-l * .903f, y * .76f, .064f, .107f), (-.518f, y * .712f, .083f, .14f),
-                    (.543f, y * .68f, .093f, .131f), (l * 1.144f, y * .73f, .01f, .021f));
+                    (.543f, y * .68f, .093f, .131f), (l * 1.075f, y * .73f, .056f, .055f));
                 b.Tube(V(x, y * .712f, -.752f), V(x, y * .696f, -l * 1.029f), .098f, .087f, Steel, 10, Dark);
             }
             int sections = heavy ? 6 : 5;
@@ -283,7 +280,7 @@ namespace Tide
             {
                 float z = ((i + .5f) / sections - .5f) * l * 1.5f;
                 float h = l * .719f / sections;
-                float toe = y * (heavy ? .429f : .55f);
+                float toe = y * (heavy ? .34f : .47f);
                 float top = y + (d.Faction == 3 ? .061f - .018f * i : .011f);
                 float lead = d.Faction == 1 ? .076f : d.Faction == 2 ? -.055f : .023f;
                 Alloy face = i == 1 ? f.Stripe : f.Plate;
@@ -291,21 +288,22 @@ namespace Tide
                 b.Quad(heel, V(heel.x, toe, z + h), c, V(c.x, c.y, c.z - 2 * h), face.Shade(.834f), Vector3.right * side);
                 b.Quad(V(c.x, c.y, c.z - 2 * h), c, V(x, top, z + h), V(x, top, z - h), face, Vector3.up);
                 b.Box(x - side * .042f, z, .049f, h * .97f, y - .041f, top, f.Plate.Shade(.914f));
-                b.Box(edge - side * .048f, z + lead - h * .51f, .021f, .029f, top - .031f, top, Steel);
+                float hinge = edge - side * .048f;
+                b.Tube(V(hinge, top, z - .42f * h), V(hinge, top, z + .42f * h), .016f, .016f, Joint, 6, Steel);
             }
             float a = frame.Axle + w * .34f;
             if (heavy)
             {
-                float skirt = d.Tier == 3 ? .95f : .72f;
+                // Keep the hinged skirt close to the belt and expose the road wheels.
+                float skirt = w * (d.Tier == 3 ? .28f : .21f);
                 for (int i = 0; i < 3; i++)
                 {
-                    float z = (.33f - i * .376f) * l;
-                    float dx = x + side * w * .85f;
-                    float h = y - i * .018f;
-                    b.Hull(Chamfer, dx, z, w * skirt, l * .202f, h * .31f, h,
-                        f.Carbon, f.Edge, .19f, side * 14);
-                    b.Box(dx + side * w * .24f, z, w * skirt * .46f, .118f,
-                        h - .006f, h + .009f, i == 0 ? f.Stripe : Joint, side * 14);
+                    float z = (1 - i) * .463f * l;
+                    float dx = edge + side * skirt * .31f;
+                    b.Hull(Chamfer, dx, z, skirt, l * .223f, y * .43f, y * .942f,
+                        f.Plate.Shade(.8f), f.Edge, .13f);
+                    b.Tube(V(dx, y * .941f, z - .093f), V(dx, y * .941f, z + .093f),
+                        .018f, .018f, Joint, 6, Steel);
                 }
             }
             float r = w * (heavy ? 1.13f : 1.02f);
@@ -313,35 +311,12 @@ namespace Tide
             switch (d.Faction)
             {
                 case 1:
-                    DriveBlade(b, f, side, (-l * 1.25f, a + .267f, y + .159f, .049f, .066f),
-                        (-l * .78f, a + .136f, y + .092f, r, .167f),
-                        (-l * .21f, a, h0, r * .78f, .185f),
-                        (l * .24f, a - .03f, y + .029f, .028f, .121f));
-                    DriveBlade(b, f, side, (-l * .03f, a + .108f, y + .053f, r * .68f, .145f),
-                        (l * .42f, a + .047f, h0, r, .157f),
-                        (l * .88f, a, y + .019f, r * .81f, .159f),
-                        (l * 1.158f, a - .063f, y - .055f, .021f, .081f));
+                    // A removable drive cover sits directly over the rear sprocket.
+                    b.Hull(Chamfer, x, -.817f * l, w, .18f * l, y * .85f, y + .066f, Joint, f.Plate);
+                    b.Panel(x, -.817f * l, .63f * w, .114f * l, y + .07f, f);
+                    b.Box(x, .797f * l, w * .67f, .035f, y * .935f, y + .013f, f.Edge);
                     break;
-                case 2:
-                    DriveBlade(b, f, side, (-l * 1.09f, a + .138f, y + .111f, .031f, .08f),
-                        (-l * .681f, a + .102f, y + .164f, r * .954f, .212f),
-                        (-l * .055f, a + .082f, h0, r, .218f),
-                        (l * .552f, a + .072f, h0 - .013f, r * .887f, .17f),
-                        (l * .98f, a + .018f, y - .015f, r * .59f, .115f),
-                        (l * 1.232f, a - .099f, y - .12f, .019f, .051f));
-                    break;
-                case 3:
-                    for (int i = 0; i < 3; i++)
-                    {
-                        float z = l * (-.681f + i * .687f);
-                        float crown = h0 + .068f - .028f * i;
-                        DriveBlade(b, f, side, (z - .342f * l, a, crown - .061f, r * .649f, .19f),
-                            (z - .181f * l, a + .064f, crown, r * 1.07f, .221f),
-                            (z + .143f * l, a + .062f, crown - .025f, r, .236f),
-                            (z + .381f * l, a, crown - .114f, r * .716f, .159f));
-                    }
-                    break;
-                default:
+                case 0:
                     DriveBlade(b, f, side, (-l * 1.051f, a + .037f, h0 + .031f, r * .69f, .141f),
                         (-l * .69f, a + .049f, h0 + .071f, r * 1.063f, .208f),
                         (-l * .327f, a + .017f, h0, r, .209f),
@@ -545,13 +520,6 @@ namespace Tide
                         b.Tube(V(side * .154f, deck, -.385f), V(side * .517f, deck + .769f, -1.075f), .159f, .046f, f.Plate, 6, f.Core);
                         b.Tube(V(side * .167f, deck + .128f, -.467f), V(side * .24f, deck + .367f, -.87f), .071f, .044f, f.Stripe, 6);
                         break;
-                    case 3:
-                        for (int i = 0; i < 3; i++)
-                        {
-                            float z = -.782f + i * .173f;
-                            b.Tube(V(side * .226f, deck, z), V(side * .665f, deck + .659f - i * .112f, z + .038f), .14f, .122f, f.Carbon, 8, f.Core);
-                        }
-                        break;
                 }
                 if (d.Tier == 3)
                 {
@@ -612,6 +580,11 @@ namespace Tide
                     b.Post(s * .417f, -.357f, deck, deck + .487f, .024f, f.Plate);
                 }
                 ScannerHead(design, V(0, deck + .698f, 0), .688f, f, false);
+                return;
+            }
+            if (d.Faction == 3 && (d.Role == Role.Shield && d.Bubble == 0 || d.Role == Role.Jammer && d.Jamming == 0))
+            {
+                XebyllRecoveryPods(design, d.Role, deck, f);
                 return;
             }
             if (d.Role == Role.Shield)
@@ -725,11 +698,11 @@ namespace Tide
         private void Cannon(Design design, Vector3 pivot, int slot, float size, float length, float bore, Finish f, int tier,
             bool twin = false)
         {
-            GroundBattery(design, pivot, slot, size, length, bore, f, twin, 0, false, tier);
+            GroundBattery(design, pivot, slot, size, length, bore, f, twin, 0, false, tier, auxiliary: true);
         }
 
         private void GroundBattery(Design design, Vector3 pivot, int slot, float size, float length, float bore,
-            Finish f, bool twin, int faction, bool siege, int tier)
+            Finish f, bool twin, int faction, bool siege, int tier, bool auxiliary = false, bool supergun = false)
         {
             var mount = new Forge();
             float rise = size * (siege ? .734f : .501f);
@@ -742,8 +715,8 @@ namespace Tide
                 (-depth * .825f, rise * .542f, size * .814f, rise * .394f),
                 (-depth * .364f, rise * .493f, size, rise * .507f),
                 (depth * .192f, rise * .449f, size * .947f, rise * .494f),
-                (depth * .69f, rise * .456f, size * .59f, rise * .386f),
-                (depth * .864f, rise * .499f, size * .377f, rise * .213f));
+                (depth * .46f, rise * .456f, size * .59f, rise * .386f),
+                (depth * .55f, rise * .499f, size * .377f, rise * .213f));
             mount.Hull(Armor(faction), 0, -depth * .185f, size * .683f, depth * .639f,
                 rise * .684f, rise, f.Plate, f.Plate.Shade(1.057f), .141f);
             for (int s = -1; s <= 1; s += 2)
@@ -808,23 +781,58 @@ namespace Tide
                 mount.Tube(V(x, top, -depth * .46f), V(x, top, -depth * .024f),
                     size * .024f, size * .024f, Steel, 5);
             }
-            var hinge = V(0, rise * .565f, depth * .733f);
-            var axle = Vector3.right * size * (twin ? .555f : .382f);
-            mount.Tube(hinge - axle, hinge + axle, rise * .417f, rise * .417f, Joint, 12, Steel);
+            // Open the front of the housing around a pair of exposed trunnions.
+            // The cradle stays level as the tubes elevate together between its sides.
+            var hinge = V(0, rise * .905f, depth * .797f);
+            var axle = Vector3.right * size * (twin ? .748f : .613f);
+            mount.Tube(hinge - axle, hinge + axle, rise * .38f, rise * .38f, Joint, 12, Steel);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 pin = hinge + axle * side;
+                Vector3 outer = Vector3.right * (size * side);
+                Vector3 heel = V(side * size * .654f, rise * .59f, depth * .21f);
+                mount.Tube(heel, pin, size * .25f, size * .19f, f.Plate, 8);
+                mount.Tube(pin - outer * .08f, pin + outer * .11f, size * .237f, size * .21f, f.Edge, 12, Joint);
+                mount.Tube(pin + outer * .107f, pin + outer * .135f, size * .128f, size * .11f, Steel, 10, f.Stripe);
+                if (supergun)
+                {
+                    // These long cheek braces travel with the turret instead of crossing its swept path.
+                    Vector3 high = V(side * size * 1.18f, rise * (faction == 2 ? 1.95f : 1.49f), -depth * .61f);
+                    SiteBus(mount, f, heel, high, Vector3.up, size * .175f);
+                    SiteBus(mount, f, high, V(side * size * .57f, rise * .65f, -depth),
+                        Vector3.up, size * .163f);
+                }
+            }
+            if (!auxiliary)
+            {
+                switch (faction)
+                {
+                    case 0: GeuTurret(mount, tier, siege, size, f); break;
+                    case 1: BrigadeTurret(mount, tier, siege, size, f); break;
+                    case 2: IskurTurret(mount, tier, siege, size, f); break;
+                    case 3: XebyllTurret(mount, tier, siege, size, f); break;
+                }
+            }
+            if (!auxiliary)
+            {
+                Vector3 seat = hinge + Vector3.up * (.187f * size);
+                TurretInstruments(mount, f, seat - axle, seat + axle, .302f * size, !supergun);
+            }
             Articulate(design, mount, pivot, Motion.Traverse, slot);
             int count = twin ? 2 : 1;
             float span = length - hinge.z;
             float projection = tier >= 3 ? (slot == 0 ? .544f : .35f) : tier == 2 ? .164f : 0;
             Vector3 extension = Vector3.forward * (span * projection);
+            // The breech, round and moving loading tray all use the same gauge.
+            float authoredRadius = Mathf.Min(bore, size * .157f) * .68f;
+            float widthLimit = size * (twin ? faction == 2 ? .11f : .127f : .22f);
+            float r = Mathf.Min(widthLimit, authoredRadius * (tier == 4 ? 2.08f : tier == 3 ? 1.56f : tier == 2 ? 1.22f : 1));
             var tips = new Vector3[count * (faction == 1 ? 2 : 1)];
             for (int i = 0; i < count; i++)
             {
                 var barrels = new Forge();
                 int barrel = i;
                 float x = ((count - 1) * .5f - i) * size * .627f;
-                float authoredRadius = Mathf.Min(bore, size * .157f);
-                float widthLimit = size * (twin ? faction == 2 ? .161f : .187f : .324f);
-                float r = Mathf.Min(widthLimit, authoredRadius * (tier == 4 ? 2.08f : tier == 3 ? 1.56f : tier == 2 ? 1.22f : 1));
                 Vector3 At(float z) => V(x, 0, span * z);
                 Vector3 Forward(float z) => At(z) + extension;
                 barrels.Tube(At(0), At(.34f), r * 1.512f, r * 1.24f, Joint, 12, Steel);
@@ -919,12 +927,13 @@ namespace Tide
                         FlightRail(barrels, At(.28f) + V(rail, r * .69f, 0),
                             Forward(.26f) + V(rail * (tier == 4 ? 2.33f : 1.94f), r * .84f, 0),
                             Forward(.97f) + V(rail * 1.52f, r * .11f, 0), r * .63f, r * 1.03f, faction, f);
-                        // Two live prongs sit outside each muzzle. Keep them on its own recoil mesh.
+                        // Keep the guide rails behind the actual muzzle.
+                        if (faction != 2) continue;
                         for (int fork = -1; fork <= 1; fork += 2)
                         {
                             Vector3 root = Forward(.59f) + V(rail * 1.86f, r * .41f, 0);
                             Vector3 jaw = Forward(.91f) + V(rail * 1.68f, r * fork * 1.03f, 0);
-                            Vector3 tip = Forward(tier == 4 ? 1.36f : 1.22f) + V(rail * 1.16f, r * fork * 1.51f, 0);
+                            Vector3 tip = Forward(.943f) + V(rail * 1.16f, r * fork * 1.51f, 0);
                             StriderVane(barrels, root, jaw, tip, r * .48f, f.Plate, f.Conduit);
                             barrels.Tube(jaw, tip, r * .21f, r * .056f, f.Conduit, 6, f.Core);
                         }
@@ -932,6 +941,13 @@ namespace Tide
                 }
                 Articulate(design, barrels, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips,
                     barrel: twin ? barrel : -1);
+            }
+            if (world.SiegeRules && (supergun || siege && tier >= 3))
+            {
+                var frame = new Forge();
+                BatteryLoader(design, frame, f, pivot, hinge, slot, count, size * .627f,
+                    span * (1 + projection), r, r * 2.51f);
+                Articulate(design, frame, pivot + hinge, Motion.Housing, slot, axis: hinge);
             }
         }
 
@@ -981,7 +997,9 @@ namespace Tide
                 pods.Hull(shape, x, .093f, width, .135f, -.074f, .076f, Joint, f.Plate);
                 pods.Hull(Armor(faction), x, half * .396f, width * 1.09f, half * .47f,
                     .024f, .089f, f.Plate, f.Carbon, .12f);
-                if (tier >= 2)
+                if (faction != 0)
+                    SkyFairing(pods, f, x, side, width, half, tier, experimental);
+                else if (tier >= 2)
                 {
                     float topPlate = experimental ? .236f : tier == 3 ? .169f : .124f;
                     pods.Loft(x, f.Plate, f.Edge, .32f, (.008f, .064f, width * .571f, .037f),
@@ -994,26 +1012,26 @@ namespace Tide
                             topPlate + .005f, topPlate + .021f, Steel);
                 }
                 else pods.Hull(Pierced, x, half * .402f, width * .257f, half * .395f, .074f, .104f, f.Carbon, f.Core, .073f);
-                if (tier >= 3 || experimental)
+                if (faction == 0 && (tier >= 3 || experimental))
                 {
                     float edge = x + side * width;
                     FlightRail(pods, V(edge, .045f, .026f), V(edge + side * .113f, .124f, half * .48f),
                         V(edge + side * .055f, .062f, half * 1.28f), .097f, .129f, faction, f);
-                    StriderVane(pods, V(edge, .119f, half * .43f), V(x, .074f, .041f),
-                        V(edge + side * .22f, experimental ? .48f : .38f, -.28f), .064f, f.Plate, f.Conduit);
+                    pods.Hull(Chamfer, edge, -.06f, .081f, .148f, .051f, .271f, Joint, f.Plate, .13f);
+                    pods.Box(edge, -.071f, .055f, .079f, .269f, .277f, f.Stripe);
                 }
                 for (int i = 0; i <= tier; i++)
                 {
                     float offset = (i - .5f * tier) * .122f;
                     Vector3 seat = V(x + offset, 0, .118f);
                     Vector3 tip = V(x + offset, 0, half - .055f);
-                    pods.Tube(seat, tip, .054f, .047f, Joint, 10, Dark);
+                    pods.Tube(seat, tip, .036f, .032f, Joint, 10, Dark);
                     pods.Tube(Vector3.Lerp(seat, tip, .627f), Vector3.Lerp(seat, tip, .798f),
-                        .059f, .054f, f.Plate, 8);
+                        .042f, .036f, f.Plate, 8);
                     int tube = side > 0 ? (tier - i) * 2 : i * 2 + 1;
                     tips[tube] = tip + Vector3.forward * .012f;
                     if (tier == 1) pods.Tube(tip, tips[tube], .026f, .024f, Steel, 8, f.Core);
-                    else EmitterCollar(pods, tips[tube], half * .147f, .057f, experimental ? .089f : .059f, Joint, Dark);
+                    else EmitterCollar(pods, tips[tube], half * .147f, .039f, experimental ? .056f : .041f, Joint, Dark);
                 }
             }
             if (radar)
@@ -1027,6 +1045,46 @@ namespace Tide
             Articulate(design, pods, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips);
         }
 
+        private static void SkyFairing(Forge b, Finish f, float x, int side, float width, float length, int tier, bool experimental)
+        {
+            float height = experimental ? .44f : .135f + .059f * tier;
+            Vector3 At(float u, float y, float z) => V(x + side * width * u, y, z * length);
+            switch (f.Faction)
+            {
+                case 1:
+                    // Segmented overlapping covers, narrow at the front.
+                    for (int j = 0; j <= tier; j++)
+                    {
+                        float z = length * (.64f - .268f * j);
+                        float h = height * (.51f + .44f * j / tier);
+                        b.Hull(Wedge, x + side * j * .025f, z, width * (.84f + j * .097f),
+                            length * .32f, .04f, h, j == 1 ? f.Edge : f.Carbon, f.Plate, .28f);
+                    }
+                    StriderVane(b, At(.88f, .054f, .545f), At(.46f, height * .65f, .046f),
+                        At(1.1f + tier * .4f, height * 1.23f, -.26f * tier), .056f, f.Edge, f.Carbon);
+                    break;
+                case 2:
+                    IskurSpar(b, f, At(-.78f, .107f, .758f), At(.43f, height, -.147f),
+                        width * .661f, width * .42f, .048f);
+                    IskurFork(b, f, At(.63f, .073f, .726f), At(1.18f + tier * .21f, height * .84f,
+                        tier == 2 ? -.59f : .31f), At(.48f, height, -.11f), .084f);
+                    if (tier == 3)
+                        IskurSpar(b, f, At(.34f, .14f, .094f), At(1.62f, .469f, -.648f), .129f, .03f, .051f);
+                    break;
+                case 3:
+                    b.Rib(At(0, .076f, .73f), At(.06f, height * 1.58f, .34f),
+                        At(.68f, height * .53f, -.42f), width * 1.23f, .127f, f, f.Edge);
+                    for (int j = 0; j < tier; j++)
+                    {
+                        float z = .54f - j * .31f;
+                        b.Rib(At(.593f, .078f, z), At(1.52f, height, z - .113f),
+                            At(1.32f + j * .23f, height * (1.13f + j * .23f), z - .458f),
+                            .093f, .09f, f, j == 0 ? f.Stripe : f.Edge, Vector3.right * side);
+                    }
+                    break;
+            }
+        }
+
         private void AuxiliaryMounts(Design design, Spec spec, int count, Finish finish)
         {
             bool vehicle = spec.Role == Role.Heavy || spec.Role == Role.AA;
@@ -1038,6 +1096,7 @@ namespace Tide
             {
                 float side = (slot & 1) == 1 ? -1 : 1;
                 Gun gun = spec.Guns[slot];
+                if (gun.OffHand) continue; // Already built at the strider's elbow.
                 if (gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.AntiTorpedo)
                 {
                     bool walker = spec.Role == Role.Walker;

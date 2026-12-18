@@ -6,7 +6,7 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        enum Plume { Crest, Exhaust, Dust, Step, Wash, Bubbles, Tread, Tire, Mist }
+        enum Plume { Crest, Exhaust, Dust, Step, Wash, Bubbles, Tread, Tire, Mist, Stack }
 
         struct TrailStamp
         {
@@ -21,15 +21,17 @@ namespace Tide
         struct TrailSource
         {
             public int Id;
+            public int NextExhaust;
             public Plume Kind;
             public Vector3 Position;
-            public float Clock, Yaw, Residual, RightResidual;
+            public Quaternion Attitude;
+            public float Clock, Yaw, Residual, RightResidual, VentTime;
         }
 
         const int SourceCapacity = 8192;
         readonly Dictionary<int, int> trailIndex = new Dictionary<int, int>(SourceCapacity);
         readonly TrailSource[] trailSources = new TrailSource[SourceCapacity];
-        readonly TrailStamp[] trailStamps = new TrailStamp[8192];
+        readonly TrailStamp[] trailStamps = new TrailStamp[16384];
         int trailHead, trailCount, nextSource, trailViewer, trailBudget;
         float trailClock, previousClock, trailVisibility;
         Vector3 trailEye;
@@ -119,18 +121,24 @@ namespace Tide
             Plume kind;
             if (u.Layer == Layer.Air)
             {
-                if (drive.a <= 0) return;
-                Exhaust(camera, u, position, orientation, scale, drive, alpha);
+                if (drive.a <= 0 || design.Exhausts == null || design.Exhausts.Count == 0) return;
+                Exhaust(camera, u, design, position, orientation, scale, drive, alpha);
                 kind = Plume.Mist;
             }
-            else if (u.Layer == Layer.Sub) kind = Plume.Bubbles;
             else if (game.SurfaceHeight(P(position.x, position.z)) < 0)
             {
-                if (position.y < -.15f) return;
-                kind = Plume.Crest;
+                // A dive command changes layer before the hull clears the surface.
+                // Follow the rendered depth in both directions, including launches.
+                if (u.Launch != null && position.y > .15f) return;
+                if (position.y < -design.Draft * scale - .15f)
+                {
+                    if (u.Layer != Layer.Sub && u.Def.Layer is not (Layer.Sub or Layer.Naval)
+                        && u.Role != Role.Destroyer) return;
+                    kind = Plume.Bubbles;
+                }
+                else kind = Plume.Crest;
             }
-            else if (u.Layer == Layer.Hover) kind = Plume.Dust;
-            else kind = u.Role == Role.Scout || u.Role == Role.Engineer ? Plume.Tire : Plume.Tread;
+            else kind = design.Contact.Kind;
 
             int slot = TrailCursor(u.Id);
             if (slot < 0) return;
@@ -138,8 +146,21 @@ namespace Tide
             if (source.Clock == trailClock) return;
             float dt = trailClock - source.Clock;
             float distance = Vector2.Distance(P(source.Position.x, source.Position.z), P(position.x, position.z));
-            if (source.Clock == previousClock && source.Kind == kind && dt <= .4f &&
-                distance <= .35f * scale + 1.7f * u.Def.Speed * dt)
+            bool continuous = source.Clock == previousClock && source.Kind == kind && dt <= .4f &&
+                distance <= .35f * scale + 1.7f * u.Def.Speed * dt;
+            if (kind == Plume.Step)
+            {
+                // Night Estuary can pivot or side-step without advancing its odometer.
+                // Use the two actual landing positions instead of a forward offset.
+                if (!tracks.TryGetValue(u, out var walker) || walker.Estuary == null) return;
+                foreach (Leg pad in walker.Estuary.Pads)
+                {
+                    if (pad.Touch != trailClock) continue;
+                    Deposit(game, u, design, kind, V(pad.Print.x, 0, pad.Print.y), pad.Yaw,
+                        trailClock, scale, movement, alpha, drive, design.Contact.Belt);
+                }
+            }
+            else if (continuous)
             {
                 float spacing = scale * (kind switch
                 {
@@ -149,15 +170,19 @@ namespace Tide
                     _ => .60f
                 });
                 bool rolling = kind == Plume.Tread || kind == Plume.Tire;
-                float axle = 0, belt = 0;
-                if (rolling)
+                if (rolling && u.Def.Tier == 4 && u.Def.Faction == 0 && trailClock >= source.VentTime)
                 {
-                    GroundFrame frame = GroundFrame.For(u.Role, u.Def.Tier, u.Def.Faction);
-                    bool crawler = u.Role == Role.Behemoth;
-                    bool pads = crawler && u.Def.Faction == 3;
-                    axle = crawler ? (pads ? .96f : .744f) : frame.Axle;
-                    belt = crawler ? (pads ? .148f : .204f) : frame.Belt;
+                    // Matching louvered stacks on the Marching Foundry and Breakwater.
+                    source.VentTime = trailClock + .21f;
+                    float top = u.Role == Role.Ark ? .847f : .938f;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 vent = Vector3.Scale(design.Profile, V(side * .69f, top + .05f, -.184f));
+                        Deposit(game, u, design, Plume.Stack, position + orientation * (vent * scale),
+                            yaw, trailClock, scale, movement, alpha, drive, 0);
+                    }
                 }
+                float axle = design.Contact.Axle, belt = design.Contact.Belt;
                 for (int rail = 0; rail < (rolling ? 2 : 1); rail++)
                 {
                     Vector3 from = source.Position, to = position;
@@ -165,13 +190,14 @@ namespace Tide
                     float start = source.Residual;
                     if (rolling)
                     {
-                        float rear = design.Length * (kind == Plume.Tire ? .29f : .16f);
+                        float rear = design.Length * (kind == Plume.Tire ? .55f : .60f);
                         Vector3 offset = V(rail == 0 ? -axle : axle, 0, -rear) * scale;
-                        from += Quaternion.Euler(0, source.Yaw, 0) * offset;
-                        to += Quaternion.Euler(0, yaw, 0) * offset;
+                        from += source.Attitude * offset;
+                        to += orientation * offset;
                         advance = Vector2.Distance(P(from.x, from.z), P(to.x, to.z));
                         if (rail == 1) start = source.RightResidual;
                     }
+                    if (advance < .000001f) continue;
                     int count = Mathf.FloorToInt((advance + start) / spacing);
                     for (int i = 1; i <= count; i++)
                     {
@@ -180,7 +206,17 @@ namespace Tide
                         float angle = rolling ? Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg
                             : Mathf.LerpAngle(source.Yaw, yaw, f);
                         float born = Mathf.Lerp(source.Clock, trailClock, f);
-                        Deposit(game, u, design, kind, center, angle, born, scale, movement, alpha, drive, belt);
+                        Quaternion attitude = default;
+                        if (kind == Plume.Mist)
+                        {
+                            // Interpolate the whole airframe so each puff starts
+                            // at its own outlet as the wings roll into a turn.
+                            if (source.NextExhaust >= design.Exhausts.Count) source.NextExhaust = 0;
+                            var outlet = design.Exhausts[source.NextExhaust++];
+                            attitude = Quaternion.Slerp(source.Attitude, orientation, f);
+                            center += attitude * (outlet.Point * scale);
+                        }
+                        Deposit(game, u, design, kind, center, angle, born, scale, movement, alpha, drive, belt, attitude);
                     }
                     float residual = advance + start - count * spacing;
                     if (rail == 0) source.Residual = residual;
@@ -189,15 +225,16 @@ namespace Tide
             }
             else source.Residual = source.RightResidual = 0;
             source.Position = position;
+            source.Attitude = orientation;
             source.Yaw = yaw;
             source.Clock = trailClock;
             source.Kind = kind;
         }
 
         void Deposit(Game game, Unit u, Design design, Plume kind, Vector3 center, float yaw, float born,
-            float scale, float movement, float alpha, Color drive, float belt)
+            float scale, float movement, float alpha, Color drive, float belt, Quaternion attitude = default)
         {
-            Quaternion heading = Quaternion.Euler(0, yaw, 0);
+            Quaternion heading = kind == Plume.Mist ? attitude : Quaternion.Euler(0, yaw, 0);
             Vector3 right = heading * Vector3.right;
             Vector3 ahead = heading * Vector3.forward;
             float opacity = alpha * Mathf.Sqrt(movement);
@@ -219,13 +256,17 @@ namespace Tide
             if (kind == Plume.Crest)
             {
                 center.y = .044f;
+                Vector2 keels = design.TwinKeels * (design.Profile.x * scale);
+                center += right * keels.x;
+                float bowSpan = keels.y > 0 ? keels.y : design.Width * .52f * scale;
+                float sternSpan = keels.y > 0 ? keels.y : design.Width * .22f * scale;
                 float life = 3.6f + .82f * design.Length;
                 float speed = u.Def.Speed * movement;
                 for (int side = -1; side <= 1; side += 2)
                 {
                     Vector3 outward = right * side;
-                    Vector3 bow = center + ahead * (.75f * length) + outward * (design.Width * .52f * scale);
-                    Vector3 stern = center - ahead * (.94f * length) + outward * (design.Width * .22f * scale);
+                    Vector3 bow = center + ahead * (.75f * length) + outward * bowSpan;
+                    Vector3 stern = center - ahead * (.98f * length) + outward * sternSpan;
                     Mark(Plume.Crest, bow, Quaternion.Euler(0, yaw - side * 18, 0), .40f, .64f, life,
                         opacity, outward * (.31f * speed * life));
                     float swirl = Mathf.Repeat(trailHead * .618034f, 1);
@@ -236,14 +277,27 @@ namespace Tide
             }
             if (kind == Plume.Bubbles)
             {
-                Mark(kind, center - ahead * length, heading, .29f, .63f, 2.65f, opacity,
-                    Vector3.up * Mathf.Min(Mathf.Max(0, -center.y - .10f), 1.4f));
+                Vector2 keels = design.TwinKeels * (design.Profile.x * scale);
+                center += right * keels.x - ahead * length + Vector3.up * (design.Draft * scale);
+                Vector3 rise = Vector3.up * Mathf.Clamp(-center.y - .10f, 0, 1.4f);
+                if (keels.y > 0)
+                {
+                    for (int side = -1; side <= 1; side += 2)
+                        Mark(kind, center + right * (side * keels.y), heading, .19f, .63f, 2.65f, opacity, rise);
+                }
+                else Mark(kind, center, heading, .29f, .63f, 2.65f, opacity, rise);
+                return;
+            }
+            if (kind == Plume.Stack)
+            {
+                Mark(kind, center, heading, .13f, .16f, 4.6f, opacity,
+                    V(1.75f, .79f * scale, -1.1f) - ahead * (scale * .24f));
                 return;
             }
             if (kind == Plume.Mist)
             {
-                Vector3 plume = center - ahead * (1.12f * scale);
-                Mark(kind, plume, heading, .27f, .51f, .54f, opacity, -ahead * (.44f * scale));
+                Vector3 plume = center - ahead * (.51f * scale);
+                Mark(kind, plume, heading, .27f, .51f, 1.25f, opacity, -ahead * (.44f * scale));
                 return;
             }
 
@@ -252,12 +306,16 @@ namespace Tide
                 Vector2 p = P(at.x, at.z);
                 float ground = game.SurfaceHeight(p);
                 if (ground < .01f) return;
-                at.y = ground + .031f + .008f * scale;
+                at.y = ground + .017f + .003f * scale;
                 Quaternion slope = PrintSlope(game, p, halfLength * scale);
-                Mark(kind, at, slope * heading, width, halfLength, 7.4f, alpha, Vector3.zero);
+                float life = u.Def.Tier == 4 ? 90 : 50;
+                game.GroundCover?.Press(p, P(ahead.x, ahead.z), width * scale, halfLength * scale, born + life);
+                Mark(kind, at, slope * heading, width, halfLength, life, alpha, Vector3.zero);
             }
 
-            if (kind == Plume.Step)
+            if (kind == Plume.Step && design.Contact.Kind == Plume.Step)
+                Print(center, belt, EstuaryPadLength);
+            else if (kind == Plume.Step)
                 Print(center, u.Role == Role.Walker ? .215f : .18f, u.Def.Faction == 1 ? .37f : .33f);
             else if (kind != Plume.Dust) Print(center, belt, .36f);
 
@@ -266,40 +324,24 @@ namespace Tide
             center.y = floor + .13f * scale;
             bool hover = kind == Plume.Dust;
             float size = hover ? design.Width * 1.4f : kind == Plume.Step ? .35f : .40f;
-            Mark(Plume.Dust, center, heading, size, size * 1.13f, hover ? 1.06f : 1.43f,
-                opacity * (hover ? .93f : .78f), (V(.29f, .27f, .08f) - ahead * .19f) * scale);
+            Mark(Plume.Dust, center, heading, size, size * 1.13f, hover ? 2.2f : u.Def.Tier == 4 ? 5.1f : 3.25f,
+                opacity * (hover ? .93f : .78f), (V(.36f, .24f, -.19f) - ahead * .19f) * scale);
         }
 
-        void Exhaust(Camera camera, Unit u, Vector3 position, Quaternion orientation, float scale, Color drive, float alpha)
+        void Exhaust(Camera camera, Unit u, Design design, Vector3 position, Quaternion orientation, float scale, Color drive, float alpha)
         {
             Vector3 axis = orientation * Vector3.forward;
             Vector3 normal = Vector3.ProjectOnPlane(trailEye - position, axis);
             Quaternion plane = normal.sqrMagnitude > .0001f ? Quaternion.LookRotation(axis, normal) : orientation;
-            float opacity = alpha * trailVisibility * Mathf.Sqrt(drive.a);
-            void Core(float x, float y, float z, float width, float length)
+            float opacity = alpha * trailVisibility * Mathf.Sqrt(drive.a) * .36f;
+            foreach (var outlet in design.Exhausts)
             {
                 if (trailBudget <= 0) return;
                 trailBudget--;
-                Vector3 at = position + orientation * (V(x, y, z - length) * scale);
-                var matrix = Matrix4x4.TRS(at, plane, V(width, 1, length) * scale);
+                float length = outlet.Radius * (.4f + 1.21f * drive.a);
+                Vector3 at = position + orientation * ((outlet.Point - Vector3.forward * length) * scale);
+                var matrix = Matrix4x4.TRS(at, plane, V(outlet.Radius * 1.55f, 1, length) * scale);
                 trailBatch.Add(camera, matrix, drive, new Vector4((int)Plume.Exhaust, opacity, trailClock + u.Id * .1564f, 0));
-            }
-            bool scout = u.Role == Role.Scout;
-            bool lift = u.Role == Role.FlyingCarrier || u.Role == Role.Transport || u.Role == Role.Gunship;
-            float depth = .076f + drive.a * (lift ? .18f : .28f);
-            if (scout && u.Def.Tier == 1)
-            {
-                Core(0, .014f, -.90f, .145f, depth);
-                return;
-            }
-            float span = lift ? .39f : u.Role == Role.Fighter ? .308f : scout ? .24f : .419f;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Core(side * span, lift ? .015f : .037f, lift ? -1.03f : -.85f, scout ? .134f : .19f, depth);
-                if (u.Role != Role.Bomber || u.Def.Tier < 3) continue;
-                float bend = u.Def.Faction == 3 ? .065f : .018f;
-                Core(side * .739f, bend, -.71f, .157f, depth * .74f);
-                if (u.Def.Tier == 4) Core(side * .993f, bend, -.66f, .128f, depth * .58f);
             }
         }
 
@@ -307,13 +349,14 @@ namespace Tide
         {
             if (trailVisibility <= 0) return;
             int puffBudget = trailBudget / 4;
+            Quaternion billboard = camera.transform.rotation * Quaternion.AngleAxis(-90, Vector3.right);
             for (int i = 1; i <= trailCount && trailBudget > 0; i++)
             {
                 ref TrailStamp stamp = ref trailStamps[(trailHead + trailStamps.Length - i) % trailStamps.Length];
                 float age = (trailClock - stamp.Born) / stamp.Lifetime;
                 if (age < 0 || age >= 1) continue;
                 bool print = stamp.Kind == Plume.Tread || stamp.Kind == Plume.Tire || stamp.Kind == Plume.Step;
-                bool puff = stamp.Kind == Plume.Dust || stamp.Kind == Plume.Mist;
+                bool puff = stamp.Kind is Plume.Dust or Plume.Mist or Plume.Stack;
                 if (puff && puffBudget <= 0) continue;
                 float fade = 1 - Mathf.SmoothStep(0, 1, print ? (age - .55f) / .45f : age);
                 float opacity = stamp.Opacity * fade * trailVisibility;
@@ -328,7 +371,8 @@ namespace Tide
                 if ((stamp.Kind == Plume.Crest || stamp.Kind == Plume.Wash) && world.Map.Height(p) >= 0) continue;
                 if (puff) puffBudget--;
                 trailBudget--;
-                var matrix = Matrix4x4.TRS(pos, stamp.Rotation, V(width, 1, length));
+                var rotation = stamp.Kind is Plume.Stack or Plume.Dust ? billboard : stamp.Rotation;
+                var matrix = Matrix4x4.TRS(pos, rotation, V(width, 1, length));
                 trailBatch.Add(camera, matrix, (Color)stamp.Drive, new Vector4((int)stamp.Kind, opacity, age, stamp.Seed));
             }
             trailBatch.Flush(camera);
