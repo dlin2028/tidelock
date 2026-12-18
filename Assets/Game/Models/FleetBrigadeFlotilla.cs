@@ -32,19 +32,24 @@ namespace Tide
 
             // Keep the mast clear of the magazine and the picket's forward array.
             float sail = strategic ? -.574f : tier == 1 ? -.19f : .364f;
-            b.Shell(0, f.Plate, f.Stripe, .54f,
-                (h * .67f, sail, .087f, .318f), (h + .078f, sail - .048f, .056f, .198f),
-                (h + .151f, sail - .093f, .041f, .136f));
-            b.Post(0, sail - .08f, h + .149f, h + .226f, .011f, Steel);
-            b.Post(0, sail - .179f, h + .146f, h + .206f, .006f, Joint);
-            var scope = new Forge();
-            scope.Hull(Chamfer, 0, .02f, .031f, .067f, -.009f, .031f, f.Plate, f.Edge);
-            scope.Box(0, .087f, .023f, .004f, 0, .021f, Glass);
-            Articulate(design, scope, V(0, h + .226f, sail - .08f), Motion.Sweep);
+            if (d.Id == "1.submarine1")
+                BrigadeDrowseSail(design, h, sail, f);
+            else
+            {
+                b.Shell(0, f.Plate, f.Stripe, .54f,
+                    (h * .67f, sail, .087f, .318f), (h + .078f, sail - .048f, .056f, .198f),
+                    (h + .151f, sail - .093f, .041f, .136f));
+                b.Post(0, sail - .08f, h + .149f, h + .226f, .011f, Steel);
+                b.Post(0, sail - .179f, h + .146f, h + .206f, .006f, Joint);
+                var scope = new Forge();
+                scope.Hull(Chamfer, 0, .02f, .031f, .067f, -.009f, .031f, f.Plate, f.Edge);
+                scope.Box(0, .087f, .023f, .004f, 0, .021f, Glass);
+                Articulate(design, scope, V(0, h + .226f, sail - .08f), Motion.Sweep);
 
-            if (tier == 1)
-                b.Shell(0, Joint, f.Plate, .794f, (.088f, .639f, .131f, .311f),
-                    (.157f, .639f, .108f, .26f), (.194f, .639f, .064f, .151f));
+                if (tier == 1)
+                    b.Shell(0, Joint, f.Plate, .794f, (.088f, .639f, .131f, .311f),
+                        (.157f, .639f, .108f, .26f), (.194f, .639f, .064f, .151f));
+            }
             // Repeated narrow markings keep the dark skin legible between
             // the tail and sail without adding exposed fittings to the hull.
             for (int i = 0; i < 3; i++)

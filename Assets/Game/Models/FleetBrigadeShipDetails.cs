@@ -685,6 +685,35 @@ namespace Tide
             b.Tube(V(0, .438f, .329f), V(0, .443f, .329f), .027f, .022f, Joint, 10, f.Core);
         }
 
+        // A fine trailing edge runs aft into the hull between the listening cases.
+        static readonly Vector2[] DrowseFoil = Outline(
+            -.09f, -1, .09f, -1, .85f, -.2f, 1, .48f, .83f, .81f, .44f, 1,
+            -.44f, 1, -.83f, .81f, -1, .48f, -.85f, -.2f);
+
+        void BrigadeDrowseSail(Design design, float h, float sail, Finish f)
+        {
+            Forge b = design.Hull;
+            b.Hull(DrowseFoil, 0, sail, .078f, .256f, h - .036f, h + .041f, f.Plate, f.Plate, .36f);
+            b.Hull(DrowseFoil, 0, sail, .049f, .171f, h, h + .134f, f.Plate, f.Carbon, .08f);
+            b.Hull(DrowseFoil, 0, sail, .045f, .157f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
+
+            // Flush access hatch ahead of the periscope and a shorter radio mast aft.
+            b.Post(0, sail + .088f, h + .138f, h + .144f, .026f, Steel);
+            b.Post(0, sail + .088f, h + .143f, h + .146f, .021f, Joint);
+            b.Post(0, sail - .074f, h + .138f, h + .205f, .006f, Joint);
+            b.Post(0, sail + .012f, h + .138f, h + .162f, .016f, Joint);
+            b.Post(0, sail + .012f, h + .16f, h + .226f, .009f, Steel);
+            var scope = new Forge();
+            scope.Hull(Chamfer, 0, .006f, .014f, .021f, -.008f, .016f, Joint, f.Edge);
+            scope.Box(0, .027f, .01f, .002f, -.004f, .01f, Glass);
+            Articulate(design, scope, V(0, h + .226f, sail + .012f), Motion.Sweep);
+
+            // Fair the forward sonar array into the deck above the plane hinges.
+            b.Loft(0, Joint, f.Plate, .56f,
+                (.328f, .114f, .062f, .018f), (.514f, .126f, .102f, .036f),
+                (.802f, .125f, .099f, .038f), (.95f, .109f, .052f, .016f));
+        }
+
         // Drowse
         static void BrigadeDrowseDetails(Forge b, Finish f)
         {
