@@ -694,17 +694,24 @@ namespace Tide
         }
 
         // The sail narrows aft between the two rows of scutes.
-        static readonly Vector2[] GutterEelFoil = Outline(
+        static readonly Vector2[] EelFoil = Outline(
             -.07f, -1, .07f, -1, .74f, -.29f, 1, .27f, .94f, .72f, .46f, 1,
             -.46f, 1, -.94f, .72f, -1, .27f, -.74f, -.29f);
 
-        void XebyllGutterEelSail(Design design, float h, float sail, Finish f)
+        void XebyllEelSail(Design design, float h, float sail, Finish f, bool glassEel)
         {
             Forge b = design.Hull;
             float roof = h + .14f;
-            b.Hull(GutterEelFoil, 0, sail - .034f, .081f, .256f, h - .038f, h + .036f, FieldBronze, f.Plate, .33f);
-            b.Hull(GutterEelFoil, 0, sail, .048f, .163f, h + .004f, roof, f.Plate, f.Carbon, .095f);
-            b.Hull(GutterEelFoil, 0, sail, .044f, .148f, roof - .002f, roof + .006f, f.Stripe, f.Carbon, .045f);
+            // The longer Glass Eel fairing houses a second communications mast aft.
+            float length = glassEel ? 1.25f : 1f;
+            b.Hull(EelFoil, 0, sail - .034f, .081f, .256f * length, h - .038f, h + .036f, FieldBronze, f.Plate, .33f);
+            b.Hull(EelFoil, 0, sail, .048f, .163f * length, h + .004f, roof, f.Plate, f.Carbon, .095f);
+            b.Hull(EelFoil, 0, sail, .044f, .148f * length, roof - .002f, roof + .006f, f.Stripe, f.Carbon, .045f);
+            if (glassEel)
+            {
+                b.Hull(EelFoil, 0, sail - .105f, .011f, .022f, roof, roof + .038f, Joint, Steel, .24f);
+                b.Post(0, sail - .101f, roof + .036f, roof + .078f, .004f, Steel);
+            }
 
             // Forward escape hatch, radio mast and the periscope's sealed collar.
             b.Post(0, sail + .082f, roof + .004f, roof + .011f, .025f, FieldBronze);

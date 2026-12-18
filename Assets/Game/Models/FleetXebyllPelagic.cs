@@ -318,8 +318,8 @@ namespace Tide
             Articulate(design, planes, V(0, 0, .397f * l), Motion.Flap);
             b.Shell(0, f.Plate, FieldBronze, .723f, (.008f, -.817f * l, .042f, .174f),
                 (.224f, -.869f * l, .018f, .077f));
-            if (d.Id == "3.submarine1")
-                XebyllGutterEelSail(design, h, sail, f);
+            if (d.Id == "3.submarine1" || d.Id == "3.submarine2")
+                XebyllEelSail(design, h, sail, f, glassEel: d.Id == "3.submarine2");
             else
             {
                 b.Shell(0, FieldBronze, f.Plate, .683f, (h * .78f, sail, .081f, .263f),
