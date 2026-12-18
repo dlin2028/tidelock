@@ -14,6 +14,7 @@ namespace Tide
             bool capital = d.Tier == 3;
             bool heavy = capital && d.Role != Role.Battlecruiser;
             bool sonar = d.Role == Role.Sonar;
+            bool echoKnot = d.Id == "1.mobilesonar2";
             float beam = d.Role switch
             {
                 Role.Carrier => .373f,
@@ -102,6 +103,7 @@ namespace Tide
             else if (paleCurrent) PaleCurrentSuperstructure(design, f, roof);
             else if (breakPulse) BreakPulseSuperstructure(design, f, roof);
             else if (quietThunder) QuietThunderSuperstructure(design, f, roof);
+            else if (echoKnot) EchoKnotSuperstructure(design, f, roof, deck);
             else ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
             if (picket && !flickerwake)
             {
@@ -148,8 +150,9 @@ namespace Tide
                 }
                 b.Tube(V(-.233f, .533f, -1.757f), V(.233f, .533f, -1.757f), .023f, .023f, Warning, 6);
                 b.Tube(V(-.134f, deck + .109f, -1.407f), V(.134f, deck + .109f, -1.407f), .094f, .094f, Steel, 12);
-                b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
-                    (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
+                if (!echoKnot)
+                    b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
+                        (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
             else if (!smeltstorm && !blackCaldera && !prizeAngle && !paleCurrent && !breakPulse && !quietThunder && !flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
             {

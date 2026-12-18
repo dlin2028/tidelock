@@ -608,6 +608,36 @@ namespace Tide
         }
 
         // Echo Knot
+        private void EchoKnotSuperstructure(Design design, Finish f, float floor, float deck)
+        {
+            var b = design.Hull;
+            // A broad forward wheelhouse leaves the stern clear for array handling.
+            float gallery = floor + .114f, roof = gallery + .094f;
+            Deckhouse(b, f.Plate, Steel, (floor - .008f, .196f, .247f, .504f),
+                (gallery, .196f, .206f, .451f));
+            b.Hull(Chamfer, 0, .459f, .276f, .211f, gallery - .017f, gallery, Joint, f.Edge);
+            GeuCab(b, f, 0, .462f, gallery, .248f, .176f, roof - gallery, .037f);
+            Deckhouse(b, f.Plate, Steel, (gallery, .134f, .129f, .117f),
+                (roof + .045f, .107f, .079f, .073f));
+            GeuForemast(design, f, V(0, roof + .045f, .107f), .141f);
+
+            // Paired outboard uptakes flank the aft-facing watch station.
+            GeuCab(b, f, 0, -.326f, floor, .112f, .121f, .093f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * .186f;
+                b.Hull(Chamfer, x, -.331f, .059f, .123f, floor, gallery + .047f, f.Plate, Steel);
+                b.Hull(Chamfer, x, -.331f, .061f, .125f, gallery + .047f, gallery + .068f, f.Stripe, Joint);
+                b.Box(x, -.331f, .038f, .092f, gallery + .068f, gallery + .072f, Dark);
+                RadioWhip(b, V(x, roof, .507f), .168f, .021f);
+            }
+
+            // Flush access covers over the bow transducer well.
+            b.Hull(Chamfer, 0, 1.129f, .182f, .213f, deck, deck + .037f, Joint, Steel);
+            for (int i = -1; i <= 1; i++)
+                b.Box(0, 1.129f + i * .119f, .144f, .056f, deck + .037f, deck + .049f, f.Plate);
+        }
+
         static void BrigadeEchoKnotDetails(Forge b, Finish f)
         {
             // Twin open davits pay out the hydrophones through the pontoon wells.
