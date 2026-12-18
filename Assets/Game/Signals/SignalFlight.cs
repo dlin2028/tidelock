@@ -30,6 +30,7 @@ namespace Tide
 
         sealed class FlightPath
         {
+            public readonly GunBlast Blast;
             public readonly Fleet.Outlet Port;
             public readonly ShotKind Kind;
             public readonly Color Tint;
@@ -49,6 +50,7 @@ namespace Tide
             {
                 Port = port;
                 Kind = shot.Gun.Kind;
+                Blast = GunBlast.For(shot, scale);
                 Tint = tint;
                 Heavy = ProjectileLook.Heavy(shot.Emitter, shot.Gun);
                 Force = Spectacle.Force(shot.Gun, shot.Emitter);
