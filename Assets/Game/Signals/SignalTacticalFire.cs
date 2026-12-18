@@ -88,44 +88,6 @@ namespace Tide
             _ => world.Map.Alpine ? new Color(.73f, .76f, .77f) : new Color(.53f, .43f, .31f)
         };
 
-        void DrawBlastFront(CameraFrame frame, Vector3 center, float radius, float age, float duration,
-            float detail, Color tint, int seed)
-        {
-            // Reach the damage boundary early enough to show it at full strength before fading.
-            float t = age / Mathf.Min(duration, Mathf.Min(1.55f, .26f + .043f * radius));
-            if (t >= 1) return;
-            float pixel = Mathf.Max(.001f, frame.Canvas.UnitsPerPixel(center));
-            float pixels = radius / pixel;
-            if (pixels < 1) return;
-            float travel = Mathf.Clamp01(t / .56f);
-            float reach = radius * (1 - .88f * (1 - travel) * (1 - travel));
-            float fade = 1 - Mathf.SmoothStep(0, 1, (t - .56f) / .44f);
-            float width = Mathf.Clamp(1.7f * pixel, radius * .053f, radius * .26f);
-
-            float ground = world.Map.Height(Xz(center));
-            bool submerged = center.y < -.65f && ground < -.65f;
-            bool surface = !submerged && center.y - Mathf.Max(0, ground) < Mathf.Max(.5f, radius * .25f);
-            var fx = submerged ? frame.Submerged : frame.Flight;
-            bool close = pixels > 13 && detail > .14f && fx.Count < 3000;
-            int segments = close ? (pixels > 60 ? 48 : 24) : 12;
-            Color rim = Opacity(Color.Lerp(tint, submerged ? Spindrift : Ivory, .6f), .52f * fade);
-            Vector3 last = default;
-            for (int i = 0; i <= segments; i++)
-            {
-                Vector3 p = center + Radial(i * (2 * Mathf.PI / segments)) * reach;
-                float height = surface ? world.Map.Height(Xz(p)) : 0;
-                if (surface) p.y = Mathf.Max(0, height) + .09f + .28f * width;
-                if (i > 0) fx.Streak(last, p, width, width, rim, rim);
-                last = p;
-                if (!close || i % 3 != 1) continue;
-                // Dust and foam trail the front, changing material where it crosses a shore.
-                Color material = submerged || height < 0 ? Spindrift : surface ? GroundDust : tint;
-                float size = radius * (.06f + .12f * travel) * (.7f + .6f * Hash01(seed, i));
-                p.y += .36f * size * travel;
-                fx.Puff(p, size, Opacity(material, .5f * travel * fade), seed + i, t);
-            }
-        }
-
         void DrawImpact(CameraFrame frame, Camera camera, Vector3 pos, in Flash hit, in Impact impact,
             float age, float detail, bool heavy)
         {
