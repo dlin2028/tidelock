@@ -55,6 +55,47 @@ namespace Tide
             b.Chevrons(0, .424f, .226f, .055f, f.Badge);
         }
 
+        private void QuietThunderSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // The command deck spans the gap between the two raised launcher bases.
+            float gallery = deck + .157f, sill = gallery + .088f, roof = sill + .052f;
+            Deckhouse(b, f.Plate, Steel, (deck - .009f, -.252f, .238f, .437f),
+                (gallery, -.231f, .197f, .375f));
+            b.Hull(Chamfer, 0, -.219f, .221f, .371f, gallery - .016f, gallery + .008f, Joint, f.Edge);
+
+            // Wrap the wheelhouse glazing around both wings for sightlines past the bow rack.
+            Deckhouse(b, f.Plate, Steel, (gallery, -.047f, .19f, .178f), (sill, -.047f, .168f, .15f));
+            Deckhouse(b, Glass, Joint, (sill, -.047f, .168f, .15f), (roof, -.04f, .18f, .159f));
+            b.Hull(Chamfer, 0, -.04f, .196f, .174f, roof - .002f, roof + .016f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .044f, sill, .103f), V(i * .048f, roof, .119f), .005f, .005f, f.Edge, 4);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GeuCatwalk(b, s * .214f, -.485f, .084f, gallery + .008f, .047f);
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(s * .168f, sill, -.047f + i * .054f),
+                        V(s * .18f, roof, -.04f + i * .057f), .005f, .005f, Steel, 4);
+            }
+
+            Deckhouse(b, f.Plate, Steel, (gallery, -.263f, .134f, .113f),
+                (roof + .061f, -.288f, .081f, .067f));
+            GeuForemast(design, f, V(0, roof + .061f, -.288f), .154f);
+
+            // Aft-raked exhaust trunk with two louvred outlets.
+            float lip = gallery + .109f;
+            Deckhouse(b, f.Plate, Steel, (gallery, -.487f, .158f, .117f),
+                (lip, -.55f, .127f, .092f));
+            b.Hull(Chamfer, 0, -.55f, .132f, .096f, lip - .012f, lip + .006f, f.Stripe, Steel);
+            b.Hull(Chamfer, 0, -.55f, .13f, .094f, lip + .005f, lip + .031f, Joint, Steel);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(s * .057f, -.55f, .048f, .072f, lip + .03f, lip + .034f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .057f, -.55f + i * .027f, .049f, .004f, lip + .033f, lip + .041f, Steel);
+            }
+        }
+
         // Quiet Thunder
         static void BrigadeQuietThunderDetails(Forge b, Finish f)
         {

@@ -77,7 +77,7 @@ namespace Tide
             bool mortar = gun.Kind == ShotKind.Shell && d.Role == Role.Artillery;
             bool ship = d.Layer == Layer.Naval || d.HullLength > 0;
             size *= inverted ? .71f : ship ? .72f : rack ? .78f : .9f;
-            if (rise > 0 && d.Id == "0.battleship3" && d.HullLength > 0 && gun.Deck.Active)
+            if (rise > 0 && (d.Id == "0.battleship3" || d.Id == "1.battleship3") && d.HullLength > 0 && gun.Deck.Active)
             {
                 HinterlandFoundation(design.Hull, f, root, rise, size, gun.Deck.Main);
                 root.y += rise;
