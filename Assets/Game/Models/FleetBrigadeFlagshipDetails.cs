@@ -4,42 +4,59 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        // Below the Wake
-        static void BrigadeBelowTheWakeDetails(Spec d, Forge b, Finish f)
+        private void BelowTheWakeIsland(Design design, Spec d, Finish f)
         {
-            // The pressure sail occupies the port shoulder opposite the trainable rack.
-            // Its glazing and both periscope fairings rake aft, away from the bow.
-            const float sail = -.81f;
+            // Port sponson opposite the rack. Keep the central strip clear for both lanes.
+            Forge b = design.Hull;
+            const float x = -.81f;
+            float deck = World.AircraftDeckLevel(d);
             float metre = .1f / ScaleOf(d);
-            Alloy shell = f.Plate.Shade(1.43f);
-            Alloy bronze = f.Edge.Shade(1.13f);
-            Alloy smoked = new Alloy(.08f, .218f, .241f, emissive: .136f, metal: .23f, roughness: .158f);
-            b.Shell(sail, f.Carbon, f.Plate, .56f,
-                (.063f, .732f, .18f, .333f), (.2f, .733f, .2f, .392f),
-                (.271f, .721f, .188f, .368f), (.309f, .714f, .155f, .321f));
-            b.Shell(sail, bronze, f.Stripe, .56f,
-                (.282f, .72f, .181f, .36f), (.304f, .714f, .166f, .339f),
-                (.332f, .706f, .143f, .31f));
-            b.Shell(sail, f.Plate, shell, .54f,
-                (.323f, .708f, .151f, .319f), (.395f, .698f, .134f, .278f),
-                (.468f, .663f, .091f, .203f), (.518f, .618f, .081f, .161f));
-            b.Hull(Chamfer, sail, .623f, .109f, .191f, .491f, .516f, Joint, bronze);
-            float sill = .515f, roof = sill + 1.85f * metre;
-            b.Hull(Chamfer, sail, .623f, .097f, .173f, sill, roof, smoked, f.Carbon, .01f);
-            b.Hull(Chamfer, sail, .621f, .111f, .188f, roof - .001f, roof + .016f, bronze, shell);
+            Alloy plate = f.Plate.Shade(1.43f);
+            b.Hull(Chamfer, x, .732f, .2f, .386f, .063f, deck, f.Carbon, Steel, .08f);
+            b.Hull(Chamfer, x, .705f, .148f, .314f, deck, .414f, f.Plate, plate, .23f);
+            b.Hull(Chamfer, x, .711f, .112f, .246f, .414f, .489f, plate, Steel);
             for (int side = -1; side <= 1; side += 2)
             {
-                for (int i = -2; i <= 2; ++i)
-                    b.Box(sail + side * .097f, .623f + .061f * i, .13f * metre, .12f * metre, sill, roof, Joint);
-                b.Box(sail + side * .03f, .796f, .13f * metre, .13f * metre, sill, roof, Joint);
-                float scope = sail + side * .041f;
-                float tip = roof + (side < 0 ? .167f : .121f);
-                b.Shell(scope, f.Plate, shell, .49f,
-                    (roof + .01f, .604f, .037f, .147f), (roof + .056f, .579f, .029f, .115f),
-                    (tip, .477f, .017f, .049f));
-                b.Hull(Chamfer, scope, .477f, .021f, .051f, tip - .008f, tip + .009f, f.Stripe, bronze);
-                b.Box(scope, .528f, .013f, .003f, tip - .005f, tip + .004f, f.Core);
+                // Flood ports in the skirt and a sealed equipment door on the weather deck.
+                for (int i = 0; i < 6; ++i)
+                    b.Box(x + side * .2f, .49f + i * .096f, .002f, .033f, .176f, .207f, Dark);
+                b.Box(x + side * .148f, .524f, .003f, .046f, deck + .007f, .381f, Joint);
+                b.Box(x + side * .151f, .524f, .002f, .039f, deck + .012f, .377f, Steel);
             }
+
+            // Forward navigation bridge with a continuous visor over the pressure windows.
+            const float sill = .489f;
+            float roof = sill + 1.85f * metre;
+            b.Hull(Chamfer, x, .814f, .132f, .159f, .461f, sill, f.Plate, f.Edge, .04f);
+            b.Hull(Chamfer, x, .814f, .122f, .149f, sill, roof, Glass, Joint, 0);
+            b.Hull(Chamfer, x, .814f, .133f, .161f, roof, roof + .017f, Steel, plate);
+            for (int i = -2; i <= 2; ++i)
+            {
+                b.Box(x + i * .043f, .963f, .003f, .003f, sill, roof, Steel);
+                for (int side = -1; side <= 1; side += 2)
+                    b.Box(x + side * .122f, .814f + .05f * i, .003f, .003f, sill, roof, Steel);
+            }
+
+            // Enclosed sensor trunk aft, with a separate telescoping optical head.
+            b.Hull(Chamfer, x, .568f, .084f, .102f, .485f, .567f, f.Plate, Steel, .28f);
+            b.Hull(Chamfer, x, .546f, .057f, .062f, .567f, .646f, plate, Joint, .37f);
+            b.Hull(Chamfer, x, .546f, .059f, .064f, .602f, .615f, f.Stripe, f.Edge, 0);
+            b.Post(x, .742f, roof + .014f, .608f, .016f, Joint);
+            b.Post(x, .742f, .608f, .689f, .009f, Steel);
+            b.Box(x, .75f, .014f, .022f, .68f, .701f, f.Carbon);
+            b.Box(x, .772f, .01f, .002f, .686f, .695f, f.Core);
+
+            var radar = new Forge();
+            radar.Post(0, 0, -.004f, .026f, .019f, Steel);
+            radar.Hull(Chamfer, 0, 0, .107f, .019f, .022f, .049f, f.Carbon, plate);
+            radar.Box(0, .019f, .092f, .002f, .028f, .041f, Steel);
+            Articulate(design, radar, V(x, .646f, .546f), Motion.Sweep);
+        }
+
+        static void BrigadeBelowTheWakeDetails(Spec d, Forge b, Finish f)
+        {
+            Alloy shell = f.Plate.Shade(1.43f);
+            Alloy bronze = f.Edge.Shade(1.13f);
 
             // Seven flood shutters per pontoon. Low saddle beams transfer the load
             // to the existing keels below the gallery ladders.

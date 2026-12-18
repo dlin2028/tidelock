@@ -120,10 +120,15 @@ namespace Tide
             // stay outside the marked deck and the moving factory equipment.
             b.Hull(Chamfer, gallery, .677f, .193f, .269f, .096f, deck + .021f, f.Plate, Joint);
             BrigadeRack(design, d, 0, V(gallery, deck + .17f, .677f), .042f, f, deck + .021f);
-            float strip = twin ? 0 : .321f;
-            ShipIsland(design, V(strip, deck - .023f, -.402f), twin ? .059f : .097f, .156f, 1, f, true);
-            if (!twin)
-                b.Panel(strip, -1.112f, .097f, .276f, deck - .009f, f);
+            if (d.Id == "1.carrier4")
+                BelowTheWakeIsland(design, d, f);
+            else
+            {
+                float strip = twin ? 0 : .321f;
+                ShipIsland(design, V(strip, deck - .023f, -.402f), twin ? .059f : .097f, .156f, 1, f, true);
+                if (!twin)
+                    b.Panel(strip, -1.112f, .097f, .276f, deck - .009f, f);
+            }
         }
 
         private static void BrigadeHydrofoil(Design design, Finish f)
