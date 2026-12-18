@@ -72,6 +72,7 @@ namespace Tide
             float height = d.Tier == 1 ? .307f : capital ? .199f : .255f;
             b.Hull(Chamfer, 0, -.185f, width * .987f, .911f, deck - .022f, deck + height * .369f, f.Plate, f.Edge);
             bool cutwater = d.Id == "1.destroyer2";
+            bool shelfWalker = d.Id == "2.destroyer2";
             bool wakehook = d.Id == "1.frigate1";
             bool rillKnife = d.Id == "2.frigate1";
             bool siltfin = d.Id == "3.frigate1";
@@ -80,6 +81,7 @@ namespace Tide
             else if (rillKnife) RillKnifeSuperstructure(design, f, roof);
             else if (siltfin) SiltfinSuperstructure(design, f, roof);
             else if (cutwater) CutwaterSuperstructure(design, f, roof);
+            else if (shelfWalker) ShelfWalkerSuperstructure(design, f, roof);
             else ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
             if (picket)
             {
@@ -129,7 +131,7 @@ namespace Tide
                 b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
                     (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
-            else if (!cutwater && !wakehook && !rillKnife && !siltfin)
+            else if (!cutwater && !shelfWalker && !wakehook && !rillKnife && !siltfin)
             {
                 // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;

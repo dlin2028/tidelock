@@ -209,6 +209,60 @@ namespace Tide
             }
         }
 
+        private void ShelfWalkerSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // The forward windows lean out under the visor, clear of the bow laser.
+            float sill = deck + .158f;
+            float brow = sill + .056f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .183f, .163f, .427f),
+                (sill, .182f, .134f, .349f));
+            b.Hull(Chamfer, 0, .389f, .187f, .177f, sill - .019f, sill + .004f, f.Edge, Steel);
+            Deckhouse(b, Glass, Joint, (sill + .003f, .389f, .151f, .139f),
+                (brow, .396f, .164f, .151f));
+            b.Hull(Chamfer, 0, .396f, .175f, .165f, brow - .001f, brow + .019f, Steel, f.Plate);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .039f, sill, .528f), V(i * .043f, brow, .547f), .004f, .004f, Steel, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .151f, sill, .389f + i * .079f),
+                        V(side * .164f, brow, .396f + i * .086f), .004f, .004f, Steel, 4);
+                b.Box(side * .187f, .406f, .004f, .057f, sill - .015f, sill, f.Stripe);
+                RadioWhip(b, V(side * .139f, brow + .018f, .298f), .167f);
+            }
+            SightHead(b, f, V(0, brow + .018f, .461f), .069f);
+
+            // Four fixed radar faces below the rotating optical director.
+            float yard = deck + .381f;
+            Deckhouse(b, f.Plate, f.Edge, (sill - .005f, .027f, .126f, .164f),
+                (yard, -.024f, .082f, .092f));
+            b.Hull(Chamfer, 0, -.024f, .087f, .095f, yard - .01f, yard + .088f, Joint, f.Edge);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(side * .087f, -.024f, .004f, .071f, yard + .003f, yard + .075f, Steel);
+                b.Box(0, -.024f + side * .095f, .062f, .004f, yard + .003f, yard + .075f, Steel);
+            }
+            b.Post(0, -.024f, yard + .087f, yard + .119f, .033f, Steel);
+            var director = new Forge();
+            director.Hull(Chamfer, 0, 0, .064f, .052f, -.003f, .056f, f.Plate, f.Edge);
+            director.Box(0, .052f, .049f, .005f, .006f, .047f, Joint);
+            director.Box(0, .057f, .038f, .004f, .013f, .039f, Glass);
+            Articulate(design, director, V(0, yard + .118f, -.024f), Motion.Sweep);
+
+            // Two banks of cooling louvers run aft to the radio room.
+            float vent = deck + .177f;
+            Deckhouse(b, f.Plate, Steel, (deck - .005f, -.53f, .154f, .261f),
+                (vent, -.588f, .123f, .179f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * .057f;
+                b.Box(x, -.588f, .047f, .145f, vent - .003f, vent + .009f, Dark);
+                for (int i = -4; i <= 4; i++)
+                    b.Box(x, -.588f + i * .032f, .044f, .006f, vent + .008f, vent + .019f, Steel);
+            }
+        }
+
         // Shelf Walker
         static void IskurShelfWalkerDetails(Forge b, Finish f)
         {
