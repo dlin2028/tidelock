@@ -303,7 +303,7 @@ namespace Tide
                 Vector2 p = Vector2.Lerp(u.Prev, u.Pos, game.Alpha);
                 if (u.Ruin != null)
                 {
-                    DrawRuin(game, cam, u, alpha, game.VisualTime);
+                    DrawRuin(game, cam, u.Ruin, u, alpha, game.VisualTime);
                     continue;
                 }
                 float scale = ScaleOf(u);
@@ -314,6 +314,7 @@ namespace Tide
                 Design design = GetDesign(d, u.Id);
                 DrawUnit(game, cam, u, design, p, scale, alpha, visualTime);
             }
+            DrawBreakingHulls(game, cam, detail);
             DrawInfrastructure(game, cam, detail);
             game.QueueConstructionModels(this, cam);
             foreach (Batch batch in batches) batch.Flush(cam);

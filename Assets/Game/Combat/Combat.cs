@@ -252,7 +252,7 @@ namespace Tide
                     u.DamageBy[attacker] = previous + actual;
                 }
             }
-            if (u.HP <= 0f) CombatKill(u, attacker, owner);
+            if (u.HP <= 0f) CombatKill(u, attacker, owner, actual);
         }
 
         public void Kill(Unit u, int attacker = 0)
@@ -261,7 +261,7 @@ namespace Tide
             CombatKill(u, attacker, source == null ? -1 : source.Owner);
         }
 
-        private void CombatKill(Unit u, int attacker, int owner)
+        private void CombatKill(Unit u, int attacker, int owner, float? previousHP = null)
         {
             if (u == null || u.Dead) return;
 
@@ -269,6 +269,16 @@ namespace Tide
             bool debris = u.Def.Debris;
             bool aircraft = u.Layer == Layer.Air;
             bool wasCarried = u.Carrier != 0;
+            if (!wasCarried && u.Role == Role.Wreck)
+            {
+                // A second shell can destroy the wreck while the hull is still moving.
+                // Emit the breakup at its current pose, not its eventual salvage marker.
+                Ruin hull = u.Ruin;
+                float age = hull == null ? 0 : (Tick - hull.Tick) * Dt;
+                if (hull != null) hull.IntegrityAtBreak = Mathf.Clamp01((previousHP ?? u.HP) / u.MaxHP);
+                Fx("shatter", hull?.Center(age) ?? position, hull?.Radius ?? u.Def.Radius,
+                    hull != null && age < hull.Settle ? hull.Owner : -1, ruin: hull);
+            }
             if (wasCarried) Get(u.Carrier)?.Cargo.Remove(u.Id);
             u.Carrier = 0;
             u.HP = 0f;
@@ -306,6 +316,7 @@ namespace Tide
                 wreckage.Salvage = u.Def.Mass * u.Progress * .55f;
                 wreckage.SalvageEnergy = u.Def.Energy * u.Progress * .06f;
             }
+            else Fx("shatter", ruin.Start, ruin.Radius, u.Owner, ruin: ruin);
 
             float damage = u.Def.DeathBlast > 0f ? u.Def.HP * .22f : 0f;
             if (u.Role == Role.Commander) damage = Mathf.Max(850f, damage);

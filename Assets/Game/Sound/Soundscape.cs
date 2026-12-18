@@ -263,6 +263,9 @@ namespace Tide
                         ShotKind.AntiNuke => "antinuke",
                         _ => flash.Kind
                     };
+                case "shatter":
+                    return flash.Pos.y <= .12f && world.Map.Height(new Vector2(flash.Pos.x, flash.Pos.z)) < -.1f
+                        ? "splash" : "collapse";
                 case "blast" when flash.Ruin?.Def.Layer == Layer.Air:
                     return flash.Ruin.Sinks ? "splash" : "fall";
                 case "nuke":

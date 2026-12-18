@@ -61,10 +61,26 @@ namespace Tide
             return Register(b, "Broken cladding");
         }
 
-        void DrawRuin(Game game, Camera cam, Unit wreck, float alpha, float time)
+        void DrawBreakingHulls(Game game, Camera cam, float detail)
+        {
+            // Only the pose survives removal. No target, obstacle or salvage is kept alive.
+            float time = game.VisualTime;
+            for (int i = world.Flashes.Count - 1; i >= 0; i--)
+            {
+                Flash flash = world.Flashes[i];
+                float elapsed = time - flash.Tick * World.Dt;
+                if (elapsed >= 1) break;
+                if (flash.Kind != "shatter" || flash.Ruin == null) continue;
+                float t = elapsed / (.55f + .45f * flash.Ruin.Weight);
+                if (t >= 1) continue;
+                float fade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.26f, 1, t));
+                DrawRuin(game, cam, flash.Ruin, null, Mathf.Lerp(.55f, 1, detail) * (1 - fade), time, fade);
+            }
+        }
+
+        void DrawRuin(Game game, Camera cam, Ruin r, Unit wreck, float alpha, float time, float breakup = 0)
         {
             int viewer = game.Viewer;
-            Ruin r = wreck.Ruin;
             float age = Mathf.Max(0, time - r.Tick * World.Dt);
             Vector3 center = r.Center(age);
             float scale = r.Radius * (r.Def.Role == Role.Commander ? 1.28f : 1);
@@ -74,10 +90,10 @@ namespace Tide
             {
                 if (!world.Allies(viewer, r.Owner) && !world.Lit(viewer, point)) return;
             }
-            else if (world.Seen(viewer, wreck) != Visibility.Visible) return;
+            else if (wreck == null ? !world.Lit(viewer, point) : world.Seen(viewer, wreck) != Visibility.Visible) return;
 
             float build = Mathf.Clamp01(r.Progress);
-            float completion = Mathf.Clamp01(wreck.HP / wreck.MaxHP) * build;
+            float completion = (wreck == null ? r.IntegrityAtBreak : Mathf.Clamp01(wreck.HP / wreck.MaxHP)) * build;
             float t = Mathf.InverseLerp(r.Drop, r.Settle, age);
             float sink = r.SinkFraction(age);
             float side = (r.Id & 1) == 0 ? -1 : 1;
@@ -166,6 +182,7 @@ namespace Tide
                 facing = Quaternion.Slerp(facing, last.Rotation, blend);
                 center.y += (last.Y - r.Start.y) * blend;
             }
+            crush *= 1 - .76f * breakup;
             Matrix4x4 frame = Matrix4x4.TRS(center, facing, V(scale, scale * crush, scale));
             float height = mech ? Mathf.Lerp(design.Height, 1.14f, fold) : design.Height * crush;
             float cut = center.y + scale * height * Mathf.Lerp(.05f, 1, Mathf.Sqrt(completion));
@@ -193,7 +210,7 @@ namespace Tide
                         part.Batch.Add(cam, frame * local, livery, state, small, unitId: r.Id);
                     }
             }
-            if (groundShadow != null && !r.Sinks && age >= r.Drop)
+            if (wreck != null && groundShadow != null && !r.Sinks && age >= r.Drop)
                 DrawContact(cam, wreck, design, point, scale, yaw, alpha);
             if (!r.Sinks && diameter > 16 && t > 0 && build > .45f)
                 ScatterPlates(cam, r, scale, t, seed, livery, state);

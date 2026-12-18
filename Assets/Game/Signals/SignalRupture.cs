@@ -109,6 +109,51 @@ namespace Tide
                 size * (4.2f + force), pulse * (1.32f + force));
         }
 
+        void DrawBreakup(CameraFrame frame, in Flash flash, float age, float detail)
+        {
+            Vector3 pos = flash.Pos;
+            float ground = world.Map.Height(Xz(pos));
+            bool submerged = ground < -.35f && pos.y < -.35f;
+            float size = flash.Radius;
+            if (flash.Ruin is Ruin hull)
+                size *= Mathf.Lerp(.46f, 1, Mathf.Sqrt(hull.IntegrityAtBreak * Mathf.Clamp01(hull.Progress)));
+            bool surface = pos.y - Mathf.Max(ground, 0) < size;
+            bool water = surface && ground < -.05f;
+            bool close = detail > .14f && size > 5 * frame.Canvas.UnitsPerPixel(pos);
+            int seed = (flash.Tick * 37 + Mathf.RoundToInt(pos.x * 11 + pos.z * 17)) & 65535;
+            var fx = submerged ? frame.Submerged : frame.Flight;
+            if (!submerged) pos.y += .23f * size;
+            BurstCloud(fx, pos, size, age / 1.5f, seed, Ember, water, close ? 7 : 2, submerged);
+            if (submerged) return;
+            if (age < .16f) fx.Glow(pos, 1.35f * size, Opacity(water ? Spindrift : Gold, 1 - age / .16f));
+            if (!close) return;
+            // Toss torn plates in short arcs. Each kicks up dust or spray where it lands.
+            for (int i = 0; i < 10; i++)
+            {
+                float flight = .38f + .54f * Hash01(seed, i);
+                float t = Mathf.Clamp01(age / flight);
+                Vector3 dir = Radial(seed + i * 2.4f);
+                Vector3 p = pos + dir * (size * (.74f + Hash01(seed + 17, i)) * t);
+                float floor = surface ? world.Map.Height(Xz(p)) : pos.y - size;
+                if (age < flight)
+                {
+                    p.y = Mathf.Lerp(pos.y, surface ? Mathf.Max(0, floor) : floor, t) + 10 * t * (1 - t) * flight * flight;
+                    float width = size * (.043f + .055f * Hash01(seed + 31, i));
+                    Vector3 edge = Radial(i + age * 17) * width;
+                    Vector3 top = Vector3.up * (width * Mathf.Cos(i + age * 19));
+                    frame.Effects.Triangle(p - edge, p + edge, p + top, Char, Smoke, Color.Lerp(Ember, Char, 3 * t));
+                    fx.Streak(p - dir * (.32f * size), p, 0, width * .5f, Opacity(Ember, 0), Opacity(Gold, 1 - t));
+                }
+                else if (surface && age < flight + .56f)
+                {
+                    float dust = (age - flight) / .56f;
+                    p.y = Mathf.Max(0, floor) + size * (.07f + .19f * dust);
+                    fx.Puff(p, size * (.11f + .32f * dust), Opacity(floor < 0 ? Spindrift : GroundDust,
+                        .53f * (1 - dust)), seed + i, dust);
+                }
+            }
+        }
+
         static void BurstCloud(FlightMesh fx, Vector3 origin, float size, float t, int seed, Color tint, bool water, int count, bool submerged = false)
         {
             float expansion = Mathf.Sqrt(t);

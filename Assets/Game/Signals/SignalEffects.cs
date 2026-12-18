@@ -77,6 +77,16 @@ namespace Tide
                     continue;
                 }
                 bool friendly = Friendly(viewer, flash.Owner);
+                if (flash.Kind == "shatter")
+                {
+                    if (age < 1.5f && frame.Canvas.InView(flash.Pos, 4 * flash.Radius) &&
+                        (friendly || world.Lit(viewer, Xz(flash.Pos))))
+                    {
+                        DrawBreakup(frame, flash, age, detail);
+                        ordinaryFlashes++;
+                    }
+                    continue;
+                }
                 if (flash.Flight != null)
                 {
                     var shot = flash.Flight;
