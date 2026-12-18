@@ -34,6 +34,15 @@ namespace Tide
 
             if (replayVersion >= 4)
                 foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
+            // Retain the old slot prices after tier scaling, including for units
+            // that change production or lose their original combat role.
+            if (replayVersion >= 24)
+            {
+                GeuDoctrine(specs);
+                BrigadeDoctrine(specs);
+                IskurDoctrine(specs);
+                XebyllDoctrine(specs);
+            }
             if (replayVersion >= 10)
                 foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
             if (replayVersion >= 13)
@@ -41,9 +50,26 @@ namespace Tide
             if (replayVersion >= 18)
                 foreach (Spec spec in specs.Values)
                     if (spec.FixedWing) ConfigurePlane(spec);
+            // Class profiles use final, tier-adjusted values. Keep stable IDs for saves,
+            // factory queues, restrictions, AI requests and older recorded rules.
+            if (replayVersion >= 25)
+            {
+                GeuClasses(specs);
+                BrigadeClasses(specs);
+                IskurClasses(specs);
+                XebyllClasses(specs);
+                if (replayVersion >= 26) FieldProfiles(specs);
+            }
             foreach (Spec spec in specs.Values)
                 foreach (Gun gun in spec.Guns)
                     ConfigureGunMotion(gun, spec.Role, replayVersion);
+
+            if (replayVersion >= 28) SiegeProfiles(specs);
+            if (replayVersion >= 29) CalderaAutocannon(specs["3.walker4"]);
+            if (replayVersion >= 30) SizeFleets(specs.Values);
+            if (replayVersion >= 32)
+                foreach (Spec spec in specs.Values) ApplyRanges(spec);
+            else if (replayVersion == 31) ExtendRanges(specs);
 
             if (replayVersion >= 34)
                 foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec, replayVersion);
@@ -66,6 +92,35 @@ namespace Tide
                     Work = 0
                 });
             }
+        }
+
+        // Version 31 recordings used global multipliers.
+        private static void ExtendRanges(Dictionary<string, Spec> specs)
+        {
+            foreach (var d in specs.Values)
+            {
+                d.Vision *= 2;
+                d.Omni *= 2;
+                d.Radar *= 3;
+                d.Sonar *= 3;
+                d.Veil *= 2;
+                d.Jamming *= 2;
+
+                // Preserve map-scale weapons, interception zones and the release
+                // distances for aircraft that must fly over the target.
+                if (d.Role is Role.Supergun or Role.Bomber or Role.TorpedoBomber) continue;
+                foreach (var gun in d.Guns)
+                    if (gun.Hits != Targets.None && gun.Kind is not (ShotKind.Nuke or ShotKind.Bomb))
+                        gun.ExtendRange();
+            }
+
+            specs["0.bastion4"].Description = "Stop to assemble vehicles. Twin siege guns cover 200 m to 4 km. Side autocannons leave the stern exposed.";
+            specs["2.silo4"].Description = "Identifies targets for precision batteries out to 2.2 km and detects stealth at closer range.";
+            specs["2.arty1"].Description = "Identifies targets out to 1.36 km for precision batteries. Fires tracking darts at surface groups.";
+            specs["2.heavy2"].Description = "A long pulse slows fleeing targets. Optical identification extends its reach beyond 980 m.";
+            specs["2.mobileradar2"].Description = "Tracks contacts up to 2.73 km away. Move closer for visual identification to extend precision fire.";
+            specs["2.airradar2"].Description = "Searches for distant contacts. Its optical array identifies targets within 1.22 km.";
+            specs["2.airscout3"].Description = "A long-endurance observer with a small radar signature and 1.72 km of direct sight.";
         }
 
         // Use the completed mounts so every copy of a split naval battery gets

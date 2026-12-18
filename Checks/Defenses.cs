@@ -41,7 +41,8 @@ namespace Tide
 
         static void MobileShield()
         {
-            using var w = Arena();
+            // Shield, silo and bomber roles retired in v24 remain replayable.
+            using var w = Arena(version: 23);
             var escort = Place(w, "0.mobileshield2", 1, 90, 90);
             var first = Place(w, "0.tank1", 1, 88, 84);
             var second = Place(w, "0.tank1", 1, 92, 84);
@@ -105,11 +106,11 @@ namespace Tide
             Fire(comparison, beamDisruptor, normalTarget);
             float disruption = screen.Def.Shield - screen.Shield - normal;
             float before = screen.Shield;
-            Step(comparison, 23);
+            Step(comparison, 79);
             float waiting = screen.Shield;
             Step(comparison, 1);
             Test.Check("16.06", collapseDelay && Close(waiting, before) && screen.Shield > before,
-                $"Collapsed and weakened shields held for {54} and {23} full ticks before recharge resumed");
+                $"Collapsed and weakened shields held for 54 and 79 full ticks after an isolated collapse and a saturating volley before recharge resumed");
             Test.Check("16.11", Close(normal, 100) && Close(disruption, 280),
                 $"Equal beam shots spent {normal:F0} shield charge with the ordinary beam and {disruption:F0} with the disruptor");
         }
@@ -283,7 +284,7 @@ namespace Tide
             using var w = Arena(height: -9, allies: true, inland: true);
             var north = Place(w, "0.missilesub3", 0, 100, 82);
             var south = Place(w, "1.missilesub3", 1, 127, 82);
-            var target = new Vector2(120, 250);
+            var target = new Vector2(120, 405);
             float origin = south.Pos.y;
             w.Step(new[] { Order(1, ActionKind.Move, new Vector2(127, 110), south) });
             Step(w, 55);
@@ -310,19 +311,19 @@ namespace Tide
             using var w = Arena(fog: true);
             var battery = Place(w, "0.howitzer3", 0, 100, 120);
             var radar = Place(w, "0.radar2", 0, 100, 185);
-            var redoubt = w.Add(Dummy("distant redoubt", 4000), 1, new Vector2(100, 238));
+            var redoubt = w.Add(Dummy("distant redoubt", 4000), 1, new Vector2(100, 450));
             radar.Off = true;
             Step(w, 12);
             bool hidden = w.Seen(0, redoubt) == Visibility.Hidden;
             bool idle = w.Shots.Count == 0;
             w.Step(new[] { Order(0, ActionKind.Toggle, radar.Pos, radar) });
-            bool fired = WaitFor(w, () => w.Shots.Any(s => s.Source == battery.Id), 10);
+            bool fired = WaitFor(w, () => w.Shots.Any(s => s.Source == battery.Id), 35);
             var sight = w.Seen(0, redoubt);
-            Step(w, 27);
+            Step(w, 200);
             Test.Check("16.20 16.21 17.10", hidden && idle && sight >= Visibility.Unknown && fired && redoubt.HP < redoubt.MaxHP,
-                $"A powered radar detected the approach as {sight}; artillery damaged the redoubt 118 units beyond the battery");
+                $"A powered radar detected the approach as {sight}; artillery damaged the redoubt 330 units beyond the battery");
 
-            using var siege = Arena();
+            using var siege = Arena(version: 23);
             var quick = Place(siege, "0.supergun4", 0, 125, 120);
             var longGun = Place(siege, "2.supergun4", 0, 290, 120);
             var closeFort = siege.Add(Dummy("quick battery target", 10000), 1, new Vector2(125, 310));
@@ -331,7 +332,7 @@ namespace Tide
             siege.Issue(Order(0, ActionKind.Attack, remoteFort.Pos, longGun, remoteFort.Id));
             var launchTicks = new System.Collections.Generic.List<int>();
             Shot prior = null;
-            for (int i = 0; i < 52; i++)
+            for (int i = 0; i < 110; i++)
             {
                 siege.Step(null);
                 Shot latest = siege.Shots.LastOrDefault(s => s.Source == quick.Id);
@@ -351,7 +352,7 @@ namespace Tide
             silo.Ammo = capacity;
             siege.Step(new[] { Order(0, ActionKind.Missile, objective.Pos, silo) });
             bool nuke = siege.Shots.Any(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
-            Step(siege, 34);
+            Step(siege, Mathf.CeilToInt(370 / (silo.Def.Guns[0].Speed * World.Dt)) + 2);
             Test.Check("17.13", silo.Def.Tier == 4 && nuke && capacity == 5 && silo.Ammo == 4 && objective.Dead,
                 $"Experimental launcher fired a strategic round with {silo.Ammo} of {capacity} remaining and destroyed the remote target");
         }
@@ -376,7 +377,7 @@ namespace Tide
 
         static void TeleportAndBombing()
         {
-            using var w = Arena();
+            using var w = Arena(version: 23);
             var commander = Place(w, "0.commander", 0, 150, 95);
             Place(w, "0.gen3", 0, 88, 95);
             w.Issue(new Command { Kind = ActionKind.Enhance, Ids = new[] { commander.Id }, Value = (int)Enhancement.Teleport });
@@ -410,7 +411,7 @@ namespace Tide
         }
 
         static World Arena(float height = 2, bool fog = false, float energy = 6000, float mass = 1200,
-            bool allies = false, bool inland = false)
+            bool allies = false, bool inland = false, int version = Tape.CurrentVersion)
         {
             const int res = 19;
             var map = new CustomMap
@@ -426,7 +427,7 @@ namespace Tide
                 Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Mode = Rule.Sandbox, Army = 0,
                 Fog = fog, StartEnergy = energy, StartMass = mass,
                 Seats = new[] { new Seat { Name = "West" }, new Seat { Name = "East", Spawn = 1, Team = allies ? 0 : 1 } }
-            });
+            }, version);
             foreach (Unit u in w.Units) w.Remove(u);
             return w;
         }

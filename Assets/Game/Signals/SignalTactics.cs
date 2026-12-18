@@ -6,6 +6,7 @@ namespace Tide
     {
         void DrawTactical(Game game, Camera camera, float detail, CameraFrame frame)
         {
+            if (world.Doctrines) DrawSporePatches(game, frame, detail);
             DrawSelectedCues(game, frame);
             if (game.Sensors) DrawSensorNetwork(game, frame);
             DrawDeposits(game, detail, frame);
@@ -14,6 +15,41 @@ namespace Tide
             DrawUnits(game, detail, frame);
             DrawPings(game, frame);
             game.DrawConstructionGround(camera, frame.Canvas);
+        }
+
+        void DrawSporePatches(Game game, CameraFrame frame, float detail)
+        {
+            var canvas = frame.Canvas;
+            // Never spend the mist budget at the expense of the hazard outline
+            // or its countdown. Both remain visible at strategic zoom.
+            int wisps = 72;
+            foreach (var patch in world.SporePatches)
+            {
+                if (!world.Lit(game.Viewer, patch.Pos)) continue;
+                Vector3 center = Surface(patch.Pos);
+                if (!canvas.InView(center, World.SporeRadius)) continue;
+                float left = Mathf.Clamp01((patch.Until - world.Tick - game.Alpha) / World.SporeLifetime);
+                Color tint = Friendly(game.Viewer, patch.Owner) ? Gold : Coral;
+                DrawCoverage(canvas, patch.Pos, World.SporeRadius, Opacity(tint, .32f + .52f * left), 1.6f, true);
+                DrawCoverage(canvas, patch.Pos, World.SporeRadius * left, Opacity(tint, .44f * left), 1, false);
+                if (wisps <= 0 || detail <= .16f) continue;
+                float pixels = World.SporeRadius / Mathf.Max(.001f, canvas.UnitsPerPixel(center));
+                float density = detail * Mathf.InverseLerp(15, 49, pixels) * Mathf.Clamp01(left * 6);
+                if (density < .025f) continue;
+                int seed = (patch.Source * 31 + patch.Until) & 65535;
+                float elapsed = (1 - left) * World.SporeLifetime * World.Dt;
+                for (int i = 0; i < 5 && wisps > 0; i++, wisps--)
+                {
+                    float age = Mathf.Repeat(elapsed * .68f + Hash01(seed, i), 1);
+                    Vector2 delta = Xz(Radial(i * 2.4f + seed)) * (.21f + .32f * Hash01(seed + 9, i));
+                    delta += new Vector2(.21f, -.13f) * (age - .5f);
+                    Vector2 p = patch.Pos + delta * World.SporeRadius;
+                    if (!world.Lit(game.Viewer, p)) continue;
+                    var mist = new Color(.61f, .68f, .44f, .41f * density * Mathf.Sin(age * Mathf.PI));
+                    frame.Flight.Puff(Surface(p, .19f + .66f * age), World.SporeRadius * (.29f + age * .16f),
+                        mist, seed + i, age);
+                }
+            }
         }
 
         void DrawSelectedCues(Game game, CameraFrame frame)
@@ -30,7 +66,6 @@ namespace Tide
                 }
             }
 
-            int rings = 0;
             int paths = 0;
             for (int i = 0; i < game.Selected.Count; i++)
             {
@@ -38,22 +73,23 @@ namespace Tide
                 if (unit == null || unit.Carrier != 0 || world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
                 bool friendly = Friendly(game.Viewer, unit.Owner);
 
-                if (rings < 6)
+                bool building = friendly && unit.Def.Builder && (game.Tool == ActionKind.Build || game.Blueprint != null);
+                if (building || game.Ranges)
                 {
-                    Vector2 origin = Xz(GroundPose(unit, game.Alpha));
-                    if (friendly && unit.Def.Builder && (game.Tool == ActionKind.Build || game.Blueprint != null))
+                    Vector2 origin = Vector2.LerpUnclamped(unit.Prev, unit.Pos, game.Alpha);
+                    if (building)
                     {
                         float footprint = game.Blueprint != null ? game.Blueprint.Radius : 0;
-                        DrawCoverage(frame.Canvas, origin, unit.Def.Reach + footprint + .1f, Opacity(Teal, .77f), 1.35f, true);
+                        AddRange(origin, unit.Def.Reach + footprint + .1f, RangeInk.Construction, .85f, 1.45f, true);
                     }
                     if (game.Ranges)
                     {
-                        float strength = i == 0 ? 1 : .58f;
-                        DrawWeaponRanges(unit, origin, frame.Canvas, strength);
+                        AddWeaponRanges(unit, origin, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, game.Alpha));
+                        if (world.Doctrines && friendly && unit.Def.Faction == 3)
+                            AddRange(origin, World.XebyllRange(unit), RangeInk.Xebyll, .75f, 1.35f, true);
                         if (unit.Shield > 0)
-                            DrawCoverage(frame.Canvas, origin, unit.Def.Bubble, Opacity(Teal, .48f * strength), 1.2f, true);
+                            AddRange(origin, unit.Def.Bubble, RangeInk.Shield, .75f, 1.35f, true);
                     }
-                    rings++;
                 }
 
                 if (friendly && (showAll || (game.Paths && paths < detailedPaths)) && (unit.Orders.Count > 0 || unit.Rally.Count > 0))
@@ -62,63 +98,53 @@ namespace Tide
                     paths++;
                 }
             }
+            DrawCombinedRanges(frame);
         }
 
-        void DrawWeaponRanges(Unit unit, Vector2 origin, SignalCanvas canvas, float opacity)
+        void AddWeaponRanges(Unit unit, Vector2 origin, float facing)
         {
-            Gun[] guns = unit.Def.Guns;
-            for (int i = 0; i < guns.Length; i++)
+            // Commander upgrades add mounts beyond the blueprint's built-in weapons.
+            for (int i = 0; i < unit.Mounts.Length; i++)
             {
-                Gun gun = guns[i];
-                float reach = gun.Range * (unit.Has(Enhancement.Range) ? 1.25f : 1);
-                bool duplicate = false;
+                Gun gun = world.CombatGunAt(unit, i);
+                if (gun == null) continue;
+                Color color = RangeInk.Weapon(gun);
+                bool sector = world.SiegeRules && gun.Arc < 360 && (gun.Battery || unit.Def.Tier == 4 || gun.Bearing != 0);
+                // Leave both colors visible when different weapons have the same reach.
+                bool dashed = false;
                 for (int j = 0; j < i; j++)
-                    if (Mathf.Abs(guns[j].Range - gun.Range) < .7f && Mathf.Abs(guns[j].Min - gun.Min) < .7f)
-                        duplicate = true;
-                if (duplicate) continue;
-
-                Color color = gun.Hits == Targets.Air ? Blue : (gun.Hits == Targets.Sub ? Violet : Coral);
-                DrawCoverage(canvas, origin, reach, Opacity(color, .43f * opacity), 1.15f, false);
-                if (gun.Min > 1) DrawCoverage(canvas, origin, gun.Min, Opacity(color, .48f * opacity), 1, true);
+                {
+                    Gun earlier = world.CombatGunAt(unit, j);
+                    if (earlier != null && Mathf.Abs(earlier.Range - gun.Range) < .7f && RangeInk.Weapon(earlier) != color)
+                    {
+                        dashed = true;
+                        break;
+                    }
+                }
+                AddRange(origin, World.CombatRange(unit, gun), color, .82f, 1.55f, dashed,
+                    gun.Min > 1 ? gun.Min : 0, sector ? facing + gun.Bearing : 0, sector ? gun.Arc : 360, unit.Def.Radius);
             }
         }
 
         void DrawSensorNetwork(Game game, CameraFrame frame)
         {
-            int systems = 0;
             foreach (Unit unit in world.Units)
             {
                 if (!unit.Powered || !Friendly(game.Viewer, unit.Owner) || unit.Def.Debris) continue;
                 bool selected = selectedIds.Contains(unit.Id);
-                if (!selected && unit.Def.Radar <= 0 && unit.Def.Sonar <= 0 && unit.Def.Omni <= 0 &&
+                if (!selected && unit.Def.Radar <= 0 && world.SonarRange(unit) <= 0 && unit.Def.Omni <= 0 &&
                     unit.Def.Jamming <= 0 && unit.Def.Veil <= 0) continue;
                 if (world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
-                Vector2 origin = Xz(GroundPose(unit, game.Alpha));
-                if (!frame.Canvas.Contains(frame.Canvas.Project(Surface(origin)), 280)) continue;
-                float alpha = selected ? .73f : .31f;
-                if (selected) DrawCoverage(frame.Canvas, origin, unit.Def.Vision, Opacity(Ivory, .38f), 1.05f, true);
-                DrawCoverage(frame.Canvas, origin, unit.Def.Radar, Opacity(Blue, alpha), 1.2f, false);
-                DrawCoverage(frame.Canvas, origin, unit.Def.Sonar, Opacity(Teal, alpha), 1.15f, true);
-                DrawCoverage(frame.Canvas, origin, unit.Def.Omni, Opacity(Ivory, alpha), 1.25f, false);
-                DrawCoverage(frame.Canvas, origin, unit.Def.Jamming, Opacity(Violet, alpha), 1.1f, true);
-                DrawCoverage(frame.Canvas, origin, unit.Def.Veil, Opacity(Green, alpha), 1, true);
-                if (++systems == 40) break;
+                Vector2 origin = Vector2.LerpUnclamped(unit.Prev, unit.Pos, game.Alpha);
+                float alpha = selected ? .82f : .37f;
+                if (selected) AddRange(origin, world.VisualRange(unit), RangeInk.Vision, .48f, 1.1f, true);
+                AddRange(origin, unit.Def.Radar, RangeInk.Radar, alpha, 1.35f, false);
+                AddRange(origin, world.SonarRange(unit), RangeInk.Sonar, alpha, 1.35f, true);
+                AddRange(origin, unit.Def.Omni, RangeInk.Omni, alpha, 1.65f, false);
+                AddRange(origin, unit.Def.Jamming, RangeInk.Jamming, alpha, 1.35f, true);
+                AddRange(origin, unit.Def.Veil, RangeInk.Stealth, alpha, 1.35f, true);
             }
-        }
-
-        void DrawCoverage(SignalCanvas canvas, Vector2 center, float radius, Color color, float width, bool dashed)
-        {
-            if (radius <= .5f) return;
-            int segments = 64;
-            Vector2 a = canvas.Project(Surface(center + Vector2.right * radius, .35f));
-            for (int i = 1; i <= segments; i++)
-            {
-                float theta = i * (Mathf.PI * 2 / segments);
-                Vector2 offset = new Vector2(Mathf.Cos(theta), Mathf.Sin(theta)) * radius;
-                Vector2 b = canvas.Project(Surface(center + offset, .35f));
-                if (!dashed || (i & 1) == 0) canvas.Line(a, b, color, width);
-                a = b;
-            }
+            DrawCombinedRanges(frame);
         }
 
         void DrawUnitPaths(Game game, SignalCanvas canvas, Unit unit, bool lead, bool compact)
@@ -171,6 +197,8 @@ namespace Tide
                         Opacity(NearBlack, .84f * alpha), Opacity(color, .95f * alpha), 1.35f);
                     if (i == 0 && !rally) canvas.Fill(p - Vector2.one, 2, 2, Opacity(color, alpha));
                 }
+                if (world.SiegeRules && order.Kind == ActionKind.Ground && order.Value > 0)
+                    DrawCoverage(canvas, ground, Mathf.Min(250, order.Value), Opacity(Coral, .7f * alpha), 1.25f, true);
                 if (order.Kind == ActionKind.AreaReclaim)
                     DrawCoverage(canvas, ground, order.Value > 0 ? order.Value : 25, Opacity(Gold, .58f * alpha), 1.1f, true);
             }
@@ -272,9 +300,11 @@ namespace Tide
             canvas.Fill(p - Vector2.one * .9f, 1.8f, 1.8f, color);
         }
 
+        static float IconOpacity(float detail) => Mathf.Clamp01((1 - detail) * 1.45f);
+
         void DrawUnits(Game game, float detail, CameraFrame frame)
         {
-            float transition = Mathf.Clamp01((1 - detail) * 1.45f);
+            float transition = IconOpacity(detail);
             if (frame.GlyphInk != null) frame.SetGlyphStyle(detail, transition);
             bool salvage = game.Salvage || game.Tool == ActionKind.Reclaim || game.Tool == ActionKind.AreaReclaim;
             bool wrecks = !salvage && !game.Tool.HasValue && detail >= .5f && game.HasSelectedBuilder();
@@ -340,11 +370,10 @@ namespace Tide
             bool commander = unit.Role == Role.Commander;
             float baseRadius = commander ? 12 : unit.Def.Tier >= 4 ? 11 : 9.4f;
             float radius = baseRadius * Mathf.Lerp(.76f, 1, detail);
-            bool full = true;
 
             if (transition > .03f)
             {
-                full = frame.SpaceFor(p) || (selected && selectedIds.Count == 1) || commander || unit.Def.Tier >= 4;
+                bool full = frame.SpaceFor(p) || (selected && selectedIds.Count == 1) || commander || unit.Def.Tier >= 4;
                 if (frame.GlyphInk != null)
                 {
                     var key = (unit.Def, team, selected, full);
@@ -365,26 +394,27 @@ namespace Tide
             bool powerWarning = game.ShowPowerWarning(unit);
             if (detail <= .35f && !commander && !selected && !construction && !powerWarning) return;
 
-            float remaining = Mathf.Clamp01(unit.HP / Mathf.Max(1, unit.MaxHP));
+            float capacity = Mathf.Max(1, unit.MaxHP);
+            float remaining = unit.HP / capacity;
+            float fill = game.HealthBarHP(unit) / capacity;
             bool friendly = Friendly(game.Viewer, unit.Owner);
             bool work = unit.Progress < 1 || (friendly && unit.Project > .001f);
             bool shield = unit.Shield > .01f && (selected || remaining < .99f);
             bool canShowStatus = (selected && selectedIds.Count == 1) || commander || detail > .35f;
-            bool showHealth = canShowStatus && game.Health && (selected || remaining < .995f || shield);
+            bool showHealth = canShowStatus && game.Health && (selected || Mathf.Min(remaining, fill) < .995f || shield);
             bool showWork = construction || (canShowStatus && work);
             bool showEconomy = game.Economy && game.Labels && detail >= .44f &&
                 unit.Ready && unit.Def.Building && friendly && unit.Powered;
             if (!selected && !showWork && !showHealth && !powerWarning && !showEconomy) return;
 
-            // Canvas Y increases downward. Keep every row below the footprint, icon and tier marks.
-            float bottom = DrawFootprint(frame, unit, game.Alpha, position, p,
-                full ? radius + 6.5f : 8, transition, team, selected);
+            // Reserve the full icon and tier marks even when a crowded cell briefly shows a dot.
+            float bottom = DrawFootprint(frame, unit, game.Alpha, position, p, radius + 6.5f, transition, team, selected);
             Vector2 status = new Vector2(p.x, bottom + 2);
             float size = commander ? 34f : (selected || construction) ? 28f : 22f;
             if (showHealth)
             {
                 Color health = remaining > .60f ? Green : remaining > .30f ? Gold : Coral;
-                DrawBar(canvas, ref status, size, remaining, health, 2.7f);
+                DrawBar(canvas, ref status, size, fill, health, 2.7f);
                 if (shield)
                 {
                     float maximum = unit.Def.Shield + (unit.Has(Enhancement.Shield) ? 650 : 0);
@@ -452,17 +482,9 @@ namespace Tide
             float transition, Color team, bool selected)
         {
             SignalCanvas canvas = frame.Canvas;
-            // Reserve the icon's space before it fades in so the bars don't jump at the zoom threshold.
-            float bottom = point.y + iconExtent;
-            if (!selected && transition >= 1) return bottom;
-            // Strategic icons outlive their models. Keep turning with the unit through the fade.
-            Quaternion rotation = Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0);
-            Vector3 center = position;
-            if (selected && fleet?.SelectionPose(unit.Id) is UnityEngine.Pose model)
-            {
-                center = Vector3.Lerp(model.position, position, transition);
-                rotation = Quaternion.Slerp(model.rotation, rotation, transition);
-            }
+            float iconBottom = point.y + iconExtent;
+            float pixel = canvas.UnitsPerPixel(position);
+            if (pixel <= 0) return iconBottom;
             float scale = unit.Role switch
             {
                 Role.Walker => 1.62f,
@@ -471,19 +493,23 @@ namespace Tide
                 Role.Tank => 1.56f,
                 _ => unit.Layer == Layer.Naval || unit.Layer == Layer.Sub ? 1.75f : 1.15f
             };
-            float pixel = canvas.UnitsPerPixel(center);
-            if (pixel <= 0) return bottom;
-            float extent = unit.Def.Radius * scale;
-            if (selected) extent = Mathf.Lerp(Mathf.Max(13 * pixel, extent + 5 * pixel), iconExtent * pixel, transition);
+            float halfSize = Mathf.Max(13 * pixel, unit.Def.Radius * scale + 5 * pixel);
+            float extent = Mathf.Lerp(halfSize, iconExtent * pixel, transition);
 
-            Matrix4x4 plane = Matrix4x4.TRS(center, rotation * CornerPlane, Vector3.one * extent);
-            for (int x = -1; x <= 1; x += 2)
-            for (int y = -1; y <= 1; y += 2)
+            // The corners sweep a circle as the hull turns. Anchor the bars to its near edge
+            // so the brackets can rotate and follow suspension without moving the text or bars.
+            float edge = canvas.Project(position - frame.GroundForward * (extent * Mathf.Sqrt(2))).y;
+            float bottom = Mathf.Max(iconBottom, edge);
+            if (!selected) return bottom;
+
+            Quaternion rotation = Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0);
+            Vector3 center = position;
+            if (fleet?.SelectionPose(unit.Id) is UnityEngine.Pose model)
             {
-                float edge = canvas.Project(plane.MultiplyPoint3x4(new Vector3(x, y, 0))).y;
-                bottom = Mathf.Max(bottom, edge);
+                center = Vector3.Lerp(model.position, position, transition);
+                rotation = Quaternion.Slerp(model.rotation, rotation, transition);
             }
-            if (!selected) return Mathf.Lerp(bottom, point.y + iconExtent, transition);
+            Matrix4x4 plane = Matrix4x4.TRS(center, rotation * CornerPlane, Vector3.one * extent);
             if (frame.GlyphInk != null)
             {
                 if (!frame.Corners.TryGetValue(team, out var corners))

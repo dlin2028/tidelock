@@ -39,7 +39,7 @@ namespace Tide
             // Copper shoulders protect a replaceable culture cell along the spine.
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Loft(w * .65f * s, FieldBronze, f.Plate, .72f,
+                b.Loft(w * .65f * s, BroodBronze, f.Plate, .72f,
                     (-.73f * length, h * .28f, w * .117f, h * .17f),
                     (-.18f * length, h * .53f, w * .418f, h * .565f),
                     (.41f * length, h * .54f, w * .396f, h * .629f),
@@ -53,11 +53,18 @@ namespace Tide
                     float z = Mathf.Lerp(-.45f, .04f, t) * length;
                     float y = h * Mathf.Lerp(.819f, 1.121f, Mathf.Min(1, t * 1.82f));
                     b.Tube(V(s * .293f * w, y - .012f, z), V(s * .809f * w, y, z - .041f),
-                        .007f, .004f, FieldBronze, 5);
+                        .005f, .003f, BroodBronze, 5);
                 }
-                // Fairings for the main gear on aircraft narrower than its track.
+                // Taper the wheel fairing back into the keel. The gear folds
+                // forwards from the same fixed pivot on every light aircraft.
                 if (w < .34f)
-                    b.Hull(Chamfer, s * .239f, -.316f, .123f, .167f, -.054f, .009f, Joint, FieldBronze);
+                {
+                    b.Rib(V(s * .081f, -.019f, -.244f), V(s * .216f, -.031f, -.273f),
+                        V(s * .328f, -.024f, -.297f), .127f, .048f, f, f.Plate, blunt: .53f);
+                    b.Loft(s * .318f, Joint, f.Plate, .75f,
+                        (-.414f, -.021f, .016f, .013f), (-.295f, -.024f, .061f, .038f),
+                        (-.08f, -.018f, .057f, .043f), (.032f, -.014f, .032f, .029f));
+                }
             }
             if (tier < 4) design.Profile = lift ? V(.973f, .93f, 1.137f) : V(.957f, .826f, 1.154f);
             FlightCabin(b, d.Role, tier, Mathf.Min(w, .158f), h, length, f);
@@ -161,7 +168,11 @@ namespace Tide
             bool heavy = d.Role == Role.Bomber && tier == 3;
             bool single = scout && tier == 1;
             bool coastal = d.Role == Role.Bomber && tier == 2;
-            if (single) FlightPod(b, 0, .014f, -1.039f, .078f, .717f, 3, f);
+            if (single) FlightPod(b, 0, .077f, -1.039f, .068f, .717f, 3, f);
+            // The inspection pane fits between the upper intake shoulders.
+            // Bombers have separate culture bays, the radar carries a mast.
+            if ((scout && !single) || d.Role == Role.Fighter)
+                BroodCell(b, V(0, h + .008f, -.183f * length), w * .465f, length * .241f, .037f, f);
             for (int s = -1; s <= 1; s += 2)
             {
                 float rise = coastal ? -.095f : .034f;
@@ -183,10 +194,14 @@ namespace Tide
 
                 float x = d.Role == Role.Fighter ? .247f : scout ? .224f : .387f;
                 float radius = scout ? .071f : heavy ? .124f : .094f;
+                // Keep each inlet just ahead of the swept leading edge, even
+                // where the outer engines sit lower on the maritime wing.
+                float Intake(float offset) =>
+                    Mathf.Lerp(root, elbow, Mathf.InverseLerp(w * .47f, span * .47f, offset));
                 if (!single)
-                    FlightPod(b, s * x, .029f, -.817f * length, radius,
-                        .817f * length + (d.Role == Role.Fighter ? .432f : .267f), 3, f);
-                if (heavy) FlightPod(b, s * .739f, .064f, -.867f, .087f, 1.043f, 3, f);
+                    FlightPod(b, s * x, coastal ? -.025f : .029f, -.817f * length, radius,
+                        .817f * length + Intake(x) + .052f, 3, f);
+                if (heavy) FlightPod(b, s * .739f, .064f, -.867f, .087f, .919f + Intake(.739f), 3, f);
                 else FlightFin(b, s, single ? .054f : x, single ? .048f : .036f + radius * .54f,
                     -.609f * length, scout ? .202f : .286f, 3, f);
                 if (scout || d.Role == Role.Radar || coastal)
@@ -247,7 +262,16 @@ namespace Tide
                         b.Tube(hinge, rim, .052f, .034f, f.Plate, 8, f.Edge);
                         b.Tube(hinge + Vector3.up * .046f, rim, .018f, .012f, FieldBronze, 6);
                     }
-                    b.Tube(V(root, .003f, z), V(joint, .018f, z), .026f, .019f, FieldRubber);
+                    // A replaceable bundle runs between the hardpoints above
+                    // the web. Close the anchors over the two ends.
+                    b.Hull(Carapace, s * w * .779f, z, w * .187f, .097f, -.009f, .108f, Joint, f.Plate);
+                    for (int strand = -1; strand <= 1; strand++)
+                    {
+                        float line = z + strand * .039f;
+                        Vector3 a = V(s * w * .89f, .087f, line), c = V(joint, .071f, line);
+                        b.Tube(a, c, .014f, .011f, BroodMuscle, 6);
+                        b.Tube(Vector3.Lerp(a, c, .78f), c, .016f, .013f, BroodBronze, 6);
+                    }
                     LiftFan(design, x, z, radius, 3, f);
                 }
                 if (cargo)
@@ -281,6 +305,56 @@ namespace Tide
             }
         }
 
+        // Segmented jackets protect the circulation mains below the weather
+        // deck. The inspection chamber stays accessible outside the rails.
+        private static void XebyllChannels(Design design, Spec d, Finish f, float beam, float deck)
+        {
+            bool hatchery = d.Role == Role.Carrier;
+            bool gallery = d.Role == Role.Battleship;
+            Forge b = design.Hull;
+            float offset = hatchery || gallery ? .122f : .051f;
+            float span = beam + offset;
+            float aft = hatchery ? -1.434f : d.Role == Role.Cruiser ? -.082f : -1.21f;
+            float bow = hatchery ? 1.132f : .871f;
+            float top = deck + (hatchery ? .028f : .004f);
+            int count = hatchery ? 8 : d.Role == Role.Cruiser ? 3 : d.Tier + 3;
+            float step = (bow - aft) / count;
+            design.Width = span + .055f;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float x = s * span;
+                float root = hatchery ? .334f : beam - .051f;
+                b.Loft(s * (root + span) * .5f, Joint, f.Plate, .69f,
+                    (aft, top - .06f, .019f, .036f),
+                    (aft + step * .68f, top - .063f, (span - root) * .56f, .054f),
+                    (bow - step * .67f, top - .057f, (span - root) * .57f, .05f),
+                    (bow, top - .048f, .022f, .019f));
+                b.Tube(V(x, top - .05f, aft + .79f * step), V(x, top - .05f, bow - .79f * step),
+                    .028f, .022f, BroodMuscle, 8);
+                // Turn the end pieces inboard along the narrowing hull.
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    float z = end < 0 ? aft : bow;
+                    b.Rib(V(x, top - .048f, z - end * step), V(x, top + .034f, z - end * step * .22f),
+                        V(s * root, top - .068f, z), .062f, .057f, f, f.Plate, blunt: .58f);
+                }
+                for (int i = 1; i < count - 1; i++)
+                {
+                    float z = aft + (i + .5f) * step;
+                    if (i == count - 2 || hatchery && i == 2)
+                    {
+                        BroodCell(b, V(x, top, z), .045f, step * .396f, .042f, f);
+                        continue;
+                    }
+                    b.Loft(x, FieldBronze, f.Plate, .78f,
+                        (z - step * .57f, top - .067f, .024f, .029f),
+                        (z - step * .33f, top - .05f, .051f, .046f),
+                        (z + step * .25f, top - .037f, .054f, .048f),
+                        (z + step * .51f, top - .053f, .042f, .031f));
+                }
+            }
+        }
+
         private void XebyllSubmersible(Design design, Spec d, int tier, Finish f)
         {
             Forge b = design.Hull;
@@ -292,6 +366,7 @@ namespace Tide
             if (d.HullLength > 0) design.Profile = V(.727f, .781f, 2 / l);
             float span = design.Width = w + .163f;
             float sail = vault ? .532f : .309f;
+            var fairing = new Finish(f.Faction, mobile: true, layer: Layer.Naval);
 
             // The pressure hull continues through the gaps between grown panels.
             b.Loft(0, Joint, f.Plate, .879f,
@@ -305,27 +380,27 @@ namespace Tide
             {
                 b.Hull(Chamfer, s * span * .56f, -.794f * l, span * .448f, .096f,
                     -.016f, .029f, Joint, f.Plate, .103f, s * 16);
-                planes.Hull(Chamfer, s * w, 0, .157f, .092f, -.012f, .035f, Joint, f.Stripe, .085f, s * 12);
+                planes.Hull(Chamfer, s * w, 0, .157f, .092f, -.012f, .035f, Joint, fairing.Plate, .085f, s * 12);
                 float x = s * w * .819f;
-                b.Tube(V(x, .032f, -.69f), V(x, .032f, .658f), w * .21f, w * .169f, FieldRubber);
-                int count = tier + 3;
-                for (int i = 0; i < count; i++)
-                {
-                    float z = -.766f + (i + .5f) * 1.459f / count;
-                    BroodScute(b, V(x, h * .79f, z), .279f * w, .689f / count, h * .988f);
-                }
+                // Long, flush fairings keep the intake mouths clear of the dive planes.
+                b.Loft(x, FieldRubber, fairing.Plate, .74f,
+                    (-.817f, h * .31f, w * .069f, h * .13f), (-.569f, h * .41f, w * .235f, h * .351f),
+                    (.361f, h * .45f, w * .262f, h * .37f), (.639f, h * .4f, w * .171f, h * .29f),
+                    (.756f, h * .34f, w * .07f, h * .137f));
+                if (!vault)
+                    BroodCell(b, V(x, h * .77f, -.151f), .176f * w, .326f, h * .21f, fairing);
             }
             Articulate(design, planes, V(0, 0, .397f * l), Motion.Flap);
             b.Shell(0, f.Plate, FieldBronze, .723f, (.008f, -.817f * l, .042f, .174f),
                 (.224f, -.869f * l, .018f, .077f));
             if (d.Id == "3.submarine1" || d.Id == "3.submarine2")
-                XebyllEelSail(design, h, sail, f, longSail: d.Id == "3.submarine2");
+                XebyllEelSail(design, h, sail, fairing, longSail: d.Id == "3.submarine2");
             else if (d.Id == "3.missilesub3")
             {
                 // The raised sail fairing runs aft to the forward lip of the launch vault.
                 b.Hull(EelFoil, 0, sail + .023f, .104f, .339f, h - .044f, h + .043f,
                     FieldBronze, f.Plate, .29f);
-                XebyllEelSail(design, h + .027f, sail + .045f, f, longSail: true);
+                XebyllEelSail(design, h + .027f, sail + .045f, fairing, longSail: true);
             }
             else
             {

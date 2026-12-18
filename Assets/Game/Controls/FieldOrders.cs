@@ -80,10 +80,12 @@ namespace Tide
         void ResetFieldOrders()
         {
             CancelTool();
+            savedOrders.Clear();
             Array.Clear(fieldGroups, 0, fieldGroups.Length);
             fieldLastUnit = 0;
             fieldLastGroup = -1;
             constructionAssignments = false;
+            lineCamera = null;
             fieldPointerCamera = null;
             fieldPointerInWorld = false;
         }
@@ -141,6 +143,7 @@ namespace Tide
 
             if (!active)
             {
+                lineCamera = null;
                 CancelFieldGesture();
                 return;
             }
@@ -210,6 +213,9 @@ namespace Tide
 
         string QuickKey(QuickPick pick)
         {
+            if (Hot) return HotLabel(pick switch {
+                QuickPick.Commander=>"Commander", QuickPick.Engineer=>"Cycle engineers",
+                QuickPick.Factory=>"Cycle factories", _=>"Select army" });
             var binding = quickPickKeys[(int)pick];
             return BindingLabel(binding.Name, binding.Key);
         }
@@ -293,7 +299,7 @@ namespace Tide
             int first = int.MaxValue, tier = 0, front = 0;
             foreach (Unit u in W.Units)
             {
-                if (u.Def.Factory == Branch.None || !u.Ready || !FieldSelectable(u)) continue;
+                if (u.Def.Factory == Branch.None || !u.CanPlan || !FieldSelectable(u)) continue;
                 int rank = Array.IndexOf(factoryCycle, u.Def.Factory);
                 if (rank <= current) rank += factoryCycle.Length;
                 if (rank > first) continue;
@@ -322,7 +328,7 @@ namespace Tide
             for (int i = 0; i < fieldGroups.Length; i++)
             {
                 KeyCode fallback = i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i;
-                if (!keys.Pressed(fieldGroupNames[i], fallback) || keys.Alt)
+                if (!keys.Pressed(fieldGroupNames[i], fallback) || (Hot && i < 2 && !keys.Control ? !keys.Alt : keys.Alt))
                     continue;
                 if (keys.Control) SetFieldGroup(i);
                 else RecallFieldGroup(i, keys.Shift);
@@ -332,6 +338,11 @@ namespace Tide
             if (keys.Pressed("Select idle engineers", KeyCode.F2)) SelectFieldMatch(FieldMatch.IdleEngineer, screenOnly);
             if (keys.Pressed("Select idle factories", KeyCode.F3)) SelectFieldMatch(FieldMatch.IdleFactory, screenOnly);
             if (keys.Pressed("Select commander", KeyCode.F4)) SelectFieldMatch(FieldMatch.Commander, screenOnly);
+            if (Hot && FieldHasAuthority)
+            {
+                if (keys.Down(KeyCode.F9)) SelectFieldMatch(FieldMatch.Mobile, screenOnly);
+                return;
+            }
             if (keys.Pressed("Select matching blueprint", KeyCode.F5)) SelectFieldMatch(FieldMatch.Blueprint, screenOnly);
             if (keys.Pressed("Select matching tech tier", KeyCode.F6)) SelectFieldMatch(FieldMatch.Tier, screenOnly);
             if (keys.Pressed("Select matching category", KeyCode.F7)) SelectFieldMatch(FieldMatch.Category, screenOnly);
@@ -465,6 +476,7 @@ namespace Tide
             {
                 foreach (var entry in fieldTools)
                 {
+                    if (Hot && hotOrders.ContainsKey(entry.Action)) continue;
                     KeyCode key = DirectKeys ? entry.Direct : entry.Key;
                     if (key == KeyCode.None || !keys.Pressed(entry.Name, key)) continue;
                     if (DirectKeys)
@@ -491,7 +503,7 @@ namespace Tide
                 }
             }
 
-            foreach (var entry in hotBuildTools)
+            if (!Hot) foreach (var entry in hotBuildTools)
                 if (keys.Pressed(entry.Name, entry.Key) && keys.Alt && !keys.Control) ArmHotBuild(entry.Role, entry.Branch);
 
             if (keys.Pressed("Toggle weapon ranges", KeyCode.F10)) Ranges = !Ranges;
@@ -524,10 +536,11 @@ namespace Tide
                     var waypoint = ChartShift ? PickWaypoint(true) : null;
                     if (waypoint != null) EditFieldOrder(waypoint, true);
                     else if (ChartControl && BuildContextDeposit(ChartShift)) return;
-                    else IssueContextOrder();
+                    else if (!BeginLine()) IssueContextOrder();
                 }
             }
 
+            UpdateLine();
             UpdateLeftButton(Input.GetMouseButtonDown(0), Input.GetMouseButtonUp(0), Input.GetMouseButton(0));
         }
 
@@ -550,7 +563,7 @@ namespace Tide
         {
             if (FieldHasAuthority && Tool.HasValue)
             {
-                if (Tool == ActionKind.Build || Tool == ActionKind.AreaReclaim)
+                if (Tool is ActionKind.Build or ActionKind.AreaReclaim or ActionKind.Ground)
                     fieldGesture = NewFieldGesture(Tool == ActionKind.Build ? FieldGestureKind.Construction : FieldGestureKind.Area);
                 else IssueArmedOrder(Tool.Value);
                 return;
@@ -582,7 +595,10 @@ namespace Tide
                     if (FieldDragged(gesture)) EditFieldOrder(gesture, false);
                     break;
                 case FieldGestureKind.Area:
-                    SendFieldOrder(ActionKind.AreaReclaim, gesture.StartWorld, null, FieldAreaRadius(gesture));
+                    if (Tool == ActionKind.Ground)
+                        SendFieldOrder(ActionKind.Ground, gesture.StartWorld, null, FieldDragged(gesture) ? FieldAreaRadius(gesture) : 0);
+                    else if (Tool == ActionKind.AreaReclaim)
+                        SendFieldOrder(ActionKind.AreaReclaim, gesture.StartWorld, null, FieldAreaRadius(gesture));
                     if (!ChartShift) CancelTool();
                     break;
                 case FieldGestureKind.Construction:
@@ -768,10 +784,26 @@ namespace Tide
         {
             Unit target = null;
             Vector2 position = Cursor;
+            int value = 0;
             switch (action)
             {
                 case ActionKind.Build:
                     return;
+                case ActionKind.Rally:
+                    value = (int)fieldRally;
+                    break;
+                case ActionKind.Spawn:
+                    if (W.Players[hudSpawnOwner].Count >= W.Config.Cap)
+                    {
+                        Toast(hudSpawnOwner == Local ? "Unit cap reached" : "Enemy unit cap reached");
+                        return;
+                    }
+                    if (hudSpawnOwner != Local)
+                    {
+                        value = hudSpawnOwner + 1;
+                        if (!W.Lit(Local, position)) Toast("Fog of war may hide enemies here");
+                    }
+                    break;
                 case ActionKind.Attack:
                 case ActionKind.Coordinate:
                     target = PickFieldUnit(false);
@@ -807,7 +839,7 @@ namespace Tide
                     break;
             }
 
-            SendFieldOrder(action, position, target, action == ActionKind.Rally ? (int)fieldRally : 0);
+            SendFieldOrder(action, position, target, value);
             if (!ChartShift) CancelTool();
         }
 
@@ -867,7 +899,8 @@ namespace Tide
 
             if (target.Def.Capacity > 0) SendFieldOrder(ActionKind.Load, Cursor, target);
             else if (builders && target.Progress < 1) SendFieldOrder(ActionKind.Repair, Cursor, target);
-            else if ((builders || factories) && (target.Def.Factory != Branch.None || target.Def.Builder))
+            else if ((builders && target.Def.Building && !string.IsNullOrEmpty(target.Upgrade)) ||
+                     ((builders || factories) && (target.Def.Factory != Branch.None || target.Def.Builder)))
                 SendFieldOrder(ActionKind.Assist, Cursor, target);
             else if (builders && target.HP < target.MaxHP) SendFieldOrder(ActionKind.Repair, Cursor, target);
             else SendFieldOrder(ActionKind.Guard, Cursor, target);
@@ -880,7 +913,7 @@ namespace Tide
             foreach (int id in Selected)
             {
                 Unit unit = W.Get(id);
-                if (unit == null || unit.Owner != Local || !unit.Ready || unit == target) continue;
+                if (unit == null || unit.Owner != Local || !unit.CanPlan || unit == target) continue;
                 if (action == ActionKind.Rally && unit.Def.Factory == Branch.None) continue;
                 if ((action == ActionKind.Reclaim || action == ActionKind.AreaReclaim
                     || action == ActionKind.Repair || action == ActionKind.Capture) && !unit.Def.Builder) continue;

@@ -14,7 +14,9 @@ namespace Tide
             var key=(faction,role,tier,branch);
             if (!strategySpecCache.TryGetValue(key,out var spec))
             {
-                spec=Find(faction,role,tier,branch);
+                // Prism occupies the original indirect support slot in prebuilt armies.
+                spec=Doctrines && faction==2 && tier==1 && role==Role.Artillery && branch==Branch.Land
+                    ? Specs["2.arty1"] : Find(faction,role,tier,branch);
                 if (spec!=null && !Allowed(spec)) spec=null;
                 if (spec==null)
                 {
@@ -48,7 +50,7 @@ namespace Tide
                 strategyStarts[i]=start;
                 strategyBrains[i]=new StrategyBrain();
             }
-            for (int i=0;i<Players.Length;i++)
+            for (int i=0;i<Config.Seats.Length;i++)
             {
                 if (StrategyRaiderSeat(i)) continue;
                 StrategyDeployBase(i,strategyStarts[i]);

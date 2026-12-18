@@ -181,6 +181,7 @@ namespace Tide
                     if (current!=null) StrategySend(unit,ActionKind.Stop);
                     continue;
                 }
+                if (Doctrines && StrategySupport(unit,brain,home)) continue;
                 if (unit.Role is Role.Scout or Role.Radar)
                 {
                     if (age<85) continue;
@@ -211,6 +212,17 @@ namespace Tide
                 if (!attack || current?.Kind==ActionKind.Attack && age<24) continue;
                 if (air && battle.Objective!=null && StrategyAttack(unit,battle.Objective)) continue;
                 Vector2 goal=unit.Id%5==0 && battle.Objective==null ? flank : battle.Destination;
+                // Keep separate columns committed to the two river crossings
+                // until they reach the far bank. Local threats still take priority.
+                if (!air && Map.Bridgeheads.Count == 4 && brain.Ground >= 6 && brain.Threat == null &&
+                    (home.x - home.y) * (enemy.x - enemy.y) < 0)
+                {
+                    bool west = home.x < home.y;
+                    int approach = (unit.Id & 1) * 2 + (west ? 0 : 1);
+                    Vector2 bridgehead = Map.Bridgeheads[approach];
+                    float progress = (unit.Pos.x - unit.Pos.y) * (west ? 1 : -1);
+                    if (progress < Size * .16f) goal = bridgehead;
+                }
                 if (unit.Role==Role.Artillery) goal-=forward*19;
                 goal=Map.Clamp(goal+StrategyPolar(unit.Id*137.508f,5+unit.Id%13));
                 if (air || StrategyOpenGoal(unit,goal,24,out goal)) StrategySend(unit,ActionKind.Advance,goal);

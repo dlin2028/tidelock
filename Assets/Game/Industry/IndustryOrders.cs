@@ -9,9 +9,16 @@ namespace Tide
 
         public bool CanMake(Unit u, Spec d)
         {
-            if (u == null || d == null || !u.Ready || u.Owner < 0 || d.Faction != u.Def.Faction
+            if (u == null || d == null || !u.CanPlan || u.Owner < 0 || d.Faction != u.Def.Faction
                 || d.Debris || d.Role == Role.Commander || !Allowed(d))
                 return false;
+            if (Doctrines)
+            {
+                if (d.Id == "1.cell") return u.Role == Role.Engineer && u.Def.Builder;
+                if (u.Def.Id == "1.cell") return d.Id is "1.scout1" or "1.tank1";
+            }
+            if (FieldSupport && !u.Def.Building && u.Def.Factory != Branch.None &&
+                (d.Tier > 2 || d.Radius > u.Def.Radius * .55f)) return false;
             if (u.Def.Factory != Branch.None && d.MadeAt == u.Def.Factory)
                 return d.Tier <= u.Def.Tier && (!u.Def.Support || d.Tier == 1
                     || IndustryHQ(u.Owner, u.Def.Faction, u.Def.Factory, d.Tier));
@@ -143,7 +150,9 @@ namespace Tide
 
         internal PlacementIssue PlacementIssueAt(Spec d, Vector2 p, Unit ignore = null)
         {
-            if (Map.GridPlacement && d?.Building == true) p = BuildingGrid.Center(p, d.Radius, Size);
+            // A resource plan already snaps to its deposit, even on authored off-grid sites.
+            if (Map.GridPlacement && d?.Building == true && !IndustryDeposit(d).HasValue)
+                p = BuildingGrid.Center(p, d.Radius, Size);
             var site = IndustrySiteIssue(d, p);
             if (site != PlacementIssue.None) return site;
             foreach (var other in Units)
@@ -224,6 +233,7 @@ namespace Tide
                 || u.Upgrade.Length != 0 || u.Enhancing != Enhancement.None || u.Has(e)
                 || u.Enhancements.Count >= u.Def.Slots || e <= Enhancement.None || e > Enhancement.Special)
                 return false;
+            if (FieldSupport && e is Enhancement.Cloak or Enhancement.Teleport) return false;
             if ((e == Enhancement.Engineering && Config.MaxTier < 2)
                 || (e == Enhancement.Cloak && u.Def.Faction == 0)
                 || (e == Enhancement.Teleport && u.Def.Faction == 1)
@@ -295,7 +305,8 @@ namespace Tide
 
         public void EconomicOrder(Unit u, Command c)
         {
-            if (u == null || u.Owner < 0 || !u.Ready || c == null || c.Player != u.Owner)
+            if (u == null || u.Owner < 0 || !u.CanPlan || c == null || c.Player != u.Owner ||
+                (!u.Ready && c.Kind != ActionKind.Train && c.Kind != ActionKind.RemoveProduction))
                 return;
             switch (c.Kind)
             {

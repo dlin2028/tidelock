@@ -307,7 +307,7 @@ namespace Tide
             {
                 float z = bay * .4175f;
                 float x = side * .723f;
-                b.Hull(Chamfer, x, z, .117f, .142f, -.057f, .121f, Joint, f.Edge);
+                b.Hull(Chamfer, x, z, .117f, .189f, -.057f, .121f, Joint, f.Edge);
                 b.Hull(Chamfer, x, z, .113f, .132f, .087f, .143f, f.Plate, f.Plate.Shade(1.54f));
                 b.Hull(Wedge, x, z, .079f, .113f, .14f, .156f, Steel, f.Carbon, .085f);
                 for (int cell = 0; cell < 3; cell++)
@@ -345,7 +345,7 @@ namespace Tide
         // Needle Rain
         static void BrigadeNeedleRainDetails(Forge b, Finish f)
         {
-            // Overlapping hornet scales cover the spar joining the two canted stabilizers.
+            // Overlapping access covers bridge the canted stabilizers.
             b.Loft(0, Joint, f.Carbon, .59f,
                 (-1.055f, .058f, .045f, .035f), (-.766f, .093f, .129f, .076f),
                 (-.39f, .111f, .141f, .078f), (-.12f, .108f, .121f, .049f),
@@ -449,8 +449,8 @@ namespace Tide
                 var hook = new[]
                 {
                     Section(1.402f, .038f, -.19f, .274f, .018f, 0),
-                    Section(1.482f, .198f, -.156f, .206f, .017f, .006f),
-                    Section(1.361f, .283f, -.049f, .151f, -.002f, .016f),
+                    Section(1.46f, .142f, -.156f, .206f, .017f, .006f),
+                    Section(1.361f, .184f, -.049f, .151f, -.002f, .016f),
                     Section(1.133f, .036f, .174f, .158f, -.019f, .012f)
                 };
                 for (int i = 0; i < 3; i++)
@@ -495,7 +495,7 @@ namespace Tide
         static void BrigadePathfoldDetails(Forge b, Finish f)
         {
             // Five swept yokes carry the cradle's tie-downs up to a common load beam.
-            b.Loft(0, f.Carbon, f.Stripe, .45f,
+            b.Loft(0, f.Carbon, f.Plate, .45f,
                 (-1.032f, .077f, .038f, .034f), (-.871f, .193f, .087f, .066f),
                 (-.535f, .216f, .104f, .069f), (.214f, .216f, .104f, .069f),
                 (.518f, .193f, .087f, .066f), (.695f, .131f, .038f, .028f));

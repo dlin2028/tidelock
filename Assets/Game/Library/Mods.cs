@@ -597,7 +597,7 @@ namespace Tide
                 }
                 if (clone.Debris!=(clone.Faction<0))
                     throw new InvalidDataException("Debris blueprints must use the neutral faction.");
-                Validate(clone);
+                Validate(clone,basis);
                 staged[clone.Id]=clone;
             }
 
@@ -663,7 +663,7 @@ namespace Tide
             throw new InvalidDataException("Unknown faction "+key+".");
         }
 
-        static void Validate(Spec spec)
+        static void Validate(Spec spec, Spec basis)
         {
             if (string.IsNullOrWhiteSpace(spec.Name) || spec.Name.Length>128 || spec.Tier<1 || spec.Tier>4 ||
                 !Enum.IsDefined(typeof(Role),spec.Role) || !Enum.IsDefined(typeof(Layer),spec.Layer) ||
@@ -675,11 +675,17 @@ namespace Tide
                 !Bounded(spec.Speed,0,200) || !Bounded(spec.Accel,0,200) || !Bounded(spec.Reach,0,500) ||
                 spec.Guns==null || spec.Guns.Length>12 || !NumericFields(spec))
                 throw new InvalidDataException("Invalid stats on "+spec.Id+".");
-            foreach (var gun in spec.Guns)
+            for (int i=0; i<spec.Guns.Length; i++)
+            {
+                var gun=spec.Guns[i];
+                // An inherited strategic mount can exceed the custom weapon limit.
+                float limit=i<basis.Guns.Length ? Mathf.Max(4000,basis.Guns[i].Range) : 4000;
                 if (gun==null || !Enum.IsDefined(typeof(ShotKind),gun.Kind) || (gun.Hits & ~Targets.All)!=0 ||
-                    gun.Salvo<1 || gun.Salvo>32 || !Bounded(gun.Range,0,4000) || !Bounded(gun.Speed,0,1500) ||
+                    gun.Salvo<1 || gun.Salvo>32 || gun.Barrels<1 || gun.Barrels>8 ||
+                    !Enum.IsDefined(typeof(Debuff),gun.Debuff) || !Bounded(gun.Duration,0,15) || !Bounded(gun.Range,0,limit) || !Bounded(gun.Speed,0,1500) ||
                     !Bounded(gun.Reload,.05f,300) || !Bounded(gun.Damage,0,1000000) || !NumericFields(gun))
                     throw new InvalidDataException("Invalid weapon on "+spec.Id+".");
+            }
         }
 
         static bool NumericFields<T>(T item)

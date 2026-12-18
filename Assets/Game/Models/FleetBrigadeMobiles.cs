@@ -28,7 +28,17 @@ namespace Tide
         {
             GroundFrame frame = GroundFrame.For(d.Role, tier, 1);
             bool wheels = BrigadeWheeled(d);
-            design.Profile = wheels ? V(.858f, .942f, 1.104f) : V(.833f, .811f, 1.138f);
+            // The pack shares a low centre of gravity. Allow more beam under
+            // the battery and elevated receivers, and length for the pier gear.
+            design.Profile = d.Role switch
+            {
+                Role.Engineer when d.MadeAt == Branch.Naval => V(.808f, .833f, 1.113f),
+                Role.Engineer => V(.85f, .86f, 1.084f),
+                Role.Heavy => V(.819f, .752f, 1.104f),
+                Role.AA or Role.Artillery => V(.89f, .84f, 1.052f),
+                Role.Tank when !wheels => V(.888f, .821f, 1.051f),
+                _ => V(.879f, .861f, 1.067f)
+            };
             if (wheels) RoverWheels(design, frame, d, f);
             else Treads(design, frame, d, f);
 
@@ -39,13 +49,14 @@ namespace Tide
             design.Width = frame.Axle + frame.Belt;
             var b = design.Hull;
             bool marine = d.Layer == Layer.Amphibious;
-            float bow = length * (marine ? 1.185f : 1.096f);
+            bool blade = d.Role == Role.Engineer && d.MadeAt == Branch.Land;
+            float bow = length * (marine && !blade ? 1.185f : 1.096f);
             b.Loft(0, Joint, f.Plate, .36f,
                 (-length * .989f, deck - .145f, beam * .77f, .088f),
                 (-length * .724f, deck - .162f, beam, .159f),
                 (length * .474f, deck - .164f, beam, .164f),
-                (length * .827f, deck - .148f, beam * .91f, .113f),
-                (bow, deck - .117f, beam * (marine ? .33f : .618f), .035f));
+                (length * .827f, deck - .148f, beam * .96f, .113f),
+                (bow, deck - .117f, beam * (marine ? .492f : .73f), .055f));
             b.Hull(Chamfer, 0, -.06f * length, beam, .71f * length, deck - .099f, deck, f.Plate, f.Plate);
             // The wedge follows the falling bow, with a shallow vision slot
             // and two narrow identification strips along its shoulders.
@@ -56,7 +67,19 @@ namespace Tide
                 (1.014f * length, deck - .076f, beam * .48f, .013f));
             b.Box(0, .766f * length, beam * .46f, .017f, deck + .034f, deck + .069f, Joint);
             b.Box(0, .766f * length + .017f, beam * .395f, .005f, deck + .046f, deck + .061f, Glass);
-            b.Chevrons(0, length * .699f, deck + .051f, .047f, f.Badge, 1);
+            // Two recovery pins pass through the lower glacis clear
+            // of the spray guard and the Threaders' working blades.
+            if (d.Role != Role.Engineer && !(d.Role == Role.Tank && marine))
+            {
+                float span = beam * (marine ? .338f : .49f);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float x = s * span, y = deck - .12f;
+                    b.Box(x, bow - .025f, .037f, .061f, y - .049f, y + .029f, Joint);
+                    b.Tube(V(x - .044f, y, bow + .027f), V(x + .044f, y, bow + .027f),
+                        .021f, .021f, Steel, 6, Warning);
+                }
+            }
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * beam * .747f;
@@ -75,11 +98,11 @@ namespace Tide
 
             VisionBlocks(b, f, V(-beam * .233f, deck + .023f, length * .569f), .132f);
             if (d.Role is Role.Engineer or Role.Heavy or Role.Scout or Role.Shield)
-                RadioWhip(b, V(-beam * .802f, deck, -.422f * length), .688f, .224f);
+                RadioWhip(b, V(-beam * .802f, deck, -.422f * length), ServiceHeight(d, design.Profile.y) * 3.8f, .224f);
             switch (d.Role)
             {
                 case Role.Engineer:
-                    BrigadeThreader(design, d, tier, deck, f);
+                    BrigadeThreader(design, d, tier, deck, bow, f);
                     return;
                 case Role.Scout:
                 case Role.Radar:
@@ -125,6 +148,42 @@ namespace Tide
             }
         }
 
+        // Swing-out radiator cassettes. The forward end beds into the guard,
+        // the tapered aft end rises above it to exhaust behind the wheel.
+        private static void BrigadeRadiator(Forge b, Finish f, int side, Vector3 front, Vector3 aft, float width)
+        {
+            Vector3 across = Vector3.right * (side * width);
+            Vector3 At(float t, float u, float depth = 0)
+            {
+                Vector3 p = Vector3.Lerp(front, aft, t);
+                return V(side * p.x, p.y - width * depth, p.z) + across * (u * (1 - .31f * t));
+            }
+            void Section(float a, float z, Alloy face, Alloy skirt)
+            {
+                b.Quad(At(a, -.59f), At(z, -.59f), At(z, .59f), At(a, .59f), face, Vector3.up);
+                for (int e = -1; e <= 1; e += 2)
+                {
+                    Vector3 normal = Vector3.right * (side * e);
+                    b.Quad(At(a, e * .59f), At(z, e * .59f), At(z, e, .32f), At(a, e, .32f),
+                        skirt, normal + Vector3.up);
+                    b.Quad(At(a, e, .32f), At(z, e, .32f), At(z, e * .82f, .94f), At(a, e * .82f, .94f),
+                        f.Plate, normal);
+                }
+            }
+            Section(0, .105f, f.Plate, f.Plate);
+            Section(.105f, .17f, f.Stripe, f.Stripe);
+            Section(.17f, .813f, Dark, f.Plate.Shade(1.24f));
+            Section(.813f, 1, Warning, Warning);
+            CoolingSlots(b, At(.18f, 0), At(.804f, 0), across * .494f, across * .393f, Vector3.up * (.092f * width));
+            b.Quad(At(0, -.82f, .94f), At(1, -.82f, .94f), At(1, .82f, .94f), At(0, .82f, .94f), Joint, Vector3.down);
+            for (int end = 0; end <= 1; end++)
+            {
+                Vector3 facing = end == 0 ? Vector3.forward : Vector3.back;
+                b.Quad(At(end, -.59f), At(end, .59f), At(end, 1, .32f), At(end, -1, .32f), f.Edge, facing);
+                b.Quad(At(end, -1, .32f), At(end, 1, .32f), At(end, .82f, .94f), At(end, -.82f, .94f), Joint, facing);
+            }
+        }
+
         private static void BrigadeHeavy(Forge b, Spec d, float deck, float axle, Finish f)
         {
             for (int s = -1; s <= 1; s += 2)
@@ -139,7 +198,8 @@ namespace Tide
                         (.608f, deck, .197f, .131f), (1.277f, deck - .071f, .16f, .084f));
                     b.Hull(Chamfer, x, .279f, .146f, .304f, deck + .092f, deck + .148f, Joint, f.Plate);
                     b.Box(x, .43f, .13f, .041f, deck + .147f, deck + .154f, f.Stripe);
-                    b.Panel(x, -.341f, .096f, .212f, deck + .137f, f);
+                    // Keep the intakes aft of both escort turntables.
+                    BrigadeRadiator(b, f, s, V(axle, deck + .125f, -.694f), V(axle + .051f, deck + .19f, -1.21f), .136f);
                     BrigadeRail(b, d, x + .101f * s, deck + .148f, .026f, .318f);
                     b.Hull(Chamfer, x * .69f, 1.133f, .353f, .106f, .201f, deck, Joint, f.Plate, .23f, s * 15);
                 }
@@ -160,30 +220,35 @@ namespace Tide
                             b.Box(x + s * .239f, z + j * .033f, .006f, .009f, deck - .089f, deck - .035f, Steel);
                         }
                         b.Box(x, z + .176f, .127f, .033f, deck + .138f, deck + .145f, f.Stripe);
-                        b.Panel(x - s * .029f, z - .11f, .087f, .121f, deck + .147f, f);
+                        BrigadeRadiator(b, f, s, V(axle - .058f, deck + .163f, z + .086f),
+                            V(axle - .009f, deck + .224f, z - .308f), .109f);
                         BrigadeRail(b, d, x + .106f * s, deck + .139f, z - .256f, z + .094f);
                     }
                 }
             }
         }
 
-        private void BrigadeThreader(Design design, Spec d, int tier, float deck, Finish f)
+        private void BrigadeThreader(Design design, Spec d, int tier, float deck, float bow, Finish f)
         {
             var b = design.Hull;
             // Rear cab leaves the operator a sight line along the working booms.
-            float cab = Mathf.Clamp(.129f / d.Radius, .104f, .184f);
-            float sill = deck + .101f, roof = sill + cab * .59f;
+            float cab = GeuCabHeight(design, d);
+            float sill = deck + .119f, roof = sill + cab * .59f;
             b.Shell(0, Joint, f.Plate, .33f, (deck - .064f, -.41f, .298f, .407f),
                 (deck + .061f, -.426f, .278f, .361f), (sill, -.449f, cab * 1.09f, cab * 1.22f));
             b.Shell(0, Glass, Glass, .25f, (sill - .003f, -.45f, cab, cab * 1.15f),
                 (roof, -.45f - cab * .123f, cab * .88f, cab * 1.02f));
             for (int s = -1; s <= 1; s += 2)
-                b.Tube(V(s * .55f * cab, sill, -.45f + cab * 1.15f),
-                    V(s * .55f * cab, roof, -.45f + cab * .9f), .009f, .009f, f.Plate, 5);
+            {
+                b.Tube(V(s * .49f * cab, sill, -.45f + cab * 1.15f),
+                    V(s * .49f * cab, roof, -.45f + cab * .9f), .008f, .008f, f.Plate, 5);
+                b.Tube(V(s * cab, sill, -.45f), V(s * .88f * cab, roof, -.45f),
+                    .009f, .009f, f.Plate, 5);
+            }
             b.Hull(Chamfer, 0, -.45f - cab * .102f, cab, cab * 1.12f, roof - .009f, roof + .019f, f.Plate, f.Plate);
             b.Box(0, -.45f - cab * .629f, cab * .85f, cab * .091f, roof + .018f, roof + .023f, f.Stripe);
             b.Panel(0, -.452f, cab * .509f, cab * .42f, roof + .024f, f);
-            b.Hull(Chamfer, 0, .241f, .21f * tier, .205f, deck - .091f, deck + .106f, Steel, f.Plate);
+            b.Hull(Chamfer, 0, .241f, .21f * tier, .205f, deck - .091f, deck + .106f, Joint, f.Plate);
             bool dock = d.MadeAt == Branch.Naval;
             if (dock) BrigadeDockGear(design, tier, deck, f);
             if (d.MadeAt == Branch.Air && tier == 3)
@@ -195,7 +260,9 @@ namespace Tide
             for (int i = 0; i < tier; i++)
             {
                 float x = (i - (tier - 1) * .5f) * .421f;
-                b.Post(x, .241f, deck + .081f, deck + .21f, .107f, Joint);
+                b.Post(x, .241f, deck + .081f, deck + .144f, .163f, Steel);
+                b.Post(x, .241f, deck + .141f, deck + .164f, .148f, Warning);
+                b.Post(x, .241f, deck + .163f, deck + .21f, .119f, Joint);
                 EngineerArm(design, V(x, deck + .201f, .241f), (dock ? 1.014f : .782f) + tier * .082f, f);
             }
             if (dock) return;
@@ -204,8 +271,10 @@ namespace Tide
                 if (d.MadeAt == Branch.Air)
                 {
                     // A compact ground tug with visible rear recovery points.
-                    BrigadeCooler(b, f, s, V(.303f, deck + .119f, -.06f),
-                        V(.46f, deck + .131f, -1.157f), .124f);
+                    b.Hull(Chamfer, .386f * s, -.538f, .128f, .422f, deck - .126f, deck + .09f,
+                        Joint, f.Plate, .14f, -s * 10);
+                    BrigadeRadiator(b, f, s, V(.313f, deck + .109f, -.085f),
+                        V(.507f, deck + .192f, -1.126f), .131f);
                     b.Tube(V(.26f * s, deck - .14f, -.913f), V(.26f * s, deck - .16f, -1.281f),
                         .074f, .043f, Steel, 8, Warning);
                 }
@@ -214,16 +283,24 @@ namespace Tide
                     // The triple boom needs a wider clearing blade and more
                     // counterweight behind the cabin.
                     bool heavy = tier == 3;
-                    float reach = heavy ? 1.412f : 1.218f;
+                    float reach = heavy ? 1.412f : bow + .067f;
                     float span = heavy ? .422f : .33f;
                     float aft = heavy ? -.758f : -.434f;
                     b.Hull(Chamfer, .457f * s, aft, .164f, heavy ? .574f : .371f,
                         deck - .112f, deck + .117f, f.Plate, f.Plate);
-                    b.Panel(.429f * s, aft, .081f, heavy ? .294f : .18f, deck + .124f, f);
+                    BrigadeRadiator(b, f, s, V(.389f, deck + .147f, heavy ? -.201f : -.096f),
+                        V(.459f, deck + .224f, heavy ? -.76f : -.694f), .11f);
                     BrigadeRail(b, d, .562f * s, deck + .117f, aft - .249f, aft + .249f);
                     b.Tube(V(.322f * s, .278f, .614f), V(.491f * s, .173f, reach), .051f, .041f, Joint);
                     b.Hull(Chamfer, span * s, reach, span + .014f, .048f, .071f, heavy ? .401f : .334f,
                         Steel, Warning, .11f, s * 8);
+                    if (!heavy)
+                    {
+                        b.Hull(Chamfer, span * s, reach, span, .063f, .062f, .124f, Joint, Steel, .12f, s * 8);
+                        for (int i = -1; i <= 1; i++)
+                            b.Box(s * (span + .206f * i), reach + .046f - .029f * i, .013f, .014f,
+                                .117f, .31f, Joint, s * 8);
+                    }
                 }
             }
         }
@@ -244,7 +321,8 @@ namespace Tide
                     (-.61f * length, .379f, width, .214f), (.47f * length, .379f, width, .214f),
                     (1.08f * length, .454f, width * .43f, .072f));
                 b.Box(x, -.051f, width * .62f, .449f * length, .576f, .607f, f.Plate);
-                b.Box(x, .219f * length, width * .55f, .047f, .604f, .612f, f.Stripe);
+                BrigadeRadiator(b, f, s, V(span - .033f, .629f, .581f * length),
+                    V(span + .036f, .682f, .038f * length), width * .798f);
                 b.Post(x, -.31f * length, .57f, .691f, .038f, Steel);
                 b.Post(x, -.31f * length, .688f, .712f, .051f, Warning);
                 if (tier == 1) continue;
@@ -291,8 +369,21 @@ namespace Tide
             b.Box(0, .051f, .141f, .022f, deck + .102f, deck + .109f, f.Stripe);
             for (int s = -1; s <= 1; s += 2)
             {
+                // Set the heat exchangers between the mast bases on False
+                // Flag, behind the hydrophones on Latch, and along the tracks
+                // below the full-size scanner or field coils.
+                bool jammer = d.Role == Role.Jammer;
+                float fore = scout ? -.306f : jammer ? .287f : -.028f;
+                float aft = jammer ? -.309f : -.98f;
+                b.Hull(Chamfer, s * .372f, (fore + aft) * .5f, .119f, (fore - aft) * .45f,
+                    deck - .117f, deck + .109f, Joint, f.Plate, .16f, -s * 10);
+                BrigadeRadiator(b, f, s, V(.33f, deck + .126f, fore), V(.458f, deck + .194f, aft), .126f);
                 if (d.Role == Role.Shield)
                 {
+                    // Tie the central coil journal into the suspension beam.
+                    Vector3 pivotSeat = V(s * .677f, deck + .639f, 0);
+                    b.Tube(V(s * .513f, deck - .036f, 0), pivotSeat, .079f, .054f, f.Plate, 8);
+                    b.Tube(V(s * .637f, deck + .47f, 0), pivotSeat, .061f, .059f, f.Edge, 8);
                     for (int end = -1; end <= 1; end += 2)
                     {
                         float z = .563f * end;
@@ -310,15 +401,14 @@ namespace Tide
                         float x = s * .459f, z = end * .462f;
                         b.Tube(V(s * .223f, deck - .033f, z), V(x, deck + .13f, z),
                             .041f, .019f, Steel, 6);
-                        b.Post(x, z, deck - .071f, deck + .604f, .026f, Joint);
-                        b.Hull(Chamfer, x, z, .049f, .108f, deck + .25f, deck + .648f, f.Plate, f.Edge);
-                        b.Box(x, z + .106f, .026f, .009f, deck + .381f, deck + .501f, f.Stripe);
-                        b.Post(x, z, deck + .644f, deck + .766f, .009f, Steel);
+                        b.Post(x, z, deck - .071f, deck + .479f, .032f, Joint);
+                        b.Hull(Chamfer, x, z, .059f, .096f, deck + .245f, deck + .492f, f.Plate, f.Edge);
+                        b.Box(x, z + .095f, .032f, .009f, deck + .297f, deck + .331f, f.Stripe);
+                        b.Post(x, z, deck + .49f, deck + .603f, .007f, Steel);
                     }
                 }
                 else
                 {
-                    BrigadeCooler(b, f, s, V(.214f, deck + .088f, .027f), V(.403f, deck + .169f, -1.03f), .102f);
                     b.Tube(V(.222f * s, deck + .082f, -.339f), V(s * .061f, deck + height - .063f, -.156f),
                         .032f, .023f, Joint, 6);
                 }
@@ -428,38 +518,44 @@ namespace Tide
             pad.Shin = Quaternion.FromToRotation(rest - knee, pad.Foot - pad.Knee);
         }
 
-        // Keep each scale on its own rigid link. The bronze waist and knee
-        // bearings are deliberately exposed through the full swimming stroke.
+        // One folded splash guard per ram, open below the wiper seal so
+        // the polished lower piston can run all the way into the ankle.
         static void EstuaryGreave(Forge shin, Vector3 ankle, int side, int end, Finish f)
         {
             Vector3 down = ankle.normalized;
-            Vector3 face = (Vector3.right * (.76f * side) + Vector3.forward * (.65f * end));
+            Vector3 face = V(.76f * side, 0, .65f * end);
             Vector3 across = Vector3.Cross(down, face).normalized;
             face = Vector3.Cross(across, down);
-            Vector3 At(float t, float u, float h) => t * ankle + across * u + face * h;
+            Vector3 At(float t, float u, float h) =>
+                t * ankle + (across * u + face * h) * (1.08f - t * .37f);
 
-            for (int i = 0; i < 3; i++)
+            void Guard(float start, float stop, Alloy coat)
             {
-                float t = .158f + .158f * i, h = .203f - .021f * i;
-                float width = .165f - .019f * i;
-                // A ridged outer valve with tapered cheek plates, an exposed
-                // metal hem and an enamel insert at the latch.
+                shin.Quad(At(start, -.081f, .158f), At(start, .081f, .158f),
+                    At(stop, .081f, .158f), At(stop, -.081f, .158f), coat, face);
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    float w = s * width;
-                    Vector3 a = At(t, 0, h), b = At(t + .04f, w, .059f);
-                    Vector3 c = At(t + .16f, w * .73f, .051f), d = At(t + .232f, 0, h - .026f);
-                    Vector3 toe = At(t + .251f, 0, h - .041f);
-                    Vector3 root = At(t + .105f, .41f * w, .018f);
-                    shin.Quad(a, b, c, d, f.Plate.Shade(1.28f), face);
-                    shin.Quad(d, c, c + .016f * down, toe, i == 1 ? f.Badge : f.Edge, face);
-                    shin.Face(a, b, root, Joint, -down);
-                    shin.Face(b, c + .016f * down, root, Dark, across * s);
-                    shin.Face(c + .016f * down, toe, root, Joint, down);
+                    shin.Quad(At(start, .081f * s, .158f), At(stop, .081f * s, .158f),
+                        At(stop, .143f * s, .084f), At(start, .143f * s, .084f), coat, face + across * s);
+                    shin.Quad(At(start, .143f * s, .084f), At(stop, .143f * s, .084f),
+                        At(stop, .106f * s, -.006f), At(start, .106f * s, -.006f), Joint, across * s);
                 }
             }
-            shin.Tube(At(.26f, 0, .147f), At(.26f, 0, .199f), .049f, .041f, Joint, 8, f.Edge);
-            shin.Tube(At(.26f, 0, .197f), At(.26f, 0, .21f), .031f, .027f, Dark, 8, f.Core);
+            Guard(.149f, .223f, f.Edge);
+            Guard(.223f, .512f, f.Plate);
+            Guard(.512f, .534f, f.Badge);
+            for (int i = 0; i <= 1; i++)
+            {
+                float t = i == 0 ? .149f : .534f;
+                Vector3 normal = i == 0 ? -down : down;
+                shin.Quad(At(t, -.081f, .158f), At(t, .081f, .158f),
+                    At(t, .143f, .084f), At(t, -.143f, .084f), Joint, normal);
+                shin.Quad(At(t, -.143f, .084f), At(t, .143f, .084f),
+                    At(t, .106f, -.006f), At(t, -.106f, -.006f), Dark, normal);
+            }
+            // Pressed stiffeners follow the taper of the guard.
+            for (int s = -1; s <= 1; s += 2)
+                shin.Tube(At(.241f, s * .061f, .159f), At(.496f, s * .061f, .159f), .009f, .007f, Joint, 5);
         }
 
         static readonly Alloy EstuarySkin = new Alloy(.256f, .283f, .316f, metal: .24f, roughness: .51f);
@@ -528,12 +624,13 @@ namespace Tide
                 Vector3 pin = Vector3.forward * end;
                 b.Tube(hip - pin * .161f, hip + pin * .161f, .18f, .18f, Joint, 10, f.Edge);
                 var thigh = new Forge();
-                thigh.Tube(Vector3.zero, knee - hip, .136f, .105f, f.Plate, 8);
+                thigh.Tube(Vector3.zero, knee - hip, .151f, .128f, f.Plate, 8);
                 StriderChannel(thigh, V(s * .131f, .142f, end * .078f),
                     knee - hip + V(0, .088f, 0), Vector3.up, .062f, f);
-                StriderPiston(thigh, pin * .137f, knee - hip + pin * .123f, .034f);
+                for (int ram = -1; ram <= 1; ram += 2)
+                    StriderPiston(thigh, pin * (.145f * ram), knee - hip + pin * (.131f * ram), .037f);
                 thigh.Tube(knee - hip - pin * .143f, knee - hip + pin * .143f, .154f, .154f, Joint, 12, Steel);
-                thigh.Tube(knee - hip + pin * .14f, knee - hip + pin * .161f, .106f, .096f, f.Plate, 12, Joint);
+                thigh.Tube(knee - hip + pin * .14f, knee - hip + pin * .161f, .129f, .111f, f.Edge, 12, Joint);
                 thigh.Tube(knee - hip + pin * .16f, knee - hip + pin * .175f, .047f, .043f, Steel, 8, Warning);
                 for (int bolt = 0; bolt < 10; ++bolt)
                 {
@@ -545,9 +642,10 @@ namespace Tide
 
                 var shin = new Forge();
                 Vector3 ankle = foot - knee;
-                shin.Tube(Vector3.zero, ankle, .092f, .068f, Steel, 8);
+                shin.Tube(Vector3.zero, ankle, .103f, .081f, Piston, 12);
                 shin.Tube(Vector3.zero, ankle * .59f, .126f, .104f, f.Plate, 8, Joint);
-                shin.Tube(ankle * .51f, ankle * .54f, .115f, .115f, Warning, 8);
+                shin.Tube(ankle * .552f, ankle * .594f, .114f, .11f, Joint, 12, Dark);
+                shin.Tube(ankle * .852f, ankle, .096f, .112f, Joint, 12);
                 StriderPiston(shin, V(-s * .121f, 0, 0), ankle + V(-s * .065f, 0, 0), .037f);
                 // Hoses and their split collars stay in the articulated shin frame.
                 for (int line = -1; line <= 1; line += 2)
@@ -570,12 +668,12 @@ namespace Tide
                 pad.Tube(-pin * .119f, pin * .119f, .091f, .091f, Steel, 10, Joint);
                 for (int j = -1; j <= 1; j++)
                     pad.Box(s * .16f, j * .126f, .045f, .048f, -.082f, -.037f, Joint);
-                for (int toe = -1; toe <= 1; toe += 2)
+                for (int lug = -1; lug <= 1; lug += 2)
                 {
-                    float x = toe * .089f;
-                    pad.Hull(Wedge, x, end * .194f, .084f, .125f, -.076f, .063f, f.Edge, f.Plate,
-                        .19f, end < 0 ? 180 : 0);
-                    pad.Box(x, end * .183f, .048f, .021f, .062f, .067f, f.Badge);
+                    float z = lug * .167f;
+                    pad.Hull(Chamfer, 0, z, .164f, .057f, -.035f, .069f, f.Plate, f.Plate);
+                    pad.Tube(V(0, 0, z), V(0, 0, z + lug * .067f), .083f, .071f, Steel, 10, f.Edge);
+                    pad.Box(0, lug * .268f, .142f, .022f, -.077f, -.05f, Warning);
                 }
                 Articulate(design, pad, foot, Motion.BrigadeLeg, 2, corner);
             }
@@ -584,8 +682,9 @@ namespace Tide
             upper.Shell(0, Joint, f.Plate, .37f, (1.546f, 0, .426f, .43f), (1.588f, -.117f, .606f, .756f),
                 (1.774f, -.166f, .568f, .682f), (1.85f, -.143f, .426f, .581f));
             upper.Hull(Chamfer, 0, .527f, .294f, .114f, 1.635f, 1.742f, Joint, f.Plate);
-            for (int j = -2; j <= 2; j++)
-                upper.Box(j * .095f, .638f, .04f, .007f, 1.676f, 1.699f, Glass);
+            for (int j = -5; j <= 5; j++)
+                upper.Box(j * .041f, .638f, .018f, .007f, 1.676f, 1.699f, Glass);
+            upper.Box(0, .638f, .241f, .018f, 1.699f, 1.708f, f.Plate);
             for (int s = -1; s <= 1; s += 2)
             {
                 upper.Panel(.155f * s, -.419f, .109f, .149f, 1.858f, f);

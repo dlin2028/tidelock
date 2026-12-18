@@ -239,8 +239,8 @@ MonoBehaviour:
     Bubble: 0
     Recharge: 0
     Guns: []
-  Ranges: 0
-  Sensors: 0
+  Ranges: 1
+  Sensors: 1
   Salvage: 0
   Paths: 1
   Health: 1

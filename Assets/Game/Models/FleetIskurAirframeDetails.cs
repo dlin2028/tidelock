@@ -161,23 +161,6 @@ namespace Tide
                 Foil(At(.739f, .032f, -.297f), .262f, outer, .235f, false);
                 b.Hull(Chamfer, side * .423f, -1.006f, .041f, .059f, .321f, .332f, Steel, Glass);
                 b.Box(side * .423f, -1.038f, .025f, .007f, .324f, .334f, f.Core);
-
-                void Turbine(float x, float y, float inlet, float outlet, float radius)
-                {
-                    for (int vane = 0; vane < 6; vane++)
-                    {
-                        float angle = vane * Mathf.PI / 3;
-                        Vector3 Blade(float phase, float r, float dz) =>
-                            At(x + Mathf.Cos(angle + phase) * radius * r, y + Mathf.Sin(angle + phase) * radius * r, inlet + dz);
-                        b.Quad(Blade(0, .19f, .012f), Blade(.39f, .685f, .011f),
-                            Blade(.66f, .685f, .006f), Blade(.48f, .19f, .006f), Steel, Vector3.forward);
-                    }
-                    Vector3 Tail(float z) => At(x, y, outlet - z);
-                    b.Tube(Tail(-.003f), Tail(.003f), radius * .55f, radius * .51f, f.Edge, 12, f.Core);
-                    b.Tube(Tail(.002f), Tail(.007f), radius * .41f, radius * .365f, f.Conduit, 12, f.Carbon);
-                }
-                Turbine(.419f, .014f, .76748f, -.906f, .116f);
-                Turbine(.739f, .011f, .50020f, -.742f, .085f);
             }
         }
 
@@ -274,18 +257,6 @@ namespace Tide
                 b.Tube(At(.536f, .157f, .978f), At(.536f, .157f, .982f), .012f, .009f, Steel, 8, f.Core);
                 b.Box(window, .865f, .024f, .013f, .187f, .196f, f.Stripe);
                 b.Box(window, .894f, .011f, .005f, .192f, .197f, Lamp);
-
-                for (int vane = 0; vane < 8; vane++)
-                {
-                    float angle = vane * Mathf.PI * .25f;
-                    Vector3 Blade(float phase, float radius, float depth) =>
-                        At(.308f + radius * Mathf.Cos(angle + phase), .014f + radius * Mathf.Sin(angle + phase), .7878f + depth);
-                    b.Quad(Blade(0, .019f, .014f), Blade(.35f, .064f, .012f),
-                        Blade(.61f, .064f, .008f), Blade(.48f, .019f, .008f), Steel, Vector3.forward);
-                }
-                Vector3 Jet(float z) => At(.308f, .014f, z);
-                b.Tube(Jet(-.904f), Jet(-.911f), .052f, .049f, f.Edge, 12, f.Core);
-                b.Tube(Jet(-.91f), Jet(-.916f), .041f, .037f, f.Conduit, 12, f.Carbon);
             }
         }
 
@@ -299,7 +270,7 @@ namespace Tide
                 Vector3 hub = At(.757f, .194f, .141f);
                 IskurSpar(b, f, At(.126f, .052f, .817f), hub, .099f, .055f, .042f);
                 IskurSpar(b, f, At(1.106f, .116f, .014f), hub, .049f, .033f, .026f);
-                IskurSpar(b, f, At(.63f, .116f, -.208f), hub, .038f, .027f, .023f);
+                IskurSpar(b, f, At(.63f, .116f, -.15f), hub, .038f, .027f, .023f);
 
                 float x = hub.x;
                 b.Tube(At(.757f, .104f, .141f), hub, .044f, .067f, Steel, 10);
@@ -401,20 +372,22 @@ namespace Tide
             void Guard(Vector3 hub, float radius, int side)
             {
                 Vector3 Axis(float height) => hub + Vector3.up * (radius * height);
+                // Follow the circular duct after the airframe's fore-aft stretch.
+                float aspect = IskurLiftProfile.x / IskurLiftProfile.z;
                 for (int arm = 0; arm < 3; arm++)
                 {
                     float angle = (arm * 120 + (side == 0 ? 0 : 30)) * Mathf.Deg2Rad;
                     float hand = side < 0 ? -1 : 1;
-                    Vector3 radial = V(hand * Mathf.Sin(angle), 0, Mathf.Cos(angle));
-                    Vector3 tangent = V(hand * Mathf.Cos(angle), 0, -Mathf.Sin(angle));
+                    Vector3 radial = V(hand * Mathf.Sin(angle), 0, Mathf.Cos(angle) * aspect);
+                    Vector3 tangent = V(hand * Mathf.Cos(angle), 0, -Mathf.Sin(angle) * aspect);
                     IskurSpar(b, f, Axis(.304f) + (radial * .075f + tangent * .144f) * radius,
                         Axis(.149f) + radial * (.909f * radius), .076f * radius, .041f * radius, .042f * radius);
                 }
                 b.Shell(hub.x, f.Badge, f.Plate, 1,
-                    (Axis(.16f).y, hub.z, .14f * radius, .14f * radius),
-                    (Axis(.244f).y, hub.z, .24f * radius, .24f * radius),
-                    (Axis(.327f).y, hub.z, .25f * radius, .25f * radius),
-                    (Axis(.43f).y, hub.z, .17f * radius, .17f * radius));
+                    (Axis(.16f).y, hub.z, .14f * radius, .14f * radius * aspect),
+                    (Axis(.244f).y, hub.z, .24f * radius, .24f * radius * aspect),
+                    (Axis(.327f).y, hub.z, .25f * radius, .25f * radius * aspect),
+                    (Axis(.43f).y, hub.z, .17f * radius, .17f * radius * aspect));
                 b.Tube(Axis(.428f), Axis(.458f), .15f * radius, .123f * radius, f.Stripe, 10, f.Carbon);
                 b.Tube(Axis(.456f), Axis(.474f), .089f * radius, .067f * radius, Steel, 10, f.Core);
             }
@@ -446,9 +419,9 @@ namespace Tide
             b.Hull(Circle6, 0, portZ, .023f, .023f, .245f, .25f, Steel, f.Core);
             for (int side = -1; side <= 1; side += 2)
             {
-                IskurSpar(b, f, V(side * .2f, .234f, portZ + .103f), V(side * .563f, .108f, .429f),
+                IskurSpar(b, f, V(side * .2f, .234f, portZ + .103f), V(side * .625f, .108f, .429f),
                     .056f, .037f, .028f);
-                IskurSpar(b, f, V(side * .2f, .234f, portZ - .103f), V(side * .525f, .108f, -.517f),
+                IskurSpar(b, f, V(side * .2f, .234f, portZ - .103f), V(side * .602f, .108f, -.517f),
                     .056f, .037f, .028f);
             }
         }

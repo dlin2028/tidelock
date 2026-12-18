@@ -2,6 +2,21 @@ namespace Tide
 {
     public static partial class Catalog
     {
+        // One world unit is ten metres. Set physical dimensions after prices
+        // and unit-cap costs have been calculated from the original blueprints.
+        private static void SizeFleets(System.Collections.Generic.IEnumerable<Spec> roster)
+        {
+            foreach (Spec ship in roster)
+            {
+                if (ship.Building || ship.Role is not (Role.Frigate or Role.Destroyer or Role.Cruiser
+                    or Role.Battlecruiser or Role.Battleship or Role.Submarine or Role.MissileSub
+                    or Role.Sonar or Role.Carrier)) continue;
+                if (ship.MadeAt != Branch.Naval && ship.Role != Role.Carrier) continue;
+                ship.HullLength = 2.6f * (ship.Tier switch { 1 => 1, 2 => 3, 3 => 10, _ => 13 });
+                ship.Radius = ship.HullLength * .25f;
+            }
+        }
+
         private sealed partial class Roster
         {
             private void Fleets()

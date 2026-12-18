@@ -89,33 +89,51 @@ namespace Tide
             Ink.LineTo(d, a, ink);
         }
 
+        void HudMapPanel(Rect r)
+        {
+            HudPopup(r, "TACTICAL MAP");
+            HudTacticalMap(new Rect(r.x + 13, r.y + 43, MapPixels, MapPixels));
+            Ink.Label(new Rect(r.x, r.yMax - 31, r.width, 28), "Drag to pan  ·  Right-click to send", 11,
+                hudMute, TextAnchor.MiddleCenter);
+        }
+
+        void MapInput(Vector2 point, int button)
+        {
+            Vector2 target = new Vector2(MapPixels - point.x, point.y) * (W.Size / MapPixels);
+            if (Hot && button == 0 && FieldHasAuthority && Tool is ActionKind.Move or ActionKind.Advance or ActionKind.Patrol or ActionKind.Ground or ActionKind.Formation)
+            {
+                draggingMap = false;
+                SendFieldOrder(Tool.Value,target);
+                if (!ChartShift) CancelTool();
+            }
+            else if (button == 0) Focus(target);
+            else if (button == 1 && FieldHasAuthority)
+            {
+                if (Tool.HasValue) CancelTool();
+                else if (Selected.Count > 0) SendFieldOrder(ActionKind.Move, target);
+            }
+        }
+
         void HudTacticalMap(Rect r)
         {
             var ev = Event.current;
             bool over = r.Contains(Pointer);
-            Ink.Tip(r, "Click or drag to move the camera. The thick edge shows its direction." +
-                (FieldHasAuthority ? "\nRight-click to move or set a rally. Shift adds a stop." : ""));
+            if (hudDrawer != HudDrawer.Map) Ink.Tip(r, "Click or drag to move the camera. The thick edge shows its direction.");
             if (ev.rawType == EventType.MouseUp) draggingMap = false;
             if (ev.type == EventType.MouseDown && over && ev.button == 0) draggingMap = true;
             if (ev.type == EventType.MouseDown && over || ev.type == EventType.MouseDrag && draggingMap)
             {
-                Vector2 point = Pointer - r.position;
-                Vector2 target = new Vector2(MapPixels - point.x, point.y) * (W.Size / MapPixels);
-                if (ev.button == 0) Focus(target);
-                else if (ev.button == 1 && FieldHasAuthority)
-                {
-                    if (Tool.HasValue) CancelTool();
-                    else if (Selected.Count > 0) SendFieldOrder(ActionKind.Move, target);
-                }
+                MapInput(Pointer - r.position, ev.button);
                 ev.Use();
             }
             if (ev.type != EventType.Repaint) return;
             RefreshTacticalMap();
             GUI.DrawTexture(r, tacticalMap);
-            GUI.BeginClip(r);
-            MapFootprint(chartPrimary);
-            MapFootprint(chartSecondary);
-            GUI.EndClip();
+            using (new Ink.StrokeClip(r))
+            {
+                MapFootprint(chartPrimary);
+                MapFootprint(chartSecondary);
+            }
             Ink.Border(r, over ? hudTeal : hudRule);
         }
     }

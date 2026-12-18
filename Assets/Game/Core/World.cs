@@ -9,6 +9,14 @@ namespace Tide
         public const float Dt = .1f;
         public int Tick, Winner = -1;
         public bool Coaching { get; private set; }
+        const int SandboxSidesVersion = 27;
+        readonly bool sandboxSides;
+        internal bool Doctrines { get; }
+        internal bool FieldSupport { get; }
+        readonly bool mobileRepairs;
+        internal bool SiegeRules { get; }
+        internal bool TieredRanges { get; }
+        internal bool UnitClasses { get; }
         internal bool UseCenterAim { get; }
         readonly bool directTier2HQsAndExtractors;
         readonly bool bomberRuns;
@@ -62,6 +70,16 @@ namespace Tide
             reserveLanes = replayVersion >= 45;
             adaptiveStrategy = replayVersion >= 23;
             tutorialOpponent = replayVersion >= 46 && config.Guided;
+            Doctrines = replayVersion >= 24;
+            UnitClasses = replayVersion >= 25;
+            FieldSupport = replayVersion >= 26;
+            mobileRepairs = replayVersion >= 44;
+            SiegeRules = replayVersion >= 28;
+            TieredRanges = replayVersion >= 32;
+            // Even one extended sight disc can require thousands of terrain rays.
+            // Preserve the original switch to tiled sight for recorded matches.
+            intelTileThreshold = replayVersion >= 31 ? 1 : 100;
+            sandboxSides = replayVersion >= SandboxSidesVersion;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);
@@ -69,20 +87,47 @@ namespace Tide
             Catalog.Fill(Specs, Factions, replayVersion);
             Catalog.ConfigureGunMotion(combatCommanderTorpedo, Role.Commander, replayVersion);
             Catalog.ConfigureGunMotion(combatCommanderMissile, Role.Commander, replayVersion);
+            if (FieldSupport) Catalog.PulsePair(combatCommanderDisruptor);
             Catalog.ConfigureGunMotion(combatCommanderDisruptor, Role.Commander, replayVersion);
             Catalog.ConfigureGunMotion(combatOvercharge, Role.Commander, replayVersion);
+            if (TieredRanges)
+            {
+                combatCommanderTorpedo.SetRange(60 * Catalog.MapScale);
+                combatCommanderMissile.SetRange(256 * Catalog.MapScale, 20 * Catalog.MapScale);
+                combatCommanderDisruptor.SetRange(35 * Catalog.MapScale);
+                combatOvercharge.SetRange(22 * Catalog.MapScale);
+                combatOvercharge.UpgradedRange = 30 * Catalog.MapScale;
+                combatCommanderTorpedo.UpgradedRange = combatCommanderTorpedo.Range;
+                combatCommanderMissile.UpgradedRange = combatCommanderMissile.Range;
+                combatCommanderDisruptor.UpgradedRange = combatCommanderDisruptor.Range;
+            }
+            else if (replayVersion == 31)
+            {
+                combatCommanderTorpedo.ExtendRange();
+                combatCommanderMissile.ExtendRange();
+                combatCommanderDisruptor.ExtendRange();
+                combatOvercharge.ExtendRange();
+            }
             Mods.Apply(this);
+            if (mobileRepairs)
+                foreach (var d in Specs.Values)
+                    if (!d.Building && !d.Debris) largestRepairRadius = Mathf.Max(largestRepairRadius, MotionRadius(d));
             if (replayVersion >= 12) ConfigureTrajectories(replayVersion);
             bool gridPlacement = replayVersion >= BuildingGrid.Version;
             if (gridPlacement && !string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values);
-            Map = new Field(config, groundAircraftConstruction: replayVersion >= 6,
+            Map = new Field(config, groundAircraftConstruction: replayVersion >= 6, strategic: SiegeRules,
                 gridPlacement: gridPlacement);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];
-            Players = new Player[config.Seats.Length];
+            Players = new Player[PlayerCount(config, replayVersion)];
             for (int i = 0; i < Players.Length; i++)
             {
-                Seat s = config.Seats[i];
+                // A solo sandbox needs a hostile owner, but no extra base, AI or lobby slot.
+                Seat s = i < config.Seats.Length ? config.Seats[i] : new Seat
+                {
+                    Name = "Sandbox enemy", Team = config.Seats[0].Team == 0 ? 1 : 0,
+                    Faction = config.Seats[0].Faction
+                };
                 if (s.Faction < 0 || s.Faction >= Factions.Count) throw new ArgumentException("Unknown faction.");
                 if (Catalog.FactionBanned(config, Factions, s.Faction)) throw new ArgumentException("Faction restricted by match settings.");
                 Players[i] = new Player { Id = i, Seat = s, Mass = config.StartMass, Energy = config.StartEnergy };
@@ -93,6 +138,14 @@ namespace Tide
             Deploy();
             Rebuild();
             UpdateIntel();
+        }
+
+        internal static int PlayerCount(Setup config, int replayVersion)
+        {
+            var seats = config.Seats;
+            bool solo = replayVersion >= SandboxSidesVersion && config.Mode == Rule.Sandbox && seats.Length < 16 &&
+                Array.TrueForAll(seats, seat => seat.Team == seats[0].Team);
+            return solo ? seats.Length + 1 : seats.Length;
         }
 
         public static void ValidateSetup(Setup config)
@@ -140,6 +193,7 @@ namespace Tide
         {
             foreach (var d in Specs.Values)
                 if (d.Faction == faction && d.Role == role && (d.Tier == tier || d.Debris) &&
+                    !(Doctrines && branch == Branch.None && role == Role.Radar && d.Id == "2.arty1") &&
                     (branch == Branch.None || d.Factory == branch || d.MadeAt == branch)) return d;
             return null;
         }
@@ -294,14 +348,14 @@ namespace Tide
         internal int LastLargeFlash { get; private set; } = -1;
 
         public void Fx(string kind, Vector3 pos, float radius, int owner = -1, Vector3 end = default, int source = 0, int slot = 0, Shot flight = null, Gun gun = null,
-            Spec emitter = null, Ruin ruin = null, Unit[] arcTargets = null, Vector3? terrainImpact = null)
+            Spec emitter = null, Ruin ruin = null, Unit[] arcTargets = null, Vector3? terrainImpact = null, int barrel = 0)
         {
             if (kind == "nuke" || kind == "blast" && radius >= 8) LastLargeFlash = Flashes.Count;
             Flashes.Add(new Flash
             {
                 Ruin = ruin, Emitter = flight?.Emitter ?? emitter, Flight = flight, Gun = gun, Tick = Tick,
                 Kind = kind, Pos = pos, End = end, Radius = radius, Owner = owner, Source = source, Slot = slot,
-                ArcTargets = arcTargets, TerrainImpact = terrainImpact
+                ArcTargets = arcTargets, TerrainImpact = terrainImpact, Barrel = barrel
             });
         }
 
@@ -333,6 +387,7 @@ namespace Tide
             {
                 u.Prev = u.Pos;
                 if (u.Def.Debris) continue;
+                u.PrevHealthFraction = u.HP / Mathf.Max(1, u.MaxHP);
                 u.PrevHeight = u.Y;
                 u.PrevFacing = u.Facing;
                 u.PrevVelocity = u.Velocity;
@@ -358,6 +413,13 @@ namespace Tide
             }
             Rebuild();
             Industry();
+            if (FieldSupport) ServiceStep();
+            else if (Doctrines)
+            {
+                GeuStep();
+                IskurStep();
+                XebyllStep();
+            }
             Combat();
             Victory();
             Units.RemoveAll(u => u.Dead);

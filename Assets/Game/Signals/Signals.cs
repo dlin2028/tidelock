@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace Tide
 {
@@ -15,9 +14,11 @@ namespace Tide
         readonly Dictionary<(Spec, Gun, int), ProjectileLook> projectiles = new();
         readonly Dictionary<(Spec, Gun, int), (RayLook look, Color tint)> rays = new();
         internal readonly List<(Vector3 point, float age, float strength)> Impacts = new(24);
-        readonly Material worldInk, flightInk, submergedInk, refractionInk;
+        readonly Material worldInk, flightInk, submergedInk;
         readonly Material screenInk;
         readonly SignalCanvas glyph;
+        readonly Dictionary<(Role, int, bool, bool), RenderTexture> hudGlyphs = new();
+        readonly Dictionary<ActionKind, RenderTexture> orderGlyphs = new();
         readonly float largestBuilding;
         int lastFrame = -1;
 
@@ -49,12 +50,9 @@ namespace Tide
         sealed class CameraFrame : IDisposable
         {
             public readonly SignalCanvas Canvas = new SignalCanvas();
+            public readonly Plane[] Frustum = new Plane[6];
             public readonly FlightMesh Flight = new FlightMesh();
             public readonly FlightMesh Submerged = new FlightMesh(256);
-            const int LensLimit = 32;
-            readonly FlightMesh lenses = new FlightMesh(LensLimit);
-            UniversalAdditionalCameraData refracting;
-            CameraOverrideOption previousColor;
             public readonly FlightLights Lights = new FlightLights();
             public readonly SignalMesh Effects = new SignalMesh("Tidelock combat effects");
             public readonly List<ScreenLabel> Labels = new List<ScreenLabel>(128);
@@ -62,6 +60,7 @@ namespace Tide
             public readonly Dictionary<Color, GlyphBatch> Corners = new();
             public readonly Material GlyphInk, SelectedInk, CornerInk;
             public float CornerWeight { get; private set; }
+            public Vector3 GroundForward { get; private set; }
             static readonly int GlyphStyle = Shader.PropertyToID("_GlyphStyle");
             int[] marked = Array.Empty<int>();
             int columns, rows, stamp;
@@ -85,11 +84,12 @@ namespace Tide
             public void Begin(Camera camera, Rect view)
             {
                 Canvas.Begin(camera, view);
+                GeometryUtility.CalculateFrustumPlanes(camera, Frustum);
                 CornerWeight = 1 + Mathf.InverseLerp(44, 12, camera.orthographicSize);
+                GroundForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
                 Effects.Clear();
                 Flight.Begin(camera);
                 Submerged.Begin(camera);
-                lenses.Begin(camera);
                 Lights.Clear();
                 Labels.Clear();
                 columns = Mathf.CeilToInt(view.width / 14) + 1;
@@ -100,36 +100,6 @@ namespace Tide
                     Array.Clear(marked, 0, marked.Length);
                     stamp = 1;
                 }
-            }
-
-            public void Lens(Vector3 point, float radius, Color tint)
-            {
-                if (lenses.Count < LensLimit && tint.a > .04f && Canvas.InView(point, radius))
-                    lenses.Glow(point, radius, tint);
-            }
-
-            // Only cameras with a visible lens need the extra URP color copy.
-            public void DrawLenses(Camera camera, Material material)
-            {
-                if (lenses.Count == 0 || material == null)
-                {
-                    RestoreColor();
-                    return;
-                }
-                if (refracting == null)
-                {
-                    refracting = camera.GetUniversalAdditionalCameraData();
-                    previousColor = refracting.requiresColorOption;
-                    refracting.requiresColorOption = CameraOverrideOption.On;
-                }
-                lenses.Draw(material);
-            }
-
-            void RestoreColor()
-            {
-                if (refracting == null) return;
-                refracting.requiresColorOption = previousColor;
-                refracting = null;
             }
 
             public bool SpaceFor(Vector2 position)
@@ -148,8 +118,6 @@ namespace Tide
                 Effects.Dispose();
                 Flight.Dispose();
                 Submerged.Dispose();
-                RestoreColor();
-                lenses.Dispose();
                 foreach (GlyphBatch batch in Glyphs.Values) batch.Dispose();
                 Glyphs.Clear();
                 foreach (GlyphBatch batch in Corners.Values) batch.Dispose();
@@ -180,22 +148,19 @@ namespace Tide
                 hideFlags = HideFlags.HideAndDontSave
             };
             screenInk.SetFloat("_DepthTest", (float)CompareFunction.Always);
-            if (SystemInfo.supportsInstancing) glyph = new SignalCanvas();
+            glyph = new SignalCanvas();
             var flightShader = Resources.Load<Shader>("Tidelock/Flight");
             if (flightShader != null)
             {
                 flightInk = new Material(flightShader) { name = "Flight", hideFlags = HideFlags.HideAndDontSave };
                 // Composite the water's moving reflections and foam over the bubble trail.
-                // EstuaryWater draws at Transparent-125, after refraction at Transparent-130.
+                // EstuaryWater draws immediately after this at Transparent-125.
                 submergedInk = new Material(flightShader)
                 {
                     name = "Submerged flight", renderQueue = (int)RenderQueue.Transparent - 126,
                     hideFlags = HideFlags.HideAndDontSave
                 };
             }
-            var refraction = Resources.Load<Shader>("Tidelock/Refraction");
-            if (refraction != null && refraction.isSupported)
-                refractionInk = new Material(refraction) { name = "Refraction", hideFlags = HideFlags.HideAndDontSave };
             RenderPipelineManager.beginCameraRendering += BindLights;
         }
 
@@ -231,7 +196,6 @@ namespace Tide
             DrawEffects(game, cam, detail, frame);
             DrawTactical(game, cam, detail, frame);
 
-            frame.DrawLenses(cam, refractionInk);
             frame.Effects.Draw(worldInk, cam, Matrix4x4.identity);
             fleet?.FlushFlightBodies(cam);
             frame.Submerged.Draw(submergedInk);
@@ -258,14 +222,67 @@ namespace Tide
             GUI.EndGroup();
         }
 
+        // Render the same shapes and tier pips as strategic zoom. Only the tint
+        // changes between teams, hover and selection, so cache one mask per shape.
+        internal Texture HudGlyph(Spec spec)
+        {
+            if (screenInk == null) return null;
+            var key = (SignalGlyph.Symbol(spec), spec.Tier, spec.Building, spec.HQ);
+            if (!hudGlyphs.TryGetValue(key, out var texture))
+                hudGlyphs.Add(key, texture = NewHudGlyph("Strategic icon"));
+            if (texture.IsCreated()) return texture;
+            SignalGlyph.Unit(glyph, new Vector2(12, 11), spec, 9, Color.white, Color.black);
+            return RenderHudGlyph(texture);
+        }
+
+        internal Texture OrderIcon(ActionKind kind)
+        {
+            if (screenInk == null) return null;
+            if (!orderGlyphs.TryGetValue(kind, out var texture))
+                orderGlyphs.Add(kind, texture = NewHudGlyph("Order icon"));
+            if (texture.IsCreated()) return texture;
+            OrderGlyph.Draw(glyph, kind);
+            return RenderHudGlyph(texture);
+        }
+
+        static RenderTexture NewHudGlyph(string name) => new RenderTexture(96, 96, 0, RenderTextureFormat.ARGB32)
+        {
+            name = name, useMipMap = true, filterMode = FilterMode.Trilinear,
+            wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave
+        };
+
+        Texture RenderHudGlyph(RenderTexture texture)
+        {
+            Mesh shape = glyph.Bake(null);
+            var previous = RenderTexture.active;
+            GL.PushMatrix();
+            try
+            {
+                RenderTexture.active = texture;
+                GL.Clear(false, true, Color.clear);
+                GL.LoadPixelMatrix(0, 24, 24, 0);
+                if (screenInk.SetPass(0)) Graphics.DrawMeshNow(shape, Matrix4x4.identity);
+            }
+            finally
+            {
+                GL.PopMatrix();
+                RenderTexture.active = previous;
+                UnityEngine.Object.Destroy(shape);
+            }
+            return texture;
+        }
+
         public void Dispose()
         {
+            foreach (var mask in hudGlyphs.Values) UnityEngine.Object.Destroy(mask);
+            hudGlyphs.Clear();
+            foreach (var mask in orderGlyphs.Values) UnityEngine.Object.Destroy(mask);
+            orderGlyphs.Clear();
             foreach (CameraFrame frame in cameras.Values) frame.Dispose();
             RenderPipelineManager.beginCameraRendering -= BindLights;
             FlightLights.Disable();
             if (flightInk != null) UnityEngine.Object.Destroy(flightInk);
             if (submergedInk != null) UnityEngine.Object.Destroy(submergedInk);
-            if (refractionInk != null) UnityEngine.Object.Destroy(refractionInk);
             cameras.Clear();
             glyph?.Dispose();
             projectiles.Clear();
@@ -278,7 +295,7 @@ namespace Tide
         {
             var key = (emitter, gun, slot);
             if (projectiles.TryGetValue(key, out var look)) return look;
-            look = ProjectileLook.For(emitter, gun, slot);
+            look = ProjectileLook.For(emitter, gun, slot, fleet?.OutletRadius(emitter, slot) ?? 0);
             if (!string.IsNullOrEmpty(gun?.Effect))
                 look = look.WithTint(Mods.Effect(world, gun.Effect, look.Tint));
             projectiles.Add(key, look);
@@ -290,7 +307,7 @@ namespace Tide
             var key = (emitter, gun, slot);
             if (!rays.TryGetValue(key, out var entry))
             {
-                var look = RayLook.For(emitter, gun, slot);
+                var look = RayLook.For(emitter, gun, fleet?.OutletRadius(emitter, slot) ?? 0);
                 entry = (look, Mods.Effect(world, gun?.Effect, look.Tint));
                 rays.Add(key, entry);
             }
@@ -320,10 +337,9 @@ namespace Tide
         Vector3 Pose(Unit unit, float alpha)
         {
             Vector2 p = Vector2.LerpUnclamped(unit.Prev, unit.Pos, alpha);
-            return new Vector3(p.x, Mathf.Max(.10f, unit.Y), p.y);
+            float height = Mathf.Lerp(unit.PrevHeight, unit.Y, alpha);
+            return new Vector3(p.x, Mathf.Max(.10f, height), p.y);
         }
-
-        Vector3 GroundPose(Unit unit, float alpha) => Surface(Vector2.LerpUnclamped(unit.Prev, unit.Pos, alpha));
 
         float Clock(Game game) => game.VisualTime;
         float Age(Game game, int tick) => Mathf.Max(0, Clock(game) - tick * World.Dt);

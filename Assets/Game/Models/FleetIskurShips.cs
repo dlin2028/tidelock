@@ -4,6 +4,84 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        private static void IskurCarrierKeels(Design design, Spec d, Finish f, float width, float deck)
+        {
+            Forge b = design.Hull;
+            float spread = width + .114f;
+            design.Width = spread + .123f;
+            design.TwinKeels = P(0, spread);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                // Long Beam's hangar spans the gap between two wave-piercing
+                // hulls. The inclined supports meet at the submerged foil roots.
+                float x = s * spread;
+                b.Loft(x, f.Carbon, f.Plate, .59f,
+                    (-1.953f, 0, .078f, .113f), (-1.538f, 0, .117f, .154f),
+                    (.644f, .002f, .123f, .168f), (1.467f, .018f, .093f, .135f),
+                    (1.947f, .041f, .014f, .079f));
+                MarineJet(b, x, -.022f, -1.971f, .06f, f.Edge);
+                for (int i = -1; i <= 1; i++)
+                {
+                    float z = i * 1.236f;
+                    IskurFork(b, f, V(s * .323f, deck + .024f, z + .237f), V(x, .102f, z),
+                        V(s * .342f, deck + .021f, z - .266f), .093f);
+                    IskurCover(b, f, x, z, .092f, .279f, .109f, .19f);
+                    IskurHatch(b, f, x, z, .191f, .018f);
+                    IskurDeckRail(b, x + s * .063f, .19f, z - .188f, z + .188f, d.Radius);
+                }
+            }
+            for (int i = -1; i <= 1; i += 2)
+            {
+                // Deep transverse girders under the aircraft lifts carry the
+                // deck load down to the two keels between the forked braces.
+                float z = i * .692f;
+                b.Hull(Chamfer, 0, z, spread + .016f, .112f, .101f, deck + .004f, Joint, f.Plate);
+                b.Hull(Chamfer, 0, z, spread + .012f, .13f, deck - .019f, deck + .009f, f.Edge, f.Plate);
+                b.Hull(Chamfer, 0, i * 1.184f, spread + .042f, .083f, -.154f, -.113f, Joint, f.Plate);
+            }
+        }
+
+        private static void IskurStabilizers(Design design, Spec d, Finish f, float beam, float deck)
+        {
+            Forge b = design.Hull;
+            // Keep the instrument floats clear of the bow tubes and the
+            // cruiser's tracking pedestals. Hydroline needs a longer baseline.
+            bool foil = d.Role == Role.Battlecruiser;
+            bool sounder = d.Role == Role.Sonar;
+            float spread = beam + (sounder ? .237f : foil ? .187f : d.Role == Role.Battleship ? .203f : .142f);
+            float z = foil ? -.85f : sounder ? .196f : d.Role == Role.Cruiser ? -.995f : -.36f;
+            float length = foil ? .918f : sounder ? .623f : d.Tier == 3 ? .691f : .464f;
+            if (foil) design.TwinKeels = P(0, spread);
+            design.Width = spread + .068f;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float x = s * spread;
+                b.Loft(x, Joint, f.Plate, .623f, (z - length, .018f, .026f, .047f),
+                    (z - length * .54f, .026f, .062f, .094f),
+                    (z + length * .31f, .029f, .068f, .087f),
+                    (z + length, .059f, .011f, .041f));
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    float mount = z + end * length * .38f;
+                    IskurSpar(b, f, V(s * (beam - .031f), deck - .053f, mount + .103f),
+                        V(x, .081f, mount), .072f, .037f, .037f);
+                }
+                if (foil)
+                {
+                    b.Hull(Chamfer, s * .313f, -.961f, .112f, .241f, .067f, .118f, Joint, f.Plate);
+                    MarineJet(b, x, .008f, z - length - .016f, .025f, f.Edge);
+                }
+                // Flush receivers face outboard through the dark acoustic window.
+                float half = length * .235f;
+                IskurCover(b, f, x, z, .057f, half * 1.46f, .079f, .146f);
+                b.Hull(Chamfer, x, z, .038f, half, .144f, .152f, f.Edge, Glass);
+                int sensors = sounder ? 7 : 3;
+                for (int i = 0; i < sensors; i++)
+                    b.Box(x, z + half * ((2f * i + 1) / sensors - 1), .028f, half * .51f / sensors,
+                        .152f, .155f, i == 0 ? f.Core : f.Conduit);
+            }
+        }
+
         // The shroud meets the transom inside the hull. The dark mouth and
         // short centre boss are visible when the camera is low over the wake.
         private static void MarineJet(Forge b, float x, float y, float stern, float radius, Alloy shroud)
@@ -54,6 +132,8 @@ namespace Tide
                 float h = beam * .807f;
                 float sail = silo ? .59f : .316f;
                 float span = design.Width = silo ? .469f : pursuit ? .506f : .405f;
+                // Ceramic control surfaces and sail against the rubber-clad pressure hull.
+                var ceramic = new Finish(f.Faction, mobile: true, layer: Layer.Naval);
                 b.Loft(0, f.Edge, f.Plate, .77f,
                     (-length + .084f, 0, h * .56f, h * .56f),
                     (-length * .78f, 0, beam * .58f, h * .71f),
@@ -69,8 +149,8 @@ namespace Tide
                 for (int s = -1; s <= 1; s += 2)
                 {
                     Vector3 At(float x, float y, float z) => V(x * s, y, z * length);
-                    IskurSpar(b, f, At(.06f, 0, -.76f), At(span * .74f, 0, -.84f), .089f, .05f, .018f);
-                    IskurSpar(planes, f, At(beam * .74f, .01f, .41f) - hinge, At(span, .01f, pursuit ? .17f : .35f) - hinge,
+                    IskurSpar(b, ceramic, At(.06f, 0, -.76f), At(span * .74f, 0, -.84f), .089f, .05f, .018f);
+                    IskurSpar(planes, ceramic, At(beam * .74f, .01f, .41f) - hinge, At(span, .01f, pursuit ? .17f : .35f) - hinge,
                         pursuit ? .19f : .083f, .046f, .021f);
                     for (int i = 0; i < 7; i++)
                     {
@@ -82,7 +162,7 @@ namespace Tide
                     {
                         float x = s * beam * .96f;
                         float reach = pursuit ? .31f : .58f;
-                        b.Loft(x, f.Carbon, f.Plate, .6f, (-reach, 0, .012f, .024f),
+                        b.Loft(x, f.Carbon, ceramic.Plate.Shade(.73f), .6f, (-reach, 0, .012f, .024f),
                             (-reach + .18f, 0, .047f, .073f), (.23f, 0, .048f, .071f), (.43f, 0, .016f, .028f));
                         b.Box(x, -.08f, .022f, reach * .52f, .064f, .076f, f.Stripe);
                     }
@@ -90,7 +170,7 @@ namespace Tide
                 Articulate(design, planes, hinge, Motion.Flap);
                 IskurHatch(b, f, 0, .484f * length, h, .071f / d.Radius);
                 if (d.Id == "2.submarine1" || d.Id == "2.submarine2" || d.Id == "2.missilesub3")
-                    IskurFoilSail(design, f, h, sail, pursuit, d.Id == "2.missilesub3");
+                    IskurFoilSail(design, ceramic, h, sail, pursuit, d.Id == "2.missilesub3");
                 else
                 {
                     b.Shell(0, f.Plate, f.Edge, .56f,

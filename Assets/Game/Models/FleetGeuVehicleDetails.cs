@@ -475,23 +475,15 @@ namespace Tide
             // Outboard tracking heads share the radar crossbar and brace back to the equipment bays.
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * 1.016f;
-                Vector3 foot = V(side * .424f, .384f, .078f);
-                Vector3 lug = V(x, .623f, .324f);
-                b.Tube(foot, lug, .028f, .024f, Piston);
-                b.Tube(foot, Vector3.Lerp(foot, lug, .59f), .046f, .041f, Joint, 8, Warning);
-                b.Shell(x, f.Plate, Steel, .27f, (.568f, .327f, .076f, .082f),
-                    (.659f, .377f, .131f, .193f), (.702f, .38f, .131f, .193f));
-                b.Hull(Chamfer, x, .38f, .113f, .178f, .698f, .907f, Glass, Joint, .032f);
-                b.Box(x, .245f, .118f, .051f, .686f, .923f, f.Plate);
-                b.Box(x, .558f, .08f, .009f, .757f, .863f, Joint);
-                b.Box(x, .568f, .056f, .006f, .802f, .828f, f.Core);
+                float x = side * CrosswireHeadOffset;
+                Vector3 foot = V(side * .405f, .43f, .078f);
+                Vector3 lug = V(x, .637f, .325f);
+                b.Tube(foot, lug, .018f, .014f, Piston);
+                b.Tube(foot, Vector3.Lerp(foot, lug, .59f), .029f, .026f, Joint, 8, Warning);
+                b.Box(x, .508f, .025f, .003f, .709f, .718f, f.Core);
                 for (int i = 0; i < 3; i++)
-                    b.Box(x + side * .113f, .334f + i * .071f, .005f, .009f, .709f, .896f, Steel);
-                b.Shell(x, f.Plate, f.Edge, .25f, (.89f, .38f, .132f, .202f),
-                    (.941f, .38f, .134f, .203f), (1.009f, .349f, .098f, .139f));
-                b.Box(x, .379f, .09f, .038f, 1.008f, 1.014f, f.Stripe, -side * 17);
-                b.Box(x, .311f, .09f, .009f, 1.008f, 1.014f, f.Badge, -side * 17);
+                    b.Box(x + side * .093f, .333f + i * .039f, .004f, .006f, .68f, .746f, Steel);
+                b.Box(x, .326f, .052f, .007f, .809f, .816f, f.Badge);
             }
         }
 

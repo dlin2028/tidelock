@@ -4,6 +4,17 @@ namespace Tide
 {
     internal static class SignalGlyph
     {
+        // Some legacy production slots now carry a different support system.
+        internal static Role Symbol(Spec d) => d.Role switch
+        {
+            Role.Shield when d.Shield <= 0 => d.Capacity > 0 ? Role.Transport : Role.Engineer,
+            Role.Jammer when d.Jamming <= 0 && d.Guns.Length > 0 && d.Guns[0].Kind == ShotKind.AntiMissile => Role.Interceptor,
+            Role.Jammer when d.Jamming <= 0 => Role.Engineer,
+            Role.Tank or Role.Heavy when d.Capacity > 0 => Role.Transport,
+            Role.Carrier when d.Factory == Branch.None && d.Staging == 0 => Role.Engineer,
+            _ => d.Role
+        };
+
         public static void Unit(SignalCanvas canvas, Vector2 p, Spec spec, float radius, Color signal, Color shell)
         {
             int sides = spec.Building ? 4 : 6;
@@ -36,7 +47,7 @@ namespace Tide
             Vector2 ne = p + new Vector2(.75f, -.65f) * s;
             Vector2 sw = p + new Vector2(-.75f, .65f) * s;
             Vector2 se = p + new Vector2(.75f, .65f) * s;
-            switch (spec.Role)
+            switch (Symbol(spec))
             {
                 case Role.Commander:
                     g.SolidTriangle(top, nw, bottom, c);

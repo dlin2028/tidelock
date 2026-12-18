@@ -4,6 +4,33 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        // The field decoy and the tracking bank use the same replaceable
+        // three-section receiver. Its back plugs into the mast's swivel.
+        static void BrigadeReceiver(Forge b, Finish f, Vector3 pivot, Vector3 aim, float width)
+        {
+            Vector3 right = Vector3.Cross(Vector3.up, aim).normalized;
+            Vector3 up = Vector3.Cross(aim, right);
+            Vector3 Point(float x, float y, float z) => pivot + width * (x * right + y * up + z * aim);
+            void Panel(float left, float rightEdge, float bottom, float top, float depth, Alloy finish) =>
+                b.Quad(Point(left, bottom, depth), Point(rightEdge, bottom, depth),
+                    Point(rightEdge, top, depth), Point(left, top, depth), finish, aim);
+            b.Tube(pivot, Point(0, 0, .76f), width * .34f, width * .39f, Joint, 8);
+            b.Tube(Point(0, 0, .26f), Point(0, 0, .41f), width * .382f, width * .382f, f.Edge, 8);
+            b.Quad(Point(-.82f, -.39f, .71f), Point(.82f, -.39f, .71f),
+                Point(.82f, .39f, .71f), Point(-.82f, .39f, .71f), Joint, -aim);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Quad(Point(s * .82f, -.39f, .71f), Point(s * .82f, .39f, .71f),
+                    Point(s, .55f, 1.1f), Point(s, -.55f, 1.1f), f.Plate, right * s);
+                b.Quad(Point(-.82f, s * .39f, .71f), Point(.82f, s * .39f, .71f),
+                    Point(1, s * .55f, 1.1f), Point(-1, s * .55f, 1.1f), f.Plate.Shade(1.24f), up * s);
+            }
+            Panel(-1, 1, -.55f, .55f, 1.1f, f.Edge);
+            Panel(-.95f, .95f, -.49f, .49f, 1.12f, Dark);
+            for (int i = -1; i <= 1; i++)
+                Panel(.59f * i - .265f, .59f * i + .265f, -.393f, .393f, 1.14f, i == 0 ? Glass : f.Conduit);
+        }
+
         // Wispnet
         static void BrigadeWispnetDetails(Forge b, Finish f)
         {
@@ -14,20 +41,20 @@ namespace Tide
                 Vector3 Hub(float span) => V(side * span, .406f, .18f);
                 b.Tube(Hub(.283f), Hub(.655f), .103f, .094f, Joint, 10, f.Edge);
                 b.Tube(Hub(.654f), Hub(.672f), .067f, .053f, Steel, 8, f.Badge);
-                b.Shell(x, f.Plate.Shade(1.62f), f.Stripe, .31f,
+                b.Shell(x, f.Plate, f.Plate.Shade(1.19f), .25f,
                     (.321f, .18f, .088f, .112f), (.55f, .175f, .143f, .179f),
-                    (.796f, -.063f, .075f, .095f), (.837f, -.09f, .045f, .045f));
+                    (.71f, -.063f, .093f, .095f), (.74f, -.09f, .089f, .064f));
 
                 Vector3 Cell(float u, float v, float lift) =>
-                    V(x + u * (.143f - .068f * v), .55f + .246f * v, .354f - .322f * v + lift);
+                    V(x + u * (.143f - .05f * v), .55f + .16f * v, .354f - .322f * v + lift);
                 void Band(float width, float from, float to, float lift, Alloy coat) =>
                     b.Quad(Cell(-width, from, lift), Cell(width, from, lift), Cell(width, to, lift),
                         Cell(-width, to, lift), coat, Vector3.up);
-                Band(.81f, .046f, .954f, .002f, f.Edge);
+                Band(.81f, .046f, .954f, .002f, Steel);
                 Band(.714f, .088f, .912f, .004f, f.Carbon);
                 for (int row = 0; row < 3; row++)
-                    Band(.59f, .145f + row * .236f, .348f + row * .236f, .006f, Glass.Shade(2.35f));
-                Band(.41f, .68f, .73f, .008f, f.Core);
+                    Band(.59f, .145f + row * .236f, .348f + row * .236f, .006f, Glass.Shade(1.45f));
+                Band(.64f, .78f, .863f, .008f, f.Badge);
             }
         }
 
@@ -35,7 +62,7 @@ namespace Tide
         static void BrigadeStitchDetails(Forge b, Finish f)
         {
             // A split rangefinder bridges the forward wheel wells below the launcher sweep.
-            var enamel = f.Plate.Shade(1.61f);
+            var enamel = f.Plate.Shade(1.22f);
             for (int side = -1; side <= 1; side += 2)
             {
                 var brow = Outline(-.337f * side, .04f, -.084f * side, -.131f, .29f * side, -.198f,
@@ -52,21 +79,7 @@ namespace Tide
                 b.Tube(Pin(.73f), Pin(.745f), .052f, .046f, Steel, 8, f.Carbon);
                 b.Tube(Pin(.744f), Pin(.752f), .022f, .02f, f.Edge, 6, f.Badge);
 
-                Vector3 eye = V(.59f * side, .773f, .418f);
-                Vector3 look = V(.394f * side, .818f, .42f).normalized;
-                Vector3 right = Vector3.Cross(Vector3.up, look).normalized;
-                Vector3 up = Vector3.Cross(look, right);
-                b.Tube(eye - look * .248f, eye - look * .049f, .118f, .157f, enamel, 12);
-                b.Tube(eye - look * .053f, eye, .157f, .144f, f.Edge, 12, f.Carbon);
-                b.Tube(eye - look * .002f, eye + look * .009f, .127f, .118f, Steel, 12, Glass.Shade(2.3f));
-                Vector3 Lens(float u, float v) => eye + look * .011f + right * (u * side) + up * v;
-                for (int row = -1; row <= 1; row++)
-                {
-                    float y = row * .039f;
-                    float half = row == 0 ? .066f : .048f;
-                    b.Quad(Lens(-half, y - .01f), Lens(half, y - .01f), Lens(half, y + .01f),
-                        Lens(-half, y + .01f), row == 0 ? f.Core : f.Conduit, look);
-                }
+                BrigadeReceiver(b, f, V(.531f * side, .626f, .346f), V(.415f * side, .84f, .36f).normalized, .155f);
             }
         }
 
@@ -84,8 +97,8 @@ namespace Tide
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 origin = V(side * .043f, deck + .19f, -.919f);
-                Vector3 span = V(side * .546f, .145f, -.248f);
-                Vector3 rise = V(side * .052f, .21f, -.209f);
+                Vector3 span = V(side * .479f, .081f, -.214f);
+                Vector3 rise = V(side * .038f, .177f, -.187f);
                 Vector3 normal = Vector3.Cross(span, rise).normalized * side;
                 Vector3 Point(float u, float v, float depth) => origin + span * u + rise * v + normal * depth;
                 Vector3 Rim(int i, float scale, float depth) =>
@@ -114,7 +127,7 @@ namespace Tide
                     float end = u + .236f;
                     float outer = row == 1 && col == 2 ? end - .047f : end;
                     b.Quad(Point(u, v, .002f), Point(end, v, .002f), Point(outer, v + .328f, .002f),
-                        Point(u, v + .328f, .002f), (row + col) % 2 == 0 ? Glass.Shade(2.4f) : Glass.Shade(1.85f), normal);
+                        Point(u, v + .328f, .002f), (row + col) % 2 == 0 ? Glass.Shade(1.41f) : Glass, normal);
                 }
                 b.Quad(Point(.18f, .85f, .003f), Point(.32f, .85f, .003f), Point(.32f, .881f, .003f),
                     Point(.18f, .881f, .003f), f.Core, normal);
@@ -318,6 +331,8 @@ namespace Tide
             }
         }
 
+        static readonly Alloy ThreaderCable = new Alloy(.619f, .346f, .19f, metal: .55f, roughness: .48f);
+
         // Threader I
         static void BrigadeThreaderIDetails(Spec d, Forge b, Finish f)
         {
@@ -326,13 +341,12 @@ namespace Tide
             const float drum = -.954f;
             float axle = deck + .23f;
             Vector3 Spindle(float x) => V(x, axle, drum);
-            var copper = new Alloy(.887f, .385f, .153f, metal: .52f, roughness: .33f);
             b.Hull(Chamfer, 0, -.937f, .282f, .173f, deck - .104f, deck + .016f, Joint, f.Plate);
             b.Tube(Spindle(-.177f), Spindle(.177f), .139f, .139f, f.Conduit, 16);
             for (int turn = -2; turn <= 2; turn++)
             {
                 float x = turn * .069f;
-                b.Tube(Spindle(x - .03f), Spindle(x + .03f), .157f, .153f, copper, 16, f.Conduit);
+                b.Tube(Spindle(x - .03f), Spindle(x + .03f), .157f, .153f, ThreaderCable, 16, f.Conduit);
             }
             for (int side = -1; side <= 1; side += 2)
             {
@@ -346,7 +360,7 @@ namespace Tide
                 b.Tube(Spindle(side * .291f), Spindle(side * .303f), .032f, .025f, f.Edge, 8, f.Core);
             }
             Vector3 guide = V(.069f, deck + .115f, -.711f);
-            b.Tube(Spindle(.069f) + V(0, .069f, .139f), guide, .015f, .015f, copper);
+            b.Tube(Spindle(.069f) + V(0, .069f, .139f), guide, .015f, .015f, ThreaderCable);
             b.Tube(guide - Vector3.up * .081f, guide, .048f, .036f, Steel, 8, Dark);
         }
 
@@ -356,7 +370,6 @@ namespace Tide
             // Two upright wire reels feed the booms through guides beside the cab.
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck + .074f;
             const float stern = -.958f;
-            var copper = new Alloy(.874f, .376f, .136f, metal: .57f, roughness: .35f);
             b.Hull(Chamfer, 0, stern, .437f, .222f, deck - .118f, deck + .076f, Joint, f.Plate.Shade(1.6f));
             for (int side = -1; side <= 1; side += 2)
             {
@@ -367,7 +380,7 @@ namespace Tide
                 for (int turn = 0; turn < 4; turn++)
                 {
                     float rise = .127f + turn * .068f;
-                    b.Tube(Reel(rise), Reel(rise + .057f), .155f, .152f, copper, 16);
+                    b.Tube(Reel(rise), Reel(rise + .057f), .155f, .152f, ThreaderCable, 16);
                 }
                 b.Tube(Reel(.393f), Reel(.432f), .191f, .181f, f.Badge, 16, f.Edge);
                 b.Tube(Reel(.431f), Reel(.462f), .155f, .141f, Steel, 16, f.Plate.Shade(1.5f));
@@ -378,7 +391,7 @@ namespace Tide
 
                 Vector3 guide = V(side * .247f, deck + .124f, -.592f);
                 b.Tube(guide - V(0, .095f, 0), guide, .052f, .04f, Steel, 8, Joint);
-                b.Tube(Reel(.36f) + V(side * .138f, 0, .052f), guide, .019f, .019f, copper, 8);
+                b.Tube(Reel(.36f) + V(side * .138f, 0, .052f), guide, .019f, .019f, ThreaderCable, 8);
             }
         }
 
@@ -390,7 +403,6 @@ namespace Tide
             float axle = deck + .406f;
             const float drum = -1.07f;
             Vector3 Spindle(float x) => V(x, axle, drum);
-            var copper = new Alloy(.823f, .332f, .127f, metal: .55f, roughness: .34f);
             b.Tube(Spindle(-.325f), Spindle(.325f), .193f, .193f, f.Carbon, 20);
             b.Hull(Chamfer, 0, -.755f, .275f, .058f, deck - .025f, deck + .14f, Joint, f.Plate);
             for (int lane = -1; lane <= 1; lane++)
@@ -400,9 +412,9 @@ namespace Tide
                 {
                     float at = x + turn * .04f;
                     b.Tube(Spindle(at - .017f), Spindle(at + .017f), .207f, .207f,
-                        turn == 0 ? copper.Shade(1.32f) : copper, 20, f.Conduit);
+                        turn == 0 ? ThreaderCable.Shade(1.12f) : ThreaderCable, 20, f.Conduit);
                 }
-                b.Tube(V(x, axle + .068f, drum + .19f), V(x, deck + .144f, -.762f), .017f, .017f, copper, 8);
+                b.Tube(V(x, axle + .068f, drum + .19f), V(x, deck + .144f, -.762f), .017f, .017f, ThreaderCable, 8);
                 b.Tube(V(x, deck + .128f, -.758f), V(x, deck + .182f, -.771f), .044f, .039f, Steel, 10, Dark);
             }
             for (int s = -1; s <= 1; s += 2)
@@ -543,21 +555,7 @@ namespace Tide
             {
                 Vector3 socket = V(side * .459f, deck + .405f, end * .462f);
                 Vector3 aim = V(side * .684f, .62f, end * .39f).normalized;
-                Vector3 across = Vector3.Cross(Vector3.up, aim).normalized;
-                Vector3 rise = Vector3.Cross(aim, across);
-                Vector3 At(float depth) => socket + aim * depth;
-                b.Tube(socket, At(.132f), .064f, .073f, Steel, 8, Joint);
-                b.Tube(At(.117f), At(.224f), .076f, .142f, f.Plate.Shade(1.65f), 14);
-                b.Tube(At(.222f), At(.25f), .143f, .136f, f.Edge, 14, f.Badge);
-                b.Tube(At(.249f), At(.262f), .119f, .113f, f.Carbon, 14, Glass.Shade(1.9f));
-
-                Vector3 Mirror(float x, float y) => At(.264f) + across * x + rise * y;
-                for (int half = -1; half <= 1; half += 2)
-                    b.Quad(Mirror(half * .097f, half * .025f), Mirror(half * .062f, half * .073f),
-                        Mirror(-half * .052f, half * .073f), Mirror(-half * .087f, half * .025f),
-                        half > 0 ? f.Stripe : f.Edge, aim);
-                b.Quad(Mirror(-.056f, -.011f), Mirror(.056f, -.011f),
-                    Mirror(.056f, .011f), Mirror(-.056f, .011f), f.Core, aim);
+                BrigadeReceiver(b, f, socket, aim, .16f);
             }
         }
 

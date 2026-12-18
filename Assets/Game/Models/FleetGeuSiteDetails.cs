@@ -65,54 +65,29 @@ namespace Tide
         // Flight Works I
         static void GeuFlightWorksIDetails(Spec d, Forge b, Finish f)
         {
-            // A low launch-control gallery between the swept canopies, behind the blast deflector.
-            float sill = d.FactoryRoof + .073f;
-            b.Hull(Chamfer, 0, -.25f, .359f, .092f, sill - .13f, sill, f.Plate, f.Edge, .068f);
-            b.Shell(0, Glass, Glass, .28f, (sill - .003f, -.249f, .316f, .084f),
-                (sill + .081f, -.235f, .348f, .103f));
-            float cap = sill + .108f;
-            b.Hull(Chamfer, 0, -.234f, .377f, .115f, sill + .077f, cap, Joint, f.Plate, .069f);
-            b.Box(0, -.234f, .302f, .086f, cap - .003f, cap + .005f, f.Stripe);
-            b.Chevrons(0, -.234f, cap + .008f, .115f, f.Badge, 1);
+            // A single row of dispatch windows overlooks the apron.
+            float deck = d.FactoryRoof + .059f;
+            b.Hull(Chamfer, 0, -.25f, .359f, .092f, deck - .116f, deck, f.Plate, f.Edge, .068f);
+            GeuCab(b, f, 0, -.23f, deck - .012f, .263f, .105f, .074f, ServiceHeight(d));
             for (int s = -1; s <= 1; s += 2)
             {
-                for (int i = 0; i < 3; i++)
-                {
-                    float x = s * (.052f + i * .101f);
-                    b.Tube(V(x, sill - .005f, -.164f), V(x * 1.09f, sill + .081f, -.132f),
-                        .009f, .009f, f.Edge, 4);
-                }
-                b.Box(s * .206f, -.274f, .074f, .012f, cap + .008f, cap + .008f, f.Badge);
-                b.Box(s * .161f, -.238f, .065f, .009f, cap + .008f, cap + .008f, f.Badge);
-                b.Box(s * .308f, -.158f, .031f, .009f, sill - .052f, sill - .011f, Joint);
-                b.Box(s * .308f, -.149f, .019f, .004f, sill - .041f, sill - .022f, Lamp);
+                b.Box(s * .308f, -.158f, .031f, .009f, deck - .052f, deck - .011f, Joint);
+                b.Box(s * .308f, -.149f, .019f, .004f, deck - .041f, deck - .022f, Lamp);
             }
         }
 
         // Flight Works HQ II
-        static void GeuFlightWorksHQIIDetails(Forge b, Finish f)
+        static void GeuFlightWorksHQIIDetails(Spec d, Forge b, Finish f)
         {
-            // A swept flight crest bridges the launch truss and the two outboard control cabs.
-            b.Hull(Chamfer, 0, .139f, .168f, .078f, .838f, .951f, Joint, f.Edge);
-            b.Hull(Chamfer, 0, .135f, .146f, .162f, .923f, .989f, f.Plate, f.Edge, .083f);
-            b.Hull(Chamfer, 0, .135f, .122f, .138f, .985f, .999f, Joint, f.Stripe, .086f);
-            b.Box(0, .294f, .093f, .009f, .934f, .972f, f.Carbon);
+            // The two dispatch cabins share a steel floor above the launch truss.
+            b.Hull(Chamfer, 0, .139f, .168f, .078f, .838f, .925f, Joint, f.Edge);
+            b.Box(0, .09f, .59f, .157f, .916f, .935f, f.Plate);
             for (int s = -1; s <= 1; s += 2)
             {
-                float angle = s * 22f;
-                b.Box(s * .039f, .135f, .021f, .091f, .997f, 1.005f, f.Badge);
-                b.Box(s * .039f, .303f, .021f, .006f, .942f, .964f, Lamp);
                 b.Hull(Chamfer, s * .526f, -.075f, .062f, .057f, .814f, .929f, Joint, Steel);
-                b.Hull(Chamfer, s * .361f, .054f, .307f, .102f, .909f, .949f, f.Plate, f.Carbon, .082f, angle);
-                for (int i = 0; i < 3; i++)
-                {
-                    float span = .257f - i * .061f;
-                    float x = .152f + span * .927f;
-                    float z = .202f - span * .375f - i * .063f;
-                    b.Box(s * x, z, span, .021f, .946f, .962f, i == 0 ? f.Badge : f.Stripe, angle);
-                }
-                b.Box(s * .586f, -.061f, .028f, .034f, .946f, .967f, Steel, angle);
-                b.Box(s * .586f, -.061f, .012f, .024f, .965f, .972f, f.Core, angle);
+                GeuCab(b, f, s * .238f, .127f, .933f, .185f, .093f, .072f, ServiceHeight(d));
+                b.Box(s * .493f, .241f, .033f, .011f, .917f, .937f, Joint);
+                b.Box(s * .493f, .251f, .024f, .005f, .923f, .932f, Lamp);
             }
         }
 
@@ -144,29 +119,24 @@ namespace Tide
         }
 
         // Flight Works HQ III
-        static void GeuFlightWorksHQIIIDetails(Forge b, Finish f)
+        static void GeuFlightWorksHQIIIDetails(Spec d, Forge b, Finish f)
         {
-            // The tier III flight crest spans the gantry as a glazed launch control gallery.
-            b.Hull(Chamfer, 0, .14f, .196f, .086f, .943f, 1.059f, Joint, f.Plate);
-            b.Hull(Chamfer, 0, .159f, .213f, .18f, 1.018f, 1.061f, f.Plate, f.Edge, .07f);
-            b.Shell(0, Glass, Glass, .32f, (1.056f, .164f, .183f, .163f), (1.122f, .168f, .209f, .184f));
-            b.Hull(Chamfer, 0, .162f, .231f, .204f, 1.115f, 1.164f, f.Plate, f.Edge, .075f);
-            b.Hull(Chamfer, 0, .163f, .16f, .171f, 1.159f, 1.178f, Joint, f.Stripe, .08f);
-            for (int i = -1; i <= 1; i++)
-            {
-                b.Box(i * .078f, .163f, .023f, .115f, 1.176f, 1.184f, f.Badge);
-                b.Tube(V(i * .098f, 1.052f, .325f), V(i * .104f, 1.124f, .351f), .008f, .009f, f.Edge, 5);
-            }
+            // A continuous gallery spans both piers. Its two floors use the
+            // same window height and pitch as the occupied factory hall.
+            float rail = ServiceHeight(d);
+            b.Hull(Chamfer, 0, .14f, .196f, .086f, .943f, 1.087f, Joint, f.Plate);
+            b.Box(0, .14f, .866f, .121f, 1.067f, 1.09f, Steel);
+            b.Hull(Chamfer, 0, .14f, .33f, .107f, 1.089f, 1.207f, f.Plate, f.Edge, .03f);
+            FactoryWindows(b, 0, .247f, 1.125f, .27f, rail);
+            FactoryWindows(b, 0, .247f, 1.181f, .27f, rail);
+            b.Box(0, .14f, .346f, .124f, 1.206f, 1.218f, f.Plate);
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Hull(Chamfer, s * .834f, .084f, .068f, .057f, .976f, 1.067f, Joint, Steel);
-                b.Tube(V(s * .552f, .976f, -.103f), V(s * .449f, 1.089f, .083f), .034f, .025f, Steel, 6);
-                Airfoil(b, V(s * .173f, 1.102f, .321f), V(s * 1.033f, 1.055f, .078f),
-                    V(s * 1.011f, 1.055f, -.163f), V(s * .185f, 1.102f, .001f), .057f, .038f, f, true);
-                float x = s * 1.017f;
-                b.Hull(Chamfer, x, -.027f, .046f, .164f, 1.023f, 1.105f, f.Plate, f.Edge);
-                b.Box(x, -.044f, .027f, .087f, 1.101f, 1.111f, f.Stripe);
-                b.Box(x, .135f, .028f, .009f, 1.043f, 1.077f, Lamp);
+                b.Hull(Chamfer, s * .834f, .084f, .068f, .057f, .976f, 1.076f, Joint, Steel);
+                b.Tube(V(s * .552f, .976f, -.103f), V(s * .449f, 1.079f, .083f), .023f, .018f, Steel, 6);
+                GeuCase(b, f, s * .67f, .113f, 1.09f, .124f, .069f, .053f);
+                GeuCatwalk(b, s * .847f, .029f, .25f, 1.09f, rail);
+                b.Box(s * .827f, .26f, .021f, .009f, 1.074f, 1.085f, Lamp);
             }
         }
 

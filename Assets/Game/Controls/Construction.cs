@@ -481,10 +481,9 @@ namespace Tide
                 Rect r = ViewRect(camera);
                 Rect clip = Rect.MinMaxRect(r.xMin, Mathf.Max(r.yMin, FieldTop), r.xMax, Mathf.Min(r.yMax, FieldBottom));
                 if (clip.height <= 0 || clip.width <= 0) continue;
-                GUI.BeginClip(clip);
                 if (fieldPointerInWorld && fieldPointerCamera == camera && !OrdersBlocked)
-                    DrawFieldGesture(camera, clip);
-                GUI.EndClip();
+                    using (new Ink.StrokeClip(clip))
+                        DrawFieldGesture(camera, clip);
             }
         }
 
@@ -514,6 +513,11 @@ namespace Tide
 
                 if (gesture.Kind == FieldGestureKind.Area)
                 {
+                    if (Tool == ActionKind.Ground && !FieldDragged(gesture))
+                    {
+                        DrawFieldBadge(gui, clip, "Point fire · drag to set radius", Ink.Gold);
+                        return;
+                    }
                     int radius = FieldAreaRadius(gesture);
                     Vector2 center = gesture.StartWorld;
                     Vector2 from = FieldProject(camera, center + Vector2.right * radius, clip);
@@ -525,7 +529,8 @@ namespace Tide
                         from = to;
                     }
 
-                    DrawFieldBadge(gui, clip, "Reclaim · " + radius * 10 + " m radius", Ink.Gold);
+                    string action = Tool == ActionKind.Ground ? "Bombard" : "Reclaim";
+                    DrawFieldBadge(gui, clip, action + " · " + radius * 10 + " m radius", Ink.Gold);
                     return;
                 }
             }
@@ -551,7 +556,7 @@ namespace Tide
             {
                 case ActionKind.AreaReclaim: return "Drag a reclaim area";
                 case ActionKind.Coordinate: return "Synchronized strike";
-                case ActionKind.Ground: return "Fire on ground";
+                case ActionKind.Ground: return "Click a point or drag a bombardment radius";
                 case ActionKind.Formation: return "Formation move";
                 case ActionKind.Ping: return "Team ping";
                 default: return tool.ToString();

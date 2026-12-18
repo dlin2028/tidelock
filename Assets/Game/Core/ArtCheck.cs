@@ -11,7 +11,7 @@ namespace Tide
         {
             Directory.CreateDirectory(directory);
             yield return null;
-            Begin(new Setup { Mode = Rule.Sandbox, Fog = false });
+            Begin(new Setup { Mode = Rule.Sandbox, Fog = false, Km = 5 });
             Paused = true;
             Selected.Clear();
             Labels = Health = false;
@@ -26,6 +26,29 @@ namespace Tide
                 chart.Pitch = chart.DesiredPitch = pitch;
                 chart.Yaw = chart.DesiredYaw = yaw;
                 ApplyChart(chart);
+            }
+            // Repeatable material inspection at a fixed lighting angle. Include
+            // a small hull, broad upper decks and articulated limbs.
+            var plates = new RenderTexture(1600, 1100, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var still = new Texture2D(plates.width, plates.height, TextureFormat.RGBA32, false);
+            foreach (string id in new[] { "0.bastion4", "0.tank1", "0.battleship3", "1.walker4",
+                "1.battleship3", "2.ark4", "2.carrier3", "3.behemoth4", "3.walker4" })
+            {
+                RenderTexture previous = RenderTexture.active;
+                fleet.ArtPose(W.Specs[id], plates, Team(0), .04f);
+                RenderTexture.active = plates;
+                still.ReadPixels(new Rect(0, 0, plates.width, plates.height), 0, 0);
+                still.Apply();
+                RenderTexture.active = previous;
+                File.WriteAllBytes(Path.Combine(directory, "finish-" + id + ".png"), still.EncodeToPNG());
+            }
+            Destroy(still);
+            plates.Release();
+            Destroy(plates);
+            if (!fleet.CheckFinishes(directory, Team(0)))
+            {
+                Application.Quit(2);
+                yield break;
             }
             yield return Capture(directory, "estuary");
             Frame(home.Pos + new Vector2(1.8f, -2.6f), 11, 38, 145);
@@ -44,6 +67,11 @@ namespace Tide
             }
             Frame(patch, 16, 35, 169);
             yield return Capture(directory, "line");
+            Frame(patch, 16, 60, 169);
+            yield return Capture(directory, "line-gameplay");
+            Frame(patch + Vector2.left * 10, 11, 26, 84);
+            yield return Capture(directory, "line-side");
+            Frame(patch, 16, 35, 169);
             OpenGuide(home.Def);
             yield return Capture(directory, "directory");
             inspecting = true;
@@ -52,6 +80,10 @@ namespace Tide
             viewYaw = 218;
             viewTilt = 34;
             yield return Capture(directory, "rotate");
+            GuideFocus(W.Specs["0.bastion4"]);
+            inspecting = comparing = true;
+            ResetModelView();
+            yield return Capture(directory, "shared-scale");
             GuideFocus(W.Specs["1.walker4"]);
             inspecting = true;
             ResetModelView();
@@ -64,15 +96,24 @@ namespace Tide
             inspecting = true;
             ResetModelView();
             yield return Capture(directory, "carrier");
+            GuideFocus(W.Specs["2.heavy3"]);
+            inspecting = true;
+            ResetModelView();
+            yield return Capture(directory, "clockwork");
             inspecting = false;
             var roster = W.Specs.Values.Where(d => !d.Debris).OrderBy(d => d.Id).ToArray();
-            if (!fleet.CheckArticulation(roster))
+            if (!fleet.CheckArticulation(roster) || !fleet.CheckProjectileFit(roster))
             {
                 Application.Quit(2);
                 yield break;
             }
+            string studioViews = System.Environment.GetEnvironmentVariable("TIDE_STUDIO");
+            if (studioViews == "1" || studioViews == "full")
+                yield return fleet.CaptureDetails(directory, roster, Team(0), studioViews == "full");
             var reader = new Texture2D(208, 208, TextureFormat.RGBA32, false);
-            var rows = new System.Text.StringBuilder("Id\tName\tRole\tTier\tCategory\tParts\tMotionPixels\n");
+            var plan = new RenderTexture(reader.width, reader.height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var planDirectory = Directory.CreateDirectory(Path.Combine(directory, "plan")).FullName;
+            var rows = new System.Text.StringBuilder("Id\tName\tRole\tTier\tCategory\tParts\tMotionPixels\tClass\tDescription\tMass\tHP\tSpeed\tMounts\n");
             var reference = new Color32[reader.width * reader.height];
             int progress = 0;
             foreach (Spec d in roster)
@@ -80,11 +121,17 @@ namespace Tide
                 var old = RenderTexture.active;
                 var portrait = fleet.Portrait(d);
                 fleet.RenderPortraits(Team(0));
-                RenderTexture.active = portrait;
-                reader.ReadPixels(new Rect(0, 0, reader.width, reader.height), 0, 0);
-                reader.Apply();
-                RenderTexture.active = old;
-                File.WriteAllBytes(Path.Combine(directory, d.Id + ".png"), reader.EncodeToPNG());
+                void SaveView(RenderTexture source, string folder)
+                {
+                    RenderTexture.active = source;
+                    reader.ReadPixels(new Rect(0, 0, reader.width, reader.height), 0, 0);
+                    reader.Apply();
+                    RenderTexture.active = old;
+                    File.WriteAllBytes(Path.Combine(folder, d.Id + ".png"), reader.EncodeToPNG());
+                }
+                SaveView(portrait, directory);
+                fleet.ArtPlan(d, plan, Team(0));
+                SaveView(plan, planDirectory);
                 var target = RenderTexture.GetTemporary(208, 208, 24, RenderTextureFormat.ARGB32);
                 void PoseAt(float time)
                 {
@@ -105,10 +152,12 @@ namespace Tide
                     if (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) > 40) changed++;
                 }
                 RenderTexture.ReleaseTemporary(target);
-                rows.AppendLine($"{d.Id}\t{d.Name}\t{d.Role}\t{d.Tier}\t{(d.Building ? "Building" : d.Layer.ToString())}\t{fleet.ArtParts(d)}\t{changed}");
+                var mounts = string.Join(" | ", d.Guns.Select(g => $"{g.Kind} · {WeaponFacts(g)}"));
+                rows.AppendLine($"{d.Id}\t{d.Name}\t{d.Role}\t{d.Tier}\t{(d.Building ? "Building" : d.Layer.ToString())}\t{fleet.ArtParts(d)}\t{changed}\t{d.ClassName}\t{d.Description}\t{d.Mass}\t{d.HP}\t{d.Speed}\t{mounts}");
                 if (++progress % 20 == 0) yield return null;
             }
             File.WriteAllText(Path.Combine(directory, "manifest.tsv"), rows.ToString());
+            Destroy(plan);
             Destroy(reader);
             ResumeMatch();
             Begin(new Setup { Mode = Rule.Sandbox, Fog = false, Map = MapKind.Islands });
@@ -146,6 +195,55 @@ namespace Tide
                 Frame(W.Map.Starts[0], 47, 44, 40);
                 yield return Capture(directory, map.ToString());
             }
+            // Compare gait, stance and silhouette at the same scale on terrain.
+            Begin(new Setup { Mode = Rule.Sandbox, Fog = false, Km = 5 });
+            Paused = true;
+            Selected.Clear();
+            Labels = Health = false;
+            chart = chartPrimary;
+            for (int faction = 0; faction < W.Factions.Count; faction++)
+            {
+                var rig = W.Add(W.Specs[faction + ".commander"], 0, patch + Vector2.right * (1.5f - faction) * 7.45f);
+                rig.Facing = rig.PrevFacing = 24;
+                foreach (var mount in rig.Mounts) mount.PrevYaw = mount.Yaw = rig.Facing;
+            }
+            Frame(patch, 11, 24, 180);
+            yield return null;
+            yield return Capture(directory, "commanders");
+            // Real production, release and fire on the same unoccupied start pad.
+            Begin(new Setup { Mode = Rule.Sandbox, Fog = false, Army = 0, Km = 10 });
+            Paused = true;
+            Selected.Clear();
+            Labels = Health = false;
+            chart = chartPrimary;
+            Frame(Vector2.one * 355, 11, 29, 7);
+            yield return Capture(directory, "crossing");
+            Vector2 site = W.Map.Starts[0] + Vector2.left * 18;
+            Unit foundry = W.Add(W.Specs["0.bastion4"], 0, site);
+            Frame(site, 10, 26, 121);
+            yield return Capture(directory, "foundry-alone");
+            W.Issue(new Command { Kind = ActionKind.Train, Ids = new[] {foundry.Id}, Text = "0.tank1" });
+            for (int i = 0; i < 60 && foundry.Project < .62f; ++i) W.Step(null);
+            Frame(site - Vector2.up * 4, 7, 31, 28);
+            yield return Capture(directory, "foundry-work");
+            for (int i = 0; i < 50 && !W.Units.Any(u => u.Launch?.FactoryId == foundry.Id); ++i) W.Step(null);
+            for (int i = 0; i < 8; ++i) W.Step(null);
+            yield return Capture(directory, "foundry-launch");
+            W.Issue(new Command { Kind = ActionKind.Ground, Ids = new[] {foundry.Id}, Pos = site + Vector2.up * 150 });
+            Frame(site + Vector2.up * 4, 20, 31, 107);
+            for (int i = 0; i < 65 && foundry.Mounts[0].Fired < 0; ++i) W.Step(null);
+            Alpha = .48f;
+            yield return Capture(directory, "foundry-salvo");
+            Debug.Log($"TIDE foundry volley tick {foundry.Mounts[0].Fired}, simulation {W.Tick}, shells {W.Shots.Count}");
+            for (int i = 0; i < 55 && W.Shots.Count > 0; ++i) W.Step(null);
+            for (int i = 0; i < 4; ++i) W.Step(null);
+            Frame(site + Vector2.up * 150, 22, 34, 47);
+            yield return Capture(directory, "foundry-impact");
+            for (int i = 0; i < 36; ++i) W.Step(null);
+            yield return Capture(directory, "foundry-crater");
+            Selected.Add(foundry.Id);
+            Frame(site + Vector2.up * 30, 68, 75, 0);
+            yield return Capture(directory, "foundry-arcs");
             Debug.Log("TIDE OK Art " + roster.Length);
             Application.Quit();
         }
@@ -153,6 +251,127 @@ namespace Tide
 
     public sealed partial class Fleet
     {
+        // A level 128 m test surface removes the distracting geometry of an
+        // actual model. Check horizontal and vertical repetition after shading,
+        // including the new sheets' native periods and the original 8 m repeat.
+        internal bool CheckFinishes(string directory, Color team)
+        {
+            const int side = 1024;
+            var target = new RenderTexture(side, side, 24, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(side, side, TextureFormat.RGBA32, false);
+            var values = new float[side * side];
+            bool passed = true;
+            for (int family = 0; family < 5; ++family)
+            {
+                var spec = new Spec { Id = "plate-proof", Faction = family % 4, Radius = 6.4f, Role = Role.Heavy };
+                var design = new Design(spec);
+                var metal = family == 4 ? Joint : new Finish(spec.Faction, true).Plate;
+                design.Hull.Box(0, 0, 1, 1, 0, 0, metal);
+                design.Body = Register(design.Hull, "Finish check", design.Surface);
+                RenderModel(spec, design, target, team, Quaternion.Euler(90, 0, 0), 1.01f, -1, true);
+                var old = RenderTexture.active;
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, side, side), 0, 0);
+                pixels.Apply();
+                RenderTexture.active = old;
+                File.WriteAllBytes(Path.Combine(directory, "material-" + family + ".png"), pixels.EncodeToPNG());
+
+                // Local differences isolate panel joints and microdetail from
+                // broad livery bands. Correlation approaches 1 for a tiled map.
+                var texels = pixels.GetRawTextureData<Color32>();
+                for (int i = side + 1; i < texels.Length; ++i)
+                    values[i] = Brightness(texels[i]) - Brightness(texels[i - side - 1]);
+                float peak = 0;
+                foreach (int metres in new[] {8, 12, 24, 32})
+                {
+                    int gap = metres * (side / 128);
+                    peak = Mathf.Max(peak, Correlation(gap, 0), Correlation(0, gap));
+                }
+                Debug.Log($"TIDE material {family} peak correlation {peak:0.000}");
+                passed &= peak < .45f;
+            }
+            Object.Destroy(pixels);
+            target.Release();
+            Object.Destroy(target);
+            return passed;
+
+            static float Brightness(Color32 c) => c.r * .3f + c.g * .6f + c.b * .1f;
+            float Correlation(int dx, int dy)
+            {
+                double a2 = 0, b2 = 0, ab = 0;
+                for (int y = 2; y < side - dy - 2; y += 3)
+                for (int x = 2; x < side - dx - 2; x += 3)
+                {
+                    int i = y * side + x;
+                    float a = values[i], b = values[i + dy * side + dx];
+                    a2 += a*a;
+                    b2 += b*b;
+                    ab += a*b;
+                }
+                return a2 * b2 > 0 ? (float)(ab / System.Math.Sqrt(a2 * b2)) : 1;
+            }
+        }
+
+        // Optional, full-size art direction views. Keep ordinary art checks fast.
+        internal IEnumerator CaptureDetails(string directory, Spec[] roster, Color team, bool full)
+        {
+            var counts = new System.Text.StringBuilder("Id\tHeight\tWidth\tLength\tTriangles\tDistant\n");
+            var views = full ? new[] { "front", "stern", "low", "overhead" } : new[] { "front", "stern", "low" };
+            foreach (string view in views)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(directory, view)).FullName;
+                foreach (int width in new[] { 1728, 1152, 768 })
+                {
+                    int height = width * 3 / 4;
+                    var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                    var pixels = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                    int i = 0;
+                    foreach (var d in roster)
+                    {
+                        bool hero = d.Tier == 4 || d.Role == Role.Commander;
+                        bool large = d.Tier == 3 && !d.Building || d.Radius >= 4;
+                        if (width != (hero ? 1728 : large ? 1152 : 768)) continue;
+                        if (!full && (view == "low" && !hero || view == "stern" && !(hero || large))) continue;
+                        Design model = GetDesign(d, 0);
+                        if (view == "front")
+                        {
+                            Vector3 extent = model.SelectionBounds.size * (ScaleOf(d) * 10);
+                            long Tris(bool far)
+                            {
+                                long Count(Mesh m) => m.GetIndexCount(far ? m.subMeshCount - 1 : 0) / 3;
+                                return Count(model.Body.Mesh) + model.Parts.Sum(p => Count(p.Batch.Mesh));
+                            }
+                            counts.AppendLine($"{d.Id}\t{extent.y:F1}\t{extent.x:F1}\t{extent.z:F1}\t{Tris(false)}\t{Tris(true)}");
+                        }
+                        var angle = view switch
+                        {
+                            "stern" => Quaternion.Euler(25, -39, 0),
+                            "low" => Quaternion.Euler(10, -119, 0),
+                            "overhead" => Quaternion.Euler(82, 180, 0),
+                            _ => Quaternion.Euler(31, 145, 0)
+                        };
+                        RenderModel(d, model, target, team, angle, 1, view == "stern" ? .67f : .04f, true,
+                            fitPose: true);
+                        var old = RenderTexture.active;
+                        RenderTexture.active = target;
+                        pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                        RenderTexture.active = old;
+                        File.WriteAllBytes(Path.Combine(folder, d.Id + ".png"), pixels.EncodeToPNG());
+                        if (++i % 8 == 0) yield return null;
+                    }
+                    Object.Destroy(pixels);
+                    target.Release();
+                    Object.Destroy(target);
+                }
+            }
+            File.WriteAllText(Path.Combine(directory, "details.tsv"), counts.ToString());
+        }
+
+        internal void ArtPlan(Spec spec, RenderTexture target, Color team)
+        {
+            RenderModel(spec, GetDesign(spec, 0), target, team, Quaternion.Euler(82, 180, 0), 1, -1, true);
+        }
+
         internal void ArtPose(Spec spec, RenderTexture target, Color team, float time)
         {
             RenderModel(spec, GetDesign(spec, 0), target, team, Quaternion.Euler(31, 145, 0), 1, time, true);
@@ -165,11 +384,36 @@ namespace Tide
             foreach (Spec spec in roster)
             {
                 var model = GetDesign(spec, 0);
+                if (spec.Role == Role.Commander)
+                {
+                    foreach (Motion joint in new[] { Motion.Stride, Motion.Shin, Motion.Foot })
+                    {
+                        var pair = model.Parts.Where(p => p.Motion == joint).OrderBy(p => p.Index).ToArray();
+                        if (pair.Length == 2 && pair[0].Index == 0 && pair[1].Index == 1 &&
+                            pair[0].Pivot.x < 0 && pair[1].Pivot.x > 0) continue;
+                        Debug.LogError($"TIDE {spec.Id} needs a left and right {joint}");
+                        errors++;
+                    }
+                    if (model.Parts.Any(p => p.Motion == Motion.BrigadeLeg) ||
+                        !model.Parts.Any(p => p.Motion == Motion.Tool))
+                    {
+                        Debug.LogError($"TIDE {spec.Id} invalid commander stance or missing construction arm");
+                        errors++;
+                    }
+                }
+                bool tracks = model.Parts.Any(p => p.Motion == Motion.Drive);
+                bool wheels = model.Parts.Any(p => p.Motion == Motion.Wheel);
+                if ((tracks || wheels) && (model.Contact.Kind != (tracks ? Plume.Tread : Plume.Tire) ||
+                    model.Contact.Axle <= model.Contact.Belt || model.Contact.Belt <= 0))
+                {
+                    Debug.LogError($"TIDE {spec.Id} invalid running gear footprint");
+                    errors++;
+                }
                 var actor = new Unit { Id = -1, Owner = 0, Def = spec, Pos = new Vector2(156, 87), Mounts = new Mount[spec.Guns.Length] };
                 actor.Y = world.Map.Height(actor.Pos);
                 for (int i = 0; i < actor.Mounts.Length; i++)
                 {
-                    actor.Mounts[i] = new Mount { Cooldown = .1f };
+                    actor.Mounts[i] = new Mount { Cooldown = .1f, LastGun = spec.Guns[i] };
                     int slot = i;
                     var tips = model.Fixed.FirstOrDefault(o => o.Slot == slot).Tips ??
                         model.Parts.FirstOrDefault(p => p.Motion == Motion.Gun && p.Index == slot).Tips;
@@ -184,7 +428,8 @@ namespace Tide
                             valid &= ActiveTip(actor, slot, tips[0], tips) == tips[j % tips.Length];
                             int active = model.Parts.Count(p => p.Motion == Motion.Gun && p.Index == slot &&
                                 FiredBarrel(actor, p));
-                            valid &= active == 1 || active == 0 && model.Fixed.Any(o => o.Slot == slot);
+                            int expected = model.Parts.Count(p => p.Motion == Motion.Gun && p.Index == slot);
+                            valid &= active == (spec.Guns[slot].Linked ? expected : Mathf.Min(expected, 1));
                         }
                         if (!valid)
                         {
@@ -223,9 +468,10 @@ namespace Tide
                     Quaternion torso = strider ? WaistRotation(actor, orientation, step, step, 1) : Quaternion.identity;
                     foreach (Part part in model.Parts)
                     {
-                        if (part.Motion != Motion.Tool && (part.Motion != Motion.Gun || part.Index != 0)) continue;
+                        bool offHand = part.Motion == Motion.Gun && part.Index > 0 && spec.Guns[part.Index].OffHand;
+                        if (part.Motion != Motion.Tool && (part.Motion != Motion.Gun || part.Index != 0 && !offHand)) continue;
                         Pose(part, spec, actor, orientation, step, step, .9f, step, out var pivot, out var rotation, position);
-                        if (part.Motion == Motion.Gun && actor.Mounts[0].BeamEnd is Vector3 hit)
+                        if (part.Motion == Motion.Gun && actor.Mounts[part.Index].BeamEnd is Vector3 hit)
                         {
                             Vector3 tip = position + orientation * (pivot + rotation * part.Tip) * ScaleOf(actor);
                             float error = Vector3.Angle(orientation * rotation * Vector3.forward, hit - tip);
@@ -237,7 +483,9 @@ namespace Tide
                             rays++;
                         }
                         Vector3 end = Quaternion.Inverse(torso) * (pivot + rotation * part.Tip);
-                        if (strider && (part.Motion == Motion.Tool ? end.x >= 0 : end.x <= 0) ||
+                        bool badArm = CentralRack(spec) ? end.y <= 0 || part.Tip.sqrMagnitude < .00001f :
+                            part.Motion == Motion.Tool || offHand ? end.x >= 0 : end.x <= 0;
+                        if (strider && badArm ||
                             aircraft && end.y >= 0 && (spec.Guns[0].Hits & Targets.Surface) != 0)
                         {
                             Debug.LogError($"TIDE {spec.Id} {part.Motion} invalid tip {end} at {yaw}");

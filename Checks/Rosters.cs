@@ -20,7 +20,7 @@ namespace Tide
             ForeignEngineers();
         }
 
-        static World Fixture(int terrain = 0, float size = 400, bool fog = false, bool allies = false)
+        static World Fixture(int terrain = 0, float size = 400, bool fog = false, bool allies = false, int version = Tape.CurrentVersion)
         {
             const int resolution = 21;
             var heights = new float[resolution * resolution];
@@ -43,7 +43,7 @@ namespace Tide
                     Name = "Roster " + i, Faction = i, Team = allies ? 0 : i, Spawn = i
                 }).ToArray()
             };
-            var w = new World(setup);
+            var w = new World(setup, version);
             foreach (Unit unit in w.Units) w.Remove(unit);
             return w;
         }
@@ -95,8 +95,8 @@ namespace Tide
                 Issue(w, walker, ActionKind.Dive);
                 bool submerged = walker.Layer == Layer.Sub;
                 Issue(w, walker, ActionKind.Cloak);
-                Test.Check("18.01", cloaked && !walker.Cloaked && crossed && submerged && walker.Def.Stealth,
-                    $"Night Estuary crossed from land to x {walker.Pos.x:0.0}, dived to {walker.Layer}, and switched cloak from {cloaked} to {walker.Cloaked}.");
+                Test.Check("18.01", !cloaked && !walker.Cloaked && crossed && submerged && walker.Def.Stealth,
+                    $"Night Estuary crossed from land to x {walker.Pos.x:0.0}, dived to {walker.Layer}, and remained uncloaked.");
             }
 
             using (var w = Fixture(2))
@@ -105,11 +105,15 @@ namespace Tide
                 Issue(w, platform, ActionKind.Move, P(235, 158));
                 bool crossed = Until(w, 275, () => platform.Pos.x > 227);
                 Issue(w, platform, ActionKind.Stop);
-                var raider = Product(w, platform, "0.tank2");
-                var ship = Add(w, "1.frigate1", platform.Pos.x, platform.Pos.y + 33);
-                bool fought = Until(w, 45, () => Hit(ship) > 0);
-                Test.Check("18.04", crossed && raider != null && w.Map.Height(raider.Pos) < 0 && fought,
-                    $"Breakwater Forge reached x {platform.Pos.x:0.0}, produced an amphibious raider in depth {(raider == null ? 0 : w.Map.Height(raider.Pos)):0.0}, and dealt {Hit(ship):0.0} damage to a frigate.");
+                Issue(w, platform, ActionKind.Train, text: "0.tank2");
+                Step(w, 90);
+                bool held = platform.Queue.Count > 0 && !w.Units.Any(u => !u.Dead && u.Def.Id == "0.tank2");
+                Issue(w, platform, ActionKind.Move, P(150, 158));
+                bool returned = Until(w, 330, () => platform.Pos.x < 155);
+                Issue(w, platform, ActionKind.Stop);
+                bool deployed = Until(w, 250, () => w.Units.Any(u => !u.Dead && u.Def.Id == "0.tank2"));
+                Test.Check("18.04", crossed && held && returned && deployed,
+                    $"Queue held underwater {held}, reached land {returned}, deployed on land {deployed}.");
             }
 
             using (var w = Fixture(1))
@@ -149,12 +153,12 @@ namespace Tide
             using (var w = Fixture())
             {
                 var coil = Add(w, "3.behemoth4", 125, 90);
-                var victim = Add(w, "1.engineer3", 125, 136);
+                var victim = Add(w, "1.heavy3", 125, 136);
+                victim.Stance = 2;
                 float before = Vector2.Distance(coil.Pos, victim.Pos);
-                bool pulled = Until(w, 30, () => Vector2.Distance(coil.Pos, victim.Pos) < before - 1);
-                float after = Vector2.Distance(coil.Pos, victim.Pos);
-                Test.Check("18.02", pulled && Hit(victim) > 0 && w.Flashes.Any(f => f.Owner == 3 && f.Kind == "beam"),
-                    $"Furnace Coil's beam damaged an engineer by {Hit(victim):0.0} and pulled it from {before:0.0} to {after:0.0} range.");
+                bool slowed = Until(w, 45, () => victim.SlowedUntil > w.Tick);
+                Test.Check("18.02", slowed && Hit(victim) > 0 && Mathf.Abs(before-Vector2.Distance(coil.Pos,victim.Pos)) < .1f,
+                    $"Furnace Coil inflicted {Hit(victim):0.0} damage and slowed its target without displacing it.");
             }
 
             using (var w = Fixture())
@@ -205,7 +209,8 @@ namespace Tide
                     $"Scoriac Crown damaged heavy armor by {Hit(victim):0.0} and regenerated {gunship.HP - before:0.0} hull in {w.Tick} ticks.");
             }
 
-            using (var w = Fixture())
+            // Historic Kingspan payload. GeuDoctrine covers the v24 heavy lift.
+            using (var w = Fixture(version: 23))
             {
                 var bomber = Add(w, "0.bomber4", 124, 105);
                 var a = Add(w, "1.gen1", 124, 133);
@@ -224,7 +229,7 @@ namespace Tide
                 var battery = Add(w, "2.supergun4", 118, 80);
                 var victim = Add(w, "0.gen3", 118, 675);
                 Issue(w, battery, ActionKind.Ground, victim.Pos);
-                bool fired = Until(w, 20, () => w.Shots.Any(s => s.Source == battery.Id));
+                bool fired = Until(w, 60, () => w.Shots.Any(s => s.Source == battery.Id));
                 bool hit = Until(w, 120, () => Hit(victim) > 0);
                 Test.Check("18.11", fired && hit, $"Meridian Driver fired over 595 units and hit for {Hit(victim):0.0} hull.");
             }
@@ -233,10 +238,10 @@ namespace Tide
             {
                 var rain = Add(w, "0.supergun4", 105, 100);
                 var battery = Add(w, "2.supergun4", 690, 100);
-                Issue(w, rain, ActionKind.Ground, P(105, 391));
-                Issue(w, battery, ActionKind.Ground, P(690, 391));
+                Issue(w, rain, ActionKind.Ground, P(105, 431));
+                Issue(w, battery, ActionKind.Ground, P(690, 431));
                 var launched = new HashSet<Shot>();
-                for (int i = 0; i < 48; i++)
+                for (int i = 0; i < 300; i++)
                 {
                     w.Step(null);
                     foreach (Shot shot in w.Shots) launched.Add(shot);
@@ -244,13 +249,13 @@ namespace Tide
                 int quick = launched.Count(s => s.Source == rain.Id);
                 int slow = launched.Count(s => s.Source == battery.Id);
                 Test.Check("18.12", quick > slow && quick >= 4 && slow == 1,
-                    $"At 291 units, Copper Rain launched {quick} shells in 4.8 seconds compared with {slow} from Meridian Driver.");
+                    $"At 331 units, Copper Rain launched {quick} shells in 30 seconds compared with {slow} from Meridian Driver.");
             }
         }
 
         static void StrategicExperimentals()
         {
-            using (var w = Fixture(size: 800))
+            using (var w = Fixture(size: 800, version: 23))
             {
                 var silo = Add(w, "2.silo4", 110, 105);
                 var old = Add(w, "0.silo3", 690, 105);
@@ -390,14 +395,14 @@ namespace Tide
 
             using (var w = Fixture(fog: true))
             {
-                var cybraig = Add(w, "1.radar1", 44, 65);
-                var murican = Add(w, "0.radar1", 44, 265);
-                var east = Add(w, "2.gen1", 121, 65);
-                var west = Add(w, "2.gen1", 121, 265);
+                var advanced = Add(w, "1.radar2", 44, 65);
+                var basic = Add(w, "0.radar1", 44, 265);
+                var east = Add(w, "2.gen1", 275, 65);
+                var west = Add(w, "2.gen1", 275, 265);
                 Step(w, 32);
                 Visibility covered = w.Seen(1, east), uncovered = w.Seen(0, west);
-                Test.Check("19.11", cybraig.Powered && murican.Powered && covered >= Visibility.Unknown && uncovered == Visibility.Hidden,
-                    $"At the same 77-unit range, Cybraig radar reported {covered} and Murican radar reported {uncovered}.");
+                Test.Check("19.11", advanced.Powered && basic.Powered && covered >= Visibility.Unknown && uncovered == Visibility.Hidden,
+                    $"At the same 231-unit range, T2 radar reported {covered} and T1 radar reported {uncovered}.");
             }
 
             using (var w = Fixture(1))
@@ -418,7 +423,7 @@ namespace Tide
                 foreach (Unit wing in wings) Issue(w, wing, ActionKind.Move, wing.Pos + P(0, 155));
                 Step(w, 40);
                 Test.Check("19.15", wings[1].Pos.y > wings[0].Pos.y && wings[0].Pos.y > wings[3].Pos.y
-                    && wings[2].Def.Guns[0].Range > wings[0].Def.Guns[0].Range && wings[3].MaxHP > wings[1].MaxHP,
+                    && wings.All(u => u.Def.Guns[0].Range == 25 * 500f / 256f) && wings[3].MaxHP > wings[1].MaxHP,
                     $"Fighter travel after four seconds: {string.Join(", ", wings.Select(u => (u.Pos.y - 70).ToString("0.0")))}. Iskur range {wings[2].Def.Guns[0].Range:0}, Xebyll hull {wings[3].MaxHP:0}.");
             }
 
@@ -432,7 +437,7 @@ namespace Tide
                     var commander = commanders[i];
                     Add(w, i + ".gen2", commander.Pos.x, commander.Pos.y + 20);
                     Issue(w, commander, ActionKind.Enhance, value: (int)excluded[i]);
-                    distinct &= commander.Enhancing == Enhancement.None && w.CanEnhance(commander, excluded[(i + 1) % 4]);
+                    distinct &= commander.Enhancing == Enhancement.None && w.CanEnhance(commander, Enhancement.Stealth);
                     Issue(w, commander, ActionKind.Enhance, value: (int)Enhancement.Special);
                 }
                 bool installed = Until(w, 620, () => commanders.All(u => u.Has(Enhancement.Special)));

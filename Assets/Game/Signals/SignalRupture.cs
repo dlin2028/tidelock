@@ -29,12 +29,12 @@ namespace Tide
             if (ruin != null)
             {
                 pos = ruin.Impact;
-                float height = ruin.Sinks ? .09f : ruin.Def.Role is Role.Commander or Role.Walker ? 1.28f : .34f;
-                pos.y = Mathf.Max(0, pos.y) + .13f + size * height;
+                pos.y = Mathf.Max(0, pos.y) + .13f;
+                if (ruin.Def.Layer == Layer.Air) pos.y += size * (ruin.Sinks ? .09f : .34f);
+                else pos += DamageOutlet(ruin.Def, ruin.Id, ruin.Facing) * ruin.Radius
+                    * (ruin.Def.Role == Role.Commander ? 1.28f : 1);
             }
 
-            var warhead = strategic ? Projectile(flash.Emitter, flash.Gun, flash.Slot) : default;
-            Color tint = strategic ? Color.Lerp(Cinder, warhead.Tint, .42f) : Cinder;
             float burst = strategic ? 1.98f : .92f + force * .94f;
             float duration = linger > 0 ? linger : burst;
             if (age >= duration) return;
@@ -43,70 +43,93 @@ namespace Tide
             float ground = world.Map.Height(Xz(pos));
             bool surface = pos.y - Mathf.Max(0, ground) < size * .75f + 1.2f;
             bool water = surface && ground < -.05f;
-            bool submerged = water && ruin != null && ruin.Impact.y < -.35f;
-            if (surface && (size > 1.35f || shock || water || strategic))
+            bool submerged = water && !strategic && (ruin?.Impact.y ?? flash.Pos.y) < -.35f;
+            var fx = frame.Flight;
+            if (surface && !submerged && front < .8f && (close || strategic) &&
+                (size > 1.35f || shock || water || strategic))
             {
-                float wave = Mathf.Clamp01(front * (strategic ? 1.28f : 1.65f));
-                if (wave < 1 && (close || force >= .4f || shock || strategic))
-                {
-                    float reach = radius * (ruin != null ? 1.51f : 1.04f);
-                    float distance = reach * (1 - .93f * (1 - wave) * (1 - wave));
-                    var crest = water ? Spindrift : Color.Lerp(tint, Ivory, .42f);
-                    if (!strategic && ruin == null)
-                        GroundWave(frame.Effects, camera, Xz(pos), distance, .025f * reach + .07f,
-                            Opacity(crest, (1 - wave) * .71f), shock ? 48 : 24);
-                    if (close && force > .38f)
-                    {
-                        int count = strategic || shock ? 24 : 13;
-                        for (int i = 0; i < count; i++)
-                        {
-                            Vector3 delta = Radial((i + Hash01(seed, i) * .36f) * (Mathf.PI * 2 / count));
-                            var p = Surface(Xz(pos + delta * distance), .11f + .045f * reach * wave);
-                            frame.Flight.Puff(p, reach * (.1f + wave * .29f), Opacity(water ? Spindrift : Vapor,
-                                Mathf.Sin(wave * Mathf.PI) * .49f), seed + i, wave);
-                        }
-                    }
-                }
+                float reach = radius * (ruin != null ? 1.38f : .98f);
+                DisplacedSurface(fx, pos, reach, front / .8f, seed, strategic || shock ? 17 : 9);
             }
 
-            float pulse = 1 - Mathf.SmoothStep(0, 1, front * (strategic ? 2.4f : 3.68f));
-            var fx = frame.Flight;
+            if (strategic)
+            {
+                var warhead = Projectile(flash.Emitter, flash.Gun, flash.Slot);
+                // The ground burst and spray subside long before the column disperses.
+                if (close && front < 1)
+                    BurstCloud(fx, pos, size, front, seed + 61, Fire, water, 8, false, burst);
+                DrawMushroom(frame, pos, radius, age, t, seed, warhead, water, close);
+                return;
+            }
+            float pulse = 1 - Mathf.SmoothStep(0, 1, age / (.105f + .079f * force));
+            Vector3 carry = ruin == null ? Vector3.zero :
+                Vector3.ClampMagnitude(new Vector3(ruin.Velocity.x, 0, ruin.Velocity.y) * .22f, size * 1.29f);
+            if (submerged)
+            {
+                // Only the bubbles that reach the waterline disturb the surface.
+                if (close && ruin != null)
+                    BurstCloud(frame.Submerged, ruin.Impact, size, t, seed, Spindrift, true, 6, true, duration, carry);
+                return;
+            }
+            // A destructive area effect arrives as a second event at the same
+            // site. The hull already supplied the ignition and metal fragments.
+            if (shock && flash.Emitter != null)
+            {
+                if (close && pulse > 0)
+                    frame.Lights.Add(pos + Vector3.up * (.22f * size), Ember, size * 3.3f, pulse * 1.12f);
+                if (!water && close)
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float u = Mathf.Clamp01(t * (1 + .46f * Hash01(seed, i)));
+                        Vector3 p = pos + SmokeWind * age + size * (Radial(seed + 2.4f * i) * Mathf.Sqrt(u)
+                            + Vector3.up * u * (1.3f + Hash01(seed + 7, i)));
+                        fx.Puff(p, size * (.33f + .92f * u),
+                            Opacity(Color.Lerp(Soot, GroundDust, u), .38f * (1 - u)), seed + i, u);
+                    }
+                return;
+            }
             if (close)
             {
-                BurstCloud(fx, pos, size, t, seed, tint, water, 4 + (int)(8 * force), submerged);
-                if (!strategic && !submerged && front < 1) BurstFragments(frame, pos, size, front, seed, tint, 6 + (int)(force * 20));
-                if (ruin != null && !water && force > .28f)
+                BurstCloud(fx, pos, size, t, seed, Ember, water, 5 + (int)(7 * force), false, duration, carry);
+                if (front < 1)
                 {
-                    int count = 1 + (int)(force * 3);
+                    // Fractured ceramic, oxidized alloy and structural steel leave
+                    // distinct chips even after their initially hot edges cool.
+                    Color material = ruin?.Def.Faction switch
+                    {
+                        2 => new Color(.57f, .56f, .52f),
+                        3 => new Color(.37f, .206f, .12f),
+                        _ => new Color(.26f, .262f, .254f)
+                    };
+                    BurstFragments(frame, pos, size, age, seed, material, 5 + (int)(force * 13), carry, burst,
+                        surface ? Mathf.Max(ground, 0) : pos.y);
+                }
+                if (ruin != null && !water && force > .28f && front < 1)
+                {
+                    int count = 1 + (int)(force * 2);
                     for (int i = 0; i < count; i++)
                     {
-                        float start = .12f + .42f * (i + Hash01(seed, i)) / count;
-                        float u = (t - start) * 2.5f;
+                        float start = .11f + .39f * (i + Hash01(seed, i)) / count;
+                        float u = (front - start) * 2.1f;
                         if (u < 0 || u >= 1) continue;
-                        var vent = pos + Radial(i * 2.4f + seed) * (size * (.38f + .5f * Hash01(seed + 12, i)));
+                        var vent = pos + carry * (start * burst) +
+                            Radial(i * 2.4f + seed) * ((.19f + .32f * Hash01(seed + 12, i)) * size);
                         float r = size * (.32f + .22f * Hash01(seed + 54, i));
-                        BurstCloud(fx, vent, r, u, seed + 41 + i, Fire, false, 4);
-                        fx.Glow(vent, r * 1.72f, Opacity(Gold, 1 - u));
-                        frame.Lights.Add(vent, Fire, 4 * r, 1.45f * (1 - u));
+                        BurstCloud(fx, vent, r, u, seed + 41 + i, Fire, false, 3, false, burst / 2.1f);
+                        frame.Lights.Add(vent, Fire, 2.6f * r, .79f * (1 - u * 5));
                     }
                 }
             }
             else if (detail > .03f)
             {
-                fx.Puff(pos + Vector3.up * (size * t), size * (.62f + t), Opacity(water ? Spindrift : Soot, .64f * (1 - t)), seed, t);
+                fx.Puff(pos + Vector3.up * (size * t) + SmokeWind * age, size * (.54f + t),
+                    Opacity(water ? Spindrift : Soot, .58f * (1 - t)), seed, t);
             }
-            if (strategic)
-            {
-                DrawMushroom(fx, pos, radius, t, seed, warhead);
-                if (pulse > 0) frame.Lights.Add(pos + Vector3.up * size, tint, size * 4, pulse);
-                return;
-            }
-            if (pulse <= 0 || submerged) return;
-            var core = Color.Lerp(tint, Ivory, .62f);
-            fx.Glow(pos, 2.71f * size, Opacity(tint, .8f * pulse));
-            fx.Glow(pos, size * 1.13f, Opacity(core, pulse));
-            if (close) frame.Lights.Add(pos + Vector3.up * (.47f * size), Color.Lerp(tint, Gold, .29f),
-                size * (4.2f + force), pulse * (1.32f + force));
+            if (pulse <= 0) return;
+            var core = Color.Lerp(Ember, Ivory, .76f);
+            fx.Glow(pos, 1.87f * size, Opacity(core, pulse));
+            if (close) frame.Lights.Add(pos + Vector3.up * (.34f * size), Color.Lerp(Ember, Gold, .33f),
+                size * (3.4f + force), pulse * (1.23f + force));
         }
 
         void DrawBreakup(CameraFrame frame, in Flash flash, float age, float detail)
@@ -154,93 +177,159 @@ namespace Tide
             }
         }
 
-        static void BurstCloud(FlightMesh fx, Vector3 origin, float size, float t, int seed, Color tint, bool water, int count, bool submerged = false)
+        void DisplacedSurface(FlightMesh fx, Vector3 origin, float reach, float t, int seed, int count,
+            float density = 1, Vector3 skid = default)
         {
-            float expansion = Mathf.Sqrt(t);
+            // Local patches outrun one another, then lose speed and settle.
+            // Sample under each patch so a shoreline can shed both sand and spray.
             for (int i = 0; i < count; i++)
             {
-                var dir = Radial(i * 2.4f + Hash01(seed, i));
-                float lift = .55f + 1.27f * Hash01(seed + 12, i);
-                float speed = .47f + .9f * Hash01(seed + 19, i);
-                bool spray = submerged || water && (i & 1) == 0;
-                float heat = 1 - Mathf.SmoothStep(0, 1, t * (2.6f + 2 * Hash01(seed + 21, i)));
-                Vector3 point = origin + dir * (size * expansion * speed);
-                point.y += size * lift * (spray ? 4 * t * (1 - t) : .77f * t + .38f * expansion);
-                point.x += size * .36f * t;
-                float spread = size * (.26f + (.55f + .22f * lift) * expansion);
-                var ash = spray ? Spindrift : Color.Lerp(Char, Soot, .5f * t + .3f * Hash01(seed, i));
-                var rim = spray ? Spindrift : tint;
-                fx.Puff(point, spread, Opacity(Color.Lerp(ash, rim, heat), .74f * (1 - t)), seed + i, t);
-                if (heat <= 0 || spray) continue;
-                fx.Flame(origin + (point - origin) * .25f, point + (dir * speed + Vector3.up * lift) * (size * .73f),
-                    spread, Opacity(rim, .72f * heat), seed + i + 32, 1 - heat);
-                fx.Glow(point, spread * .8f, Opacity(rim, .43f * heat));
+                float u = (t - .087f * Hash01(seed + 12, i)) * (1.12f + .43f * Hash01(seed + 18, i));
+                if (u <= 0 || u >= 1) continue;
+                float distance = reach * (.34f + .67f * Hash01(seed + 7, i)) * u * (2 - u);
+                Vector3 p = origin + skid * Hash01(seed + 22, i) + Radial(seed + i * 2.4f + Hash01(seed, i)) * distance;
+                float ground = world.Map.Height(Xz(p));
+                bool water = ground < -.05f;
+                float w = reach * (.091f + .187f * u + .064f * Hash01(seed + 9, i));
+                float strength = Mathf.Min(1, u * 8) * (1 - u);
+                p.y = Mathf.Max(ground, 0) + .059f + w * (water ? 1.62f * u * (1 - u) : .32f);
+                fx.Puff(p, w, Opacity(water ? Spindrift : GroundDust, strength * density * .59f), seed + i, u);
             }
         }
 
-        static void BurstFragments(CameraFrame frame, Vector3 origin, float size, float t, int seed, Color tint, int count)
+        static void BurstCloud(FlightMesh fx, Vector3 origin, float size, float t, int seed, Color tint,
+            bool water, int count, bool submerged = false, float duration = 1, Vector3 carry = default)
         {
-            var fx = frame.Flight;
-            var hot = Color.Lerp(tint, Ivory, .71f);
             for (int i = 0; i < count; i++)
             {
-                float u = t * (1.31f + 2 * Hash01(seed + 61, i));
+                float u = t * (1 + .42f * Hash01(seed + 17, i));
                 if (u >= 1) continue;
-                Vector3 slope = Radial(i * 2.4f + Hash01(seed + 21, i)) * (.95f + 1.62f * Hash01(seed + 43, i));
-                float lift = 1.5f + Hash01(seed + 3, i) * 5;
-                Vector3 p = origin + (slope + Vector3.up * (lift * (1 - u))) * (u * size);
-                Vector3 tail = p - (slope + Vector3.up * (lift * (1 - 2 * u))) * (Mathf.Min(u, .093f) * size);
-                float width = size * (.016f + .024f * Hash01(seed + 3, i));
-                fx.Streak(tail, p, width * .4f, width, Opacity(tint, 0), Opacity(hot, 1 - u));
-                if ((i & 3) != 0) continue;
-                float spin = i + 17 * u;
-                Vector3 edge = Radial(spin) * (width * (2 - u));
-                Vector3 ridge = Vector3.up * (Mathf.Cos(spin * 1.3f) * width * 1.65f);
-                var plate = Opacity(Color.Lerp(tint, Char, u * 3), 1 - u * u);
-                frame.Effects.Triangle(p - edge, p + edge, p + ridge, plate, plate, Opacity(Soot, 1 - u));
-                fx.Glow(p, width * 5, Opacity(tint, 1 - u));
-                for (int j = 1; j <= 3; j++)
+                float expansion = Mathf.Sqrt(u);
+                Vector3 dir = Radial(i * 2.4f + seed + Hash01(seed, i));
+                float lift = .67f + 1.27f * Hash01(seed + 12, i);
+                float speed = .29f + .76f * Hash01(seed + 19, i);
+                bool spray = submerged || water && (i % 4 != 3);
+                Vector3 point = origin + dir * (size * speed * u * (2 - u)) + carry * (u / (.31f + u));
+                if (submerged)
+                    point.y = Mathf.Min(-.08f, origin.y + size * lift * 2.2f * u);
+                else if (spray)
+                    point.y = Mathf.Lerp(origin.y, .06f, u) + size * lift * 3.7f * u * (1 - u);
+                else
+                    point += SmokeWind * (duration * t) + Vector3.up * (size * lift * (.23f * expansion + u));
+
+                float spread = size * (.156f + (.49f + .21f * lift) * expansion);
+                var ash = spray ? Spindrift : Color.Lerp(Char, Soot, .61f * u + .33f * Hash01(seed, i));
+                // Ignition is measured in seconds, independent of the smoke lifetime.
+                float heat = spray ? 0 : 1 - Mathf.SmoothStep(0, 1, t * duration / (.13f + .151f * Hash01(seed + 21, i)));
+                fx.Puff(point, spread * (spray ? .59f : 1), Opacity(Color.Lerp(ash, tint, .74f * heat),
+                    (spray ? .49f : .68f) * (1 - u * u)), seed + i, u);
+                if (heat <= 0 || i % 3 != 0) continue;
+                Vector3 flame = (dir * speed * .37f + Vector3.up * lift * .53f) * size;
+                fx.Flame(point - flame * .15f, point + flame, size * .394f,
+                    Opacity(tint, .64f * heat), seed + i + 32, 1 - heat);
+            }
+        }
+
+        static void BurstFragments(CameraFrame frame, Vector3 origin, float size, float age, int seed, Color tint,
+            int count, Vector3 carry, float duration, float floor)
+        {
+            float scale = Mathf.Sqrt(size);
+            float heading = 6.283f * Hash01(seed, 51);
+            for (int i = 0; i < count; i++)
+            {
+                // Clusters leave through the same breach, inherit the chassis
+                // velocity, then slow horizontally while falling under gravity.
+                float flight = Mathf.Min(duration, .16f + scale * (.29f + .48f * Hash01(seed + 61, i)));
+                float u = age / flight;
+                if (u >= 1) continue;
+                float speed = scale * (1.5f + 4.41f * Hash01(seed + 43, i));
+                Vector3 velocity = carry + Radial(heading + 2.4f * (i / 3) + .98f * Hash01(seed + 21, i)) * speed;
+                float drag = 1 + .94f * age;
+                Vector3 p = origin + velocity * (age / drag);
+                float lift = 10 * flight + (floor - origin.y) / flight;
+                p.y += age * (lift - 10 * age);
+                float width = size * (.009f + .021f * Hash01(seed + 3, i));
+                float spin = i + age * (11 + Hash01(seed, i) * 14);
+                Vector3 edge = Radial(spin) * (width * 1.52f);
+                Vector3 face = Vector3.up * (width * Mathf.Cos(spin * 1.3f))
+                    + Vector3.Cross(edge, Vector3.up) * (.52f * Mathf.Sin(spin * 1.3f));
+                float fade = 1 - u * u;
+                float heat = Mathf.Clamp01(1 - age * 4.1f) * Hash01(seed + 5, i);
+                Color plate = Color.Lerp(Char, tint, .35f + .55f * Hash01(seed, i));
+                Color rim = Opacity(Color.Lerp(plate, Fire, heat), fade);
+                plate.a = fade;
+                frame.Effects.Quad(p - edge - face, p + edge - face * .41f, p + edge * .55f + face, p - edge * .73f + face * .56f,
+                    plate, plate, rim, rim);
+                if (heat > .24f)
                 {
-                    float past = u - j * .063f;
-                    if (past <= 0) break;
-                    Vector3 drift = origin + (slope + Vector3.up * (lift * (1 - past))) * (past * size);
-                    fx.Puff(drift, size * (.084f + .052f * j), Opacity(Char, (.74f - .16f * j) * (1 - u)),
-                        seed + i + j, u);
+                    Vector3 tail = p - (velocity / (drag * drag) + Vector3.up * (lift - 20 * age)) * Mathf.Min(.026f, age);
+                    frame.Flight.Streak(tail, p, .13f * width, .58f * width, Opacity(Ember, 0), Opacity(Gold, heat));
                 }
             }
         }
 
-        static void DrawMushroom(FlightMesh fx, Vector3 pos, float radius, float t, int seed, ProjectileLook warhead)
+        static void DrawMushroom(CameraFrame frame, Vector3 pos, float radius, float age, float t,
+            int seed, in ProjectileLook warhead, bool water, bool close)
         {
-            float spread = Mathf.Sqrt(t);
+            var fx = frame.Flight;
             var look = warhead.Impact;
-            var crown = pos + Vector3.up * (radius * (.19f + spread * look.Rise));
-            var heat = Color.Lerp(Gold, warhead.Tint, .46f);
-            int count = look.Lobes;
-            for (int i = 0; i < 8; i++)
+            bool low = warhead.Form.Shape == FlightShape.SubLaunch;
+            bool high = warhead.Form.Shape == FlightShape.Experimental;
+            float spread = Mathf.Sqrt(t);
+            float expansion = Mathf.Sqrt(Mathf.Clamp01(age / .48f));
+            float fade = 1 - t * t;
+            float heading = Hash01(seed, 53) * (2 * Mathf.PI);
+            Vector3 crown = pos + Vector3.up * (radius * (.04f + .11f * expansion + spread * look.Rise))
+                + SmokeWind * age;
+            var heat = Color.Lerp(Fire, warhead.Tint, .43f);
+            var steam = Color.Lerp(Spindrift, Ivory, .55f);
+
+            // Dust or steam follows the rising core. The base detaches first.
+            int levels = close ? 8 : 5;
+            float column = Mathf.SmoothStep(0, 1, age / .46f);
+            for (int i = 0; i < levels; i++)
             {
-                float k = i / 8f;
-                Vector3 p = Vector3.Lerp(pos, crown, k) + Radial(seed + i * 2.4f) * (radius * .052f);
-                float width = radius * (.14f + spread * (.19f - .11f * Mathf.Sin(k * Mathf.PI)));
-                fx.Puff(p, width, Opacity(Color.Lerp(heat, Char, t * 1.63f), 1 - t * t), seed + i, t);
+                float k = (i + .55f) / levels;
+                float height = k + (1 - k) * t * t * .49f;
+                Vector3 p = Vector3.Lerp(pos, crown, height) + Radial(heading + i * 2.4f + 3 * t) * (radius * .058f * expansion);
+                float width = radius * (.12f * expansion + spread * (.21f - .13f * Mathf.Sin(k * Mathf.PI)));
+                var ash = water ? Color.Lerp(steam, Smoke, k * .74f) : Color.Lerp(Soot, Char, k);
+                var tint = Color.Lerp(heat, ash, Mathf.SmoothStep(0, 1, age / (.42f + .45f * k)));
+                fx.Puff(p, width, Opacity(tint, .82f * column * fade * (1 - (1 - k) * t)), seed + i, t);
             }
-            // The submarine warhead rolls out low and wide. The experimental silo
-            // raises a taller stem with a second shelf below the cap.
-            float reach = warhead.Form == ProjectileForm.Booster ? .55f : .38f;
+            // The inner updraft folds over at the rim. Billows roll outward,
+            // cool on top and descend at different rates along the outer edge.
+            float reach = radius * (.094f * expansion + spread * (low ? .46f : .31f));
+            float scale = radius * (.13f * expansion + .25f * spread);
+            int count = close ? look.Lobes : Mathf.Min(look.Lobes, 7);
             for (int i = 0; i < count; i++)
             {
-                Vector3 side = Radial(i * (2 * Mathf.PI / count) + look.Spin * t * .63f);
-                Vector3 p = crown + side * (radius * spread * (reach + .1f * Hash01(seed, i)));
-                float roll = Mathf.Sin(5 * t + i * .67f);
-                p.y += radius * spread * .079f * roll;
-                float width = radius * (.16f + spread * (.25f + .053f * roll));
-                Color tint = Color.Lerp(heat, Char, t * (1 + .5f * Hash01(seed + 2, i)));
-                fx.Puff(p, width, Opacity(tint, 1 - t * t), seed + i + 8, t);
-                if (warhead.Form == ProjectileForm.Strategic && warhead.Trail == TrailStyle.SplitJet && i % 2 == 0)
-                    fx.Puff(Vector3.Lerp(pos, p, .63f), width * .62f, Opacity(Soot, 1 - t), seed + 27 + i, t);
+                float variation = Hash01(seed + 17, i);
+                Vector3 side = Radial(heading + i * 2.4f + look.Spin * t * .42f);
+                float roll = 7 * spread + 4.7f * Hash01(seed, i);
+                Vector3 p = crown + side * (reach * (.73f + .39f * variation + .18f * Mathf.Sin(roll)))
+                    + Vector3.up * (scale * .37f * Mathf.Cos(roll));
+                float width = scale * (.92f + .26f * variation);
+                var ash = Color.Lerp(Smoke, water ? steam : Vapor, .26f + .57f * Hash01(seed + 2, i));
+                float cool = Mathf.SmoothStep(0, 1, age / (.64f + .93f * variation));
+                fx.Puff(p, width, Opacity(Color.Lerp(heat, ash, cool), .85f * fade), seed + i + 8, t);
+                if (high && i % 2 == 0)
+                    fx.Puff(Vector3.Lerp(pos, p, .61f), width * .59f, Opacity(Soot, column * (1 - t)), seed + 27 + i, t);
             }
-            fx.Puff(crown, radius * (.31f + .28f * spread), Opacity(Color.Lerp(heat, Soot, t * 1.4f), 1 - t), seed + 51, t);
-            fx.Glow(crown, radius * .74f, Opacity(heat, 1 - 2.6f * t));
+            var center = Color.Lerp(Gold, Soot, Mathf.SmoothStep(0, 1, age / 1.27f));
+            fx.Puff(crown, scale * 1.49f, Opacity(center, fade), seed + 51, t);
+
+            // Keep the bright source inside the rising cloud after the initial flash.
+            float flash = 1 - Mathf.SmoothStep(0, 1, age / .42f);
+            float fire = 1 - Mathf.SmoothStep(0, 1, age / (low ? .71f : .95f));
+            if (fire <= 0) return;
+            var core = Vector3.Lerp(pos, crown, .81f);
+            var light = Color.Lerp(heat, Ivory, .79f * flash);
+            frame.Lights.Add(core, light, radius * (1.09f + .73f * flash), 1.87f * flash + .71f * fire);
+            fx.Glow(core, Mathf.Max(radius * .86f, 12 * frame.Canvas.UnitsPerPixel(core)), Opacity(light, fire));
+            if (close)
+                fx.Flame(core - Vector3.up * (.45f * scale), crown + Vector3.up * scale,
+                    scale * 1.31f, Opacity(heat, .54f * fire), seed + 52, 1 - fire);
         }
 
         const float SmokeLife = 1.15f;
@@ -249,139 +338,150 @@ namespace Tide
         {
             float size = ruin.Radius;
             var fx = frame.Flight;
+            Vector3 Fuselage(float time)
+            {
+                var point = ruin.Center(time);
+                // FleetRuin raises the banking airframe to keep its wing above the ground.
+                float fall = time / ruin.Drop;
+                if (!ruin.Sinks) point.y += .86f * size * fall * fall * fall;
+                return point;
+            }
+            var velocity = new Vector3(ruin.Velocity.x, 0, ruin.Velocity.y);
             float spacing = Mathf.Clamp(.58f * size / (ruin.Velocity.magnitude + 10), .019f, .066f);
             int first = Mathf.Max(0, Mathf.CeilToInt((age - SmokeLife) / spacing));
             int last = Mathf.FloorToInt(Mathf.Min(age, ruin.Drop) / spacing);
             for (int i = first; i <= last; i++)
             {
                 float born = i * spacing;
-                var p = ruin.Center(born);
+                var p = Fuselage(born);
                 if (!friendly && !world.Lit(viewer, Xz(p))) continue;
-                float t = (age - born) / SmokeLife;
+                float dt = age - born;
+                float eddy = Hash01(ruin.Id, i);
+                float t = dt / (SmokeLife * (.8f + .2f * eddy));
+                if (t >= 1) continue;
                 Vector3 curl = Radial(i * 2.4f + ruin.Id);
-                float scale = size * (.81f + .39f * Hash01(ruin.Id, i));
-                p += (curl * .38f + new Vector3(.53f, 1.16f, -.21f)) * (t * scale);
-                fx.Puff(p, scale * (.47f + .96f * t), Opacity(Color.Lerp(Char, Smoke, t), .81f * (1 - t)),
+                float scale = size * (.79f + .4f * eddy);
+                velocity.y = ruin.VerticalSpeed - 20 * born;
+                var drift = velocity * (.42f * dt / (1 + 5 * dt)) + SmokeWind * dt;
+                drift += (curl * .48f + Vector3.up * (.35f + .97f * t)) * (t * scale);
+                fx.Puff(p + drift, scale * (.32f + .92f * t), Opacity(Color.Lerp(Char, Soot, t), .71f * (1 - t)),
                     ruin.Id + i, t);
-                if (i % 5 != 0 || t > .51f) continue;
-                Vector3 shard = p + (curl * 2.6f + Vector3.down * (t * 7.5f)) * (t * size);
-                Vector3 trail = (curl * 2.6f + Vector3.down * (t * 15)) * (.036f * size);
-                fx.Streak(shard - trail, shard, .004f * size, .018f * size, Opacity(Cinder, 0), Opacity(Ember, 1 - 2 * t));
+                if (i % 8 != 0 || dt > .39f || age >= ruin.Drop) continue;
+                var speed = velocity * .62f + curl * (2.1f * size);
+                Vector3 shard = p + (speed + Vector3.down * (10 * dt)) * dt;
+                Vector3 trail = (speed + Vector3.down * (20 * dt)) * Mathf.Min(.023f, dt);
+                fx.Streak(shard - trail, shard, .004f * size, .016f * size,
+                    Opacity(Cinder, 0), Opacity(Ember, .71f * (1 - dt / .39f)));
             }
             if (age >= ruin.Drop) return;
-            var point = ruin.Center(age);
-            Vector3 flow = (ruin.Center(Mathf.Max(0, age - .07f)) - point).normalized;
+            var point = Fuselage(age);
+            Vector3 flow = (Fuselage(Mathf.Max(0, age - .07f)) - point).normalized;
             float flicker = 1 + .17f * Mathf.Sin(age * 39 + ruin.Id);
-            fx.Flame(point, point + (flow * 1.55f + Vector3.up * .46f) * (size * flicker),
-                size * .49f, Opacity(Fire, .8f), ruin.Id, age / ruin.Drop);
+            fx.Flame(point, point + (flow * 1.11f + Vector3.up * .32f) * (size * flicker),
+                size * .31f, Opacity(Fire, .67f), ruin.Id, age / ruin.Drop);
         }
 
         static void DrawFlooding(FlightMesh fx, Ruin ruin, Vector3 center, float age, float detail)
         {
-            float elapsed = age - ruin.Drop;
+            float delay = Mathf.Min(1.4f, Mathf.Max(0, -ruin.Impact.y * .13f));
+            float elapsed = age - ruin.Drop - delay;
             float radius = ruin.Radius;
             float sinking = ruin.SinkFraction(age);
-            float strength = detail * Mathf.Clamp01(elapsed * 3) * Mathf.Clamp01((ruin.Settle - age) * 1.4f);
+            float strength = detail * Mathf.Clamp01(elapsed * 4) * Mathf.Clamp01((ruin.Settle - age) * 1.4f);
             if (strength < .01f) return;
             Vector3 axis = Quaternion.Euler(0, ruin.Facing, 0) * Vector3.forward;
             Vector3 side = Vector3.Cross(Vector3.up, axis);
-            float immersed = Mathf.Clamp01(-center.y / radius);
             float length = radius * (ruin.Def.Layer == Layer.Air ? .63f : 1.14f);
-            float churn = strength * (1 - .68f * immersed);
-            for (int i = 0; i < 14; i++)
+            float churn = strength / (1 + Mathf.Max(0, -center.y) * .53f / radius);
+            // Follow the listing hull. Each foam patch stays at its release site
+            // as the ship glides past, then spreads across the surface.
+            float trim = (ruin.Id & 2) == 0 ? 1 : -1;
+            float list = (ruin.Id & 1) == 0 ? -1 : 1;
+            for (int i = 0; i < 12; i++)
             {
-                float cycle = elapsed * .96f + i * .38197f;
+                float life = .79f + .47f * Hash01(ruin.Id, i);
+                float cycle = elapsed / life + i * .38197f;
                 float t = Mathf.Repeat(cycle, 1);
-                float aft = Hash01(ruin.Id + (int)cycle, i) * 2 - 1;
+                float birth = elapsed - t * life;
+                if (birth < 0) continue;
+                int seed = ruin.Id + (int)cycle * 17;
+                float along = Hash01(seed, i) * 2 - 1;
                 float bank = (i & 1) == 0 ? -1 : 1;
-                Vector3 origin = ruin.Center(Mathf.Max(ruin.Drop, age - t / .96f));
-                float spread = .37f * (1 - Mathf.Clamp01(-origin.y / radius)) + .15f + .61f * t;
-                origin.y = .085f;
-                Vector3 p = origin + axis * (aft * length) + side * (bank * spread * radius);
-                float froth = churn * Mathf.Sin(Mathf.PI * t);
-                float width = (.17f + t * .35f) * radius;
-                Vector3 wake = axis * (.47f * radius);
-                fx.Wake(p - wake, p + wake, width, width * .74f, Opacity(Spindrift, froth * .76f), Opacity(Spindrift, 0));
-                p.y += (.04f + .14f * sinking) * radius * Mathf.Sin(t * Mathf.PI);
-                fx.Puff(p, width * .66f, Opacity(Spindrift, .52f * froth), ruin.Id + i, t);
-            }
-        }
-
-        void DrawDust(FlightMesh fx, Ruin ruin, Vector3 center, float age, float detail)
-        {
-            float radius = ruin.Radius;
-            bool walker = ruin.Def.Role is Role.Commander or Role.Walker;
-            float contact = walker ? ruin.Settle * .74f : ruin.Drop;
-            float t = (age - contact) / (walker ? 1.22f : .93f);
-            if (t < 0 || t >= 1 || ruin.Def.Building) return;
-            if (walker)
-            {
-                if (ruin.Def.Role == Role.Commander) radius *= 1.28f;
-                float sign = ruin.Def.Faction is 1 or 2 ? 1 : -1;
-                center += Quaternion.Euler(0, ruin.Facing, 0) * Vector3.forward * (sign * radius * 1.25f);
-            }
-            else if (Xz(ruin.Land - ruin.Impact).sqrMagnitude < .09f) return;
-            int count = walker ? 13 : 8;
-            float spread = Mathf.Sqrt(t);
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 origin = walker ? center : Vector3.Lerp(ruin.Impact, center, Hash01(ruin.Id, i));
-                float reach = (.83f + .54f * Hash01(ruin.Id + 7, i)) * spread;
-                var p = origin + Radial(2.4f * i + ruin.Id) * (radius * reach);
-                var point = Surface(Xz(p), radius * (.08f + .29f * t));
-                fx.Puff(point, radius * (.23f + .52f * spread), Opacity(Soot, detail * .55f * (1 - t)), ruin.Id + i, t);
+                Vector3 origin = ruin.Center(ruin.Drop + birth);
+                float spread = .18f + .26f * Mathf.Clamp01(1 + origin.y / radius) + .48f * t * (2 - t);
+                Vector3 p = origin + axis * (along * length) + side * (bank * spread * radius);
+                float crest = .6f + .22f * (along * trim - bank * list);
+                float froth = churn * Mathf.Min(1, t * 7) * (1 - t) * (.68f + .57f * crest);
+                float width = (.14f + t * .29f + .084f * Hash01(seed + 4, i)) * radius;
+                p.y = .061f;
+                var wake = (axis + side * (bank * .38f)) * width;
+                fx.Wake(p - wake, p + wake, width, width * .68f, Opacity(Spindrift, froth), Opacity(Spindrift, .31f * froth));
+                p.y += (.11f + .44f * sinking) * radius * crest * t * (1 - t);
+                fx.Puff(p, width * .81f, Opacity(Spindrift, .67f * froth), seed + i, t);
             }
         }
 
         void DrawSmolder(CameraFrame frame, Unit wreck, Vector3 center, float age, float detail)
         {
             var ruin = wreck.Ruin;
+            if (ruin.Impact.y < -.35f) return;
             var fx = frame.Flight;
-            DrawDust(fx, ruin, center, age, detail);
             float elapsed = age - ruin.Drop;
+            bool mech = Fleet.Biped(ruin.Def);
+            bool building = ruin.Def.Building;
+            float radius = ruin.Radius * (ruin.Def.Role == Role.Commander ? 1.28f : 1);
+            float sign = ruin.Def.Faction is 1 or 2 ? 1 : -1;
+            Vector3 fall = mech ? Quaternion.Euler(0, ruin.Facing, 0) * Vector3.forward * (sign * radius * 1.5f) : Vector3.zero;
+            // Match the load hitting the ground in Fleet.DrawFallenStrider,
+            // the collapse of a structure or the skid of a moving wreck.
+            float contact = mech ? ruin.Settle * .74f : building ? ruin.Settle * .56f : ruin.Drop;
+            float dust = (age - contact) / (mech || building ? 1.22f : .93f);
+            var skid = center - ruin.Impact;
+            if (dust >= 0 && dust < 1 && (mech || building || Xz(skid).sqrMagnitude > .09f))
+                DisplacedSurface(fx, ruin.Impact + fall, radius * (building ? 2 : 1.38f), dust,
+                    ruin.Id + 71, mech || building ? 11 : 7, detail, skid);
             if (elapsed < .26f) return;
             float left = Mathf.Clamp01(wreck.HP / Mathf.Max(1, wreck.MaxHP));
-            float size = ruin.Radius * Mathf.Sqrt(left);
-            float strength = detail * Mathf.Clamp01((elapsed - .26f) * 2) * Mathf.Clamp01(1 - elapsed / (5 + size));
+            float size = radius * Mathf.Sqrt(left);
+            float strength = detail * Mathf.Clamp01((elapsed - .26f) * 2) * Mathf.Clamp01(1 - elapsed / (5 + ruin.Radius));
             if (strength < .01f) return;
-            Vector3 fall = Vector3.zero;
-            if (ruin.Def.Role is Role.Commander or Role.Walker)
-            {
-                float sign = ruin.Def.Faction is 1 or 2 ? 1 : -1;
-                fall = Quaternion.Euler(0, ruin.Facing, 0) * Vector3.forward * (sign * size * 1.5f);
-            }
             Vector3 Mount(Vector3 at, float time)
             {
-                float tip = Mathf.Clamp01(time / (ruin.Settle * .74f));
-                return at + fall * (tip * tip);
+                if (!mech) return at;
+                float tip = Mathf.Clamp01(time / contact);
+                return at + fall * (tip * tip) + Vector3.up * (size * (1 - tip * tip));
             }
+            var outlet = DamageOutlet(ruin.Def, ruin.Id, ruin.Facing);
+            outlet.y = mech ? .41f : building ? .3f : ruin.Def.Layer == Layer.Air ? .33f : outlet.y * .9f;
             int vents = size > 3 ? 3 : 1;
             for (int i = 0; i < vents; i++)
             {
-                Vector3 offset = (Radial(i * 2.4f + ruin.Id) * .48f + Vector3.up * .33f) * size;
+                int seed = ruin.Id + i * 53;
+                Vector3 offset = (i == 0 ? outlet : Radial(i * 2.4f + ruin.Id) * .43f + Vector3.up * outlet.y) * size;
                 Vector3 p = Mount(center, age) + offset;
-                float flicker = .7f + .2f * Mathf.Sin(ruin.Id + i + age * 12) + .1f * Mathf.Sin(age * 29 + i);
-                fx.Glow(p, size * .68f, Opacity(Cinder, strength * flicker));
-                fx.Flame(p, p + Vector3.up * (size * flicker), size * .38f, Opacity(Fire, strength * flicker),
-                    ruin.Id + i, .5f + .5f * Mathf.Sin(age * 5 + i));
+                float heat = strength * Mathf.Clamp01(1 - elapsed / (1.36f + .38f * size + .61f * Hash01(seed, i)));
+                if (heat > .02f)
+                {
+                    float flicker = .7f + .2f * Mathf.Sin(seed + age * 17) + .1f * Mathf.Sin(age * 33 + i);
+                    Vector3 tip = p + (SmokeWind * .13f + Vector3.up * (.8f * flicker)) * size;
+                    fx.Flame(p, tip, size * .22f, Opacity(Fire, heat * flicker), seed, Mathf.Repeat(age * 2 + i * .33f, 1));
+                    if (i == 0) frame.Lights.Add(p, Ember, size * 1.43f, heat * flicker * .59f);
+                }
                 for (int j = 0; j < 4; j++)
                 {
-                    float birth = (j + i * .28f) * .39f;
-                    float lag = elapsed - birth;
+                    float life = 1.29f + .52f * Hash01(seed + 27, j);
+                    float lag = elapsed - (j + i * .28f) * .31f;
                     if (lag < 0) continue;
-                    float cycle = lag / 1.56f;
+                    float cycle = lag / life;
                     float t = Mathf.Repeat(cycle, 1);
-                    float emitted = Mathf.Max(ruin.Drop, age - t * 1.56f);
+                    float emitted = age - t * life;
                     Vector3 origin = emitted >= ruin.Settle ? p : Mount(ruin.Center(emitted), emitted) + offset;
-                    var drift = new Vector3(t * (.4f + .7f * t), t * (1 + .6f * i), t * -.21f);
-                    if (size > 1.4f)
-                    {
-                        Vector3 spark = origin + (drift + Radial(ruin.Id + j * 2.4f + i) * (t * .68f)) * size;
-                        fx.Streak(spark - Vector3.up * (.083f * size), spark, .007f * size, .015f * size,
-                            Opacity(Cinder, 0), Opacity(Gold, strength * Mathf.Sin(t * Mathf.PI)));
-                    }
-                    fx.Puff(origin + drift * size, size * (.21f + .63f * t), Opacity(Char, strength * Mathf.Sin(t * Mathf.PI) * .75f),
-                        ruin.Id + i * 5 + j + Mathf.Floor(cycle), t);
+                    int stamp = seed + j + (int)cycle * 11;
+                    var drift = SmokeWind * (t * life) + Radial(stamp * 2.4f) * (.37f * t * size);
+                    drift.y = size * t * (.95f + .76f * t + .47f * Hash01(stamp, j));
+                    Color tint = Color.Lerp(Char, Soot, t * t);
+                    fx.Puff(origin + drift, size * (.22f + .67f * t),
+                        Opacity(tint, strength * Mathf.Min(1, 7 * t) * (1 - t) * .92f), stamp, t);
                 }
             }
         }
@@ -390,15 +490,16 @@ namespace Tide
         {
             if (detail < .28f) return;
             float size = wreck.Ruin.Radius * Mathf.Sqrt(Mathf.Clamp01(wreck.HP / Mathf.Max(1, wreck.MaxHP)));
-            for (int i = 0; i < 6; i++)
+            int count = size > 2 ? 3 : 2;
+            for (int i = 0; i < count; i++)
             {
-                float t = Mathf.Repeat(clock * 1.17f + i / 6f, 1);
-                var p = end + Radial(wreck.Id + i * 2.4f) * (.64f * size);
+                float t = Mathf.Repeat(clock * 1.17f + (float)i / count, 1);
+                var p = end + Radial(wreck.Id + i * 2.4f) * (.33f * size);
                 float u = t * t;
-                Vector3 fragment = Vector3.Lerp(p, start, u) + Vector3.up * (size * t * (1 - t));
-                Vector3 tail = Vector3.Lerp(fragment, p, .24f);
-                frame.Flight.Streak(tail, fragment, .012f, .044f, Opacity(Gold, 0), Opacity(Gold, detail));
-                frame.Flight.Glow(fragment, .18f + size * .046f, Opacity(Gold, Mathf.Sin(t * Mathf.PI) * detail));
+                Vector3 fragment = Vector3.Lerp(p, start, u) + Vector3.up * (.39f * size * t * (1 - t));
+                Vector3 tail = fragment + Vector3.ClampMagnitude((p - start) * (.046f * t), .27f);
+                frame.Flight.Streak(tail, fragment, .014f, .043f, Opacity(Vapor, 0),
+                    Opacity(Ivory, Mathf.Sin(t * Mathf.PI) * detail * .76f));
             }
         }
     }

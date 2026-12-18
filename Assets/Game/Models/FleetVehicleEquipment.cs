@@ -384,7 +384,7 @@ namespace Tide
                 2 => V(.201f, frame.Deck + (tier == 3 ? .046f : .087f), design.Length * .81f),
                 _ => V(frame.Axle * .56f, frame.Deck + .042f, frame.Length * .74f)
             };
-            float r = drone ? .048f : .063f + tier * .009f;
+            float r = drone ? .048f : (.063f + tier * .009f) * (f.Faction == 1 ? .58f : 1);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 root = V(s * foot.x, foot.y, foot.z);

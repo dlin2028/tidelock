@@ -14,8 +14,8 @@ namespace Tide
 
         static void VerifyEstuary()
         {
-            var field = new Field(new Setup { Seed = 144 });
-            Check(field.Size == 500, "Default field spans five kilometers");
+            var field = new Field(new Setup { Seed = 144, Km = 5 });
+            Check(field.Size == 500, "Small field spans five kilometers");
             var factory = new Spec { Role = Role.Factory, Building = true, Radius = 5, Factory = Branch.Land };
             for (int i = 0; i < 2; i++)
             {
@@ -47,7 +47,7 @@ namespace Tide
             field.Path(field.Starts[0], field.Starts[1], Layer.Air, 3, waypoints);
             Check(waypoints.Count == 1 && waypoints[0] == field.Starts[1], "Air route is direct");
 
-            var ranked = new Field(new Setup { Ranked = true });
+            var ranked = new Field(new Setup { Ranked = true, Km = 5 });
             Check(Vector2.Distance(ranked.Starts[0] + ranked.Starts[1], new Vector2(500, 500)) < .01f,
                 "Ranked starts are opposite each other");
             Check(Mathf.Abs(ranked.Height(new Vector2(216, 375)) - ranked.Height(new Vector2(284, 125))) < .001f,

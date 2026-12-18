@@ -1,0 +1,26 @@
+#!/bin/bash
+# Use a separate Unity project so a long series can run alongside editor checks.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+name="${MATCH_PROJECT:-TideMatches}"
+[[ "$name" =~ ^Tide[A-Za-z0-9]+$ && "${1:-current}" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
+project="$PWD/Library/$name"
+dest="$PWD/.audit/matchups"
+mkdir -p "$dest" "$project/Assets" "$project/ProjectSettings" "$project/Packages"
+cp ProjectSettings/{ProjectVersion.txt,GraphicsSettings.asset,QualitySettings.asset,ShaderGraphSettings.asset} "$project/ProjectSettings/"
+cp Packages/{manifest.json,packages-lock.json} "$project/Packages/"
+cp Assets/Settings.meta "$project/Assets/"
+rsync -a --delete Assets/Settings/ "$project/Assets/Settings/"
+rsync -a --delete "${GAME_SOURCE:-Assets/Game}/" "$project/Assets/Game/"
+mkdir -p "$project/Assets/Editor"
+cp Tools/CheckHost/Matchups.cs "$project/Assets/Editor"
+export MATCH_RESERVES="$PWD/Tools/CheckHost/Reserves.tsv"
+export MATCH_ARMIES="$PWD/Tools/CheckHost/Armies.tsv"
+export MATCH_RESULTS="$dest/${1:-current}.csv"
+log="$dest/${1:-current}.log"
+unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Unity}"
+"$unity" -batchmode -nographics -quit -projectPath "$project" -executeMethod Matchups.Run -logFile "$log" || {
+    grep -E 'error CS|Exception:|FAIL|TIDE matches' "$log" | tail -15
+    exit 1
+}
+grep '^TIDE matches' "$log"

@@ -171,6 +171,10 @@ namespace Tide
 
             float closeRatio = PerspectiveRatio();
             bool perspective = !camera.orthographic && openingRatio > 1.08f && closeRatio > openingRatio;
+            chartPrimary.DesiredZoom = Mathf.Min(130, ChartFit(chartPrimary) * .8f);
+            SmoothChart(chartPrimary, 1);
+            Test.Check("01.01", !camera.orthographic && PerspectiveRatio() > 1.003f,
+                $"near/far width ratio {PerspectiveRatio():F3} at intermediate zoom {chartPrimary.Zoom:F1}");
             FrameChart(chartPrimary);
             SmoothChart(chartPrimary, 1);
             float wide = camera.orthographicSize;
@@ -180,7 +184,7 @@ namespace Tide
                 if (playable.Contains(ScreenPoint(camera, p, W.Map.Height(p)))) corners++;
             float mapRatio = PerspectiveRatio();
             Test.Check("01.01 01.18", perspective && camera.orthographic && Mathf.Abs(mapRatio - 1) < .002f
-                && Mathf.Abs(finished - 9) < .05f && wide > W.Size / 2 && corners == 4,
+                && Mathf.Abs(finished - 6) < .05f && wide > W.Size / 2 && corners == 4,
                 $"near/far apparent width ratio {openingRatio:F2} at opening, {closeRatio:F2} at zoom {finished:F1}, {mapRatio:F2} at map zoom {wide:F1}, {corners}/4 corners within the HUD");
 
             Focus(new Vector2(94, 114));
@@ -200,7 +204,7 @@ namespace Tide
                 && Mathf.Abs(Mathf.DeltaAngle(chartPrimary.Yaw, yaw)) < .05f && Mathf.Abs(chartPrimary.Pitch - pitch) < .05f,
                 $"saved and recalled {saved.x:F0},{saved.y:F0}, half-span {camera.orthographicSize:F0}, yaw {chartPrimary.Yaw:F1}° and pitch {chartPrimary.Pitch:F1}°");
             Test.Check("01.13", Quaternion.Angle(rotated, camera.transform.rotation) > 20
-                && Mathf.Abs(lowerPitch - 26) < .05f && Mathf.Abs(camera.transform.eulerAngles.x - pitch) < .05f,
+                && Mathf.Abs(lowerPitch - 14) < .05f && Mathf.Abs(camera.transform.eulerAngles.x - pitch) < .05f,
                 $"physical camera reached tilt floor {lowerPitch:F1}° and rotated {Quaternion.Angle(rotated, camera.transform.rotation):F1}° on recall");
 
             CycleChartLayout(false);
@@ -321,6 +325,24 @@ namespace Tide
             }
             Test.Check("01.04 01.05", chart.Camera.orthographicSize > 132 && identified == roster.Count && identified >= 412,
                 $"Pointed at each isolated visible icon without zooming in. The hover lookup returned the correct name, tier, role and role text for {identified}/{roster.Count} designs at half-span {chart.Camera.orthographicSize:F1}.");
+
+            chart.DesiredZoom = 35;
+            SmoothChart(chart, 1);
+            using (var render = new Signals(W))
+                render.CheckHealthBars(this, chart.Camera, tank);
+
+            Selected.Clear();
+            Selected.Add(tank.Id);
+            HudCollectSelection();
+            float fill = HudTallySelection(out float hp, out float cap);
+            ChangeSpeed(0);
+            AdvanceSimulation(.1f);
+            float paused = HealthBarHP(tank);
+            ChangeSpeed(1);
+            float resumed = HealthBarHP(tank);
+            Test.Check("23.14", Mathf.Abs(fill - .75f) < .001f && hp == cap && paused == cap && resumed == cap,
+                $"HUD showed {fill:P0} during repair with {hp}/{cap} HP, then {paused} on pause and {resumed} on resume");
+            Alpha = 1;
         }
 
         internal void CheckMovementTrails()
@@ -576,7 +598,7 @@ namespace Tide
 
         internal void CheckMovementTrails(Game game, Camera camera, Camera other)
         {
-            Unit tank = world.Add(world.Find(0, Role.Tank), 0, new Vector2(110, 122));
+            Unit tank = world.Add(world.Specs["0.heavy2"], 0, new Vector2(110, 122));
             Unit rig = world.Add(world.Find(0, Role.Commander), 0, new Vector2(117, 122));
             Unit ship = world.Add(world.Find(0, Role.Frigate), 0, new Vector2(139, 122));
             Unit[] movers = { tank, rig, ship };
@@ -623,12 +645,16 @@ namespace Tide
             var stateField = typeof(Batch).GetField("states", BindingFlags.Instance | BindingFlags.NonPublic);
             var states = (Vector4[])stateField.GetValue(trailBatch);
             Vector4 belt = states.FirstOrDefault(s => s.x == (int)Plume.Tread);
-            world.Tick += 55;
+            // Sample late in this particular track's fade. Mark lifetimes differ
+            // between footprints, treads and wakes, and can exceed ten seconds.
+            var track = trailStamps.Take(trailCount).First(s => s.Kind == Plume.Tread && s.Seed == belt.w);
+            float lastExpiry = trailStamps.Take(trailCount).Max(s => s.Born + s.Lifetime);
+            world.Tick += Mathf.CeilToInt((track.Born + .78f * track.Lifetime - trailClock) / World.Dt);
             Draw(game, camera, 1);
             Vector4 faded = states.FirstOrDefault(s => s.x == belt.x && s.w == belt.w);
-            world.Tick += 40;
+            world.Tick += Mathf.CeilToInt((lastExpiry - trailClock) / World.Dt) + 1;
             Draw(game, camera, 1);
-            Test.Check("01.03", written == trailHead && faded.y > 0 && faded.y < belt.y && trailCount == 0,
+            Test.Check("01.03", written == trailHead && faded.z > belt.z && faded.y > 0 && faded.y < belt.y && trailCount == 0,
                 $"Jump and stop added {trailHead - written} stamps, tread opacity fell from {belt.y:F2} to {faded.y:F2}, {trailCount} marks remain");
         }
     }
@@ -639,6 +665,50 @@ namespace Tide
         static readonly FieldInfo cameraCheckVertices = typeof(SignalMesh).GetField("vertices", BindingFlags.Instance | BindingFlags.NonPublic);
 
         static List<Vector3> CheckVertices(SignalCanvas canvas) => (List<Vector3>)cameraCheckVertices.GetValue(cameraCheckCanvasMesh.GetValue(canvas));
+
+        internal void CheckHealthBars(Game game, Camera camera, Unit tank)
+        {
+            using var frame = new CameraFrame();
+            game.Health = true;
+            world.Step(null);
+            tank.Prev = tank.Pos;
+            world.Hit(tank, tank.MaxHP * .5f);
+            (float y, float fill) Bar(float alpha, bool selected = true, float detail = 1, bool crowded = false)
+            {
+                game.Alpha = alpha;
+                frame.Begin(camera, game.ViewRect(camera));
+                Vector3 position = Pose(tank, alpha);
+                Vector2 point = frame.Canvas.Project(position);
+                if (crowded) frame.SpaceFor(point);
+                DrawVisibleUnit(game, detail, (1 - detail) * 1.45f, frame, tank, position, point, selected);
+                // The last two quads are the health track and its filled portion.
+                var v = CheckVertices(frame.Canvas);
+                return (v[^4].y, (v[^3].x - v[^4].x) / (v[^7].x - v[^8].x));
+            }
+
+            tank.PrevFacing = tank.Facing = camera.transform.eulerAngles.y;
+            var straight = Bar(1);
+            tank.Facing += 45;
+            float turn = Mathf.Abs(Bar(1).y - straight.y);
+            float selection = Mathf.Abs(Bar(1, selected: false).y - straight.y);
+            float crowd = Mathf.Abs(Bar(1, false, .4f).y - Bar(1, false, .4f, crowded: true).y);
+            Test.Check("01.08", turn < .01f && selection < .01f && crowd < .01f,
+                $"Health bar shifted {turn:F2} pixels on a turn, {selection:F2} on deselection and {crowd:F2} when the icon compacted");
+
+            tank.Y += 2;
+            var start = Bar(0);
+            var middle = Bar(.5f);
+            var end = Bar(1);
+            Test.Check("01.08", start.y > middle.y && middle.y > end.y && Mathf.Abs(start.y - 2 * middle.y + end.y) < .5f,
+                $"Health bar rose through {start.y:F2}, {middle.y:F2}, {end.y:F2} across one tick");
+            Test.Check("23.14", Mathf.Approximately(start.fill, 1) && Mathf.Abs(middle.fill - .75f) < .001f && Mathf.Abs(end.fill - .5f) < .001f,
+                $"Health bar after damage measured {start.fill:P0}, {middle.fill:P0}, {end.fill:P0}");
+
+            world.Step(null);
+            tank.HP = tank.MaxHP;
+            float repair = Bar(.5f, selected: false).fill;
+            Test.Check("23.14", Mathf.Abs(repair - .75f) < .001f, $"Unselected bar stayed visible at {repair:P0} during repair");
+        }
 
         internal void CheckCameraSignals(Game game, Camera camera, Unit tank, Unit engineer, float closeDetail, float strategicDetail)
         {
@@ -687,8 +757,20 @@ namespace Tide
                 int iconVertices = CheckVertices(frame.Canvas).Count;
                 frame.Begin(camera, area);
                 DrawVisibleUnit(game, detail, transition, frame, tank, position, point, true);
-                var vertices = CheckVertices(frame.Canvas).Skip(iconVertices).ToArray();
-                if (vertices.Length == 0) return false;
+                // The four brackets turn with the unit on the terrain. Undo
+                // camera foreshortening before checking their square footprint.
+                var ground = new Plane(Vector3.up, position);
+                var inverse = Quaternion.Euler(0, -Mathf.LerpAngle(tank.PrevFacing, tank.Facing, game.Alpha), 0);
+                float pixel = frame.Canvas.UnitsPerPixel(position);
+                Vector2 OnHull(Vector3 p)
+                {
+                    Ray ray = camera.ViewportPointToRay(new Vector3(p.x / area.width, 1 - p.y / area.height, 0));
+                    if (!ground.Raycast(ray, out float distance)) throw new InvalidOperationException("Corner missed footprint plane");
+                    Vector3 offset = inverse * (ray.GetPoint(distance) - position);
+                    return new Vector2(offset.x, offset.z) / pixel;
+                }
+                var vertices = CheckVertices(frame.Canvas).Skip(iconVertices).Select(OnHull).ToArray();
+                if (vertices.Length != 64) return false;
                 float left = vertices.Min(v => v.x), right = vertices.Max(v => v.x);
                 float top = vertices.Min(v => v.y), bottom = vertices.Max(v => v.y);
                 if (right - left < 16 || Mathf.Abs(right - left - (bottom - top)) > .01f) return false;

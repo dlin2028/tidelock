@@ -8,22 +8,23 @@ namespace Tide
         static void IskurReflexDetails(Forge b, Finish f)
         {
             // Splayed sky trackers keep a wide optical baseline behind the launcher sweep.
-            var lens = Glass;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 sight = V(side * .31f, .69f, .654f).normalized;
-                Vector3 Eye(float depth) => V(side * .513f, .566f, -1.012f) + sight * depth;
+                Vector3 Eye(float depth) => V(side * .453f, .476f, -1.012f) + sight * depth;
                 IskurSpar(b, f, V(side * .174f, .329f, -.832f), Eye(-.033f),
                     .117f, .059f, .056f, Vector3.forward);
                 Vector3 heel = V(side * .211f, .298f, -1.054f);
                 b.Tube(heel, Eye(-.079f), .026f, .019f, Piston);
                 b.Tube(heel, Vector3.Lerp(heel, Eye(-.079f), .47f), .052f, .041f, f.Badge, 8, Steel);
 
-                b.Tube(Eye(-.097f), Eye(.014f), .071f, .143f, f.Plate, 12);
-                b.Tube(Eye(.013f), Eye(.049f), .144f, .126f, f.Edge, 12, f.Carbon);
-                b.Tube(Eye(.048f), Eye(.069f), .107f, .094f, Piston, 12, Glass);
-                b.Tube(Eye(.068f), Eye(.086f), .078f, .046f, lens, 12, f.Badge);
-                b.Tube(Eye(.085f), Eye(.09f), .025f, .019f, Glass, 10, f.Core);
+                // The lens sits under a swept weather hood behind the fan.
+                b.Loft(side * .453f, f.Edge, f.Plate, .47f,
+                    (-1.217f, .416f, .044f, .036f), (-1.093f, .469f, .093f, .079f),
+                    (-1.018f, .452f, .102f, .066f), (-.938f, .415f, .077f, .034f));
+                b.Tube(Eye(-.052f), Eye(.048f), .084f, .082f, f.Plate, 12, f.Carbon);
+                b.Tube(Eye(.047f), Eye(.062f), .071f, .065f, Steel, 12, IskurFilter);
+                b.Box(side * .453f, -1.108f, .062f, .012f, .534f, .542f, f.Stripe);
             }
         }
 
@@ -31,7 +32,7 @@ namespace Tide
         static void IskurGlintDetails(Forge b, Finish f)
         {
             // The two skyward tracking prisms share a baseline across the front axle.
-            var prism = Glass;
+            var prism = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * .556f;
@@ -49,7 +50,7 @@ namespace Tide
                     float t = p.x + p.y;
                     return V(x + side * .162f * (p.x - p.y), .615f - .079f * t + lift, .852f + .193f * t);
                 }
-                Vector3 crown = V(x, .673f, .852f);
+                Vector3 crown = V(x, .641f, .852f);
                 for (int i = 0; i < 4; i++)
                 {
                     int j = (i + 1) % 4;
@@ -60,8 +61,6 @@ namespace Tide
                     b.Quad(a, c, v, u, i < 2 ? Piston : f.Edge, Vector3.up);
                     b.Face(u, v, crown, prism.Shade(i == 0 ? 1.26f : i == 2 ? .55f : .84f), Vector3.up);
                 }
-                for (int tip = 0; tip <= 2; tip += 2)
-                    b.Tube(crown, Vector3.Lerp(crown, Rim(tip, .779f, .014f), .68f), .012f, .004f, f.Core, 6);
             }
         }
 
@@ -307,7 +306,7 @@ namespace Tide
                 for (int turn = 0; turn < 3; turn++)
                 {
                     float start = .03f + .054f * turn;
-                    b.Tube(Drum(start), Drum(start + .054f), .138f, .12f, Warning, 14);
+                    b.Tube(Drum(start), Drum(start + .054f), .138f, .12f, f.Conduit, 14);
                 }
                 b.Tube(Drum(.19f), Drum(.221f), .16f, .176f, f.Stripe, 14);
                 b.Tube(Drum(.22f), Drum(.259f), .177f, .153f, f.Plate, 14, f.Plate);
@@ -329,7 +328,7 @@ namespace Tide
                 for (int coil = 0; coil < 4; coil++)
                 {
                     float x = .54f + coil * .055f;
-                    b.Tube(Axle(x), Axle(x + .048f), .163f, .158f, Warning, 16);
+                    b.Tube(Axle(x), Axle(x + .048f), .163f, .158f, f.Conduit, 16);
                 }
                 b.Tube(Axle(.76f), Axle(.792f), .211f, .218f, f.Stripe, 16);
                 b.Tube(Axle(.79f), Axle(.833f), .219f, .188f, f.Plate, 16);
@@ -418,7 +417,7 @@ namespace Tide
         static void IskurTrussLancerDetails(Forge b, Finish f)
         {
             // Low triangular outriggers separate the two optical receivers beneath the slewing lance.
-            var lens = Glass;
+            var lens = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
@@ -447,7 +446,7 @@ namespace Tide
         static void IskurClockworkDetails(Forge b, Finish f)
         {
             // Split ceramic guards carry the shield coils above the moving tracks.
-            var violet = Glass;
+            var violet = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 outboard = Vector3.right * side;
@@ -511,7 +510,7 @@ namespace Tide
         static void IskurScatterplateDetails(Forge b, Finish f)
         {
             // Three canted reflectors on each fender sit outside the rotating projector's sweep.
-            var mirror = Glass;
+            var mirror = IskurFilter;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 normal = V(.72f * side, .694f, 0);
@@ -576,11 +575,12 @@ namespace Tide
         static void IskurFacetDetails(Forge b, Finish f)
         {
             // The side trunnions carry a diamond field coil around the hexagonal projector.
-            var prism = Glass;
+            var prism = IskurFilter;
             b.Hull(Circle6, 0, 0, .159f, .185f, .742f, .801f, f.Carbon, Steel, .085f, 30);
             b.Hull(Circle6, 0, 0, .144f, .165f, .799f, .842f, f.Stripe, f.Badge, .052f, 30);
             b.Hull(Circle6, 0, 0, .159f, .187f, .839f, .878f, f.Plate, f.Carbon, .095f, 30);
-            b.Hull(Circle6, 0, 0, .119f, .143f, .876f, .987f, prism, f.Core, .535f, 30);
+            b.Hull(Circle6, 0, 0, .119f, .143f, .876f, .914f, f.Edge, prism, .173f, 30);
+            b.Tube(V(0, .913f, 0), V(0, .921f, 0), .043f, .036f, Steel, 12, f.Core);
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 knuckle = V(side * .47f, .852f, 0);
@@ -761,6 +761,13 @@ namespace Tide
                 Vector3 Heel(float y) => V(side * .481f, y, -.555f);
                 Vector3 Rim(float y) => V(side * .843f, y, .144f);
                 IskurSpar(b, f, Heel(.246f), Rim(.223f), .101f, .053f, .058f);
+
+                // The trim planes share the rear stay bearings, with the
+                // trailing edges well outside the single aft duct.
+                Vector3 tip = V(side * .912f, .372f, -.862f);
+                IskurSpar(b, f, Heel(.277f), tip, .139f, .046f, .037f);
+                b.Tube(Heel(.239f) - Vector3.forward * .057f, tip - Vector3.forward * .024f,
+                    .028f, .012f, Joint, 6);
 
                 b.Tube(Heel(.166f), Heel(.319f), .098f, .089f, f.Edge, 12, f.Badge);
                 b.Tube(Heel(.318f), Heel(.343f), .068f, .057f, Steel, 10, f.Plate);

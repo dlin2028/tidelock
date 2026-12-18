@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+"${CXX:-c++}" -std=c++17 -O3 Tools/Finish/Bake.cpp -lz -o "$work/bake"
+"$work/bake" "$work"
+cp "$work"/*.png Assets/Game/Models/Resources/TideFleet/

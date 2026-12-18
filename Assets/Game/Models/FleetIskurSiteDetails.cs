@@ -4,6 +4,34 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        // Recess the objective in a ceramic sunshade. The top lip projects
+        // farther than the sill so reflections miss the dark return optic.
+        static void IskurObjective(Forge b, Finish f, Vector3 mount, Vector3 sight, float size)
+        {
+            Vector3 axis = sight.normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, axis).normalized;
+            Vector3 up = Vector3.Cross(axis, right);
+            Vector3 Along(float t) => mount + axis * (t * size);
+            Vector3 Rim(Vector2 p, float t, float span) =>
+                Along(t) + (p.x * right + p.y * up * .84f) * (size * span);
+            b.Tube(Along(-.17f), Along(.46f), .59f * size, .62f * size, f.Edge, 10);
+            b.Tube(Along(1.16f), Along(1.22f), .507f * size, .476f * size, Steel, 12, IskurFilter);
+            for (int i = 0; i < Chamfer.Length; i++)
+            {
+                Vector2 a = Chamfer[i], c = Chamfer[(i + 1) % Chamfer.Length];
+                Vector3 outward = (a.x + c.x) * right + (a.y + c.y) * up;
+                float p = 1.47f + a.y * .18f, q = 1.47f + c.y * .18f;
+                b.Face(Along(.41f), Rim(a, .41f, .741f), Rim(c, .41f, .741f), Joint, -axis);
+                b.Face(Along(1.17f), Rim(a, 1.17f, .626f), Rim(c, 1.17f, .626f), f.Carbon, axis);
+                b.Quad(Rim(a, .41f, .741f), Rim(c, .41f, .741f), Rim(c, q, .867f),
+                    Rim(a, p, .867f), f.Plate, outward);
+                b.Quad(Rim(a, p, .867f), Rim(c, q, .867f), Rim(c, q, .741f),
+                    Rim(a, p, .741f), Steel, axis);
+                b.Quad(Rim(a, p, .741f), Rim(c, q, .741f), Rim(c, 1.17f, .626f),
+                    Rim(a, 1.17f, .626f), f.Carbon, -outward);
+            }
+        }
+
         // Star Pin
         static void IskurStarPinDetails(Forge b, Finish f)
         {
@@ -13,8 +41,8 @@ namespace Tide
                 Quaternion turn = Quaternion.Euler(0, 60 + 120 * i, 0);
                 Vector3 tip = turn * V(.541f, .533f, .89f);
                 Vector3 axis = turn * V(.421f, .58f, .698f);
-                b.Tube(tip - axis * .066f, tip + axis * .018f, .076f, .066f, f.Stripe, 8);
-                IskurOptics(b, f, tip + axis * .009f, axis, .087f);
+                b.Tube(tip - axis * .066f, tip + axis * .018f, .063f, .053f, f.Edge, 8);
+                IskurObjective(b, f, tip + axis * .009f, axis, .087f);
             }
         }
 
@@ -27,7 +55,7 @@ namespace Tide
                 var turn = Quaternion.Euler(0, 36 + 72 * i, 0);
                 Vector3 tip = turn * V(-.141f, .627f, 1.136f);
                 Vector3 sight = turn * V(0, .8f, .6f);
-                IskurOptics(b, f, tip - sight * .054f, sight, .086f);
+                IskurObjective(b, f, tip - sight * .054f, sight, .086f);
             }
         }
 
@@ -42,14 +70,9 @@ namespace Tide
                 Vector3 radial = V(tip.x, 0, tip.z).normalized;
                 Vector3 across = Vector3.Cross(Vector3.up, radial);
                 Vector3 sight = radial * .6f + Vector3.up * .8f;
-                b.Tube(tip - across * .197f, tip + across * .197f, .099f, .099f, f.Edge, 8, f.Stripe);
+                b.Tube(tip - across * .131f, tip + across * .131f, .046f, .046f, f.Edge, 8, Steel);
                 for (int s = -1; s <= 1; s += 2)
-                {
-                    Vector3 eye = tip + across * (.11f * s);
-                    b.Tube(eye + sight * .041f, eye + sight * .121f, .081f, .102f, f.Plate, 10, f.Edge);
-                    b.Tube(eye + sight * .116f, eye + sight * .145f, .083f, .076f, f.Carbon, 10, Glass);
-                    b.Tube(eye + sight * .143f, eye + sight * .152f, .025f, .016f, f.Stripe, 8, f.Core);
-                }
+                    IskurObjective(b, f, tip + across * (.071f * s), sight, .067f);
             }
         }
 
@@ -90,15 +113,15 @@ namespace Tide
                 Vector3 saddle = V(x, .813f, .566f);
                 IskurSpar(b, f, V(s * .872f, .73f, .151f), saddle, .089f, .046f, .046f);
                 IskurSpar(b, f, V(s * 1.297f, .613f, .606f), saddle, .059f, .087f, .046f, Vector3.forward);
-                b.Hull(Pierced, x, .566f, .154f, .137f, .789f, .854f, f.Edge, f.Stripe, .13f, 180);
-                b.Hull(Pierced, x, .573f, .164f, .134f, .848f, .927f, f.Carbon, Joint, .048f, 180);
-                b.Hull(Pierced, x, .57f, .182f, .168f, .921f, .953f, f.Edge, f.Plate, .09f, 180);
-                b.Hull(Pierced, x, .587f, .042f, .105f, .952f, .957f, f.Stripe, f.Stripe);
-                for (int i = -1; i <= 1; i++)
+                b.Hull(Chamfer, x, .566f, .124f, .078f, .797f, .84f, f.Edge, Steel);
+                b.Hull(Chamfer, x, .574f, .141f, .081f, .831f, .866f, f.Carbon, Joint);
+                b.Hull(Chamfer, x, .577f, .144f, .095f, .863f, .877f, f.Edge, f.Plate);
+                b.Box(x, .596f, .017f, .065f, .876f, .879f, f.Stripe);
+                for (int i = -3; i <= 3; i++)
                 {
-                    float lens = x + .068f * i;
-                    b.Tube(V(lens, .886f, .69f), V(lens, .886f, .726f), .032f, .03f, Steel, 8, Glass);
-                    b.Tube(V(lens, .886f, .725f), V(lens, .886f, .734f), .024f, .019f, Joint, 8, i == 0 ? f.Core : Lamp);
+                    float lens = x + .034f * i;
+                    b.Tube(V(lens, .85f, .649f), V(lens, .85f, .666f), .012f, .01f, Steel, 8, Glass);
+                    b.Tube(V(lens, .85f, .665f), V(lens, .85f, .67f), .008f, .006f, Joint, 8, i == 0 ? f.Core : Lamp);
                 }
             }
         }
@@ -114,9 +137,9 @@ namespace Tide
                 b.Hull(Wedge, x, .58f, .105f, .211f, .628f, .694f, Glass, f.Carbon, .04f, 180);
                 b.Hull(Wedge, x, .559f, .116f, .247f, .689f, .732f, f.Edge, f.Plate, .085f, 180);
                 b.Box(x, .739f, .075f, .019f, .731f, .736f, f.Stripe);
-                Vector3 crest = V(s * 1.218f, .981f, .276f);
-                IskurSpar(b, f, V(x, .675f, .554f), crest, .139f, .071f, .052f, Vector3.right * s);
-                b.Tube(V(s * 1.083f, .497f, .118f), crest, .026f, .014f, Steel, 6);
+                Vector3 crest = V(s * 1.218f, .828f, .276f);
+                IskurSupport(b, f, V(x, .675f, .554f), crest,
+                    V(s * 1.083f, .497f, .118f), .103f, Vector3.right * s);
                 for (int j = -1; j <= 1; j += 2)
                 {
                     float lens = x + j * .032f;
@@ -140,15 +163,14 @@ namespace Tide
                 b.Tube(foot, sleeve, .043f, .026f, f.Edge, 8, Steel);
                 b.Tube(sleeve, joint, .017f, .017f, Piston);
                 b.Hull(Wedge, x, -.162f, .114f, .158f, 1.394f, 1.448f, f.Edge, Joint, .12f, 180);
-                b.Hull(Wedge, x, -.162f, .112f, .161f, 1.437f, 1.515f, Glass, f.Carbon, .04f, 180);
-                b.Hull(Wedge, x, -.162f, .128f, .18f, 1.505f, 1.541f, f.Edge, f.Plate, .095f, 180);
-                b.Box(x, -.101f, .109f, .022f, 1.541f, 1.544f, f.Stripe);
-                b.Box(x, -.063f, .095f, .006f, 1.541f, 1.544f, f.Badge);
-                for (int i = -1; i <= 1; i++)
+                b.Hull(Wedge, x, -.162f, .112f, .161f, 1.437f, 1.488f, Glass, f.Carbon, .04f, 180);
+                b.Hull(Wedge, x, -.162f, .128f, .18f, 1.48f, 1.506f, f.Edge, f.Plate, .095f, 180);
+                b.Panel(x, -.178f, .053f, .087f, 1.51f, f);
+                for (int i = -2; i <= 2; i++)
                 {
-                    float u = x + i * .05f;
-                    b.Tube(V(u, 1.473f, -.016f), V(u, 1.473f, .009f), .026f, .023f, Steel, 8, f.Carbon);
-                    b.Tube(V(u, 1.473f, .007f), V(u, 1.473f, .014f), .017f, .015f, f.Edge, 8, i == 0 ? f.Core : Lamp);
+                    float u = x + i * .034f;
+                    b.Tube(V(u, 1.464f, -.016f), V(u, 1.464f, .009f), .011f, .01f, Steel, 8, f.Carbon);
+                    b.Tube(V(u, 1.464f, .007f), V(u, 1.464f, .014f), .009f, .007f, f.Edge, 8, i == 0 ? f.Core : Lamp);
                 }
             }
         }
@@ -175,7 +197,7 @@ namespace Tide
             b.Hull(Pierced, 0, -.317f, .146f, .126f, eye - .092f, eye + .056f, f.Carbon, f.Edge);
             b.Hull(Pierced, 0, -.318f, .151f, .14f, eye + .047f, eye + .083f, f.Edge, f.Plate);
             b.Box(0, -.354f, .061f, .019f, eye + .082f, eye + .087f, f.Stripe);
-            IskurOptics(b, f, V(0, eye - .031f, -.255f), V(0, -.42f, .908f), .076f);
+            IskurObjective(b, f, V(0, eye - .031f, -.255f), V(0, -.42f, .908f), .076f);
         }
 
         // Aegis Lens
@@ -188,7 +210,7 @@ namespace Tide
                 Vector3 tip = V(s * 1.026f, 1.166f, .308f);
                 Vector3 bearing = tip + sight * .114f;
                 b.Tube(tip - sight * .066f, tip + sight * .036f, .095f, .114f, f.Edge, 10);
-                IskurOptics(b, f, tip, sight, .133f);
+                IskurObjective(b, f, tip, sight, .133f);
                 for (int j = -1; j <= 1; j += 2)
                 {
                     Vector3 side = Vector3.right * j;
@@ -363,7 +385,7 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 IskurSpar(b, f, V(s * .461f, .474f, .403f), V(s * .219f, .378f, .733f), .069f, .047f, .043f);
-                IskurOptics(b, f, V(s * .149f, .395f, .705f), V(s * .358f, .573f, .737f), .083f);
+                IskurObjective(b, f, V(s * .149f, .395f, .705f), V(s * .358f, .573f, .737f), .083f);
             }
         }
 
@@ -376,14 +398,14 @@ namespace Tide
                 Vector3 tip = Quaternion.Euler(0, angle, 0) * V(-.543f, 1.647f, .942f);
                 Vector3 outward = Quaternion.Euler(0, angle - 30f, 0) * Vector3.forward;
                 b.Hull(Pierced, tip.x, tip.z, .127f, .135f, 1.563f, 1.678f, f.Edge, f.Stripe, .21f, angle - 30f);
-                IskurOptics(b, f, tip, (outward + Vector3.up).normalized, .114f);
+                IskurObjective(b, f, tip, (outward + Vector3.up).normalized, .114f);
             }
         }
 
         // Keelworks I
         static void IskurKeelworksIDetails(Forge b, Finish f)
         {
-            // Pivoting work lights on the arch shoulders illuminate the two assembly rails.
+            // Recessed work lights on the arch shoulders illuminate the assembly rails.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .762f;
@@ -394,11 +416,13 @@ namespace Tide
                 b.Hull(Wedge, x, .239f, .164f, .211f, .893f, .941f, f.Edge, f.Plate, .12f, 180);
                 b.Box(x, .27f, .03f, .133f, .938f, .947f, f.Stripe);
                 Vector3 aim = V(-s * .29f, -.55f, .783f);
-                for (int j = -1; j <= 1; j += 2)
+                // Short baffles and separate lamps keep the fixtures at human scale.
+                b.Box(x, .416f, .104f, .019f, .815f, .869f, f.Carbon);
+                for (int j = -3; j <= 3; j++)
                 {
-                    Vector3 seat = V(x + j * .061f, .848f, .394f);
-                    b.Tube(seat, seat + aim * .071f, .049f, .056f, f.Edge, 8, Glass);
-                    b.Tube(seat + aim * .068f, seat + aim * .079f, .044f, .039f, Steel, 8, Lamp);
+                    Vector3 seat = V(x + j * .029f, .846f, .43f);
+                    b.Tube(seat, seat + aim * .023f, .013f, .012f, f.Edge, 8, Glass);
+                    b.Tube(seat + aim * .022f, seat + aim * .026f, .009f, .008f, Steel, 8, Lamp);
                 }
             }
         }
@@ -423,7 +447,7 @@ namespace Tide
                 b.Hull(Chamfer, joint.x, joint.z, .048f, .082f, joint.y - .038f, joint.y + .035f, Joint, f.Stripe);
                 b.Box(s * .054f, .22f, .028f, .121f, 1.2f, 1.207f, f.Stripe);
                 b.Box(s * .054f, .356f, .028f, .008f, 1.2f, 1.207f, f.Badge);
-                IskurOptics(b, f, V(s * .081f, 1.087f, .342f), V(0, -.573f, .82f), .064f);
+                IskurObjective(b, f, V(s * .081f, 1.087f, .342f), V(0, -.573f, .82f), .064f);
             }
         }
 
@@ -475,7 +499,7 @@ namespace Tide
                 b.Tube(crown, nose, .037f, .025f, f.Stripe, 6);
                 b.Hull(Wedge, x, .442f, .127f, .141f, 1.003f, 1.111f, f.Carbon, Joint, .085f, 180);
                 b.Hull(Wedge, x, .431f, .145f, .16f, 1.098f, 1.148f, f.Edge, f.Plate, .105f, 180);
-                IskurOptics(b, f, V(x, 1.048f, .516f), V(-s * .32f, -.78f, .537f), .079f);
+                IskurObjective(b, f, V(x, 1.048f, .516f), V(-s * .32f, -.78f, .537f), .079f);
             }
         }
 
@@ -488,7 +512,7 @@ namespace Tide
             b.Hull(Pierced, 0, .128f, .292f, .258f, 1.357f, 1.399f, f.Edge, f.Plate, .09f, 180);
             b.Hull(Pierced, 0, .123f, .115f, .201f, 1.395f, 1.411f, f.Badge, f.Stripe, .07f, 180);
             b.Chevrons(0, .229f, 1.413f, .068f, f.Plate, 3);
-            IskurOptics(b, f, V(0, 1.274f, .319f), V(0, -.8f, .6f), .084f);
+            IskurObjective(b, f, V(0, 1.274f, .319f), V(0, -.8f, .6f), .084f);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 shoe = V(s * .819f, 1.179f, -.42f);
@@ -583,7 +607,7 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 eye = V(s * .226f, .452f, .806f);
-                IskurOptics(b, f, eye, V(s * .218f, .284f, .934f).normalized, .084f);
+                IskurObjective(b, f, eye, V(s * .218f, .284f, .934f).normalized, .084f);
             }
         }
 
@@ -643,9 +667,12 @@ namespace Tide
         {
             // A glazed slipway office spans the rear outriggers, behind both crane pivots.
             const float z = -.329f;
-            b.Hull(Wedge, 0, z, .358f, .156f, .905f, .968f, f.Edge, f.Plate, .09f, 180);
-            b.Hull(Wedge, 0, z, .323f, .144f, .961f, 1.054f, Glass, Joint, .045f, 180);
+            b.Hull(Wedge, 0, z, .358f, .156f, .905f, .974f, f.Edge, f.Plate, .09f, 180);
+            b.Hull(Wedge, 0, z, .323f, .144f, .971f, 1.054f, Joint, Steel, .045f, 180);
             b.Hull(Wedge, 0, z, .374f, .169f, 1.047f, 1.098f, f.Edge, f.Plate, .105f, 180);
+            // Two storeys with the same glazing height as the main hall.
+            for (int i = 0; i < 2; i++)
+                FactoryWindows(b, 0, z + .143f, .982f + i * .054f, .216f, .022f);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 outrigger = V(s * 1.162f, .85f, -.401f);
@@ -656,8 +683,6 @@ namespace Tide
                 b.Tube(foot, sleeve, .043f, .033f, f.Edge, 8, Joint);
                 b.Tube(sleeve, sill, .022f, .022f, Piston);
                 b.Box(s * .049f, -.295f, .023f, .101f, 1.097f, 1.103f, f.Stripe);
-                for (int i = 1; i <= 2; i++)
-                    b.Box(s * .093f * i, -.189f, .007f, .012f, .963f, 1.051f, f.Edge);
                 b.Box(s * .158f, -.181f, .061f, .017f, .91f, .945f, f.Carbon);
                 b.Box(s * .158f, -.164f, .048f, .004f, .916f, .935f, Lamp);
             }
@@ -683,7 +708,7 @@ namespace Tide
                 b.Tube(lug - Vector3.right * .064f, lug + Vector3.right * .064f, .062f, .062f, f.Edge, 8, f.Stripe);
                 b.Tube(lug, sleeve, .047f, .039f, f.Plate, 8, Joint);
                 b.Tube(sleeve, socket, .025f, .025f, Piston);
-                IskurOptics(b, f, V(s * .104f, 1.762f, -.385f), V(-s * .061f, -.682f, .729f), .077f);
+                IskurObjective(b, f, V(s * .104f, 1.762f, -.385f), V(-s * .061f, -.682f, .729f), .077f);
             }
         }
 
@@ -730,7 +755,7 @@ namespace Tide
                 b.Tube(hinge - .184f * across, hinge + .184f * across, .069f, .069f, Joint);
                 for (int s = -1; s <= 1; s += 2)
                     b.Tube(hinge + s * .176f * across, hinge + s * .198f * across, .073f, .054f, f.Stripe, 8, f.Plate);
-                IskurOptics(b, f, hinge, .866f * outward + .5f * Vector3.up, .125f);
+                IskurObjective(b, f, hinge, .866f * outward + .5f * Vector3.up, .125f);
             }
         }
 
@@ -746,7 +771,7 @@ namespace Tide
                 b.Hull(Pierced, elbow.x, elbow.z, .107f, .138f, .676f, .801f, f.Edge, f.Plate, .21f, 69 * s);
                 b.Tube(elbow, socket, .084f, .076f, f.Badge);
                 b.Tube(socket - gaze * .024f, socket + gaze * .013f, .088f, .087f, f.Stripe);
-                IskurOptics(b, f, socket, gaze, .117f);
+                IskurObjective(b, f, socket, gaze, .117f);
             }
         }
 
@@ -761,9 +786,9 @@ namespace Tide
                 Vector3 up = Vector3.ProjectOnPlane(Vector3.up, axis).normalized;
                 b.Tube(joint - axis * .146f, joint + axis * .012f, .072f, .104f, f.Edge, 8);
                 b.Tube(joint - axis * .067f, joint - axis * .025f, .093f, .102f, f.Stripe, 8);
-                IskurOptics(b, f, joint, axis, .156f);
-                IskurSpar(b, f, joint - axis * .135f + up * .055f, joint + axis * .28f + up * .237f,
-                    .079f, .135f, .033f, up);
+                IskurObjective(b, f, joint, axis, .156f);
+                IskurSpar(b, f, joint - axis * .135f + up * .055f, joint + axis * .238f + up * .14f,
+                    .061f, .119f, .026f, up);
             }
         }
 
@@ -907,7 +932,7 @@ namespace Tide
         // Auxiliary Lens
         static void IskurAuxiliaryLensDetails(Forge b, Finish f)
         {
-            IskurOptics(b, f, V(0, .43f, .457f), V(0, .56f, .828f), .142f);
+            IskurObjective(b, f, V(0, .43f, .457f), V(0, .56f, .828f), .142f);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 pin = V(.183f * s, .508f, .573f);
@@ -931,7 +956,7 @@ namespace Tide
                 IskurSpar(b, f, shoe, crown, .119f, .068f, .053f);
                 b.Tube(brace, V(.155f * s, 1.474f, -.855f), .024f, .017f, Steel, 6);
                 b.Tube(shoe + Vector3.up * .068f, brace + Vector3.up * .045f, .017f, .017f, f.Conduit, 6);
-                IskurOptics(b, f, V(.085f * s, 1.875f, -.692f), V(-.135f * s, -.49f, .861f), .068f);
+                IskurObjective(b, f, V(.085f * s, 1.875f, -.692f), V(-.135f * s, -.49f, .861f), .068f);
             }
         }
 
@@ -957,7 +982,7 @@ namespace Tide
                 b.Hull(Circle8, rear.x, rear.z, .103f, .11f, 2.249f, 2.336f, Joint, f.Edge);
                 b.Hull(Circle8, bend.x, bend.z, .108f, .105f, 1.939f, 2.046f, Joint, f.Edge);
                 b.Tube(fork - Vector3.up * .079f, bend - Vector3.up * .052f, .026f, .021f, Steel, 6);
-                IskurOptics(b, f, lens, V(-s * .65f, -.13f, .748f), .079f);
+                IskurObjective(b, f, lens, V(-s * .65f, -.13f, .748f), .079f);
             }
         }
 
@@ -1015,7 +1040,7 @@ namespace Tide
             // The forward rangefinder sits between two tapered banks of cooling vanes.
             b.Hull(Pierced, 0, .695f, .309f, .192f, .132f, .338f, f.Edge, f.Carbon, .12f);
             b.Hull(Pierced, 0, .696f, .087f, .194f, .315f, .369f, f.Plate, f.Stripe, .08f);
-            IskurOptics(b, f, V(0, .258f, .824f), V(0, .342f, .94f), .078f);
+            IskurObjective(b, f, V(0, .258f, .824f), V(0, .342f, .94f), .078f);
             for (int s = -1; s <= 1; s += 2)
                 for (int i = 0; i < 4; i++)
                 {

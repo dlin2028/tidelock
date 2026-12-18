@@ -37,6 +37,17 @@ namespace Tide
         {
             float w = frame.Belt, l = frame.Length;
             bool battery = d.Role == Role.Artillery;
+            // End the ducts forward of Tripwire's folding arrays. The flat
+            // pack runner has room to rake its intakes over the rear wheels.
+            bool radar = d.Role == Role.AA && d.Tier == 3;
+            float end = radar ? .65f : .963f;
+            float rise = d.Role switch
+            {
+                Role.Tank when d.Tier == 1 => .245f,
+                Role.Tank => .161f,
+                Role.Artillery => .202f,
+                _ => .185f
+            };
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * frame.Axle;
@@ -44,10 +55,20 @@ namespace Tide
                     (-.979f * l, deck - .041f, .91f * w, .067f),
                     (-.724f * l, deck - .036f, 1.228f * w, .092f),
                     (-.221f * l, deck - .027f, 1.204f * w, .098f),
-                    (.479f * l, deck - .049f, 1.135f * w, .069f),
+                    (.204f * l, deck - .077f, 1.135f * w, .056f),
+                    (.479f * l, deck - .072f, 1.135f * w, .069f),
                     (.859f * l, deck - .126f, .892f * w, .048f));
-                EquipmentRack(b, f, x, -.536f * l, deck + .044f, w * .919f, l * .293f);
-                GeuCase(b, f, x, .114f * l, deck, w * .93f, l * .193f, battery ? .164f : .102f);
+                // A raked saddle carries the radiator above the power train.
+                // Leave the centre bay open for magazines, optics and jacks.
+                float root = frame.Axle - .29f * w;
+                Vector3 front = V(root, deck + .101f, -.218f * l);
+                Vector3 rear = V(frame.Axle + .88f * w, deck + rise, -end * l);
+                b.Hull(Chamfer, x, -.515f * l, w * .862f, .243f * l,
+                    deck - .03f, deck + .119f, Joint, f.Plate, .14f, -s * 7);
+                BrigadeRadiator(b, f, s, front, rear, w * 1.23f);
+                Vector3 lug = Vector3.Lerp(front, rear, .69f);
+                b.Tube(V(x + s * .72f * w, deck, -.791f * l), V(lug.x * s, lug.y - w * .86f, lug.z),
+                    .031f, .018f, Steel, 6);
                 b.Tube(V(x, deck + .03f, -.766f * l), V(x, deck + .024f, -1.024f * l), .041f, .035f, Steel, 8, Dark);
                 b.Box(x, .82f * l, w * .647f, .043f, deck - .105f, deck - .061f, Joint);
                 b.Box(x, .863f * l, w * .436f, .007f, deck - .096f, deck - .069f, Lamp);
@@ -58,7 +79,7 @@ namespace Tide
                     b.Box(outer.x, outer.z, .067f, .038f, outer.y - .148f, outer.y + .181f, Steel);
                 }
             }
-            RadioWhip(b, V(-frame.Axle, deck + .043f, -.879f * l), .617f);
+            RadioWhip(b, V(-frame.Axle + .73f * w, deck + .033f, -.857f * l), Mathf.Min(.52f, .389f / ScaleOf(d)));
         }
 
         static void AirData(Forge b, Finish f, float halfWidth, float height, float nose, bool fixedWing)
@@ -71,12 +92,23 @@ namespace Tide
                 b.Tube(basePoint, elbow, .014f, .008f, f.Plate, 6);
                 b.Tube(elbow, elbow + Vector3.forward * (fixedWing ? .169f : .098f), .006f, .003f, Piston, 5);
             }
-            b.Shell(0, f.Plate, Joint, .367f, (.844f * height, .127f, .011f, .063f),
-                (height + .137f, .049f, .005f, .016f));
-            if (fixedWing)
+            // Xebyll's centreline is occupied by culture windows. Recess the
+            // aerials into the shoulders ahead of the pressure vessels.
+            if (f.Faction == 3)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                    b.Loft(s * .646f * halfWidth, Joint, BroodBronze, .71f,
+                        (.19f * nose, .93f * height, .012f, .01f),
+                        (.283f * nose, 1.083f * height, .024f, .024f),
+                        (.352f * nose, .962f * height, .016f, .016f));
+            }
+            else
+                b.Shell(0, f.Plate, Joint, .367f, (.844f * height, .127f, .011f, .063f),
+                    (height + .137f, .049f, .005f, .016f));
+            if (fixedWing && f.Faction != 3)
                 b.Shell(0, Joint, Steel, .33f, (.741f * height, -.303f, .009f, .054f),
                     (height + .092f, -.373f, .004f, .017f));
-            else
+            if (!fixedWing)
                 b.Tube(V(0, -.63f * height, .639f * nose), V(0, -height - .056f, .698f * nose),
                     .046f, .039f, Steel, 8, Glass);
         }

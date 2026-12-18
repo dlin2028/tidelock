@@ -11,7 +11,7 @@ namespace Tide
         {
             public Spec Spec;
             public string Role, Faction, Search, Use, Acquire, Risk, Facts;
-            public int Category;
+            public int Category, MountIndex;
         }
 
         static readonly string[] GuideCategories = { "All", "Land", "Air", "Sea", "Buildings" };
@@ -24,12 +24,12 @@ namespace Tide
         string guideQuery = "";
         int guideCategory, guideFaction = -1, guideTier, guideResultPage;
         bool guideDirty;
-        bool inspecting, spinning;
+        bool inspecting, spinning, comparing;
         float viewTilt, viewYaw, viewScale;
 
         public void GuideFocus(Spec focus)
         {
-            inspecting = false;
+            inspecting = comparing = false;
             GuideCatalog();
             if (focus == null) return;
             GuideResetFilters();
@@ -65,7 +65,7 @@ namespace Tide
                 {
                     Spec = d, Role = role, Faction = faction, Category = category,
                     Search = string.Join(" ", d.Name, d.Id, role, faction, GuideCategories[category],
-                        d.Layer, "tier " + d.Tier, d.Role)
+                        d.Layer, "tier " + d.Tier, d.Role, d.ClassName, ClassSearch(d))
                 };
                 guideEntries.Add(entry);
                 if (d.Role == Role.Commander && d.Faction == home) guideSelected = entry;
@@ -136,8 +136,13 @@ namespace Tide
             }
 
             int first = rows * guideResultPage;
+            GuideEntry preview = null;
             for (int i = first; i < Mathf.Min(guideResults.Count, first + rows); i++)
-                GuideRow(new Rect(results.x, results.y + (i - first) * rowHeight, results.width, rowHeight - 4), guideResults[i]);
+            {
+                var row = new Rect(results.x, results.y + (i - first) * rowHeight, results.width, rowHeight - 4);
+                GuideRow(row, guideResults[i]);
+                if (row.Contains(Event.current.mousePosition)) preview = guideResults[i];
+            }
             if (guideResults.Count == 0)
                 Wrap(new Rect(results.x + 8, results.y + 12, results.width - 16, 75),
                     "No matching units. Try a shorter search or reset the filters.", 17, Muted);
@@ -146,7 +151,7 @@ namespace Tide
             if (guideSelected != null)
             {
                 if (inspecting) GuideModel(detail, guideSelected);
-                else GuideDetail(detail, guideSelected);
+                else GuideDetail(detail, preview ?? guideSelected);
             }
             else
             {
@@ -212,8 +217,9 @@ namespace Tide
             var icon = new Rect(r.x + 4, r.y + 1, 40, 40);
             Box(icon, Fade(Navy, .81f));
             Portrait(icon, entry.Spec);
-            Label(new Rect(r.x + 50, r.y + 3, r.width - 88, 19), entry.Role, 16, White, bold: true);
-            Label(new Rect(r.x + 50, r.y + 21, r.width - 56, 18), entry.Spec.Name + " · " + entry.Faction, 13, Muted);
+            StrategicIcon(new Rect(r.x + 48, r.y + 8, 25, 25), entry.Spec, accent);
+            Label(new Rect(r.x + 79, r.y + 3, r.width - 117, 19), entry.Role, 15, White, bold: true);
+            Label(new Rect(r.x + 79, r.y + 21, r.width - 85, 18), entry.Spec.Name + " · " + ShortFaction(entry.Spec), 13, Muted);
             Label(new Rect(r.xMax - 37, r.y + 3, 29, 18), "T" + entry.Spec.Tier, 13, accent, TextAnchor.MiddleRight, true);
             if (GUI.Button(r, GUIContent.none, GUIStyle.none))
             {
@@ -234,8 +240,8 @@ namespace Tide
 
         void ResetModelView()
         {
-            viewTilt = 26;
-            viewYaw = 143;
+            viewTilt = comparing ? 20 : 26;
+            viewYaw = comparing ? 110 : 143;
             viewScale = 1;
             spinning = false;
         }
@@ -248,7 +254,29 @@ namespace Tide
             inspected = panel == 6 && inspecting ? guideSelected?.Spec : null;
             if (inspected == null) return;
             if (spinning) viewYaw += 24 * Time.unscaledDeltaTime;
-            inspection = fleet.Inspect(inspected, livery, viewYaw, viewTilt, viewScale, Time.unscaledTime);
+            inspection = fleet.Inspect(inspected, livery, viewYaw, viewTilt, viewScale, Time.unscaledTime, comparing);
+        }
+
+        void ComparisonGrid(Rect stage, Spec subject)
+        {
+            // One game unit is ten metres. Match the camera's letterboxed orthographic projection.
+            float step = Mathf.Min(stage.width, stage.height * inspection.width / inspection.height) / Fleet.ComparisonWidth;
+            float depth = step * Mathf.Sin(viewTilt * Mathf.Deg2Rad);
+            float floor = stage.center.y + Fleet.FloorDrop * step;
+            Color Grid(int i) => Fade(Line, i % 5 == 0 ? .63f : .24f);
+            int columns = Mathf.FloorToInt(stage.width / (2 * step));
+            for (int i = -columns; i <= columns; i++)
+                Box(new Rect(stage.center.x + step * i, stage.y + 35, 1, stage.height - 70), Grid(i));
+            int first = Mathf.CeilToInt((stage.y + 35 - floor) / depth);
+            int last = Mathf.FloorToInt((stage.yMax - 35 - floor) / depth);
+            for (int i = first; i <= last; i++)
+                Box(new Rect(stage.x, floor + depth * i, stage.width, 1), Grid(i));
+
+            Label(new Rect(stage.x + 14, stage.y + 5, 120, 24), "10 m grid", 14, Muted);
+            Label(new Rect(stage.center.x + Fleet.ReferenceX * step - 50, stage.yMax - 31, 100, 24),
+                "Hearth", 14, Cyan, TextAnchor.MiddleCenter, true);
+            Label(new Rect(stage.center.x + Fleet.SubjectX * step - 135, stage.yMax - 31, 270, 24),
+                subject.Name, 14, White, TextAnchor.MiddleCenter, true);
         }
 
         void GuideModel(Rect area, GuideEntry entry)
@@ -256,14 +284,22 @@ namespace Tide
             Spec d = entry.Spec;
             Box(area, GuideCard);
             Border(area, Line);
-            Label(new Rect(area.x + 19, area.y + 10, area.width - 184, 22),
+            Label(new Rect(area.x + 19, area.y + 10, area.width - 313, 22),
                 $"{entry.Faction}  /  {entry.Role}  /  Tier {d.Tier}", 14, Cyan, bold: true);
-            Label(new Rect(area.x + 18, area.y + 31, area.width - 175, 34), d.Name, 23, White, bold: true);
-            if (Button(new Rect(area.xMax - 147, area.y + 18, 131, 34), "‹  Unit details")) inspecting = false;
+            Label(new Rect(area.x + 18, area.y + 31, area.width - 313, 34), d.Name, 23, White, bold: true);
+            if (Button(new Rect(area.xMax - 285, area.y + 18, 130, 34), "Shared scale", comparing,
+                "Compare with a Hearth on a 10 m grid.", 14))
+            {
+                comparing = !comparing;
+                ResetModelView();
+            }
+            if (Button(new Rect(area.xMax - 147, area.y + 18, 131, 34), "‹  Unit details")) inspecting = comparing = false;
             var stage = new Rect(area.x + 1, area.y + 73, area.width - 2, area.height - 196);
             Box(stage, Navy);
-            for (int i = 1; i < 12; i++)
-                Box(new Rect(stage.x, stage.y + i * stage.height / 12, stage.width, 1), Fade(Line, .17f));
+            if (comparing && inspection) ComparisonGrid(stage, d);
+            else
+                for (int i = 1; i < 12; i++)
+                    Box(new Rect(stage.x, stage.y + i * stage.height / 12, stage.width, 1), Fade(Line, .17f));
             var ev = Event.current;
             if (stage.Contains(ev.mousePosition))
             {
@@ -271,23 +307,24 @@ namespace Tide
                 {
                     spinning = false;
                     viewYaw -= ev.delta.x * .47f;
-                    viewTilt = Mathf.Clamp(viewTilt + ev.delta.y * .31f, -18, 87);
+                    viewTilt = Mathf.Clamp(viewTilt + ev.delta.y * .31f, comparing ? 12 : -18, comparing ? 55 : 87);
                     ev.Use();
                 }
                 else if (ev.type == EventType.ScrollWheel)
                 {
-                    viewScale = Mathf.Clamp(viewScale * Mathf.Exp(-ev.delta.y * .07f), .70f, 2.3f);
+                    if (!comparing) viewScale = Mathf.Clamp(viewScale * Mathf.Exp(-ev.delta.y * .07f), .70f, 2.3f);
                     ev.Use();
                 }
             }
             if (ev.type == EventType.Repaint && inspected == d && inspection)
                 GUI.DrawTexture(stage, inspection, ScaleMode.ScaleToFit);
-            Label(new Rect(area.x + 17, stage.yMax + 11, 280, 32), "Drag to rotate  ·  Scroll to zoom", 14, Muted);
-            if (Button(new Rect(area.xMax - 338, stage.yMax + 11, 122, 32),
+            Label(new Rect(area.x + 17, stage.yMax + 11, area.width - 358, 32),
+                comparing ? "Drag to rotate  ·  Fixed scale" : "Drag to rotate  ·  Scroll to zoom", 14, Muted);
+            if (Button(new Rect(area.xMax - (comparing ? 236 : 338), stage.yMax + 11, 122, 32),
                 spinning ? "Stop rotation" : "Auto-rotate", spinning, "", 14)) spinning = !spinning;
-            if (Button(new Rect(area.xMax - 208, stage.yMax + 11, 43, 32), "−"))
+            if (!comparing && Button(new Rect(area.xMax - 208, stage.yMax + 11, 43, 32), "−"))
                 viewScale = Mathf.Max(.70f, viewScale / 1.2f);
-            if (Button(new Rect(area.xMax - 157, stage.yMax + 11, 43, 32), "+"))
+            if (!comparing && Button(new Rect(area.xMax - 157, stage.yMax + 11, 43, 32), "+"))
                 viewScale = Mathf.Min(2.3f, viewScale * 1.2f);
             if (Button(new Rect(area.xMax - 106, stage.yMax + 11, 90, 32), "Reset", false, "", 14))
                 ResetModelView();
@@ -321,8 +358,9 @@ namespace Tide
             float headX = art.xMax + 17, headWidth = hero.xMax - headX - 14;
             string tier = d.Tier <= 4 && d.Tier > 0 ? GuideTierNames[d.Tier] : "Tier " + d.Tier;
             Label(new Rect(headX, hero.y + 12, headWidth, 22), $"{entry.Faction}  /  {tier}", 14, Cyan, bold: true);
-            Wrap(new Rect(headX, hero.y + 40, headWidth, 48), entry.Role, 30, White, true);
-            Label(new Rect(headX, hero.y + 81, headWidth, 26), d.Name, 19, Muted);
+            Wrap(new Rect(headX, hero.y + 40, headWidth, 48), entry.Role, entry.Role.Length > 22 ? 22 : entry.Role.Length > 17 ? 25 : 30, White, true);
+            string model = string.IsNullOrEmpty(d.ClassName) ? d.Name : d.Name + "  ·  " + d.ClassName;
+            Label(new Rect(headX, hero.y + 79, headWidth, 26), model, model.Length > 38 ? 15 : 17, Muted);
             if (!W.Allowed(d))
                 Label(new Rect(headX, hero.yMax - 43, headWidth, 23), "Unavailable under this match's rules", 14, Gold);
             else if (Local >= 0 && !Menu && !Replay && W.Winner == -1)
@@ -341,7 +379,7 @@ namespace Tide
                     {
                         hudTab = HudTab.Equipment;
                         hudTier = d.Tier;
-                        if (producer.Def.Builder) hudCategory = HudCategory(d);
+                        hudCategory = HudCategory(d);
                     }
                     Focus(producer.Pos);
                     ResumeMatch();
@@ -358,7 +396,16 @@ namespace Tide
             float row = body.height / 4;
             GuideBrief(new Rect(body.x, body.y, body.width, row), "WHAT IT DOES", entry.Use ??= GuideUse(d), Cyan);
             GuideBrief(new Rect(body.x, body.y + row, body.width, row), "HOW TO GET IT", entry.Acquire ??= GuideAcquire(d), Cyan);
-            GuideBrief(new Rect(body.x, body.y + 2 * row, body.width, row), "WATCH OUT FOR", entry.Risk ??= GuideRisk(d), Gold);
+            Rect third = new Rect(body.x, body.y + 2 * row, body.width, row);
+            if (W.UnitClasses && d.Guns.Length > 0 && !string.IsNullOrEmpty(d.ClassName))
+            {
+                if (d.Guns.Length > 1 && Button(new Rect(third.xMax - 112, third.y + 3, 97, 24), "Next mount", false, "", 13))
+                    entry.MountIndex = (entry.MountIndex + 1) % d.Guns.Length;
+                var gun = d.Guns[entry.MountIndex];
+                GuideBrief(third, $"MOUNT {entry.MountIndex + 1} / {d.Guns.Length}    {gun.Kind.ToString().ToUpperInvariant()}",
+                    WeaponFacts(gun), Gold);
+            }
+            else GuideBrief(third, "WATCH OUT FOR", entry.Risk ??= GuideRisk(d), Gold);
             GuideBrief(new Rect(body.x, body.y + 3 * row, body.width, row), "FIELD NOTES",
                 entry.Facts ??= GuideFacts(d), Cyan);
         }
@@ -388,7 +435,7 @@ namespace Tide
         {
             Box(new Rect(r.x + 14, r.y, r.width - 28, 1), Fade(Line, .72f));
             Label(new Rect(r.x + 15, r.y + 6, r.width - 30, 21), title, 13, accent, bold: true);
-            Wrap(new Rect(r.x + 15, r.y + 29, r.width - 30, r.height - 31), text, 17, White);
+            FitParagraph(new Rect(r.x + 15, r.y + 29, r.width - 30, r.height - 31), text, 16, White);
         }
 
         void GuideStats(Rect r, Spec d)
@@ -414,6 +461,10 @@ namespace Tide
             float reach = 0;
             foreach (Gun gun in d.Guns) reach = Mathf.Max(reach, gun.Range);
             if (reach > 0) GuideStat(fourth, "LONGEST RANGE", GuideDistance(reach), Cyan);
+            else if (d.Radar > 0) GuideStat(fourth, "RADAR", GuideDistance(d.Radar), Cyan);
+            else if (d.Sonar > 0) GuideStat(fourth, "SONAR", GuideDistance(d.Sonar), Cyan);
+            else if (d.Jamming > 0) GuideStat(fourth, "JAMMING", GuideDistance(d.Jamming), Cyan);
+            else if (d.Veil > 0) GuideStat(fourth, "STEALTH FIELD", GuideDistance(d.Veil), Cyan);
             else if (d.MassIn > 0) GuideStat(fourth, "MASS OUTPUT", $"+{GuideNumber(d.MassIn)} / s", Gold);
             else if (d.EnergyIn > 0) GuideStat(fourth, "POWER OUTPUT", $"+{GuideNumber(d.EnergyIn)} / s", Cyan);
             else if (d.Power > 0) GuideStat(fourth, "BUILD POWER", GuideNumber(d.Power), Cyan);

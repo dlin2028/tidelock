@@ -243,9 +243,9 @@ namespace Tide
                         for (int i = 0; i < (tier == 3 ? 5 : 4); i++)
                         {
                             float z = .817f - .446f * i;
-                            b.Hull(Chamfer, x + s * .047f, z, .101f, .216f, .158f, y + .062f,
-                                i == 1 ? f.Stripe : f.Plate, f.Edge, .124f);
+                            b.Hull(Chamfer, x + s * .047f, z, .101f, .216f, .158f, y + .062f, f.Plate, f.Edge, .124f);
                             b.Box(x + s * .047f, z, .068f, .164f, y + .062f, y + .068f, f.Plate);
+                            if (i == 1) b.Box(x + s * .144f, z, .006f, .036f, .226f, y - .087f, f.Stripe);
                         }
                         if (tier == 2)
                         {

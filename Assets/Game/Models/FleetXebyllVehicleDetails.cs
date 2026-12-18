@@ -309,32 +309,34 @@ namespace Tide
         // Crest Ear
         static void XebyllCrestEarDetails(Forge b, Finish f)
         {
-            // Paired fluted ears collect close echoes beneath the rotating long-range array.
-            var membrane = Joint;
+            // Two short-baseline receiver arrays sit on the sides of the mast,
+            // well below the sweep of the rotating beam.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 At(float x, float y, float z) => V(side * x, y, z);
-                Vector3 root = At(.192f, .684f, .166f);
-                var crest = new[] {
-                    At(.169f, 1.179f, -.18f), At(.348f, 1.246f, -.283f),
-                    At(.552f, 1.167f, -.3f), At(.665f, .984f, -.21f), At(.602f, .806f, -.04f)
-                };
-                for (int i = 0; i < crest.Length; i++)
+                b.Hull(Carapace, side * .316f, -.412f, .106f, .241f, .436f, .685f, Joint, BroodBronze);
+                b.Loft(side * .316f, Joint, f.Plate, .66f,
+                    (-.716f, .694f, .078f, .049f), (-.525f, .763f, .156f, .173f),
+                    (-.203f, .737f, .192f, .18f), (.097f, .659f, .173f, .12f),
+                    (.221f, .65f, .081f, .063f));
+                b.Rib(At(.184f, .693f, .158f), At(.139f, 1.073f, -.17f),
+                    At(.307f, .792f, -.65f), .063f, .057f, f, BroodBronze, blunt: .477f);
+                for (int i = 0; i < 5; i++)
                 {
-                    Vector3 tip = crest[i];
-                    Vector3 bend = (root + tip) * .5f + At(.021f, .024f, -.017f);
-                    b.Rib(root, bend, tip, i == 0 || i == 4 ? .055f : .036f, .041f,
-                        f, i == 2 ? f.Stripe : f.Badge, Vector3.forward, .41f);
-                    if (i == 0) continue;
-                    Vector3 a = Vector3.Lerp(root, crest[i - 1], .91f);
-                    Vector3 c = Vector3.Lerp(root, tip, .91f);
-                    b.Face(root, a, c, i == 1 || i == 4 ? FieldGlass : membrane, Vector3.forward);
-                    b.Face(root, a, c, FieldRubber, Vector3.back);
+                    float z = -.492f + i * .104f;
+                    float x = .477f + (.011f * Mathf.Min(i, 3));
+                    float y = .764f - i * .009f;
+                    b.Tube(At(.399f, y, z), At(x, y, z), .059f, .05f, BroodBronze, 10, Joint);
+                    b.Tube(At(x, y, z), At(x + .012f, y, z), .036f, .032f, Joint, 10, FieldGlass);
                 }
-                b.Tube(At(.192f, .556f, .075f), At(.192f, .69f, .193f), .122f, .111f, FieldBronze, 12);
-                b.Tube(At(.192f, .685f, .187f), At(.192f, .721f, .23f), .112f, .094f, f.Badge, 12, Glass);
-                b.Tube(At(.192f, .719f, .227f), At(.192f, .738f, .25f), .057f, .036f, FieldGlass, 10, f.Core);
+                XebyllBundle(b, At(.273f, .883f, -.358f), At(.056f, 1.046f, -.036f), .011f);
             }
+            // A single hood protects the receivers from spray off the bow.
+            b.Loft(0, Joint, f.Plate, .392f, (.041f, .642f, .326f, .093f),
+                (.193f, .667f, .334f, .088f), (.278f, .653f, .263f, .049f));
+            b.Box(0, .28f, .241f, .009f, .632f, .678f, f.Carbon);
+            for (int i = -2; i <= 2; i++)
+                b.Box(i * .093f, .29f, .036f, .003f, .641f, .671f, FieldGlass);
         }
 
         // Kilnback I Littoral
@@ -458,7 +460,8 @@ namespace Tide
         // Hushling
         static void XebyllHushlingDetails(Forge b, Finish f)
         {
-            // Fixed peripheral eyes watch both flanks while the forward feelers sweep.
+            // A flush side-looking camera under each fairing covers the blind
+            // sector behind the forward scanner.
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 Flank(float x, float y, float z) => V(side * x, y, z);
@@ -466,13 +469,12 @@ namespace Tide
                     (-.432f, .409f, .037f, .032f), (-.255f, .463f, .119f, .079f),
                     (-.073f, .489f, .153f, .132f), (.039f, .493f, .152f, .128f),
                     (.132f, .468f, .081f, .064f));
-                Vector3 Eye(float depth) => Flank(.417f, .496f, .018f) + Flank(.597f, .078f, .798f) * depth;
-                b.Tube(Eye(.011f), Eye(.134f), .13f, .12f, FieldBronze, 12, Dark);
-                b.Tube(Eye(.132f), Eye(.148f), .109f, .101f, f.Badge, 12, Glass);
-                b.Tube(Eye(.146f), Eye(.181f), .089f, .067f, FieldGlass, 12, Glass);
-                b.Tube(Eye(.18f), Eye(.187f), .029f, .023f, FieldTrim, 8, Hot);
+                Vector3 Optic(float depth) => Flank(.417f, .496f, .018f) + Flank(.814f, .044f, .579f) * depth;
+                b.Tube(Optic(.011f), Optic(.145f), .08f, .071f, Joint, 12, BroodBronze);
+                b.Tube(Optic(.144f), Optic(.151f), .057f, .052f, f.Carbon, 12, Glass);
+                b.Tube(Optic(.15f), Optic(.157f), .034f, .028f, Glass, 10, FieldGlass);
                 b.Rib(Flank(.212f, .426f, .241f), Flank(.636f, .879f, .171f),
-                    Flank(.428f, .434f, -.419f), .109f, .044f, f, f.Stripe, blunt: .29f);
+                    Flank(.428f, .434f, -.419f), .109f, .044f, f, f.Plate, blunt: .29f);
                 b.Rib(Flank(.215f, .331f, .247f), Flank(.577f, .357f, .164f),
                     Flank(.485f, .46f, -.291f), .064f, .032f, f, f.Badge, Flank(1, -.4f, .6f), .32f);
             }
@@ -486,81 +488,124 @@ namespace Tide
             float l = frame.Length;
             if (d.Role is Role.Heavy or Role.Tank)
             {
-                XebyllSideSkirts(b, f, frame, d.Role == Role.Heavy);
+                XebyllSideSkirts(b, f, frame, d);
                 if (d.Tier == 2)
                 {
-                    // Stagger the optical rangefinder clear of the offset gun.
-                    float x = frame.Axle * .84f;
-                    GeuCase(b, f, x, -.593f * l, deck + .041f, .121f, .144f, .142f);
-                    SightHead(b, f, V(x, deck + .179f, -.593f * l), .177f);
+                    // Leave Fenjaw's starboard transfer port exposed.
+                    bool diver = d.Role == Role.Tank;
+                    float x = frame.Axle * (diver ? -1 : .84f);
+                    float z = -.593f * l;
+                    float y = deck + (diver ? .238f : .144f);
+                    b.Hull(Carapace, x, z, .096f, .136f, y - .105f, y, Joint, f.Plate);
+                    SightHead(b, f, V(x, y, z), .153f);
                 }
                 return;
             }
             if (d.Role == Role.Shield)
             {
-                EquipmentRack(b, f, 0, -.416f, deck + .118f, .213f, .256f);
+                b.Loft(0, Joint, f.Plate, .59f,
+                    (-.682f, deck + .05f, .166f, .096f), (-.524f, deck + .098f, .24f, .119f),
+                    (-.299f, deck + .092f, .249f, .116f), (-.078f, deck + .061f, .132f, .071f));
                 RadioWhip(b, V(.177f, deck + .194f, -.539f), .697f);
                 return;
             }
             if (d.Role == Role.Jammer)
             {
-                // Folded outriggers carry two pairs of direction-finding antennas.
+                // The antenna seats follow the slope of the chamber guards.
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    float center = frame.Axle * s;
-                    GeuCase(b, f, center, -.41f, deck, .148f, .377f, .178f);
+                    float center = .593f * s;
                     for (int i = -1; i <= 1; i += 2)
-                        RadioWhip(b, V(center, deck + .172f, -.41f + i * .268f), .692f - i * .134f);
-                    EquipmentRack(b, f, center, .274f, deck - .047f, .123f, .259f);
+                    {
+                        float z = -.41f + i * .268f;
+                        float y = deck + (i < 0 ? .246f : .375f);
+                        b.Post(center, z, y - .128f, y, .047f, BroodBronze);
+                        RadioWhip(b, V(center, y, z), .462f - i * .082f);
+                    }
+                    b.Rib(V(s * .542f, deck + .106f, .596f), V(s * .834f, deck + .502f, .214f),
+                        V(s * .68f, deck + .179f, -.458f), .117f, .079f, f, f.Plate, blunt: .49f);
                 }
                 return;
             }
             if (d.Role == Role.AA && d.Tier < 3)
             {
                 float x = frame.Axle * .639f;
-                b.Hull(Chamfer, 0, -.527f * l, x + .092f, .167f,
-                    deck - .099f, deck + .153f, Joint, f.Plate);
-                SightHead(b, f, V(x, deck + .145f, -.527f * l), .197f);
-                float y = deck + .146f;
-                b.Post(-x, -.527f * l, y, y + .253f, .031f, Steel);
-                b.Box(-x, -.527f * l, .161f, .047f, y + .179f, y + .343f, f.Plate);
-                b.Box(-x, -.527f * l + .049f, .146f, .008f, y + .194f, y + .328f, f.Carbon);
+                float z = -.527f * l;
+                float y = deck + .14f;
+                b.Post(x, z, deck + .058f, y, .057f, Joint);
+                SightHead(b, f, V(x, y, z), .172f);
+                b.Post(-x, z, deck + .058f, y + .163f, .028f, Steel);
+                b.Shell(-x, Joint, f.Plate, .512f, (y + .101f, z, .096f, .036f),
+                    (y + .186f, z, .141f, .056f), (y + .238f, z, .121f, .042f));
+                b.Box(-x, z + .054f, .11f, .009f, y + .147f, y + .221f, f.Carbon);
                 for (int s = -1; s <= 1; s += 2)
-                    b.Box(-x + s * .056f, -.527f * l - .057f, .007f, .022f, y + .188f, y + .337f, Joint);
+                    b.Box(-x + s * .038f, z + .064f, .029f, .005f, y + .158f, y + .212f, FieldGlass);
                 return;
             }
             if (d.Role != Role.Artillery || d.Tier != 2) return;
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * frame.Axle;
-                GeuCase(b, f, x, .195f, deck - .044f, .153f, .451f, .162f);
-                EquipmentRack(b, f, x, -.631f, deck + .049f, .143f, .241f);
+                XebyllBundle(b, V(x, deck + .083f, -.43f), V(x, deck + .062f, .285f), .021f);
+                XebyllHatch(b, V(x, deck + .078f, -.631f), .132f, .231f, .092f, f);
                 Vector3 foot = V(x, .179f, -1.035f * l);
                 b.Tube(V(x, deck, -.726f * l), foot, .069f, .049f, Steel, 8);
                 b.Box(x, foot.z, .168f, .077f, .094f, .228f, Joint);
             }
         }
 
-        static void XebyllSideSkirts(Forge b, Finish f, GroundFrame frame, bool heavy)
+        static void XebyllSideSkirts(Forge b, Finish f, GroundFrame frame, Spec d)
         {
             float y = frame.Deck + .08f, w = frame.Belt, l = frame.Length;
+            bool heavy = d.Role == Role.Heavy;
+            bool exposed = heavy ? d.Tier == 2 : d.Tier == 1;
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * frame.Axle;
-                EquipmentRack(b, f, x, -.573f * l, y, w * .856f, .256f * l);
-                int panels = heavy ? 7 : 5;
+                // Fenjaw's pressure vessels and Red Caldera's growth cradles
+                // occupy these rails on the larger chassis.
+                if (exposed)
+                {
+                    b.Loft(x, Joint, f.Plate, .704f,
+                        (-.935f * l, y + .017f, w * .433f, .064f),
+                        (-.683f * l, y + .052f, w * .951f, .097f),
+                        (-.451f * l, y + .033f, w * 1.023f, .106f),
+                        (-.142f * l, y, w * .686f, .044f));
+                    // Small radiator vanes step down the crown of the fairing.
+                    // The rangefinder occupies the starboard seat on Mire Ox.
+                    if (!heavy || s < 0)
+                    {
+                        b.Hull(Carapace, x, -.568f * l, w * .536f, .141f * l,
+                            y + .094f, y + .154f, BroodBronze, f.Carbon, .081f);
+                        for (int vane = -2; vane <= 2; vane++)
+                            b.Box(x, (-.568f + .042f * vane) * l, w * (.437f - .053f * Mathf.Abs(vane)),
+                                .011f * l, y + .151f, y + .164f - .002f * vane, FieldBronze);
+                    }
+                    XebyllBundle(b, V(x + s * w * .69f, y + .066f, -.765f * l),
+                        V(x + s * w * .917f, y + .023f, -.26f * l), .012f);
+                }
+                // Each shield rides over its neighbour on a separate pin.
+                // A narrow gap below keeps the rollers visible.
+                int panels = heavy ? 6 : 4;
+                float pitch = 1.58f * l / panels;
                 for (int i = 0; i < panels; i++)
                 {
-                    float z = (-.812f + (i + .5f) * 1.58f / panels) * l;
-                    float inset = w * .988f * s;
-                    b.Hull(Chamfer, x + inset, z, .047f, .759f * l / panels, y - .224f, y + .013f,
-                        i % 3 == 1 ? FieldBronze : f.Plate, Steel);
-                    b.Box(x + inset, z, .052f, .027f, y - .028f, y + .018f, Joint);
+                    float z = -.812f * l + (i + .5f) * pitch;
+                    float edge = x + w * .995f * s;
+                    float top = y - (i == panels - 1 ? .047f : 0);
+                    b.Shell(edge, f.Plate, f.Plate.Shade(1.096f), .701f,
+                        (top - .207f, z - pitch * .144f, .032f, pitch * .373f),
+                        (top - .133f, z - pitch * .062f, .058f, pitch * .544f),
+                        (top - .045f, z + pitch * .047f, .061f, pitch * .537f),
+                        (top + .017f, z + pitch * .155f, .039f, pitch * .382f));
+                    b.Tube(V(x, top - .052f, z), V(edge + .069f * s, top - .052f, z),
+                        .047f, .033f, Joint, 8, BroodBronze);
                 }
                 if (heavy)
                 {
-                    GeuCase(b, f, x, -.011f, y - .018f, w * .892f, .208f * l, .108f);
-                    RadioWhip(b, V(x, y + .056f, -.789f * l), s > 0 ? .602f : .426f);
+                    b.Rib(V(x, y - .054f, .456f * l), V(x + s * .112f, y + .14f, .121f * l),
+                        V(x, y + .012f, -.182f * l), w * .824f, .061f, f, f.Plate, blunt: .571f);
+                    RadioWhip(b, V(x + s * w * .603f, y + .026f, -.782f * l), s > 0 ? .514f : .379f);
                 }
                 b.Box(x, l * .782f, .086f, .047f, y - .129f, y - .053f, Joint);
                 b.Box(x, l * .828f, .056f, .006f, y - .108f, y - .074f, Lamp);

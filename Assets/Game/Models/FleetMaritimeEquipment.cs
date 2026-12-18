@@ -416,7 +416,7 @@ namespace Tide
             b.Hull(Chamfer, xPod, zPod, .09f, .138f, deck + .092f, deck + .14f, Glass, Joint);
             b.Hull(Chamfer, xPod, zPod, .098f, .146f, deck + .14f, deck + .157f, Steel, f.Edge);
             b.Post(xPod, zPod, deck + .157f, deck + .193f, .049f, Joint);
-            b.Shell(xPod, f.Badge, f.Edge, .82f,
+            b.Shell(xPod, Steel, f.Plate, .82f,
                 (deck + .19f, zPod, .058f, .058f), (deck + .236f, zPod, .071f, .071f),
                 (deck + .275f, zPod, .053f, .053f), (deck + .293f, zPod, .022f, .022f));
             for (int s = -1; s <= 1; s += 2)
@@ -441,15 +441,10 @@ namespace Tide
             for (int i = 0; i < 4; i++)
             {
                 float z = -.592f + .35f * i;
-                b.Box(port, z, .059f, .132f, deck - .076f, deck - .056f, Joint);
-                b.Tube(V(port, deck - .02f, z - .12f), V(port, deck - .02f, z + .12f),
-                    .036f, .036f, f.Badge, 10, Steel);
+                LifeRafts(b, d, port, z, deck - .037f, true);
                 for (int s = -1; s <= 1; s += 2)
-                {
-                    float band = z + s * .074f;
-                    b.Tube(V(port, deck - .02f, band - .008f), V(port, deck - .02f, band + .008f),
-                        .039f, .039f, Joint, 10);
-                }
+                    b.Tube(V(port + .052f, deck - .078f, z + s * .094f),
+                        V(port - .026f, deck - .036f, z + s * .094f), .006f, .004f, Steel, 5);
             }
         }
 

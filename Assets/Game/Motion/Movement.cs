@@ -46,6 +46,7 @@ namespace Tide
 
         void PlanMovement()
         {
+            if (Doctrines) IskurStep();
             MotionCollectPads();
             motionIntents.Clear();
             detoursRemaining = 4;
@@ -186,7 +187,10 @@ namespace Tide
                     Unit target = Get(order.Target);
                     if (target == null || !Allies(u.Owner, target.Owner))
                         return order.Target == 0 ? MotionPositionOrder(u, state, order.Pos) : MotionPop(u);
-                    return MotionTravel(u, state, target.Pos, u.Def.Radius + target.Def.Radius + 5);
+                    // Follow inside service reach so an escort can keep up while treating its ally.
+                    float distance = mobileRepairs && RepairProvider(u) && RepairCompatible(u, target)
+                        ? RepairReach(u, target) - RepairGap * .5f : u.Def.Radius + target.Def.Radius + 5;
+                    return MotionTravel(u, state, target.Pos, distance);
                 }
                 case ActionKind.Assist:
                 case ActionKind.Repair:
@@ -445,7 +449,8 @@ namespace Tide
                 if (gun == null || (gun.Hits & mask) == 0 || CombatManual(gun) != manual || CombatIntercepts(gun) || !CombatCanUseGun(u, gun)
                     || (target == null && gun.Kind == ShotKind.Torpedo && height >= -.35f))
                     continue;
-                float range = CombatRange(u, gun);
+                if (SiegeRules && target == null && !manual && !BombardMount(u, gun, slot, mask)) continue;
+                float range = Doctrines ? IskurRange(u, gun, target, point) : CombatRange(u, gun);
                 if (range > far)
                 {
                     near = gun.Min;
@@ -481,7 +486,7 @@ namespace Tide
             // The Reef Guardian can only attack shore targets with its aft jets.
             Gun secondary = u.Def.SternSecondary;
             if ((mask & main.Hits) == 0 && secondary != null) main = secondary;
-            if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true)) return toward;
+            if ((mask & main.Hits) == 0 || !CombatInRange(u, main, point, ignoreArc: true, target: target)) return toward;
 
             bool broadside = main.Deck.Main && u.Def.Tier >= 2;
             float arc = main.Arc;
@@ -536,7 +541,16 @@ namespace Tide
                     return MotionTravel(u, state, retreat, .5f);
             }
             if (u.Layer != Layer.Air && distance > .01f)
+            {
+                // Legacy siege barges only turned broadside on attack orders.
+                if (SiegeRules && u.Def.MainBattery == null && u.Def.Guns.Length > 3 && u.Def.Guns[3].Bearing == 180 &&
+                    distance >= u.Def.Guns[3].Min && distance <= CombatRange(u, u.Def.Guns[3]))
+                {
+                    heading = Vector2.Perpendicular(heading);
+                    if (Vector2.Dot(heading, MotionDirection(u.Facing)) < 0) heading = -heading;
+                }
                 MotionTurn(u, heading);
+            }
             if (u.Layer == Layer.Air)
                 MotionOrbit(u, state);
             else
@@ -695,8 +709,8 @@ namespace Tide
                 }
             }
 
-            float accel = Mathf.Max(1, u.Def.Accel);
-            float speed = Mathf.Min(u.Def.Speed, Mathf.Sqrt(2 * accel * intent.Remaining));
+            float accel = MotionAcceleration(u);
+            float speed = Mathf.Min(TravelSpeed(u), Mathf.Sqrt(2 * accel * intent.Remaining));
             float oldFacing = u.Facing;
             u.Facing = Mathf.MoveTowardsAngle(oldFacing, choice, Mathf.Max(1, u.Def.Turn) * Dt);
             float alignment = Mathf.Clamp01(1 - Mathf.Abs(Mathf.DeltaAngle(u.Facing, choice)) / 90f);
@@ -725,6 +739,7 @@ namespace Tide
         private static float MotionRadius(Spec d)
         {
             if (d.Building || d.Debris || d.Speed <= 0) return d.Radius;
+            if (d.HullLength > 0) return d.HullLength * .51f;
             float scale = d.Role switch
             {
                 Role.Commander => 1.28f,
@@ -858,11 +873,14 @@ namespace Tide
         private bool MotionTerrainClear(Unit u, Vector2 origin, Vector2 point) => Map.Pass(point, u.Layer, u.Def.Radius)
             && Map.Pass(Vector2.Lerp(origin, point, .5f), u.Layer, u.Def.Radius);
 
+        float MotionAcceleration(Unit u) =>
+            Mathf.Max(SiegeRules && u.Def.Tier == 4 ? .1f : 1f, u.Def.Accel);
+
         private void MotionBrake(Unit u)
         {
             if (u.Velocity.sqrMagnitude < .0001f)
                 return;
-            u.Velocity = Vector2.MoveTowards(u.Velocity, Vector2.zero, Mathf.Max(1, u.Def.Accel) * Dt);
+            u.Velocity = Vector2.MoveTowards(u.Velocity, Vector2.zero, MotionAcceleration(u) * Dt);
             if (u.Layer == Layer.Air)
             {
                 u.Pos = Map.Clamp(u.Pos + u.Velocity * Dt);

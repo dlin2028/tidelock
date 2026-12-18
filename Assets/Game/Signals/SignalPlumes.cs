@@ -8,6 +8,10 @@ namespace Tide
         static readonly Color Fire = new Color(1, .46f, .145f);
         static readonly Color Vapor = new Color(.63f, .605f, .56f);
         static readonly Color Soot = new Color(.28f, .264f, .241f);
+        static readonly Color CorrosiveVapor = new Color(.77f, .88f, .32f);
+        static readonly Color SporeVapor = new Color(.59f, .67f, .36f);
+        static readonly Color CalderaHeat = new Color(1f, .43f, .19f);
+        static readonly Color DriverHeat = new Color(.53f, .8f, 1f);
 
         static Vector3 WakeNormal(Vector3 direction) =>
             Vector3.Cross(direction, Mathf.Abs(direction.y) > .96f ? Vector3.right : Vector3.up).normalized;
@@ -20,6 +24,7 @@ namespace Tide
             public readonly Vector3 A, B;
             public readonly float Start, End, Width, Life, Delay;
             public readonly TrailStyle Style;
+            public readonly PayloadCue Cue;
             public readonly Color Tint;
             public readonly int Owner;
 
@@ -29,19 +34,23 @@ namespace Tide
                 B = b;
                 Start = start;
                 End = end;
-                Width = look.Width * look.Scale;
+                Width = Mathf.Min(look.Width, look.Radius * 2);
                 Life = look.Reach;
                 // Samples follow the nose. Release bubbles once the stern has passed.
                 Delay = Mathf.Min(.16f, look.Length * (end - start) / (Vector3.Distance(a, b) * Life));
                 Style = look.Trail;
-                Tint = Color.Lerp(Spindrift, look.Tint, .14f);
+                Cue = look.Cue;
+                Tint = Cue == PayloadCue.Corrosive ? Color.Lerp(Spindrift, CorrosiveVapor, .44f) :
+                    Color.Lerp(Ivory, Spindrift, Style == TrailStyle.Foam ? .24f : Style == TrailStyle.Bubbles ? .73f : .45f);
                 Owner = owner;
             }
 
             public Color Bubbles(float age, float detail)
             {
                 float release = Mathf.SmoothStep(0, 1, (age - Delay) * 34);
-                return Opacity(Tint, detail * release * (1 - age) * (1 - age));
+                float density = Style == TrailStyle.Foam ? .69f : Style == TrailStyle.Bubbles ? .38f : .54f;
+                if (Cue is PayloadCue.HeavyTorpedo or PayloadCue.HiveScreen) density = .83f;
+                return Opacity(Tint, density * detail * release * (1 - age) * (1 - age));
             }
         }
 
@@ -60,10 +69,10 @@ namespace Tide
                 if (age < 0 || drawn >= 2048 || detail <= .03f || !frame.Canvas.InView(span.B, 5) ||
                     !Friendly(viewer, span.Owner) && (!world.Lit(viewer, Xz(span.A)) || !world.Lit(viewer, Xz(span.B)))) continue;
                 float old = Mathf.Clamp01((clock - span.Start) / span.Life);
-                float width = Mathf.Max(span.Width, pixel * 1.65f);
-                float spread = span.Style == TrailStyle.Foam ? 2.6f : span.Style == TrailStyle.Bubbles ? .9f : 1.6f;
-                float a = width * (.8f + spread * old);
-                float b = width * (.8f + spread * age);
+                float width = Mathf.Max(span.Width, pixel * 1.15f);
+                float spread = span.Style == TrailStyle.Foam ? 1.93f : span.Style == TrailStyle.Bubbles ? .69f : 1.19f;
+                float a = width * (.59f + spread * old);
+                float b = width * (.59f + spread * age);
                 Color tail = span.Bubbles(old, detail);
                 Color nose = span.Bubbles(age, detail);
                 Vector3 start = span.A, end = span.B;
@@ -72,9 +81,15 @@ namespace Tide
                 var fx = frame.Submerged;
                 if (span.Style == TrailStyle.Vee && pixel < .19f && drawn < 2047)
                 {
-                    Vector3 side = Vector3.Cross(Vector3.up, end - start).normalized * .62f;
-                    fx.Wake(start - side * a, end - side * b, a * .78f, b * .78f, tail, nose);
-                    fx.Wake(start + side * a, end + side * b, a * .78f, b * .78f, tail, nose);
+                    Vector3 side = Vector3.Cross(Vector3.up, end - start).normalized * width;
+                    // Keep the hive's linked swimmers individually visible.
+                    // A heavy hull throws the two shoulders wider apart.
+                    float opening = span.Cue == PayloadCue.HeavyTorpedo ? 3.25f :
+                        span.Cue == PayloadCue.HiveScreen ? 1.32f : 1.62f;
+                    float foam = span.Cue == PayloadCue.HeavyTorpedo ? 1.08f : .62f;
+                    Vector3 aft = side * (.2f + opening * old), fore = side * (.2f + opening * age);
+                    fx.Wake(start - aft, end - fore, a * foam, b * foam, tail, nose);
+                    fx.Wake(start + aft, end + fore, a * foam, b * foam, tail, nose);
                     drawn++;
                 }
                 else
@@ -85,20 +100,24 @@ namespace Tide
                         float drift = Hash01(span.Owner, Mathf.RoundToInt(span.End * 100));
                         Vector3 bubble = end + WakeNormal((end - start).normalized) * (b * (drift - .5f));
                         bubble.y += Mathf.Min(-bubble.y, age * drift);
-                        fx.Puff(bubble, b * (.39f + .55f * drift), nose, span.End * 47, age);
+                        fx.Puff(bubble, b * (.26f + .51f * drift), nose, span.End * 47, age);
                         drawn++;
                     }
                 }
                 drawn++;
 
-                // Only a faint, delayed disturbance reaches the surface on shallow runs.
-                float strength = .19f * Mathf.Clamp01(1 + .52f * span.B.y);
+                // Shallow, high-displacement runs throw up visible surface
+                // foam. Only submerged bubbles survive at depth.
+                bool heavy = span.Cue is PayloadCue.HiveScreen or PayloadCue.HeavyTorpedo;
+                float strength = (heavy ? .92f : .21f) * Mathf.Clamp01(1 + .58f * span.B.y);
                 if (strength > 0 && drawn < 2048)
                 {
                     start.y = end.y = .025f;
-                    frame.Flight.Wake(start, end, a * 1.3f, b * 1.3f,
-                        Opacity(tail, strength * Mathf.Clamp01(old * 7)),
-                        Opacity(nose, strength * Mathf.Clamp01(age * 7)));
+                    float release = heavy ? 14 : 7;
+                    float spreadAtSurface = heavy ? 1.51f : 1.18f;
+                    frame.Flight.Wake(start, end, a * spreadAtSurface, b * spreadAtSurface,
+                        Opacity(tail, strength * Mathf.Clamp01(old * release)),
+                        Opacity(nose, strength * Mathf.Clamp01(age * release)));
                     drawn++;
                 }
             }
@@ -112,26 +131,46 @@ namespace Tide
             public readonly Color Tint;
             public readonly int Owner, Seed;
 
-            public Exhaust(Vector3 point, float time, int owner, ProjectileLook look, int seed)
+            public Exhaust(Vector3 point, float age, FlightPath path, ProjectileLook look, int seed)
             {
                 Point = point;
-                Time = time;
+                Time = path.Born + age;
                 Scale = look.Scale * look.Width;
-                Life = look.Trail switch
+                // Keep the repeated launches distinct. A salvo leaves a short
+                // dark boost cloud, gliders vent intermittent pale vapor, and
+                // the marker's low-power engine burns almost clean.
+                float boost = path.Cue == PayloadCue.EstuarySalvo ?
+                    1 - Mathf.SmoothStep(0, 1, age / .22f) : 0;
+                if (path.Cue == PayloadCue.EstuarySalvo) Scale *= 1.18f + .57f * boost;
+                float pulse = look.Trail == TrailStyle.PulseJet ? JetPulse(age, path.Seed) : 1;
+                if (path.Cue == PayloadCue.Scoriac) Scale *= pulse * 1.36f;
+                float lifetime = look.Trail switch
                 {
-                    TrailStyle.HeavyJet => .68f,
-                    TrailStyle.VaporJet => .32f,
-                    TrailStyle.SplitJet => .54f,
-                    _ => .46f
+                    TrailStyle.HeavyJet => .47f,
+                    TrailStyle.VaporJet => .24f,
+                    TrailStyle.PulseJet => .29f,
+                    _ => .34f
                 };
-                Tint = look.Trail switch
+                Life = lifetime * Mathf.Clamp(.69f + .33f * look.Reach, .85f, 1.28f);
+                if (path.Cue == PayloadCue.Marker) Life *= .58f;
+                Tint = path.Cue switch
                 {
-                    TrailStyle.HeavyJet => Color.Lerp(Soot, Vapor, .42f),
-                    TrailStyle.VaporJet => Opacity(Ivory, .62f),
-                    TrailStyle.PulseJet => Opacity(Vapor, .75f + .2f * Mathf.Sin(time * 31)),
-                    _ => Vapor
+                    PayloadCue.EstuarySalvo => Color.Lerp(Vapor, Soot, .35f + boost * .62f),
+                    PayloadCue.Scoriac => Opacity(Color.Lerp(Spindrift, SporeVapor, .41f), pulse),
+                    PayloadCue.Corrosive => Color.Lerp(Vapor, CorrosiveVapor, .44f),
+                    PayloadCue.Marker => Opacity(Ivory, .24f),
+                    _ when path.Kind == ShotKind.AntiNuke => Color.Lerp(Ivory, Spindrift, .45f),
+                    _ when look.Form.Faction == 2 => Opacity(Color.Lerp(DriverHeat, Ivory, .46f), .48f),
+                    _ when look.Form.Shape == FlightShape.Quill => Opacity(SporeVapor, .74f * pulse),
+                    _ => look.Trail switch
+                    {
+                        TrailStyle.HeavyJet => Color.Lerp(Soot, Vapor, .37f),
+                        TrailStyle.VaporJet => Opacity(Color.Lerp(Ivory, Vapor, .58f), .53f),
+                        TrailStyle.PulseJet => Opacity(Vapor, .86f * pulse),
+                        _ => Color.Lerp(Vapor, Soot, .16f)
+                    }
                 };
-                Owner = owner;
+                Owner = path.Owner;
                 Seed = seed;
             }
         }
@@ -152,10 +191,13 @@ namespace Tide
                 if (t < 0 || drawn >= 1250 || !frame.Canvas.InView(puff.Point, 2)) continue;
                 float spread = Mathf.Sqrt(t);
                 float offset = Hash01(puff.Seed, 0) - .5f;
-                Vector3 point = puff.Point + new Vector3(.31f * t, .54f * t + offset * spread * .19f, -.18f * t);
+                // Use elapsed seconds for drift. Slow-fading puffs travel farther
+                // downwind without separating from adjacent samples at birth.
+                Vector3 wind = new Vector3(.64f + offset * .39f, .89f, -.36f - offset * .52f);
+                Vector3 point = puff.Point + wind * (clock - puff.Time);
                 if (!Friendly(viewer, puff.Owner) && !world.Lit(viewer, Xz(point))) continue;
-                float size = (.18f + spread * .48f) * puff.Scale * (1 + .24f * offset);
-                float opacity = Mathf.Min(1, t * 22) * .29f * (1 - t) * (1 - t);
+                float size = (.159f + spread * .427f) * puff.Scale * (1 + .35f * offset);
+                float opacity = Mathf.Min(1, t * 19) * .226f * (1 - t) * (1 - t);
                 frame.Flight.Puff(point, size, Opacity(puff.Tint, opacity), puff.Seed, t);
                 drawn++;
             }
@@ -167,7 +209,7 @@ namespace Tide
             int slot = launch.Port.Slot;
             var mounts = world.Get(launch.Source)?.Mounts;
             if (mounts != null && (uint)slot < (uint)mounts.Length && mounts[slot]?.Fired == launch.Fired &&
-                fleet.TryOutlet(launch.Source, slot, out var current)) return current;
+                fleet.TryOutlet(launch.Source, slot, launch.Barrel, out var current)) return current;
             return launch.Port;
         }
 
@@ -194,19 +236,24 @@ namespace Tide
                 if (cloud ? ++lingering > 96 : ++count > 170) continue;
                 if (gun)
                 {
-                    DrawGunfire(frame, launch, age, pixel, close, (cloud ? lingering : count) <= 48);
+                    DrawGunfire(frame, launch, age, pixel, close, (cloud ? lingering : count) <= 48, launch.LightsMount);
                     continue;
                 }
 
                 // Rocket ignition and exhaust.
                 float force = launch.Force;
                 bool heavy = launch.Heavy;
-                float scale = launch.Scale * .77f * (1 + force * .25f);
-                const float duration = .065f;
-                float pulse = age / duration * (heavy ? .68f : 1);
+                float scale = launch.Scale * .69f * (1 + force * .19f);
+                float duration = .057f + .016f * force;
+                float pulse = age / duration;
                 if (!close && pulse >= 1) continue;
                 float heat = 1 - Mathf.SmoothStep(0, 1, pulse);
-                Color tint = Color.Lerp(new Color(1, .593f, .25f), launch.Tint, .37f);
+                bool induction = launch.Shape is FlightShape.Prism or FlightShape.Driver or FlightShape.Capacitor or FlightShape.Ram;
+                bool mist = launch.Cue is PayloadCue.Spore or PayloadCue.Corrosive ||
+                    launch.Shape is FlightShape.Quill or FlightShape.Cyst;
+                Color tint = launch.Cue == PayloadCue.Standard && !induction && !mist
+                    ? Color.Lerp(launch.Tint, new Color(1, .765f, .48f), .52f)
+                    : launch.Tint;
                 Vector3 axis = launch.Port.Direction;
                 if (close)
                 {
@@ -214,18 +261,28 @@ namespace Tide
                     Vector3 up = Vector3.Cross(side, axis);
                     float t = age / PlumeLife;
                     float expansion = Mathf.Sqrt(t);
-                    float opacity = Mathf.Min(1, age * 30) * (1 - t) * (1 - t) *
-                        .32f * (1 + force * .48f);
-                    int plumes = count <= 48 ? 5 : 2;
+                    float opacity = Mathf.Min(1, age * 32) * (1 - t) * (1 - t) *
+                        .3f * (1 + force * .37f);
+                    Color gas = launch.Cue switch
+                    {
+                        PayloadCue.Spore => SporeVapor,
+                        PayloadCue.Corrosive => CorrosiveVapor,
+                        PayloadCue.Scoriac => Color.Lerp(Spindrift, SporeVapor, .41f),
+                        PayloadCue.Caldera or PayloadCue.Furnace => Color.Lerp(Vapor, CalderaHeat, .33f),
+                        _ when mist => Color.Lerp(SporeVapor, tint, .47f),
+                        _ => induction ? Color.Lerp(Ivory, tint, .46f) : Vapor
+                    };
+                    if (induction) opacity *= .52f;
+                    int plumes = count > 48 || induction ? 1 : heavy ? 4 : 2;
                     for (int j = 0; j < plumes; j++)
                     {
                         float angle = j * 2.4f + Hash01(launch.Seed, j);
                         float distance = (j + 1) / (float)plumes;
                         Vector3 radial = side * Mathf.Cos(angle) + up * Mathf.Sin(angle);
-                        Vector3 shift = axis * (distance * (.29f + expansion * 1.7f)) +
-                            radial * (expansion * (.16f + .39f * distance)) + Vector3.up * (t * t * .94f);
-                        Color tone = Color.Lerp(Vapor, Soot, distance * .67f);
-                        float radius = scale * (.13f + expansion * (.54f + distance * .48f));
+                        Vector3 shift = axis * (distance * (.18f + expansion * 1.24f)) +
+                            radial * (expansion * (.09f + .32f * distance)) + Vector3.up * (t * t * .79f);
+                        Color tone = Color.Lerp(gas, Soot, distance * (induction || mist ? .16f : .57f));
+                        float radius = scale * (.12f + expansion * (.42f + distance * .38f));
                         frame.Flight.Puff(origin + shift * scale, radius, Opacity(tone, opacity), launch.Seed + j, t);
                     }
                 }
@@ -234,29 +291,13 @@ namespace Tide
                 origin = muzzle.Point;
                 axis = muzzle.Direction;
                 var fx = frame.Flight;
-                Vector3 flare = origin + axis * (.20f * scale);
-                float extent = scale * (.46f + .68f * heat) * (.94f + .12f * Hash01(launch.Seed, 7));
-                fx.Flame(origin, origin + axis * extent, scale * .39f,
-                    Opacity(tint, .77f * heat), launch.Seed, pulse);
-                if (heavy && detail > .2f)
-                {
-                    fx.Glow(flare, scale * (1.24f + .44f * force), Opacity(launch.Tint, heat * .86f));
-                    fx.Flame(origin, origin + axis * (extent * 1.63f), scale * .26f,
-                        Opacity(Ivory, heat), launch.Seed + 1, pulse);
-                }
+                float extent = scale * (.27f + .58f * heat) * (.91f + .18f * Hash01(launch.Seed, 7));
+                float span = Mathf.Max(scale * .18f, pixel * 1.06f);
+                fx.Flame(origin, origin + axis * extent, span, Opacity(tint, .37f * heat), launch.Seed, pulse);
                 if (!close) continue;
-                fx.Glow(flare, scale * .44f, Opacity(tint, heat * .43f));
-                frame.Lights.Add(flare + Vector3.up * (.15f * scale), tint, (3.12f + 1.95f * force) * scale,
-                    (.93f + .97f * force) * heat);
-
-                if (count > 48 || scale < pixel * 7) continue;
-                if (heavy)
-                {
-                    Vector3 side = WakeNormal(axis) * extent * (.62f + .68f * pulse);
-                    for (int sign = -1; sign <= 1; sign += 2)
-                        fx.Flame(flare, flare + side * sign + axis * (extent * .32f),
-                            scale * .23f, Opacity(launch.Tint, heat * .84f), launch.Seed + sign, pulse);
-                }
+                Vector3 flare = origin + axis * (.18f * extent);
+                frame.Lights.Add(flare + Vector3.up * (.12f * scale), tint, (2.1f + 1.52f * force) * scale,
+                    (.68f + .79f * force) * heat);
             }
             if (kept < smoke.Count) smoke.RemoveRange(kept, smoke.Count - kept);
         }

@@ -105,9 +105,7 @@ namespace Tide
                 foreach (char c in spec.Id ?? "") hash = unchecked((hash ^ c) * 16777619u);
                 // Deck launches and studio previews rescale the display mesh.
                 // Hold material coordinates at the blueprint's physical scale.
-                // Mobile equipment wears conventional sheet metal. Factories
-                // and fortifications keep their original surface maps.
-                int plates = spec.Building ? 1 + Mathf.Clamp(spec.Faction, 0, 3) : 1;
+                int plates = 1 + Mathf.Clamp(spec.Faction, 0, 3);
                 Surface = new Vector4(FinishSeed(hash), 0, ScaleOf(spec), plates);
             }
 

@@ -54,7 +54,7 @@ namespace Tide
         {
             if (Event.current.type != EventType.Repaint || Views.Count != 1 || Views[0].orthographicSize > 85) return;
             Vector2 point = ScreenPoint(Views[0], pos, y);
-            Vector2 end = point + new Vector2(direction * (label == "Land factory" ? 94 : 46), label == "Tank" ? 34 : -35);
+            Vector2 end = point + new Vector2(direction * (label == "Land factory" ? 94 : 46), direction < 0 ? 34 : -35);
             float width = label.Length * 8.3f + 21;
             var box = new Rect(end.x - (direction < 0 ? width : 0), end.y - 14, width, 28);
             if (box.y < 64 || box.yMax > HudBottom - 6 || box.x < 5 || box.xMax > Width - 5 || LessonRect.Overlaps(box)) return;
@@ -71,6 +71,8 @@ namespace Tide
             var factory = W.Units.Find(u => u.Owner == Local && u.Def.Factory == Branch.Land && u.Ready);
             var tank = W.Units.Find(u => u.Owner == Local && u.Role == Role.Tank && u.Ready);
             if (lessonStep == 1 && lead?.Def.Factory == Branch.Land) lessonStep = 2;
+            int faction = factory?.Def.Faction ?? W.Players[Local].Seat.Faction;
+            string firstClass = W.Specs.TryGetValue(faction + ".tank1", out var first) ? RoleTitle(first) : "first unit";
             bool selectedTank = hudSelected.Exists(u => u.Role == Role.Tank);
             bool placing = Blueprint?.Role == Role.Extractor;
             var r = LessonRect;
@@ -81,8 +83,8 @@ namespace Tide
                 int slot = hudSpecs.FindIndex(d => d?.Role == Role.Extractor) - hudPage * DeckSize;
                 body = placing ? "Click the marked gold diamond to start construction. Mass pays for your units and buildings." :
                     lead?.Def.Builder == true && hudTab == HudTab.Equipment && slot >= 0 && slot < DeckSize ?
-                    "Click Mass extractor or press " + SlotLabel(slot) + ". Then click a gold diamond to build there." :
-                    lead?.Def.Builder == true ? "In Build, choose T1 and Economy. Click Mass extractor, then click a gold diamond." :
+                    "Click Mass extractor or press " + (Hot ? HotLabel("Extraction") : SlotLabel(slot)) + ". Then click a gold diamond to build there." :
+                    lead?.Def.Builder == true ? "In Build, choose T1 and Eco. Click Mass extractor, then click a gold diamond." :
                     "Select your commander and open Build. A mass extractor supplies material for new units.";
                 action = "Find commander";
                 var spot = LessonDeposit(commander);
@@ -90,21 +92,22 @@ namespace Tide
             }
             else if (lessonStep <= 2)
             {
-                title = lessonStep == 1 ? "Choose your factory" : "Train a tank";
+                title = lessonStep == 1 ? "Choose your factory" : "Build your first unit";
                 body = lead?.Def.Factory != Branch.Land ?
                     (DirectKeys ? "Press " + QuickKey(QuickPick.Factory) + " to cycle factories or click the marked land factory." :
                         "Click the marked land factory to see which units it can produce.") :
-                    hudTab == HudTab.Basics ? "Click Tank or press " + SlotLabel(0) + " to queue a tank. Hold Shift to queue five." :
-                    "Open Train with " + DeckTabKey(HudTab.Basics) + " and click Tank to start production.";
+                    hudTab == HudTab.Equipment && hudPage == 0 && hudSpecs.Count > 0 && hudSpecs[0] == first ?
+                    "Click " + firstClass + " or press " + (Hot ? FamilyLabel(first,true) : SlotLabel(0)) + " to train one. Hold Shift to queue five." :
+                    "Press " + DeckTabKey(HudTab.Equipment) + " to show all units in Build, then click " + firstClass + ".";
                 action = "Find factory";
             }
             else if (lessonStep == 3)
             {
-                title = "Move your tanks";
+                title = "Move your units";
                 body = selectedTank ? "Right-click open ground to move. Hold Shift and right-click again to add a second stop." :
-                    DirectKeys ? "Press " + QuickKey(QuickPick.Army) + " to select your army or drag a box around the tanks. Right-click to move." :
-                    "Drag a box around the tanks or use Select tanks. Right-click open ground to move them.";
-                action = "Select tanks";
+                    DirectKeys ? "Press " + QuickKey(QuickPick.Army) + " to select your army or drag a box around the units. Right-click to move." :
+                    "Drag a box around the units or use Select group. Right-click open ground to move them.";
+                action = "Select group";
             }
             else
             {
@@ -115,7 +118,7 @@ namespace Tide
             if (factory != null && lessonStep <= 1)
                 LessonMarker(factory.Pos, factory.Y + 1, "Land factory", 1, hudTeal, lessonStep == 1);
             if (tank != null && (lessonStep == 0 || lessonStep == 3))
-                LessonMarker(tank.Pos, tank.Y + .7f, "Tank", -1, hudTeal, lessonStep == 3);
+                LessonMarker(tank.Pos, tank.Y + .7f, RoleTitle(tank.Def), -1, hudTeal, lessonStep == 3);
             Ink.Box(r, Ink.Fade(Ink.Panel, .97f));
             Ink.Border(r, hudRule);
             Ink.Box(new Rect(r.x, r.y, 3, r.height), hudGold);

@@ -93,7 +93,7 @@ Shader "Tide/Estuary Ground"
                 half3 mixAxis = up * up;
                 mixAxis *= mixAxis;
                 mixAxis /= mixAxis.x + mixAxis.y + mixAxis.z;
-                p *= .039;
+                p *= .115;
                 p.y *= 1.23;
                 half3 stone = SAMPLE_TEXTURE2D(_Cliff, sampler_Cliff, p.zy).rgb * mixAxis.x
                             + SAMPLE_TEXTURE2D(_Cliff, sampler_Cliff, p.xz).rgb * mixAxis.y
@@ -122,15 +122,15 @@ Shader "Tide/Estuary Ground"
                 half hollow = input.relief.y;
 
                 half4 basin = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, EstuaryRotate(xz) * .0038);
-                half4 cover = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, xz * .013 + basin.ar * .17);
-                half4 grit = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, EstuaryRotate(xz) * .087 + cover.ag * .077);
-                float2 fieldUV = (xz + basin.ga * 9 + cover.ar * .53) * .0205;
-                float2 soilUV = (xz + basin.ra * 2.6) * .093;
-                float2 sandUV = (xz + cover.ra * .35) * .121;
+                half4 cover = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, xz * .028 + basin.ar * .17);
+                half4 grit = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, EstuaryRotate(xz) * .275 + cover.ag * .077);
+                float2 fieldUV = (xz + basin.ga * 3 + cover.ar * .18) * .079;
+                float2 soilUV = (xz + basin.ra * .85) * .31;
+                float2 sandUV = (xz + basin.gr * 3.4 + cover.ra * .63) * .37;
                 if (_Aridity > .5)
                 {
-                    soilUV += (basin.ga * 5.3 + cover.ar * 2.6) * .093;
-                    sandUV = EstuaryRotate(xz + basin.gr * 9.2 + cover.ar * 3.4) * .097;
+                    soilUV += (basin.ga * 5.3 + cover.ar * 2.6) * .31;
+                    sandUV = EstuaryRotate(xz + basin.gr * 9.2 + cover.ar * 3.4) * .31;
                 }
                 half3 meadow = SAMPLE_TEXTURE2D(_Meadow, sampler_Meadow, fieldUV).rgb;
                 half3 soil = SAMPLE_TEXTURE2D(_Soil, sampler_Soil, soilUV).rgb;
@@ -138,6 +138,14 @@ Shader "Tide/Estuary Ground"
                 half2 grassBump = SAMPLE_TEXTURE2D(_MeadowNormal, sampler_MeadowNormal, fieldUV).rg * 2 - 1;
                 half2 soilBump = SAMPLE_TEXTURE2D(_SoilNormal, sampler_SoilNormal, soilUV).rg * 2 - 1;
                 half2 sandBump = SAMPLE_TEXTURE2D(_BeachNormal, sampler_BeachNormal, sandUV).rg * 2 - 1;
+
+                // Break up the repetition of exposed wet sand on long riverbanks.
+                float2 crossUV = EstuaryRotate(xz + basin.rg * 2.7) * .223;
+                half blend = smoothstep(.2, .8, cover.b) * .67 + .18;
+                sand = lerp(sand, SAMPLE_TEXTURE2D(_Beach, sampler_Beach, crossUV).rgb, blend);
+                half2 crossBump = SAMPLE_TEXTURE2D(_BeachNormal, sampler_BeachNormal, crossUV).rg * 2 - 1;
+                sandBump = lerp(sandBump, half2(.866 * crossBump.x + .5 * crossBump.y,
+                    .866 * crossBump.y - .5 * crossBump.x), blend);
 
                 half damp = smoothstep(.23, .74, basin.g * .58 + cover.r * .34 + grit.g * .08);
                 half wear = cover.g * .59 + basin.r * .32 + grit.r * .09;
@@ -192,7 +200,7 @@ Shader "Tide/Estuary Ground"
                     turf *= lerp(half3(.91,.93,.99), half3(1.07,1.03,.92), moss);
                     ground *= lerp(turf, half3(1.06,1.04,.97), coast);
                     // A second rotated sample breaks up repeated field patterns on large flats.
-                    float2 humusUV = EstuaryRotate(xz + cover.rg * .45) * .181;
+                    float2 humusUV = EstuaryRotate(xz + cover.rg * .12) * .42;
                     half3 humus = SAMPLE_TEXTURE2D(_Soil, sampler_Soil, humusUV).rgb;
                     half2 gritBump = SAMPLE_TEXTURE2D(_SoilNormal, sampler_SoilNormal, humusUV).rg * 2 - 1;
                     half gravel = smoothstep(.38,.72, grit.a*.36 + cover.a*.42 + zone.b*.22);

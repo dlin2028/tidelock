@@ -11,7 +11,6 @@ namespace Tide
             Role model = d.Id switch
             {
                 "1.battleship3" => Role.Battleship,
-                "1.missile4" => Role.Missile,
                 "2.silo4" => Role.Silo,
                 _ => d.Role
             };
@@ -208,7 +207,7 @@ namespace Tide
                 case "0.transport2": GeuGantryDetails(b, f); break;
 
                 case "0.bastion4": GeuMarchingFoundryDetails(b, f); break;
-                case "0.bomber4": GeuKingspanDetails(d, b, f); break;
+                case "0.bomber4": GeuKingspanDetails(design, d, b, f); break;
                 case "0.breakwater4": GeuBreakwaterForgeDetails(design, b, f); break;
                 case "0.commander": GeuGrantCommandRigDetails(b, f); break;
                 case "0.supergun4": GeuCopperRainDetails(b, f); break;
@@ -228,9 +227,9 @@ namespace Tide
                 case "0.aaturret2": GeuSkywardDetails(b, f); break;
                 case "0.aaturret3": GeuCeilingRailDetails(b, f); break;
                 case "0.air1": GeuFlightWorksIDetails(d, b, f); break;
-                case "0.air2hq": GeuFlightWorksHQIIDetails(b, f); break;
+                case "0.air2hq": GeuFlightWorksHQIIDetails(d, b, f); break;
                 case "0.air2support": GeuFlightWorksAnnexIIDetails(b, f); break;
-                case "0.air3hq": GeuFlightWorksHQIIIDetails(b, f); break;
+                case "0.air3hq": GeuFlightWorksHQIIIDetails(d, b, f); break;
                 case "0.air3support": GeuFlightWorksAnnexIIIDetails(b, f); break;
                 case "0.antinuke3": GeuOverwatchDetails(b, f); break;
                 case "0.energystore1": GeuPowerBankDetails(b, f); break;

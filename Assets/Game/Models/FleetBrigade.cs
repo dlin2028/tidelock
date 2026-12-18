@@ -21,60 +21,67 @@ namespace Tide
 
             Vector3 Place(Vector3 p) => V(side * p.x, p.y, p.z);
 
-            // A beetle wing case. The folding ridge, sloping flanks and black
-            // underside use the same sections, even on a steeply canted plate.
-            void Case(Vector3 start, Vector3 end, float width, float height, bool band = true)
+            // A folded steel casing with a clipped end and a recessed louvre bank.
+            // Stand the vents outboard on vertical installations. The same pressing
+            // with a solid cover protects the crane and outrigger linkages.
+            void Case(Vector3 start, Vector3 end, float width, float height, bool vented = true)
             {
                 Vector3 a = Place(start), d = Place(end);
                 Vector3 axis = (d - a).normalized;
-                Vector3 cross = Vector3.Cross(Mathf.Abs(axis.y) > .998f ? Vector3.forward : Vector3.up, axis).normalized;
+                Vector3 facing = axis.y > .71f ? Vector3.right * side : Vector3.up;
+                Vector3 cross = Vector3.Cross(facing, axis).normalized;
                 Vector3 normal = Vector3.Cross(axis, cross);
-                Vector3 w = cross * width, h = normal * height;
+                Vector3 w = cross * (.88f * width), h = normal * height;
                 Forge mesh = b;
                 Finish coat = f;
-                void Section(float t, float span, float rise, float next, float span2, float rise2, Alloy top)
+                Vector3 At(float t, float x, float y) => Vector3.Lerp(a, d, t) + w * x + h * y;
+                void Section(float t, float span, float rise, float next, float span2, float rise2, Alloy paint, bool grille = false)
                 {
-                    Vector3 p = Vector3.Lerp(a, d, t), q = Vector3.Lerp(a, d, next);
+                    Vector3 P(float x, float y) => At(t, x * span, y * rise);
+                    Vector3 Q(float x, float y) => At(next, x * span2, y * rise2);
                     for (int k = -1; k <= 1; k += 2)
                     {
-                        Vector3 outboard = k * w;
-                        Vector3 i = p + outboard * span, j = q + outboard * span2;
-                        Vector3 m = p + .44f * span * outboard + rise * h;
-                        Vector3 n = q + .44f * span2 * outboard + rise2 * h;
-                        mesh.Quad(i, j, n, m, top, normal + k * cross);
-                        mesh.Quad(m, n, q + 1.16f * rise2 * h, p + 1.16f * rise * h,
-                            top.Shade(1.19f), normal);
-                        mesh.Quad(i, p - rise * h * .57f, q - rise2 * h * .57f, j,
-                            coat.Carbon, k * cross - normal);
+                        Vector3 outboard = k * cross;
+                        mesh.Quad(P(k, -.44f), Q(k, -.44f), Q(k, .41f), P(k, .41f), paint, outboard);
+                        mesh.Quad(P(k, .41f), Q(k, .41f), Q(k * .63f, 1), P(k * .63f, 1), paint, normal + outboard);
+                        mesh.Quad(P(k * .63f, 1), Q(k * .63f, 1), Q(k * .52f, .9f), P(k * .52f, .9f),
+                            grille ? Steel : paint, normal - outboard);
                     }
+                    mesh.Quad(P(-1, -.44f), P(1, -.44f), Q(1, -.44f), Q(-1, -.44f), coat.Carbon, -normal);
+                    mesh.Quad(P(-.52f, .9f), P(.52f, .9f), Q(.52f, .9f), Q(-.52f, .9f),
+                        grille ? Dark : paint, normal);
+                    if (grille) CoolingSlots(mesh, P(0, .9f), Q(0, .9f), w * (.48f * span), w * (.48f * span2), h * .13f);
                 }
-                void Cap(Vector3 p, float span, float rise, Vector3 facing)
+                void Cap(float t, float span, float rise, Vector3 outward)
                 {
+                    Vector3 P(float x, float y) => At(t, x * span, y * rise);
+                    mesh.Quad(P(-1, -.44f), P(1, -.44f), P(1, .41f), P(-1, .41f), Joint, outward);
+                    mesh.Quad(P(-1, .41f), P(1, .41f), P(.52f, .9f), P(-.52f, .9f), coat.Plate, outward);
                     for (int k = -1; k <= 1; k += 2)
-                    {
-                        Vector3 lip = p + k * span * w;
-                        Vector3 ridge = p + .44f * k * span * w + rise * h;
-                        Vector3 low = p - rise * h * .57f;
-                        mesh.Quad(low, lip, ridge, p + 1.16f * rise * h, coat.Edge, facing);
-                    }
+                        mesh.Face(P(k, .41f), P(k * .63f, 1), P(k * .52f, .9f), Steel, outward);
                 }
-                Cap(a, .5f, .41f, -axis);
-                Section(0, .5f, .41f, .23f, .965f, 1, f.Plate);
-                Section(.23f, .965f, 1, .34f, 1, 1, band ? f.Stripe : f.Edge);
-                Section(.34f, 1, 1, .72f, .735f, .76f, f.Plate);
-                Section(.72f, .735f, .76f, 1, .071f, .114f, band ? f.Edge : f.Plate);
-                Cap(d, .071f, .114f, axis);
+                Cap(0, .8f, .7f, -axis);
+                Section(0, .8f, .7f, .17f, 1, .94f, f.Plate);
+                Section(.17f, 1, .94f, .22f, 1, .94f, vented ? f.Stripe : Joint);
+                Section(.22f, 1, .94f, .82f, .87f, .8f, f.Plate, vented);
+                Section(.82f, .87f, .8f, .92f, .74f, .69f, f.Edge);
+                Section(.92f, .74f, .69f, 1, .63f, .52f, f.Plate);
+                Cap(1, .63f, .52f, axis);
             }
 
-            // Hinged stabilizer with a visible bearing between the two spars.
+            // A forged upper link carries a pin-mounted hydraulic jack.
             void Leg(Vector3 socket, Vector3 knee, Vector3 toe, float size)
             {
-                Case(socket, knee, size * 1.22f, size * .77f);
-                Case(knee, toe, size * .87f, size * .60f, false);
+                Case(socket, knee, size * 1.08f, size * .79f, false);
                 Vector3 axle = Vector3.right * (side * size);
-                Vector3 hub = Place(knee);
-                b.Tube(hub - axle * .65f, hub + axle * .79f, size * .69f, size * .69f, Joint, 6, f.Edge);
-                b.Tube(hub + axle * .78f, hub + axle * .87f, size * .397f, size * .39f, Dark, 6, Warning);
+                Vector3 hub = Place(knee), pin = Place(toe);
+                Vector3 jack = Vector3.Lerp(hub, pin, .58f);
+                b.Tube(hub, jack, size * .58f, size * .52f, f.Plate, 8);
+                b.Tube(jack, pin, size * .31f, size * .31f, Piston, 8);
+                b.Tube(Vector3.Lerp(hub, pin, .52f), jack, size * .6f, size * .59f, f.Edge, 8, Joint);
+                b.Tube(pin - axle * .51f, pin + axle * .51f, size * .49f, size * .49f, Joint, 8, Steel);
+                b.Tube(hub - axle * .7f, hub + axle * .81f, size * .69f, size * .69f, Joint, 10, f.Edge);
+                b.Tube(hub + axle * .8f, hub + axle * .94f, size * .44f, size * .41f, Steel, 8, Dark);
             }
 
             void Antenna(Vector3 socket, Vector3 bend, Vector3 tip, float gauge)
@@ -143,16 +150,28 @@ namespace Tide
                 if (walker)
                     BrigadeCooler(b, f, s, V(x, deck, .153f), V(x + .251f, deck + .313f, -1.083f), .164f);
                 else
-                    b.Hull(Chamfer, s * (x + .057f), -.436f, .143f, .224f,
-                        deck - .207f, deck + .032f, Joint, f.Plate);
+                {
+                    // A pair of raked heat exchangers bolts to the trunnions.
+                    // The low return pipe ties each unit into the rear manifold.
+                    BrigadeCooler(b, f, s, V(x, deck + .008f, .068f),
+                        V(x + .277f, deck + .495f, -.713f), .186f);
+                    b.Hull(Chamfer, s * (x + .059f), -.207f, .129f, .124f,
+                        deck - .096f, deck + .125f, Joint, f.Plate);
+                    b.Tube(V(s * .316f, 1.947f, -.302f), V(s * x, 2.085f, -.427f),
+                        .051f, .046f, Joint);
+                    b.Tube(V(s * x, 2.085f, -.427f), V(s * .712f, 2.362f, -.438f),
+                        .047f, .047f, Steel);
+                    b.Tube(V(s * .712f, 2.362f, -.438f), V(s * .772f, 2.453f, -.436f),
+                        .066f, .059f, f.Edge);
+                }
                 Vector3 pivot = V(s * x, deck - .094f, -.207f);
                 Vector3 axle = Vector3.right * (s * .207f);
                 b.Tube(pivot - axle, pivot + axle, .078f, .078f, Joint, 10, Steel);
                 b.Tube(pivot + axle, pivot + axle * 1.1f, .035f, .035f, Steel, 8, Dark);
-                float anchor = deck + (walker ? .102f : -.022f);
-                StriderPiston(b, V(s * .214f, 1.844f, -.368f), V(s * (x + .166f), anchor, -.629f), .039f);
-                b.Tube(V(s * x, deck - .094f, -.207f), V(s * (x + .149f), anchor - .033f, -.61f),
-                    .036f, .026f, Steel, 6);
+                var anchor = walker ? V(s * (x + .166f), deck + .102f, -.629f)
+                    : V(s * (x + .218f), deck + .307f, -.571f);
+                StriderPiston(b, V(s * .214f, 1.844f, -.368f), anchor, .039f);
+                b.Tube(pivot, anchor, .036f, .026f, Steel, 6);
             }
         }
 

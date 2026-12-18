@@ -16,7 +16,7 @@ namespace Tide
             b.Hull(Circle12, 0, z, .79f * size, .79f * size, shoulder, top, Steel, Joint);
         }
 
-        private void BreakPulseSuperstructure(Design design, Finish f, float deck)
+        private void BreakPulseSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
             float gallery = BreakPulseGallery, sill = gallery + .098f, roof = sill + .044f;
@@ -29,12 +29,12 @@ namespace Tide
                 (sill, .087f, .165f, .139f));
             Deckhouse(b, Glass, Joint, (sill, .087f, .165f, .139f),
                 (roof, .094f, .177f, .148f));
-            b.Hull(Chamfer, 0, .094f, .189f, .16f, roof - .002f, roof + .013f, f.Plate, f.Edge);
+            b.Hull(Chamfer, 0, .094f, .189f, .16f, roof - .002f, roof + .013f, f.Edge, f.Plate);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .042f, sill, .226f), V(i * .045f, roof, .242f), .004f, .004f, Steel, 4);
             for (int s = -1; s <= 1; s += 2)
             {
-                GeuCatwalk(b, s * .163f, -.375f, .189f, gallery, .042f);
+                GeuCatwalk(b, s * .163f, -.375f, .189f, gallery, rail);
                 for (int i = -2; i <= 2; i++)
                     b.Tube(V(s * .165f, sill, .087f + i * .051f),
                         V(s * .177f, roof, .094f + i * .054f), .004f, .004f, Steel, 4);
@@ -111,7 +111,7 @@ namespace Tide
             b.Chevrons(0, .424f, .226f, .055f, f.Badge);
         }
 
-        private void QuietThunderSuperstructure(Design design, Finish f, float deck)
+        private void QuietThunderSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
             // The command deck spans the gap between the two raised launcher bases.
@@ -123,12 +123,12 @@ namespace Tide
             // Wrap the wheelhouse glazing around both wings for sightlines past the bow rack.
             Deckhouse(b, f.Plate, Steel, (gallery, -.047f, .19f, .178f), (sill, -.047f, .168f, .15f));
             Deckhouse(b, Glass, Joint, (sill, -.047f, .168f, .15f), (roof, -.04f, .18f, .159f));
-            b.Hull(Chamfer, 0, -.04f, .196f, .174f, roof - .002f, roof + .016f, f.Plate, f.Edge);
+            b.Hull(Chamfer, 0, -.04f, .196f, .174f, roof - .002f, roof + .016f, f.Edge, f.Plate);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .044f, sill, .103f), V(i * .048f, roof, .119f), .005f, .005f, f.Edge, 4);
             for (int s = -1; s <= 1; s += 2)
             {
-                GeuCatwalk(b, s * .214f, -.485f, .084f, gallery + .008f, .047f);
+                GeuCatwalk(b, s * .214f, -.485f, .084f, gallery + .008f, rail);
                 for (int i = -2; i <= 2; i++)
                     b.Tube(V(s * .168f, sill, -.047f + i * .054f),
                         V(s * .18f, roof, -.04f + i * .057f), .005f, .005f, Steel, 4);
@@ -268,7 +268,7 @@ namespace Tide
                 (sill - .012f, .019f, .17f, .301f));
             b.Hull(Chamfer, 0, bridge, .228f, .169f, sill - .027f, sill, f.Edge, Steel);
             Deckhouse(b, Glass, Joint, (sill, bridge, .169f, .129f), (.498f, bridge, .181f, .143f));
-            b.Hull(Chamfer, 0, bridge, .194f, .157f, .497f, .516f, f.Plate, f.Edge);
+            b.Hull(Chamfer, 0, bridge, .194f, .157f, .497f, .516f, f.Edge, f.Plate);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .043f, sill, .28f), V(i * .046f, .499f, .294f), .005f, .005f, Steel, 4);
             SightHead(b, f, V(.093f, .516f, .188f), .071f);
@@ -372,7 +372,7 @@ namespace Tide
             b.Hull(Chamfer, 0, .165f, .235f, .174f, sill - .022f, sill, f.Edge, Steel);
             Deckhouse(b, Glass, Joint, (sill, .165f, .196f, .138f),
                 (top, .177f, .196f, .145f));
-            b.Hull(Chamfer, 0, .177f, .213f, .161f, top - .002f, top + .018f, f.Plate, f.Edge);
+            b.Hull(Chamfer, 0, .177f, .213f, .161f, top - .002f, top + .018f, f.Edge, f.Plate);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(.051f * i, sill, .303f), V(.051f * i, top, .322f), .005f, .005f, Steel, 4);
             for (int s = -1; s <= 1; s += 2)
@@ -464,7 +464,7 @@ namespace Tide
                 (sill - .019f, -.018f, .184f, .261f));
             b.Hull(Chamfer, 0, z, .241f, .187f, sill - .032f, sill, f.Edge, Steel, .04f);
             Deckhouse(b, Glass, Joint, (sill, z, .188f, .145f), (.617f, z, .2f, .157f));
-            b.Hull(Chamfer, 0, z, .219f, .174f, .615f, .637f, f.Plate, f.Edge, .07f);
+            b.Hull(Chamfer, 0, z, .219f, .174f, .615f, .637f, f.Edge, f.Plate, .07f);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .05f, sill, .253f), V(i * .053f, .619f, .265f), .005f, .005f, Steel, 4);
 

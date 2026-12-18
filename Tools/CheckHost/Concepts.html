@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidelock • Unit concepts</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#0c151d;color:#f1f4f6;font:16px/1.45 -apple-system,BlinkMacSystemFont,Helvetica,sans-serif}
+body{margin:0 auto;padding:0 4vw 40px;max-width:1540px}
+header,nav,section,.buttons,.head,.bar,footer,.line{display:flex;align-items:center;gap:10px}header,section,.head,footer{justify-content:space-between}
+header{padding:26px 0;border-bottom:1px solid #33404b}header strong,.label,small,.kicker,.step,footer{font:600 11px/1.4 Menlo,monospace;letter-spacing:.095em;text-transform:uppercase}
+header strong{color:#8fe2d3;letter-spacing:.24em;font-size:14px}header strong:before{content:'◈';font:26px/1 sans-serif;vertical-align:-2px;margin-right:9px}
+header span,footer,small,.kicker{color:#a1b9c8}header span{font-size:14px}
+h1{font-size:clamp(32px,4vw,56px);line-height:1.1;letter-spacing:-.045em;margin:0 0 13px}
+p{font-size:15px;line-height:1.5;color:#b8c9d4;margin:0}
+section{padding:34px 0 25px;align-items:end;flex-wrap:wrap}
+section p{max-width:680px;font-size:16px}
+nav,.buttons{flex-wrap:wrap}nav{position:sticky;top:0;z-index:2;background:#0c151dfa;padding:12px 0;border-block:1px solid #33404b}
+button,input,select{font:inherit;font-size:14px;min-height:38px;background:#172530;border:1px solid #364752;color:#dfebf3;padding:8px 13px;border-radius:5px;cursor:pointer}
+input{flex:1;min-width:160px;cursor:text}button[aria-pressed=true]{background:#b2eee1;color:#0d2d2b;border-color:#b2eee1;font-weight:600}
+button:hover,select:hover,input:hover{border-color:#97c4cf}button:focus-visible{outline:3px solid #ebf7fb}
+#summary{padding:24px 0 16px;display:flex;gap:12px;justify-content:space-between;align-items:center}
+#summary b{font-size:19px;letter-spacing:-.025em}
+#grid{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{padding:0;text-align:left;border-radius:4px;display:flex;flex-direction:column;overflow:hidden;border-top:3px solid var(--c);background:#14212b}
+.card:hover{border-color:var(--c);background:#1b2b37}
+.preview{display:grid;place-items:center;width:100%;background:radial-gradient(ellipse at center,#344959,#1d2e3b 70%);position:relative}
+.preview:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#bad7f806 0 1px,transparent 1px 32px),repeating-linear-gradient(#bad7f806 0 1px,transparent 1px 32px)}
+.preview img{display:block;width:min(82%,224px);margin:10px 0 0;filter:drop-shadow(0 10px 6px #070e1890)}
+.head{position:absolute;inset:13px 15px auto;color:var(--c);z-index:1}
+.card:hover img{transform:scale(1.04)}.preview img{transition:transform .18s}
+.copy{padding:18px;flex:1;width:100%;display:flex;flex-direction:column;gap:6px}
+h2,h3{margin:0;line-height:1.16;letter-spacing:-.025em}h2{font-size:22px}h3{font-size:28px}
+.job{color:var(--c);font-weight:600;font-size:15px}
+.copy p{margin:4px 0 10px;flex:1;font-size:14px}
+.line{border-top:1px solid #ffffff1a;padding-top:12px;justify-content:space-between}
+.line b{color:var(--c);font-size:18px}.line small{font-size:10px}
+footer{margin:26px 0;border-top:1px solid #33404b;padding-top:20px;text-transform:none;font-weight:400;letter-spacing:.01em;font-size:12px}
+dialog{background:#14212b;border:1px solid #42576a;border-radius:8px;color:inherit;padding:0;width:min(900px,94vw)}
+dialog::backdrop{background:#040b12cb}dialog[open]{max-height:92vh;overflow:auto}
+dialog .bar{justify-content:space-between;padding:13px 18px;border-bottom:1px solid #33404b}
+.detail{display:grid;grid-template-columns:40% 60%}.detail .preview{height:100%;display:flex;flex-direction:column;justify-content:center}
+.detail img{width:min(98%,320px);margin:10px auto}.detail .job{margin:5px 0 12px}.detail .copy{padding:25px;gap:0}
+.detail .copy>p{flex:none;font-size:16px}
+.mount{padding:14px 0;border-top:1px solid #35434c}.mount .label{color:var(--c)}.mount p{font-size:14px;margin-bottom:0}
+.step{margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;color:#b8cad7}.port{padding:5px 9px;border-radius:3px;color:var(--c);border:1px solid var(--c)}
+.port.on{color:#0a141d;background:var(--c)}
+@media(max-width:1020px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}nav{position:static}}
+@media(max-width:700px){header{padding:15px 0}header span{font-size:11px}.detail{grid-template-columns:1fr}.detail .preview img{width:185px}.detail .preview{flex-direction:row}.detail img{margin:0}.buttons{gap:6px}button,input,select{padding:7px 10px}.detail .copy{padding:16px}.card h2{font-size:18px}.copy{padding:11px}#summary b{font-size:17px}.kicker{font-size:10px}#grid{gap:8px}.head{inset:8px 9px auto}.head small{font-size:9px}.preview img{margin:21px 0 6px}.line small{letter-spacing:0}.job{font-size:14px}}
+@media(max-width:410px){#grid{grid-template-columns:1fr}.preview img{margin:10px 0 0}}
+@media(prefers-reduced-motion:reduce){.preview img{transition:none}}
+</style></head>
+<body>
+<header><strong>Tidelock</strong><span>Field guide &nbsp; / &nbsp; Concept build 25</span></header>
+<section><div><h1>Unit concepts</h1><p id="intro"></p></div>
+<div class="buttons"><button id="profile" aria-pressed="true">Perspective</button><button id="top" aria-pressed="false">Overhead</button></div></section>
+<nav aria-label="Filter units">
+<div id="armies" class="buttons"></div>
+<select id="tier" aria-label="Technology tier"><option value="">All tiers</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="4">Tier 4</option></select>
+<select id="movement" aria-label="Movement"><option value="">All movement</option><option>Land</option><option>Amphibious</option><option>Hover</option><option>Air</option><option>Naval</option><option value="Sub">Submerged</option></select>
+<input id="query" type="search" aria-label="Search units" placeholder="Search classes, names or effects">
+</nav>
+<div id="summary"><b id="title"></b><span class="kicker" id="total"></span></div>
+<main id="grid"></main>
+<footer>All models use the same team color. Portraits are scaled to fit. Timing and range values are provisional.</footer>
+<dialog id="inspect" aria-label="Unit details"><div class="bar"><span id="identity" class="label"></span><div class="buttons"><button id="flip">Overhead</button><button id="close">Close ×</button></div></div><div class="detail" id="details"></div></dialog>
+<script>
+const units=/*ROSTER*/[]
+const factions=['GEU','Brigade','Iskur','Xebyll'], colors=['#c1dca3','#f3bd70','#b5b9ff','#ffad85']
+const intro=[
+'GEU builds around the convoy. Workshops follow the column, recovery trucks tend damaged armor and tankers refuel aircraft overhead.',
+'Brigade grows a mobile colony. Runners gather in packs, workers raise Brood Cells and nearby relays speed up production.',
+'Iskur glides between land and sea. Shared vision speeds up precision fire, and mobile shields travel with the formation.',
+'Xebyll feeds on wrecks. Scavengers share salvage with nurses, incubators and living nurseries across the brood.',
+'Compare four armies or choose a faction to see its roster. Open a unit to inspect its mounts and see which barrels fire together.'
+]
+const order=['battleship3','tank1','mobilejammer2','heavy2','arty1','fighter2','tank2','airscout3','heavy3','mobileshield2','arty2','destroyer2','commander']
+const $=id=>document.getElementById(id), grid=$('grid'), dialog=$('inspect')
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const rank=u=>{let ix=order.indexOf(u.id.slice(2));return ix<0?100+u.tier:ix}
+units.sort((a,b)=>rank(a)-rank(b)||a.id.slice(2).localeCompare(b.id.slice(2))||a.faction-b.faction)
+let faction=4,view=0,frame=0
+const armyButtons=[...factions,'All factions'].map((name,i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{faction=i;render();window.scrollTo(0,0)};return b
+})
+$('armies').append(armyButtons[4],...armyButtons.slice(0,4))
+function firing(g){
+ return g.ports>1?g.ports+(g.linked?' linked':' alternating'):g.rounds>1?g.rounds+' in sequence':'Single port'
+}
+function preview(u){
+ return '<div class="preview"><div class="head label">'+factions[u.faction]+'<small>T'+u.tier+' · '+u.layer+'</small></div><img loading="lazy" alt="'+escapeText(u.role)+'"></div>'
+}
+function nameplate(u){
+ return '<h2>'+escapeText(u.name)+'</h2><div class="job">'+escapeText(u.role)+'</div><p>'+escapeText(u.desc)+'</p>'
+}
+function render(){
+ const needle=$('query').value.trim().toLowerCase()
+ const visible=units.filter(u=>(faction===4||faction===u.faction)&&(!$('tier').value||u.tier===Number($('tier').value))&&(!$('movement').value||u.layer===$('movement').value)&&
+   [u.name,u.role,u.desc,u.layer,factions[u.faction],...u.guns.map(g=>g.kind+' '+g.details+' '+firing(g))].join(' ').toLowerCase().includes(needle))
+ $('intro').textContent=intro[faction]
+ $('title').textContent=faction===4?'All four armies':factions[faction]+' roster'
+ $('total').textContent=visible.length+' of '+units.length+' mobile units'
+ armyButtons.forEach((b,i)=>b.setAttribute('aria-pressed',i===faction))
+ $('profile').setAttribute('aria-pressed',view===0);$('top').setAttribute('aria-pressed',view===1)
+ grid.replaceChildren()
+ if(!visible.length){grid.innerHTML='<p>No units match these filters.</p><button id="reset">Clear filters</button>';$('reset').onclick=()=>{for(let el of ['tier','query','movement'])$(el).value='';render()}}
+ for(const u of visible){
+   let b=document.createElement('button');b.className='card';b.style.setProperty('--c',colors[u.faction])
+   const n=u.guns.length
+   b.innerHTML=preview(u)+'<div class="copy">'+nameplate(u)+'<div class="line"><small>'+(n?n+' mount'+(n>1?'s':'')+' · '+firing(u.guns[0]):'Support role')+'</small><b>↗</b></div></div>'
+   b.querySelector('img').src=u.views[view]
+   b.onclick=()=>inspect(u)
+   grid.append(b)
+ }
+}
+function inspect(u){
+ dialog.style.setProperty('--c',colors[u.faction])
+ $('identity').textContent=factions[u.faction]+' / '+u.name
+ $('details').innerHTML=preview(u)+'<div class="copy">'+nameplate(u)+u.guns.map((g,i)=>
+   '<div class="mount"><div class="label">0'+(i+1)+' / '+g.kind+' · '+firing(g)+'</div><div class="step">'+
+   Array.from({length:g.ports},(_,j)=>'<span class="port">'+(j+1)+'</span>').join('')+'</div><p>'+
+   (g.rounds>1?g.rounds+' shots, '+g.delay+' s apart · ':'')+escapeText(g.details)+'</p></div>').join('')+
+   (u.guns.length?'<p>Each row shows one mount. Lit numbers show which ports fire together. This preview assumes continuous contact and base reload times.</p>':'<p>This unit has no offensive mounts.</p>')+'</div>'
+ let mode=view
+ function setAngle(){ $('details').querySelector('img').src=u.views[mode];$('flip').textContent=mode?'Perspective':'Overhead' }
+ $('flip').onclick=()=>{mode=1-mode;setAngle()};setAngle()
+ dialog.showModal();dialog.scrollTop=0
+ const start=performance.now(),rows=Array.from(dialog.querySelectorAll('.step'),e=>[...e.children])
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+ function animate(now){
+   const t=(now-start)*.001
+   rows.forEach((ports,i)=>{
+     const g=u.guns[i],length=(g.rounds-1)*g.delay+g.reload,phase=t%length
+     const shot=Math.min(g.rounds-1,Math.floor(phase/(g.delay||length)))
+     const index=(Math.floor(t/length)*g.rounds+shot)%g.ports
+     ports.forEach((el,j)=>el.classList.toggle('on',(g.linked||index===j)&&phase-shot*g.delay<.21))
+   })
+   if(!still&&rows.length)frame=requestAnimationFrame(animate)
+ }
+ animate(start)
+}
+dialog.onclose=()=>cancelAnimationFrame(frame)
+$('close').onclick=()=>dialog.close()
+$('profile').onclick=()=>{view=0;render()};$('top').onclick=()=>{view=1;render()}
+for(let control of ['tier','movement','query'])$(control).oninput=()=>{render();window.scrollTo(0,0)}
+render()
+</script>
+</body></html>

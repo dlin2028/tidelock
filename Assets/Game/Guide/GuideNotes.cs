@@ -7,7 +7,8 @@ namespace Tide
     {
         string GuideUse(Spec d)
         {
-            if (d.Tier == 4 && !string.IsNullOrEmpty(d.Description)) return d.Description;
+            if (!string.IsNullOrEmpty(d.ClassName)) return ClassOrder(d);
+            if ((d.Tier == 4 || DoctrineCard(d).Role != null) && !string.IsNullOrEmpty(d.Description)) return d.Description;
             return d.Role switch
             {
                 Role.Commander => "Build your first factory, take nearby mass deposits and defend your expansion. The commander can fight, build and reclaim.",
@@ -70,16 +71,18 @@ namespace Tide
 
         string GuideAcquire(Spec d)
         {
+            if (W.UnitClasses && d.Id == "1.cell") return "Select a Threader. Open Build and place the T1 Brood Cell on land. Production starts without a relay.";
+            if (d.Id == "1.cell") return "Select a Threader engineer. Open Build and choose Brood Cell at T1. Place the nest on land, then stop a Latch nearby.";
             if (d.Role == Role.Commander) return "Your commander deploys at the start of a match. Select it to open the build menu or install enhancements.";
-            if (d.Role == Role.Scout && d.Layer == Layer.Air)
+            if (!W.UnitClasses && d.Role == Role.Scout && d.Layer == Layer.Air)
                 return d.Tier == 1
-                    ? "Select your air factory and choose Scout plane. When the grid shows T3, use the T1 Scout plane button below it."
-                    : "Select a T3 air HQ and choose Scout plane. A T3 air support factory can train it with a matching allied T3 air HQ.";
+                    ? "Select your air factory. In Build, choose Intel and T1 to find the basic air scout."
+                    : "Select a T3 air HQ and choose Air scout. A T3 air support factory can train it with a matching allied T3 air HQ.";
             if (d.MadeAt != Branch.None)
             {
                 Spec factory = GuideFactory(d, d.MadeAt, d.Tier);
                 string name = factory == null ? $"a tier {d.Tier} {d.MadeAt.ToString().ToLowerInvariant()} factory" : $"a tier {d.Tier} {RoleTitle(factory).ToLowerInvariant()}";
-                return $"Select {name}. Click this unit under Units. " +
+                return $"Select {name}. In Build, choose {HudCategory(d)} and click this unit. " +
                     (d.Tier > 1 ? "A matching support factory can also make it while an allied HQ of that tier is standing." :
                     "Set the factory's rally point to send finished units where you need them.");
             }
@@ -122,7 +125,7 @@ namespace Tide
             foreach (GuideEntry entry in guideEntries)
             {
                 Spec factory = entry.Spec;
-                if (factory.Role == Role.Factory && factory.Faction == d.Faction &&
+                if (factory.Role == Role.Factory && factory.Id != "1.cell" && factory.Faction == d.Faction &&
                     factory.Factory == branch && factory.Tier == tier && !factory.Support)
                     return factory;
             }
@@ -137,8 +140,9 @@ namespace Tide
             return null;
         }
 
-        static string GuideRisk(Spec d)
+        string GuideRisk(Spec d)
         {
+            if (DoctrineCard(d).Risk is string risk) return risk;
             switch (d.Role)
             {
                 case Role.Commander:
@@ -252,19 +256,24 @@ namespace Tide
                 if ((hits & Targets.Sub) != 0) targets.Add("submarines");
                 facts.Add("Attacks " + string.Join(", ", targets));
             }
-            if (primary != null) facts.Add($"Primary weapon deals {GuideNumber(primary.Damage)} damage per hit");
+            if (primary != null && string.IsNullOrEmpty(d.ClassName))
+                facts.Add($"Primary weapon deals {GuideNumber(primary.Damage)} damage per hit");
             if (d.AmmoMax > 0) facts.Add($"Holds {d.AmmoMax} rounds");
             if (d.Capacity > 0) facts.Add($"{d.Capacity} cargo slots");
             if (d.Staging > 0) facts.Add($"Services {d.Staging} aircraft");
             if (d.Shield > 0) facts.Add($"{GuideDistance(d.Bubble)} shield radius");
-            if (d.Role == Role.Scout && d.Layer == Layer.Air)
+            if (d.Role == Role.Scout)
             {
-                facts.Add($"{GuideDistance(d.Vision)} vision radius, {GuideNumber(d.Fuel)} s of fuel");
+                facts.Add($"{GuideDistance(d.Vision)} vision radius, {GuideNumber(d.Speed * 10)} m/s");
+                if (d.Fuel > 0) facts.Add($"{GuideNumber(d.Fuel)} s of fuel");
                 if (d.Stealth) facts.Add("Radar stealth while powered");
             }
             if (d.Omni > 0) facts.Add($"{GuideDistance(d.Omni)} omni detection");
             if (d.Radar > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.Radar)} radar");
             if (d.Sonar > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.Sonar)} sonar");
+            if (d.Jamming > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.Jamming)} jamming");
+            if (d.Veil > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.Veil)} stealth field");
+            if (d.WaterVision > 0 && facts.Count < 4) facts.Add($"{GuideDistance(d.WaterVision)} underwater sight");
             if (d.Builder && facts.Count < 4) facts.Add($"{GuideDistance(d.Reach)} construction reach");
             if (d.Drain > 0 && facts.Count < 4) facts.Add($"Uses {GuideNumber(d.Drain)} energy/s");
             if (d.MassStore > 0 && facts.Count < 3) facts.Add($"Stores {GuideNumber(d.MassStore)} mass");

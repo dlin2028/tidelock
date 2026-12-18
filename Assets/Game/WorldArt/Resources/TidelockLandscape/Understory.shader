@@ -57,10 +57,9 @@ Shader "Tide/Understory"
                 float fade = smoothstep(_FarZoom - 10 - hue * 19, _FarZoom - hue * 19, zoom);
                 fade = max(fade, smoothstep(.09, .33, EstuaryScar(root)));
                 float gust = sin(dot(root, float2(.57, .40)) + _Time.y * 1.75);
-                v.vertex.y *= 1 + v.color.a * .45;
                 v.vertex.xyz *= 1 - fade;
                 o.world = TransformObjectToWorld(v.vertex.xyz);
-                o.world.xz += (1 - fade) * (.018 + .024 * gust) * float2(1, .46) * v.color.a;
+                o.world.xz += (1 - fade) * (.002 + .004 * gust) * float2(1, .46) * v.color.a;
                 o.pos = TransformWorldToHClip(o.world);
                 half3 normal = TransformObjectToWorldNormal(v.normal);
                 half lit = dot(normal, GetMainLight().direction);

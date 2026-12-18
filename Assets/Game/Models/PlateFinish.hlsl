@@ -26,7 +26,14 @@ half4 PlatePatch(float2 node, float2 uv, float2 dx, float2 dy, float family)
     [branch] if (family < 1.5) sampleValue = SAMPLE_TEXTURE2D_GRAD(_FieldPlates, sampler_FieldPlates, uv, dx, dy);
     else if (family < 2.5) sampleValue = SAMPLE_TEXTURE2D_GRAD(_CarapacePlates, sampler_FieldPlates, uv, dx, dy);
     else if (family < 3.5) sampleValue = SAMPLE_TEXTURE2D_GRAD(_CeramicPlates, sampler_FieldPlates, uv, dx, dy);
-    else if (family < 4.5) sampleValue = SAMPLE_TEXTURE2D_GRAD(_GrownPlates, sampler_FieldPlates, uv, dx, dy);
+    else if (family < 4.5)
+    {
+        // Xebyll panels share the machinery's access hatches. Keep the
+        // laminate and its fine capillaries below the machined seams.
+        half4 frame = SAMPLE_TEXTURE2D_GRAD(_FieldPlates, sampler_FieldPlates, uv, dx, dy);
+        half4 shell = SAMPLE_TEXTURE2D_GRAD(_GrownPlates, sampler_FieldPlates, uv, dx, dy);
+        sampleValue = lerp(frame, shell, half4(.32,.10,.09,.76));
+    }
     else sampleValue = SAMPLE_TEXTURE2D_GRAD(_Machinery, sampler_FieldPlates, uv, dx, dy);
     return sampleValue;
 }
@@ -135,26 +142,24 @@ float3 ShellFinish(float3 paint, float3 p, float4 identity, half4 coat, half4 pl
     else if (identity.w < 2.5)
     {
         paint *= 1 + coat.y * mask * (wash - .41) * half3(.69,.26,-.32);
-        paint += coat.y * rim * rim * half3(.096,.057,.044);
+        paint += coat.y * rim * rim * half3(.042,.032,.022);
         paint = lerp(paint, half3(.41,.337,.285) * (.41 + plate.r), metal * .72);
-        half3 copper = lerp(half3(.52,.29,.18),half3(.94,.689,.344),saturate(.16 + plate.r + wear.r*.24));
-        paint = lerp(paint, copper, saturate(accent * 1.52 + marking * coat.y));
+        half3 ochre = lerp(half3(.42,.284,.166),half3(.78,.552,.242),saturate(.16 + plate.r + wear.r*.24));
+        paint = lerp(paint, ochre, saturate(accent * .81 + marking * coat.y * .7));
     }
     else if (identity.w < 3.5)
     {
         paint *= 1 + coat.z * mask * (wash - .48) * half3(.20,.18,.08);
         paint = lerp(paint, half3(.175,.215,.31) * (.47 + plate.r), metal);
-        paint = lerp(paint, half3(.31,.29,.66), saturate(accent * 1.35 + marking * coat.z));
+        paint = lerp(paint, half3(.336,.341,.449), saturate(accent + marking * coat.z * .67));
     }
     else if (identity.w < 4.5)
     {
-        half3 growth = lerp(half3(.72,.55,.59),half3(1.17,1.30,1.15),saturate(wash + variation));
-        float saddle = local.z + abs(local.x)*.53 + local.y*.38 + wash*.34;
-        half spine = smoothstep(.13,.47,abs(saddle - cut.x + .28));
-        growth *= lerp(half3(1.35,1.56,1.24),half3(.92,.92,1),spine);
-        paint *= lerp(1,growth,mask);
-        paint = lerp(paint,half3(.82,.62,.37) * (.56 + plate.r),accent * .85);
-        paint = lerp(paint,lerp(half3(.076,.253,.23),half3(.13,.56,.48),rim),metal);
+        // Fine growth lines stay within the fired panels. Exposed fibres
+        // pick up a cool patina where the outer laminate has worn through.
+        paint *= 1 + coat.w * mask * (wash - .47) * half3(.22,.32,.27);
+        paint = lerp(paint,half3(.66,.395,.26) * (.56 + plate.r),accent * .58);
+        paint = lerp(paint,lerp(half3(.108,.229,.216),half3(.18,.392,.342),rim),metal * .82);
     }
     else
     {
@@ -162,6 +167,6 @@ float3 ShellFinish(float3 paint, float3 p, float4 identity, half4 coat, half4 pl
         paint = lerp(paint,steel,metal);
         paint = lerp(paint,half3(.86,.54,.174),accent);
     }
-    half3 undercoat = identity.w == 4 ? half3(.83,.615,.38) : half3(.67,.63,.55);
+    half3 undercoat = identity.w == 4 ? half3(.624,.42,.297) : half3(.67,.63,.55);
     return lerp(paint, undercoat, wearMask);
 }

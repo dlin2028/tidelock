@@ -12,6 +12,7 @@ namespace Tide
         public bool Menu, Paused, Replay;
         public float Speed = 1, Alpha;
         float aftermath;
+        int settledHealthTick = -1;
         internal float VisualTime => Mathf.Max(0, (W.Tick - 1 + Alpha) * World.Dt) + aftermath;
         public float Elapsed => W.Tick * World.Dt;
         public Setup Options = new Setup();
@@ -20,7 +21,7 @@ namespace Tide
         public Unit Lead => Selected.Count == 0 ? null : W.Get(Selected[0]);
         public ActionKind? Tool;
         public Spec Blueprint;
-        public bool Ranges, Sensors, Salvage, Paths = true, Health = true, Economy, Labels = true;
+        public bool Ranges = true, Sensors = true, Salvage, Paths = true, Health = true, Economy, Labels = true;
         public bool BlockInput, OrdersBlocked;
         public Dictionary<string, KeyCode> Keys = new Dictionary<string, KeyCode>();
         public Soundscape Sounds;
@@ -30,6 +31,14 @@ namespace Tide
         public float Width => Screen.width / UiScale;
         public float Height => Screen.height / UiScale;
         public Vector2 Pointer => new Vector2(WindowPixel.x, Screen.height - WindowPixel.y) / UiScale;
+
+        // Only the fill interpolates. Numbers and low-health warnings use current HP.
+        internal float HealthBarHP(Unit unit)
+        {
+            if (unit.PrevHealthFraction < 0 || W.Tick == settledHealthTick || Paused || W.Winner != -1) return unit.HP;
+            return Mathf.Lerp(unit.PrevHealthFraction * unit.MaxHP, unit.HP, Alpha);
+        }
+
         public Vector2 ScreenPoint(Camera cam, Vector2 pos, float altitude)
         {
             Vector3 p = FieldPixel(cam, new Vector3(pos.x, altitude, pos.y));
@@ -76,6 +85,7 @@ namespace Tide
         Landscape landscape;
         internal float SurfaceHeight(Vector2 point) => landscape?.SurfaceHeight(point) ?? W.Map.Height(point);
         Understory understory;
+        internal Understory GroundCover => understory;
         Fleet fleet;
         Signals signals;
         Tape tape;
@@ -88,7 +98,9 @@ namespace Tide
 
         void Awake()
         {
-            DirectKeys = PlayerPrefs.GetInt("directKeys", 1) != 0;
+            Hot = PlayerPrefs.GetInt("hotLayout", PlayerPrefs.GetInt("directKeys", 1)) != 0;
+            DirectKeys = Hot || PlayerPrefs.GetInt("directKeys", 1) != 0;
+            LoadChords();
             showKeyLabels = PlayerPrefs.GetInt("showKeyLabels", 1) != 0;
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
@@ -134,7 +146,7 @@ namespace Tide
                 Setup copy = JsonUtility.FromJson<Setup>(JsonUtility.ToJson(config));
                 if (playback == null && !Connected && !authoritative) Mods.Prepare(copy);
                 next = new World(copy, playback?.Version ?? Tape.CurrentVersion);
-                if (local < -1 || local >= next.Players.Length) throw new ArgumentException("Invalid commander seat.");
+                if (local < -1 || local >= copy.Seats.Length) throw new ArgumentException("Invalid commander seat.");
             }
             catch (Exception e)
             {
@@ -167,6 +179,7 @@ namespace Tide
             debt = 0;
             Alpha = 1;
             aftermath = 0;
+            settledHealthTick = -1;
             Mods.Style(this);
             SetupViews();
             landscape = new Landscape(W);
@@ -242,11 +255,19 @@ namespace Tide
             {
                 if (rebind != null) rebind = null;
                 else if (chatOpen) chatOpen = false;
+                else if (panel == 3 && editingHot != "") editingHot = "";
                 else if (panel == 6 && inspecting) inspecting = false;
                 else if (panel >= 0) panel = -1;
                 else if (Menu) { if (!DismissLobbyEditor()) ResumeMatch(); }
+                else if (Hot && ChartShift && FieldHasAuthority && Lead != null && Lead.Def.Factory != Branch.None)
+                    QueueAction("Finish current only");
                 else if (Tool != null || Blueprint != null) CancelTool();
-                else if (!DismissHudDrawer() && !ReturnToMainDeck()) SystemPanel();
+                else if (!DismissHudDrawer())
+                {
+                    if (Hot && FieldHasAuthority && Selected.Count > 0 && Lead?.Def.Factory == Branch.None && !Lead.Def.Building)
+                        Send(new Command { Kind = ActionKind.Stop, Ids = Selected.ToArray() });
+                    else if (!ReturnToMainDeck()) SystemPanel();
+                }
             }
             if (Input.GetKeyDown(KeyCode.Slash) && !chatOpen && rebind == null)
             {
@@ -254,7 +275,10 @@ namespace Tide
                 else
                 {
                     var u = W.Get(hoverId);
-                    OpenGuide(u != null && !u.Def.Debris && W.Seen(Viewer, u) == Visibility.Visible ? u.Def : Lead?.Def);
+                    bool preview = previewSpec != null && hudLastWorld == W && previewSource.Contains(Pointer) &&
+                        panel < 0 && !Menu && !BroadcastView;
+                    OpenGuide(preview ? previewSpec :
+                        u != null && !u.Def.Debris && W.Seen(Viewer, u) == Visibility.Visible ? u.Def : Lead?.Def);
                 }
             }
             if (Input.GetKeyDown(KeyCode.F1) && !chatOpen && rebind == null) { if (panel == 3) panel = -1; else ServicePanel(3); }
@@ -307,6 +331,8 @@ namespace Tide
                 }
                 Alpha = Mathf.Clamp01(debt / World.Dt);
             }
+            // Show exact health on pause and keep it there until the first tick after resume.
+            else settledHealthTick = W.Tick;
         }
 
         bool AdvanceFrame()
@@ -361,7 +387,7 @@ namespace Tide
             landscape.Draw(Viewer, VisualTime, signals);
             foreach (var cam in Views)
             {
-                understory.Draw(cam);
+                understory.Draw(cam, VisualTime, Viewer);
                 fleet.Draw(this, cam, Detail(cam));
                 signals.Draw(this, cam, Detail(cam));
                 CaptureFireOffset(cam);

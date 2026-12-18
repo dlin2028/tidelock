@@ -188,6 +188,24 @@ namespace Tide
         private void CombatFire(Unit u, Gun gun, Unit target, Vector3 origin, Vector3 point, float damage, int slot)
         {
             Mount mount = slot >= 0 && slot < u.Mounts.Length ? u.Mounts[slot] : null;
+            int barrels = Mathf.Clamp(gun.Barrels, 1, 8);
+            int count = gun.Linked ? barrels : 1;
+            int first = gun.Linked ? 0 : (mount?.Sequence ?? 0) % barrels;
+            Vector3 side = Vector3.zero;
+            if (barrels > 1 && !gun.Deck.Active)
+                side = Vector3.Cross(Vector3.up, point - origin).normalized * (u.Def.Radius * .48f / (barrels - 1));
+            // One mount advances its cycle once, even when several rounds leave this tick.
+            for (int i = 0; i < count; i++)
+            {
+                int barrel = first + i;
+                Vector3 start = origin + side * (barrel - (barrels - 1) * .5f);
+                CombatRound(u, gun, target, start, point, damage / count, slot, barrel, i == 0 ? mount : null);
+            }
+        }
+
+        private void CombatRound(Unit u, Gun gun, Unit target, Vector3 origin, Vector3 point,
+            float damage, int slot, int barrel, Mount mount)
+        {
             int targetId = target == null ? 0 : target.Id;
             Vector3 localOffset = default;
             if (gun.Kind == ShotKind.Bomb && UsesBomberRuns(u))
@@ -216,7 +234,7 @@ namespace Tide
                     localOffset = default;
                     aim = CombatVelocity(gun, origin, point, target, false);
                 }
-                origin = DeckOutlet(u, gun, origin, aim, 0, 1);
+                origin = DeckOutlet(u, gun, origin, aim, barrel, barrels: gun.Barrels);
                 if (Vector3.Dot(aim, point - origin) <= 0 || CombatRay(gun) && !DeckClear(u, gun, point - origin)) return;
             }
             if (CombatRay(gun))
@@ -236,10 +254,10 @@ namespace Tide
                     }
                 }
                 Fx("beam", origin, Mathf.Max(.2f, gun.Splash * .2f), u.Owner, contact, u.Id, slot, gun: gun, emitter: u.Def,
-                    terrainImpact: damage > 0f && gun.Splash <= 0f ? DirectTerrainImpact(end, victim, target == null) : null);
+                    barrel: barrel, terrainImpact: damage > 0f && gun.Splash <= 0f ? DirectTerrainImpact(end, victim, target == null) : null);
                 CombatModEffect(gun, contact, u.Owner);
                 if (damage > 0f && (victim != null || gun.Splash > 0f)) CombatImpact(gun, end, damage, u.Id, u.Owner, victim, slot: slot);
-                if (gun.Kind == ShotKind.Tractor && victim != null && !victim.Dead) CombatPull(u, victim);
+                if (mount != null && gun.Kind == ShotKind.Tractor && victim != null && !victim.Dead) CombatPull(u, victim);
                 return;
             }
 
@@ -257,9 +275,10 @@ namespace Tide
             else if (CombatManual(gun))
                 Fx("launch", origin, gun.Kind == ShotKind.Nuke ? 4f : 2f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
             else
-                Fx("fire", origin, 1f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def);
+                Fx("fire", origin, 1f, u.Owner, point, u.Id, slot, gun: gun, emitter: u.Def, barrel: barrel);
 
-            if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity);
+            // Preserve a visual sight on the launch tangent, including lead and elevation.
+            if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity, origin + velocity * flight);
             float life = CombatBallistic(gun) ? flight : Mathf.Max(.2f, Mathf.Max(flight, CombatRange(u, gun) / Mathf.Max(1f, gun.Speed)) * 1.19f + .12f);
             FreeFlight? launch = null;
             if (FreeProjectile(gun))
@@ -278,9 +297,10 @@ namespace Tide
             }
             Shots.Add(new Shot
             {
-                Emitter = u.Def, Source = u.Id, Slot = slot, Origin = origin, Owner = u.Owner, Target = targetId, Gun = gun, Pos = origin, Prev = origin,
+                Emitter = u.Def, Source = u.Id, Slot = slot, Barrel = barrel, Origin = origin, Owner = u.Owner, Target = targetId, Gun = gun, Pos = origin, Prev = origin,
                 Goal = point, TargetLocalOffset = localOffset, Velocity = velocity, Damage = damage, Life = life, Launch = launch
             });
+            if (assigningSalvos) ReserveSalvo(Shots[Shots.Count - 1]);
         }
 
         private void CombatPull(Unit source, Unit target)
@@ -458,6 +478,7 @@ namespace Tide
             if (shot.Launch.HasValue) contact.Sweep = flight.Seconds / Dt;
             shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage,
                 out Unit victim, out float fraction, contact);
+            if (SiegeRules && gun.Battery && shot.Barrel == 0 && Config.Fog) ObserveShell(shot);
             bool impacted = (shot.Pos - end).sqrMagnitude > .000001f || victim != null || shot.Damage <= 0f;
             bool expired = shot.Age >= shot.Life - .00001f;
             bool beyondMap = !CombatOnMap(new Vector2(shot.Pos.x, shot.Pos.z));
@@ -522,7 +543,10 @@ namespace Tide
             Vector3 offset = threat.Pos - origin;
             float speed = Mathf.Max(10f, gun.Speed);
             Vector3 aim = offset + threat.Velocity * Mathf.Min(1.5f, offset.magnitude / speed);
-            if (!CombatAim(u, mount, gun, aim)) return;
+            SolveAngles(aim, mount.Yaw, out float yaw, out float pitch);
+            bool aligned = AimAngles(u, mount, gun, yaw, pitch);
+            FiringPose.TrackInterceptor(mount, gun, Tick, u.Facing, yaw, pitch);
+            if (!aligned) return;
             if (gun.Deck.Active) origin = DeckOutlet(u, gun, origin, aim, 0, 1);
             Vector3 velocity = aim.normalized * speed;
             Shot interceptor = new Shot
@@ -535,7 +559,7 @@ namespace Tide
             combatReservedTargets.Add(threat);
             combatInterceptors.Add(interceptor, threat);
             Shots.Add(interceptor);
-            FiringPose.Fire(mount, gun, Tick, velocity);
+            FiringPose.Fire(mount, gun, Tick, velocity, origin + aim);
             Fx("launch", origin, 1f, u.Owner, threat.Pos, u.Id, slot, gun: gun, emitter: u.Def);
         }
 
@@ -581,8 +605,16 @@ namespace Tide
                 fraction * interceptorPortion <= terrain)
             {
                 interceptor.Dead = threat.Dead = true;
+                // Both shots retire before the normal projectile pass. Preserve their
+                // final segments for interpolation, including same-tick launches.
+                threat.Prev = threat.Pos;
+                threat.Pos = Vector3.Lerp(threat.Prev, threatEnd, fraction);
+                threat.Velocity = CombatVector(threatFlight.Velocity);
+                threat.ContactSeconds = overlap * fraction;
+                threat.Age += threat.ContactSeconds;
+                Fx("tracer", threat.Pos, .13f, threat.Owner, flight: threat);
                 Fx("blast", Vector3.Lerp(interceptor.Prev, interceptorEnd, fraction), radius, interceptor.Owner,
-                    slot: interceptor.Slot, gun: interceptor.Gun, emitter: interceptor.Emitter);
+                    slot: interceptor.Slot, flight: interceptor, gun: interceptor.Gun);
             }
             else if (terrain < 1f) interceptor.Dead = true;
         }
@@ -836,8 +868,8 @@ namespace Tide
                 local.z = Mathf.Clamp(local.z, -.71f, -.14f);
                 local.y = Mathf.Clamp(local.y, .2f, target.Def.FactoryRoof);
             }
-            else if (target.Role == Role.Heavy || target.Role == Role.Tank || target.Role == Role.Artillery ||
-                target.Role == Role.AA || target.Role == Role.Engineer)
+            else if (target.Layer != Layer.Air && target.Role is
+                (Role.Heavy or Role.Tank or Role.Artillery or Role.AA or Role.Engineer))
             {
                 local = GroundFrame.For(target.Role, target.Def.Tier, target.Def.Faction).Contact(local);
             }
@@ -889,6 +921,13 @@ namespace Tide
             Vector3 contact = ImpactEffectPoint(victim, point);
             Spec emitter = flight?.Emitter ?? Get(source)?.Def;
             slot = flight?.Slot ?? slot;
+            if (Doctrines && !FieldSupport && emitter?.Id == "3.arty1" && gun == emitter.Guns[0])
+            {
+                Fx("blast", contact, gun.Splash, owner, flight: flight, gun: gun,
+                    slot: slot, emitter: emitter, terrainImpact: point);
+                SeedSpores(new Vector2(point.x, point.z), source, owner);
+                return;
+            }
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             if (gun.Splash > 0f)
             {
@@ -909,7 +948,7 @@ namespace Tide
             {
                 if (useCombatProfiles && gun == combatOvercharge) damage = OverchargeLimit(victim, damage);
                 float remainder = CombatAbsorb(victim, damage, shieldMultiplier, point);
-                CombatDamage(victim, remainder, source, owner);
+                DamageAndDebuff(victim, remainder, source, owner, gun);
             }
             if (!CombatRay(gun)) CombatModEffect(gun, contact, owner);
         }
@@ -950,7 +989,7 @@ namespace Tide
                 if (arcs != null && arcCount < arcs.Length && power > .001f && !victim.Def.Debris)
                     arcs[arcCount++] = victim;
                 power = CombatAbsorb(victim, power, shieldMultiplier, body);
-                CombatDamage(victim, power, source, owner);
+                DamageAndDebuff(victim, power, source, owner, gun);
             }
         }
     }

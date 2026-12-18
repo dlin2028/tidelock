@@ -43,7 +43,7 @@ namespace Tide
         bool chartExternal;
         Vector2 chartMousePrevious, chartPanAnchor;
         float FieldTop => BroadcastView ? 96 : 62;
-        float FieldBottom => BroadcastView ? Height : HudBottom;
+        float FieldBottom => BroadcastView || Hot && !Replay && !Observing && !InLesson ? Height : HudBottom;
 
         public void SetupViews()
         {
@@ -276,8 +276,8 @@ namespace Tide
             camera.orthographicSize = chart.Zoom;
             float zoom = chart.Zoom;
             float fit = ChartFit(chart);
-            float overview = Mathf.Min(122, fit);
-            float flatten = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Mathf.Min(38, overview * .5f), overview, zoom));
+            float overview = Mathf.Min(190, fit);
+            float flatten = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Mathf.Min(70, overview * .5f), overview, zoom));
             float slope = Mathf.Tan(Mathf.Min(24, chart.Pitch - 6) * Mathf.Deg2Rad) * (1 - flatten);
             camera.orthographic = slope < .0016f;
 
@@ -380,11 +380,14 @@ namespace Tide
                     CycleChartLayout(ChartShift);
             }
 
-            if (Key("Frame battlefield", KeyCode.Home))
+            if (Hot && (Input.GetKeyDown(KeyCode.Home) && chartSecondary == null || Input.GetKeyDown(KeyCode.End) && chartSecondary != null))
+                CycleChartLayout(chartSecondary != null && chartExternal);
+            if (Hot ? Input.GetKeyDown(KeyCode.Backspace) : Key("Frame battlefield", KeyCode.Home))
                 FrameChart(chartPilot);
 
             for (int i = 0; i < chartMarks.Length; i++)
             {
+                if (Hot && i < 2 && !ChartControl) continue;
                 if (!Key("Camera bookmark " + (i + 1), KeyCode.Alpha1 + i) || !ChartAlt || ChartShift) continue;
                 BookmarkChart(chartPilot, i, ChartControl);
             }
@@ -409,7 +412,7 @@ namespace Tide
                 chart.Destination = mark.Position;
                 chart.DesiredYaw = mark.Yaw;
                 chart.DesiredPitch = mark.Pitch;
-                chart.DesiredZoom = Mathf.Clamp(mark.Zoom, 9, ChartFit(chart));
+                chart.DesiredZoom = Mathf.Clamp(mark.Zoom, 6, ChartFit(chart));
                 chart.ZoomPinned = false;
             }
         }
@@ -458,12 +461,12 @@ namespace Tide
             if (chartPan == hovered) PinChart(hovered, pixel, chartPanAnchor);
 
             float wheel = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(wheel) > .001f) ZoomChart(hovered, pixel, wheel);
+            if (Mathf.Abs(wheel) > .001f) ZoomChart(hovered, pixel, wheel * (Hot ? zoomFactor : 1));
         }
 
         void ZoomChart(ChartCamera chart, Vector2 pixel, float wheel)
         {
-            chart.DesiredZoom = Mathf.Clamp(chart.DesiredZoom * Mathf.Exp(-wheel * .19f), 9, ChartFit(chart));
+            chart.DesiredZoom = Mathf.Clamp(chart.DesiredZoom * Mathf.Exp(-wheel * .19f), 6, ChartFit(chart));
             chart.ZoomPinned = true;
             chart.ZoomPixel = pixel;
             chart.ZoomAnchor = ChartSurface(chart.Camera, pixel);
@@ -488,7 +491,7 @@ namespace Tide
         static void RotateChart(ChartCamera chart, float yaw, float pitch)
         {
             chart.DesiredYaw += yaw;
-            chart.DesiredPitch = Mathf.Clamp(chart.DesiredPitch + pitch, 26, 88);
+            chart.DesiredPitch = Mathf.Clamp(chart.DesiredPitch + pitch, 14, 88);
         }
 
         bool ChartHeld(string action, KeyCode fallback)

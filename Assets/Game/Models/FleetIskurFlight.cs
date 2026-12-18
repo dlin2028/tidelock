@@ -4,10 +4,12 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        static readonly Vector3 IskurLiftProfile = V(.941f, .913f, 1.134f);
+
         private void IskurAirframe(Design design, Spec d, int tier, Finish f)
         {
             Forge b = design.Hull;
-            if (tier < 4) design.Profile = d.FixedWing ? V(1, .864f, 1.128f) : V(.941f, .913f, 1.134f);
+            if (tier < 4) design.Profile = d.FixedWing ? V(1, .864f, 1.128f) : IskurLiftProfile;
             if (!d.FixedWing)
             {
                 IskurFlightDeck(design, d, tier, f);
@@ -123,8 +125,18 @@ namespace Tide
                 (front, y - .046f * r, .924f * r, .808f * r));
             b.Tube(At(tail + .158f * length), At(tail), .748f * r, .616f * r, Steel, 12, f.Carbon);
             b.Tube(At(tail + .102f * length), At(tail + .084f * length), .726f * r, .719f * r, Joint, 12);
-            b.Tube(At(front - .018f), At(front + .007f), .839f * r, .743f * r, Joint, 12, Dark);
-            b.Tube(At(front), At(front + r * .28f), .31f * r, .13f * r, Steel, 8);
+            // Seat the stators inside the ceramic lip. Every blade is located
+            // from the actual intake, including the smaller outboard engines.
+            b.Tube(At(front - .18f * r), At(front + .03f * r), .84f * r, .79f * r, Joint, 16, Dark);
+            b.Tube(At(front), At(front + r * .24f), .24f * r, .11f * r, Steel, 10);
+            for (int vane = 0; vane < 10; vane++)
+            {
+                float angle = vane * Mathf.PI * .2f;
+                Vector3 Blade(float phase, float radius, float depth) => At(front)
+                    + r * V(Mathf.Cos(angle + phase) * radius, Mathf.Sin(angle + phase) * radius, depth);
+                b.Quad(Blade(0, .19f, .10f), Blade(.29f, .732f, .084f),
+                    Blade(.47f, .732f, .041f), Blade(.36f, .19f, .046f), Steel, Vector3.forward);
+            }
             b.Box(x, front - length * .31f, .55f * r, .022f * length, y + .73f * r, y + 1.014f * r, f.Stripe);
             for (int i = 0; i < 4; ++i)
                 b.Box(x, tail + (.399f + i * .046f) * length, .401f * r, .009f * length,
@@ -350,7 +362,8 @@ namespace Tide
                         At(.499f, .104f, -1.012f), At(.039f, .042f, -.966f), .028f, .011f, f, false);
             }
             Articulate(design, flap, flapAxis, Motion.Flap);
-            if (single) IskurNacelle(b, f, 0, .014f, -.917f, -.243f, .085f);
+            // A dorsal intake clears the narrow survey fuselage.
+            if (single) IskurNacelle(b, f, 0, .081f, -.917f, -.243f, .071f);
             if (scout || role == Role.Radar)
             {
                 float z = nose * .65f;

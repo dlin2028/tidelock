@@ -42,6 +42,14 @@ namespace Tide
             Players = source.Players;
             across = source.across;
             cells = new List<Unit>[source.cells.Length];
+            Doctrines = source.Doctrines;
+            FieldSupport = source.FieldSupport;
+            mobileRepairs = source.mobileRepairs;
+            SiegeRules = source.SiegeRules;
+            TieredRanges = source.TieredRanges;
+            intelTileThreshold = source.intelTileThreshold;
+            // Preserve the legacy preview path for old recordings.
+            UnitClasses = FieldSupport && source.UnitClasses;
             UseCenterAim = source.UseCenterAim;
             bomberRuns = source.bomberRuns;
             turnForGuns = source.turnForGuns;
@@ -173,6 +181,9 @@ namespace Tide
 
         static void CopyMovement(Unit u, Unit to)
         {
+            to.BrigadeAnchored = u.BrigadeAnchored;
+            to.BroodExpiry = u.BroodExpiry;
+            to.Burrowed = u.Burrowed;
             to.Launch = u.Launch;
             to.Prev = u.Prev;
             to.PrevFacing = u.PrevFacing;
@@ -216,6 +227,11 @@ namespace Tide
                 to.Off = u.Off;
                 to.Cloaked = u.Cloaked;
                 to.LastHit = u.LastHit;
+                if (SiegeRules)
+                {
+                    to.SlowedUntil = u.SlowedUntil;
+                    to.DriveOfflineUntil = u.DriveOfflineUntil;
+                }
                 to.Stance = u.Stance;
                 to.Priority = u.Priority;
                 to.Paused = u.Paused;
@@ -329,6 +345,7 @@ namespace Tide
             ref var a = ref combatAim[index];
             Gun gun = u.Def.Guns[0];
             Mount m = u.Mounts[0];
+            if (SiegeRules && (gun?.Battery == true || m?.DisabledUntil > Tick)) return false;
             if (gun == null || m == null || a.Gun != gun || gun.TracksBeam || gun.Stationary || m.Cooldown - Dt <= .001f ||
                 a.InitialYaw != m.Yaw || a.InitialPitch != m.Pitch || a.Target != m.Target) return false;
             Unit target = Get(m.Target);

@@ -19,7 +19,13 @@ namespace Tide
         static string hover;
         public static System.Action OnClick;
         public static Color Fade(Color c, float alpha) { c.a = alpha; return c; }
-        public static void Start() => hover = null;
+        static Vector2 rootOrigin;
+        public static void Start()
+        {
+            hover = null;
+            if (Event.current.type == EventType.Repaint)
+                rootOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
+        }
 
         static GUIStyle Style(int size, TextAnchor align, bool bold)
         {
@@ -41,6 +47,15 @@ namespace Tide
 
         internal static float ButtonTextWidth(string text, int size)
             => Style(size, TextAnchor.MiddleCenter, true).CalcSize(new GUIContent(text)).x;
+
+        internal static float WrappedHeight(string text, float width, int size)
+        {
+            var style = Style(size, TextAnchor.UpperLeft, false);
+            style.wordWrap = true;
+            float height = style.CalcHeight(new GUIContent(text), width);
+            style.wordWrap = false;
+            return Mathf.Ceil(height);
+        }
 
         public static void Box(Rect r, Color color)
         {
@@ -77,6 +92,18 @@ namespace Tide
             style.wordWrap = false;
         }
 
+        internal static void FitParagraph(Rect r, string text, int size, Color color, bool brief = false)
+        {
+            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
+            while (size > 12 && WrappedHeight(text, r.width, size) > r.height)
+            {
+                int stop = brief ? text.IndexOf(". ", System.StringComparison.Ordinal) : -1;
+                if (stop >= 0) text = text.Substring(0, stop + 1);
+                else size--;
+            }
+            Wrap(r, text, size, color);
+        }
+
         public static bool Button(Rect r, string text, bool active = false, string tip = "", int size = 14)
         {
             bool over = r.Contains(Event.current.mousePosition) && GUI.enabled;
@@ -103,15 +130,77 @@ namespace Tide
             return GUI.TextField(r, value ?? "", limit, field);
         }
 
+        static Rect? strokeBounds;
+        public readonly struct StrokeClip : System.IDisposable
+        {
+            readonly Rect? previous;
+            public StrokeClip(Rect rect)
+            {
+                previous = strokeBounds;
+                GUI.BeginClip(rect);
+                strokeBounds = new Rect(Vector2.zero, rect.size);
+            }
+            public void Dispose()
+            {
+                strokeBounds = previous;
+                GUI.EndClip();
+            }
+        }
+
+        // Clip the centerline in panel coordinates, before rotating the source texture.
+        static bool ClipAxis(float start, float delta, float limit, ref float low, ref float high)
+        {
+            if (delta == 0) return start >= 0 && start <= limit;
+            float a = -start / delta, b = (limit - start) / delta;
+            low = Mathf.Max(low, Mathf.Min(a, b));
+            high = Mathf.Min(high, Mathf.Max(a, b));
+            return low < high;
+        }
+
         public static void LineTo(Vector2 from, Vector2 to, Color color, float thickness = 1)
         {
             if (Event.current.type != EventType.Repaint) return;
             Vector2 d = to - from;
             if (d.sqrMagnitude < .01f) return;
-            var m = GUI.matrix;
-            GUI.matrix = m * Matrix4x4.TRS(from, Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg), Vector3.one);
-            Box(new Rect(0, -thickness * .5f, d.magnitude, thickness), color);
-            GUI.matrix = m;
+            float half = thickness * .5f;
+            if (d.y == 0)
+            {
+                Box(new Rect(Mathf.Min(from.x, to.x), from.y - half, Mathf.Abs(d.x), thickness), color);
+                return;
+            }
+            if (d.x == 0)
+            {
+                Box(new Rect(from.x - half, Mathf.Min(from.y, to.y), thickness, Mathf.Abs(d.y)), color);
+                return;
+            }
+
+            if (strokeBounds is Rect bounds)
+            {
+                float low = 0, high = 1;
+                if (!ClipAxis(from.x, d.x, bounds.width, ref low, ref high) ||
+                    !ClipAxis(from.y, d.y, bounds.height, ref low, ref high)) return;
+                from += d * low;
+                d *= high - low;
+            }
+            // IMGUI adds the group/clip offset before applying GUI.matrix. Rotate the
+            // stroke around its root-space start so the offset itself never rotates.
+            Vector2 origin = GUIUtility.ScreenToGUIPoint(rootOrigin);
+            var saved = GUI.matrix;
+            try
+            {
+                // IMGUI clips the untransformed texture first. Stretch an interior
+                // square along the line so long diagonals retain both endpoints.
+                Vector2 across = Vector2.Perpendicular(d.normalized) * thickness;
+                var stroke = Matrix4x4.identity;
+                stroke.SetColumn(0, new Vector4(d.x / 8, d.y / 8, 0, 0));
+                stroke.SetColumn(1, new Vector4(across.x / 8, across.y / 8, 0, 0));
+                Vector2 start = from - origin - across * .5f;
+                stroke.SetColumn(3, new Vector4(start.x, start.y, 0, 1));
+                GUI.matrix = saved * stroke
+                    * Matrix4x4.Translate(origin);
+                Box(new Rect(0, 0, 8, 8), color);
+            }
+            finally { GUI.matrix = saved; }
         }
 
         public static void Ring(Vector2 center, float radius, Color color, float thickness = 1, int segments = 32)

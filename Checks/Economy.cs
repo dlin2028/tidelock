@@ -90,7 +90,7 @@ namespace Tide
             var radar = w.Add(Spec(w, Role.Radar), 0, new Vector2(68, 65));
             var shield = w.Add(Spec(w, Role.Shield, 2, building: true), 0, new Vector2(78, 65));
             var fab = w.Add(Spec(w, Role.Fabricator, 2), 0, new Vector2(88, 65));
-            var contact = w.Add(w.Find(1, Role.Wall), 2, new Vector2(121, 65));
+            var contact = w.Add(w.Find(1, Role.Wall), 2, new Vector2(186, 65));
             shield.Shield = 0;
             Advance(w, 3);
             bool dark = !radar.Powered && w.Seen(0, contact) < Visibility.Unknown;
@@ -361,15 +361,15 @@ namespace Tide
 
         static void Artillery()
         {
-            using var w = Arena();
+            using var w = Arena(size: 500);
             var gun = Spec(w, Role.Artillery, 3, building: true);
             var a = w.Add(gun, 0, new Vector2(65, 64));
             var b = w.Add(gun, 0, new Vector2(120, 64));
             var generator = Spec(w, Role.Generator);
             w.Add(generator, 0, a.Pos + Vector2.right * w.SiteSpacing(gun, generator));
-            Send(w, a, ActionKind.Ground, point: a.Pos + Vector2.up * 53);
-            Send(w, b, ActionKind.Ground, point: b.Pos + Vector2.up * 53);
-            w.Step(null);
+            Send(w, a, ActionKind.Ground, point: a.Pos + Vector2.up * 330);
+            Send(w, b, ActionKind.Ground, point: b.Pos + Vector2.up * 330);
+            for (int i = 0; i < 50 && b.Mounts[0].Fired < 0; i++) w.Step(null);
             float shortReload = a.Mounts[0].Cooldown, fullReload = b.Mounts[0].Cooldown;
             Test.Check("07.10", shortReload > 0 && fullReload > shortReload && Near(fullReload, gun.Guns[0].Reload)
                 && Near(shortReload, fullReload * (1 - .45f * a.DiscountEnergy)),
@@ -398,12 +398,12 @@ namespace Tide
                 $"Clustered generators gave the factory {N(atRisk * 100)}% savings; a chain killed three and cut generation from {N(before)} to {N(w.Players[0].EnergyRate)}/s, while the equally damaged isolated plant survived");
         }
 
-        static World Arena(bool fog = false, int faction = 0)
+        static World Arena(bool fog = false, int faction = 0, int size = 250)
         {
             const int width = 21;
             var map = new CustomMap
             {
-                Size = 250, Resolution = width, Heights = new float[width * width],
+                Size = size, Resolution = width, Heights = new float[width * width],
                 Starts = new[] { new Vector2(28, 32), new Vector2(30, 212), new Vector2(211, 32) },
                 Rocks = Array.Empty<Vector2>(), Trees = Array.Empty<Vector2>(), Ruins = Array.Empty<Vector2>()
             };

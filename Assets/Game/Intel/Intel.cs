@@ -38,6 +38,7 @@ namespace Tide
         IntelSide[] intelSides;
         int[] intelPlayerSide;
         int intelCells, intelChunkStride;
+        readonly int intelTileThreshold;
         NativeSightSamples intelSightTerrain;
 
         public void UpdateIntel()
@@ -160,14 +161,31 @@ namespace Tide
             return IntelRead(chunk, offset, IntelBand.Visual) | IntelRead(chunk, offset, IntelBand.Omni);
         }
 
+        internal float SonarRange(Unit u) => TieredRanges && u.Role == Role.Commander && u.Has(Enhancement.Torpedo)
+            ? Mathf.Max(u.Def.Sonar, combatCommanderTorpedo.Range) : u.Def.Sonar;
+
+        internal float VisualRange(Unit u) => VisualRange(u, IntelSubmerged(u));
+
+        float VisualRange(Unit u, bool submerged)
+        {
+            Spec d = u.Def;
+            float range = Doctrines && u.Burrowed ? Mathf.Max(d.Vision, 70f) : d.Vision;
+            if (Doctrines && !UnitClasses && d.Id == "1.scout1" && u.BrigadeAnchored && BrigadeStopped(u))
+                range = Mathf.Min(range, 20f);
+            if (submerged && d.WaterVision > 0) return d.WaterVision * (u.Ready ? 1 : .25f);
+            if (!u.Ready) range *= .25f;
+            return submerged ? Mathf.Min(range, IntelRevealRange) : range;
+        }
+
         void IntelEmit(Unit u)
         {
             uint bit = IntelPlayerBit(u.Owner);
             Spec d = u.Def;
-            float vision = Mathf.Max(0, d.Vision * (u.Ready ? 1 : .25f));
+            bool submerged = IntelSubmerged(u);
+            float vision = VisualRange(u, submerged);
             if (vision > 0)
             {
-                if (IntelSubmerged(u)) IntelPaint(u.Pos, Mathf.Min(vision, IntelRevealRange), bit, IntelBand.Underwater);
+                if (submerged) IntelPaint(u.Pos, vision, bit, IntelBand.Underwater);
                 else
                 {
                     int x = IntelCell(u.Pos.x), z = IntelCell(u.Pos.y);
@@ -178,13 +196,23 @@ namespace Tide
                 }
             }
 
+            // Water vision identifies submerged targets even when a ship is
+            // surfaced. Sonar beyond it still gives an unidentified contact.
+            if (!submerged && d.WaterVision > 0)
+                IntelPaint(u.Pos, d.WaterVision * (u.Ready ? 1 : .25f), bit, IntelBand.Underwater);
+
             if (!u.Powered) return;
             IntelPaint(u.Pos, d.Radar, bit, IntelBand.Radar);
-            IntelPaint(u.Pos, d.Sonar, bit, IntelBand.Sonar);
+            IntelPaint(u.Pos, SonarRange(u), bit, IntelBand.Sonar);
             IntelPaint(u.Pos, d.Omni, bit, IntelBand.Omni);
             IntelPaint(u.Pos, d.Veil, bit, IntelBand.Veil);
             if (d.Jamming > 0)
             {
+                if (Doctrines && d.Id == "1.mobilejammer2")
+                {
+                    if (BrigadeReady(u) && (UnitClasses || BrigadeStopped(u))) intelJammers.Add(u);
+                    return;
+                }
                 IntelPaint(u.Pos, d.Jamming, bit, IntelBand.Jam);
                 intelJammers.Add(u);
             }
@@ -193,7 +221,7 @@ namespace Tide
         void IntelPaintVision()
         {
 #if UNITY_6000_0_OR_NEWER
-            if (intelVisionSources.Count >= 100)
+            if (intelVisionSources.Count >= intelTileThreshold)
             {
                 IntelPaintTiles();
                 return;
@@ -370,26 +398,45 @@ namespace Tide
 
         void IntelDecoys(Unit jammer)
         {
+            uint friendly = IntelPlayerBit(jammer.Owner);
+            if (Doctrines && jammer.Def.Id == "1.mobilejammer2")
+            {
+                // Translate one formation intact. Seeing the transmitter exposes all its copies.
+                uint excluded = friendly | IntelLight(jammer.Pos);
+                Vector2 shift = new Vector2(jammer.Pos.x < Size * .5f ? 36 : -36, 0);
+                int copies = 0;
+                foreach (Unit other in Nearby(jammer.Pos, BrigadePackRange))
+                    if (BrigadeEchoSource(jammer, other))
+                    {
+                        IntelEcho(excluded, jammer, jammer.Id * 4 + copies, Map.Clamp(other.Pos + shift));
+                        if (++copies == 4) break;
+                    }
+                return;
+            }
             int number = jammer.Def.Tier >= 3 ? 3 : 2;
             int phase = Tick / 60;
             float blend = (Tick % 60) / 60f;
             float radius = Mathf.Min(45, jammer.Def.Jamming * .85f);
-            uint friendly = IntelPlayerBit(jammer.Owner);
             for (int slot = 0; slot < number; slot++)
             {
                 int id = jammer.Id * 4 + slot;
                 Vector2 a = IntelNoise(id, phase), b = IntelNoise(id, phase + 1);
                 Vector2 pos = Map.Clamp(jammer.Pos + Vector2.Lerp(a, b, blend) * radius);
-                int x = IntelCell(pos.x), z = IntelCell(pos.y);
-                if (!intelCoverage.TryGetValue(IntelChunk(x, z), out uint[] chunk)) continue;
-                int offset = IntelOffset(x, z);
-                uint exposed = IntelRead(chunk, offset, IntelBand.Visual) | IntelRead(chunk, offset, IntelBand.Omni);
-                uint targets = IntelRead(chunk, offset, IntelBand.Radar) & ~(exposed | friendly);
-                if (targets == 0) continue;
-                var contact = new Contact { Pos = pos, Id = -id, Owner = jammer.Owner, Tick = Tick };
-                for (int side = 0; side < intelSides.Length; side++)
-                    if ((targets & (1u << side)) != 0) intelSides[side].Contacts.Add(contact);
+                IntelEcho(friendly, jammer, id, pos);
             }
+        }
+
+        void IntelEcho(uint excluded, Unit jammer, int id, Vector2 pos)
+        {
+            int x = IntelCell(pos.x), z = IntelCell(pos.y);
+            if (!intelCoverage.TryGetValue(IntelChunk(x, z), out uint[] chunk)) return;
+            int offset = IntelOffset(x, z);
+            uint exposed = IntelRead(chunk, offset, IntelBand.Visual) | IntelRead(chunk, offset, IntelBand.Omni);
+            uint targets = IntelRead(chunk, offset, IntelBand.Radar) & ~(exposed | excluded);
+            if (targets == 0) return;
+            var contact = new Contact { Pos = pos, Id = -id, Owner = jammer.Owner, Tick = Tick };
+            for (int side = 0; side < intelSides.Length; side++)
+                if ((targets & (1u << side)) != 0) intelSides[side].Contacts.Add(contact);
         }
 
         static Vector2 IntelNoise(int id, int phase)

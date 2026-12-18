@@ -132,10 +132,11 @@ namespace Tide
                 last = f.Tick;
             }
             tape.Samples ??= new List<Snapshot>();
+            int playerCount = World.PlayerCount(tape.Setup, tape.Version);
             last = 0;
             foreach (var s in tape.Samples)
             {
-                if (s == null || s.Tick < last || s.Tick > tape.Duration || s.Seat < 0 || s.Seat >= tape.Setup.Seats.Length)
+                if (s == null || s.Tick < last || s.Tick > tape.Duration || s.Seat < 0 || s.Seat >= playerCount)
                     throw new InvalidDataException("Malformed replay sample.");
                 last = s.Tick;
             }

@@ -37,7 +37,7 @@ namespace Tide
                 && Reaches(route, to) && crossing >= 138 && crossing <= 162,
                 $"Mountain face blocks armor and the {route.Count}-waypoint route crosses the valley at northing {crossing:F1}");
 
-            var strait = new Field(new Setup { Map = MapKind.Strait });
+            var strait = new Field(new Setup { Map = MapKind.Strait, Km = 5 });
             strait.Path(strait.Starts[0], strait.Starts[1], Layer.Land, 1.3f, route);
             int groundCrossings = 0;
             for (int i = -42; i <= 42; i++)
@@ -146,7 +146,7 @@ namespace Tide
             Test.Check("11.17", tank.Pos.x < 73 && amphibian.Pos.x > 157 && hover.Pos.x > 157 && submarine.Pos.y > 173,
                 $"The deep channel stops land armor at x {tank.Pos.x:F1}; amphibious, hover and submarine orders all reach their assigned side");
 
-            var estuary = new Field(new Setup());
+            var estuary = new Field(new Setup { Km = 5 });
             var route = new List<Vector2>();
             estuary.Path(estuary.Starts[0], estuary.Starts[1], Layer.Land, 1.3f, route);
             float ford = MinHeight(estuary, estuary.Starts[0], route);
@@ -178,7 +178,7 @@ namespace Tide
             Test.Check("26.02", huge.Size == 8100 && macroGap > 4200 && quadrants == 4 && huge.Deposits.Count > 90,
                 $"The 81-kilometer game separates starts by {macroGap:F0} units and spreads {huge.Deposits.Count} deposits across {quadrants} quadrants");
 
-            var strait = new Field(new Setup { Map = MapKind.Strait });
+            var strait = new Field(new Setup { Map = MapKind.Strait, Km = 5 });
             var route = new List<Vector2>();
             var seaFrom = new Vector2(238, 248);
             var seaTo = new Vector2(345, 335);
@@ -207,8 +207,8 @@ namespace Tide
             Test.Check("26.07", dry.PassCount >= 360 && desert.Trees.Count * 6 < mountain.Trees.Count,
                 $"Desert armor can cross {dry.PassCount} of 400 sampled sites among {desert.Trees.Count} trees");
 
-            var scarcity = new Field(new Setup { Map = MapKind.Scarcity });
-            var bounty = new Field(new Setup { Map = MapKind.Bounty });
+            var scarcity = new Field(new Setup { Map = MapKind.Scarcity, Km = 5 });
+            var bounty = new Field(new Setup { Map = MapKind.Bounty, Km = 5 });
             int scarceMass = MassCount(scarcity);
             int richMass = MassCount(bounty);
             Test.Check("26.09 26.10", scarceMass >= 8 && scarceMass < 22 && richMass > scarceMass * 2.5f,

@@ -30,7 +30,7 @@ namespace Tide
             b.Hull(Circle12, 0, z, .79f * size, .79f * size, shoulder, top, Steel, Joint);
         }
 
-        private void FortyFathomsBridge(Design design, Finish f)
+        private void FortyFathomsBridge(Design design, Finish f, float rail)
         {
             var b = design.Hull;
             Deckhouse(b, f.Plate, Steel, (.15f, .066f, .191f, .464f),
@@ -48,7 +48,7 @@ namespace Tide
                 for (int i = -3; i <= 3; i++)
                     b.Tube(V(side * .152f, .574f, .181f + i * .074f),
                         V(side * .17f, .658f, .185f + i * .076f), .005f, .005f, f.Edge, 4);
-                GeuCatwalk(b, side * .184f, -.264f, .238f, .425f, .058f);
+                GeuCatwalk(b, side * .184f, -.264f, .238f, .425f, rail);
                 b.Box(side * .182f, .11f, .009f, .099f, .284f, .376f, Dark);
                 for (int i = 0; i < 4; i++)
                     b.Box(side * .19f, .11f, .005f, .095f, .29f + i * .021f, .298f + i * .021f, Steel);
@@ -152,7 +152,7 @@ namespace Tide
             b.Hull(Circle12, 0, z, size * .79f, size * .79f, shoulder, top, Steel, Joint);
         }
 
-        private void HinterlandBridge(Design design, Finish f)
+        private void HinterlandBridge(Design design, Finish f, float rail)
         {
             var b = design.Hull;
             Deckhouse(b, f.Plate, Steel, (.178f, -.225f, .34f, .471f),
@@ -169,7 +169,7 @@ namespace Tide
                 b.Tube(V(i * .051f, .532f, .042f), V(i * .054f, .589f, .056f), .005f, .005f, f.Edge, 4);
             for (int s = -1; s <= 1; s += 2)
             {
-                GeuCatwalk(b, s * .272f, -.497f, .104f, .414f, .056f);
+                GeuCatwalk(b, s * .272f, -.497f, .104f, .414f, rail);
                 for (int i = -2; i <= 2; i++)
                     b.Tube(V(s * .211f, .532f, -.146f + i * .064f),
                         V(s * .222f, .589f, -.139f + i * .067f), .005f, .005f, f.Edge, 4);

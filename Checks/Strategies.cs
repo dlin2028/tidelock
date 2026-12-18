@@ -8,9 +8,9 @@ namespace Tide
     public static class Strategies
     {
         static Vector2 P(float x, float z) => new Vector2(x,z);
-        static World SetupField(bool water=false, bool intel=false, int faction=0, Rule rule=Rule.Sandbox)
+        static World SetupField(bool water=false, bool intel=false, int faction=0, Rule rule=Rule.Sandbox, int size=320)
         {
-            var map = new CustomMap { Size=320, Resolution=33, Heights=new float[33*33],
+            var map = new CustomMap { Size=size, Resolution=33, Heights=new float[33*33],
                 Starts=new[]{P(24,24),P(288,288),P(24,288)}, Deposits=Array.Empty<Deposit>(),
                 Rocks=Array.Empty<Vector2>(), Trees=Array.Empty<Vector2>(), Ruins=Array.Empty<Vector2>() };
             for (int i=0;i<map.Heights.Length;i++)
@@ -65,13 +65,11 @@ namespace Tide
             {
                 var a=w.Get(w.Players[0].Commander);
                 var b=w.Get(w.Players[1].Commander);
-                Order(w,a,ActionKind.Enhance,value:(int)Enhancement.Teleport);
-                Until(w,3500,()=>a.Has(Enhancement.Teleport) && w.Players[0].Energy>=1600);
-                Order(w,a,ActionKind.Teleport,pos:b.Pos-Vector2.up*19);
-                var gap=Vector2.Distance(a.Pos,b.Pos);
+                Vector2 start=a.Pos;
                 Order(w,a,ActionKind.Attack,b);
-                Until(w,120,()=>b.HP<b.MaxHP);
-                Test.Check("27.03",gap<20 && b.HP<b.MaxHP,$"After fitting teleport, commander closed to {gap:0} and dealt {b.MaxHP-b.HP:0} damage.");
+                Until(w,1800,()=>b.HP<b.MaxHP);
+                Test.Check("27.03",Vector2.Distance(start,a.Pos)>180 && b.HP<b.MaxHP,
+                    $"Commander physically advanced {Vector2.Distance(start,a.Pos):0} units before engaging.");
                 for(int i=0;i<7;i++)
                 {
                     var tank=Add(w,"0.tank1",0,274+i*4,272);
@@ -91,7 +89,7 @@ namespace Tide
                 float spent=before-w.Players[0].Energy;
                 Until(w,4,()=>unit.Dead);
                 Test.Check("27.05",unit.Dead && spent>0 && hero.Cooldown>0,$"Manual overcharge spent {spent:0} energy and eliminated a tank in four ticks or less.");
-                var post=Add(w,"1.turret1",1,hero.Pos.x,hero.Pos.y+67);
+                var post=Add(w,"1.turret1",1,hero.Pos.x,hero.Pos.y+102);
                 var origin=hero.Pos;
                 Order(w,hero,ActionKind.Attack,post);
                 Until(w,390,()=>post.Dead);
@@ -141,7 +139,7 @@ namespace Tide
         }
         static void Infrastructure()
         {
-            using var w=SetupField();
+            using var w=SetupField(size:600);
             var home=w.Get(w.Players[0].Commander).Pos;
             var enemy=w.Get(w.Players[1].Commander).Pos;
             var builder=Add(w,"0.engineer3",0,115,140);
@@ -162,7 +160,7 @@ namespace Tide
             Test.Check("27.15",shield?.Powered==true && extra?.Powered==true && (extra.Pos-shield.Pos).magnitude<shield.Def.Bubble+extra.Def.Bubble,
                 $"Added overlapping powered cover to the new line at {shield?.Pos} and {extra?.Pos}.");
             var arty=Build(w,builder,w.Find(0,Role.Artillery,3),P(201,191));
-            var outpost=Add(w,"1.land1",1,202,260);
+            var outpost=Add(w,"1.land1",1,202,530);
             if(arty!=null) Order(w,arty,ActionKind.Attack,outpost);
             Until(w,400,()=>outpost.HP<outpost.MaxHP);
             Test.Check("27.14",arty!=null && outpost.HP<outpost.MaxHP,$"A new forward battery at {arty?.Pos} reached a previously safe factory for {outpost.MaxHP-outpost.HP:0} damage.");
@@ -203,7 +201,7 @@ namespace Tide
                 var target=Add(w,"1.gen1",1,211,116);
                 Order(w,raider,ActionKind.Move,pos:P(203,135));
                 bool submerged=false;
-                for(int n=0;n<550 && !target.Dead;n++)
+                for(int n=0;n<550 && (!target.Dead || raider.Pos.x<195);n++)
                 {
                     w.Step(null);
                     if(raider.Y<-1) submerged=true;

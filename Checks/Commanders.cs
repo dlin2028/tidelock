@@ -97,7 +97,7 @@ namespace Tide
             for (int i = 0; i < 150 && !intruder.Dead; i++) w.Step(null);
             Test.Check("08.05", intruder.Dead && !hero.Dead && (hero.Pos-start).sqrMagnitude < 1,
                 $"Idle home commander destroyed the raider and retained {hero.HP:F0} HP");
-            var baseTarget = w.Add(w.Find(0,Role.Factory,1,Branch.Land),1,start + new Vector2(42,48));
+            var baseTarget = w.Add(w.Find(0,Role.Factory,1,Branch.Land),1,start + new Vector2(72,75));
             float xp = hero.Experience, maxHp = hero.MaxHP;
             Give(w,hero,ActionKind.Attack,target:baseTarget);
             for (int i = 0; i < 800 && !baseTarget.Dead; i++) w.Step(null);
@@ -147,7 +147,7 @@ namespace Tide
         {
             using var w = Battlefield();
             var a = Hero(w);
-            var b = w.Add(w.Find(0,Role.Factory,1,Branch.Land),1,a.Pos+Vector2.up*36);
+            var b = w.Add(w.Find(0,Role.Factory,1,Branch.Land),1,a.Pos+Vector2.up*52);
             var gun = a.Def.Guns[0];
             bool before = w.CommanderProbeCanShoot(a,gun,b);
             Install(w,a,Enhancement.Range);
@@ -193,7 +193,7 @@ namespace Tide
             using var w=Battlefield(1,true);
             var a=Hero(w);
             var enemy=w.Get(w.Players[1].Commander);
-            var radar=w.Add(w.Find(0,Role.Radar,2),1,a.Pos+Vector2.up*65);
+            var radar=w.Add(w.Specs["0.radar2"],1,a.Pos+Vector2.up*180);
             w.UpdateIntel();
             Visibility exposed=w.Seen(1,a);
             Install(w,a,Enhancement.Stealth);
@@ -205,16 +205,9 @@ namespace Tide
             enemy.Pos=a.Pos+Vector2.up*21;
             w.UpdateIntel();
             Visibility sight=w.Seen(1,a);
-            Install(w,a,Enhancement.Cloak);
             Give(w,a,ActionKind.Cloak);
-            FundTick(w);
-            w.UpdateIntel();
-            Visibility invis=w.Seen(1,a);
-            enemy.Pos=a.Pos+Vector2.up*3;
-            w.UpdateIntel();
-            Visibility close=w.Seen(1,a);
-            Test.Check("08.18",sight==Visibility.Visible && invis<Visibility.Visible && close==Visibility.Visible && a.Cloaked,
-                $"Visual identification at 21 units changed from {sight} to {invis} under cloak, then at 3 units returned {close}");
+            Test.Check("08.18",sight==Visibility.Visible && !a.Cloaked && !w.CanEnhance(a,Enhancement.Cloak),
+                "The commander remains visible in optical range and has no cloak option.");
         }
 
         static void Abilities()
@@ -231,19 +224,20 @@ namespace Tide
             hero.HP-=300;
             hp=hero.HP;
             w.Combat();
+            bool held=hero.HP==hp;
+            w.Tick+=50;
+            w.Combat();
             float regular=hero.HP-hp;
             Install(w,hero,Enhancement.Regen);
             hp=hero.HP;
             w.Combat();
             float enhanced=hero.HP-hp;
-            Test.Check("08.16",enhanced>regular,$"Regeneration healed {regular:F2} then {enhanced:F2} HP per tick");
+            Test.Check("08.16",held && regular>0 && enhanced>regular,$"Regeneration healed {regular:F2} then {enhanced:F2} HP per tick");
             Remove(w,hero,Enhancement.Regen);
-            Install(w,hero,Enhancement.Teleport);
-            var pos=hero.Pos+new Vector2(65,15);
-            float energy=w.Players[0].Energy;
-            Give(w,hero,ActionKind.Teleport,position:pos);
-            Test.Check("08.19",hero.Pos==pos && hero.Cooldown>0 && w.Players[0].Energy<energy,
-                $"Commander teleported to {hero.Pos} for {energy-w.Players[0].Energy:F0} energy and entered {hero.Cooldown:F0}s cooldown");
+            var start=hero.Pos;
+            Give(w,hero,ActionKind.Teleport,position:start+new Vector2(65,15));
+            Test.Check("08.19",!w.CanEnhance(hero,Enhancement.Teleport) && hero.Pos==start,
+                "An unsupported teleport order leaves the commander in place.");
             bool[] special=new bool[4];
             float[] effects=new float[4];
             for(int faction=0;faction<4;faction++)
@@ -280,6 +274,16 @@ namespace Tide
                 }
             }
             Test.Check("08.23",special.All(x=>x),$"Faction specials supplied {effects[0]:F0} shield, {effects[1]:F1} HP/s, {effects[2]:F0}-energy overcharge and {effects[3]:F0} instant beam damage");
+        }
+
+        static void FundAndStep(World w, Func<bool> finished, int max)
+        {
+            for (int i = 0; i < max && !finished(); ++i)
+            {
+                w.Players[0].Mass = 10000;
+                w.Players[0].Energy = 100000;
+                w.Step(null);
+            }
         }
 
         static void Until(World w,Func<bool> finished,int max=2300)
@@ -451,7 +455,8 @@ namespace Tide
                 }
                 var spec=engineers[tier-1];
                 Give(w,land,ActionKind.Train,spec.Id);
-                Until(w,()=>w.Units.Any(u=>u.Owner==0 && u.Def==spec && u.Ready));
+                // Advance the simulation so the engineer can leave the factory.
+                FundAndStep(w,()=>w.Units.Any(u=>u.Owner==0 && u.Def==spec && u.Ready && u.Launch==null),2300);
                 built[tier-1]=w.Units.Count(u=>u.Owner==0 && u.Def==spec && u.Ready);
             }
             Test.Check("20.01 20.08",nextLocked && built.All(n=>n==1),$"Land production unlocked and built engineering tiers I, II and III: {string.Join(",",built)}");
@@ -466,7 +471,7 @@ namespace Tide
                 site=advanced.Pos+new Vector2(Mathf.Cos(i*.53f),Mathf.Sin(i*.53f))*16;
             bool oldLocked=!w.CanMake(basic,prototype);
             Give(w,advanced,ActionKind.Build,prototype.Id,position:site);
-            Until(w,()=>w.Units.Any(u=>u.Def==prototype && u.Ready),4000);
+            FundAndStep(w,()=>w.Units.Any(u=>u.Def==prototype && u.Ready),4000);
             var experimental=w.Units.Find(u=>u.Def==prototype && u.Ready);
             Test.Check("20.02",oldLocked && experimental!=null,$"T3 engineer built {experimental?.Def.Name ?? "no experimental"} and T1 eligibility was {!oldLocked}");
             var scout=w.Find(0,Role.Scout,1,Branch.Land);
@@ -474,12 +479,13 @@ namespace Tide
             Until(w,()=>w.Units.Any(u=>u.Def==scout && u.Ready));
             var recon=w.Units.FirstOrDefault(u=>u.Def==scout && u.Ready);
             w.Config.Fog=true;
-            var enemy=w.Add(w.Find(0,Role.Tank),1,new Vector2(191,170));
+            var enemy=w.Add(w.Find(0,Role.Tank),1,new Vector2(202,265));
+            experimental.Stance=2;
             w.UpdateIntel();
             bool unseen=w.Seen(0,enemy)<Visibility.Visible;
             if(recon!=null)
             {
-                Give(w,recon,ActionKind.Move,position:new Vector2(175,160));
+                Give(w,recon,ActionKind.Move,position:new Vector2(194,244));
                 for(int i=0;i<450 && w.Seen(0,enemy)<Visibility.Visible;i++) w.Step(null);
             }
             var spotted=w.Seen(0,enemy);
@@ -529,7 +535,7 @@ namespace Tide
     public partial class World
     {
         internal bool CommanderProbeCanShoot(Unit a,Gun gun,Unit b) => CombatCanAttack(a,gun,b);
-        internal void CommanderProbeArm(Unit a) => CombatArmament(a);
+        internal void CommanderProbeArm(Unit a) => CombatArmament(a,Units.IndexOf(a));
         internal void CommanderProbeImpact(Unit a,float damage) =>
             CombatImpact(combatOvercharge,CombatCenter(a),damage,0,1,a);
 
@@ -540,7 +546,7 @@ namespace Tide
             Issue(new Command {Ids=new[]{a.Id},Player=a.Owner,Kind=ActionKind.Attack,Target=target.Id,Pos=target.Pos});
             for(int i=0;i<30;i++)
             {
-                CombatArmament(a);
+                CombatArmament(a,Units.IndexOf(a));
                 var shot=Shots.Find(s=>s.Source==a.Id && s.Gun.Kind==kind && s.Target==target.Id);
                 if(shot!=null) return shot.Damage;
             }

@@ -550,8 +550,12 @@ namespace Tide
                 Vector3 a = At(0, start, y0), z = At(1, start, y0), u = At(1, stop, y1), v = At(0, stop, y1);
                 if (marked && normal.y > 0)
                 {
-                    Vector3 m = At(.69f, start, y0), n = At(.69f, stop, y1);
-                    Vector3 p = At(.87f, start, y0), q = At(.87f, stop, y1);
+                    // The Brigade marks removable tips with a diagonal band.
+                    // Ceramic skins carry a narrower line at the panel joint.
+                    float width = f.Faction switch { 0 => .18f, 1 => .105f, _ => .065f };
+                    float Start(float chord) => f.Faction == 1 ? .61f + .14f * chord : .78f - width * .5f;
+                    Vector3 m = At(Start(start), start, y0), n = At(Start(stop), stop, y1);
+                    Vector3 p = At(Start(start) + width, start, y0), q = At(Start(stop) + width, stop, y1);
                     b.Quad(a, m, n, v, paint, normal);
                     b.Quad(m, p, q, n, f.Stripe, normal);
                     b.Quad(p, z, u, q, paint, normal);
@@ -561,8 +565,7 @@ namespace Tide
                 b.Face(rightCenter, z, u, Steel, outward);
             }
             bool powered = rootDepth >= .03f;
-            // On painted airframes the leading-edge joints are narrow lap
-            // seams in the skin. Keep the spar covers close to the base grey.
+            // Leading-edge joints are narrow lap seams in the skin.
             Alloy seam = f.Plate.Shade(.83f);
             Strip(0, .053f, 0, .58f, f.Edge, Vector3.up);
             Strip(.053f, .16f, .58f, .91f, f.Plate.Shade(.93f), Vector3.up);
@@ -590,7 +593,7 @@ namespace Tide
             b.Exhaust(V(x, y, tail - .006f), r);
             float front = tail + length;
             Vector3 At(float t) => V(x, y, tail + t * length);
-            float profile = faction == 2 ? .77f : faction == 3 ? .34f : .46f;
+            float profile = faction == 2 ? .77f : faction == 3 ? .83f : .46f;
             b.Loft(x, f.Carbon, f.Plate, profile,
                 (tail, y, r * .83f, r * .54f),
                 (tail + .12f * length, y, r * .91f, r * .71f),
@@ -614,15 +617,33 @@ namespace Tide
                 b.Box(x, At(.586f).z, r * .569f, .119f * length, y + .81f * r, y + 1.043f * r, f.Plate.Shade(.91f));
                 return;
             }
+            if (faction == 3)
+            {
+                // Overlapping ceramic jackets attach to the dark engine casing.
+                // The flex joints between jackets follow its changing radius.
+                for (int i = 0; i < 3; i++)
+                {
+                    float t = .26f + .198f * i;
+                    float height = i == 0 ? .94f : 1;
+                    b.Loft(x, Joint, f.Plate, profile,
+                        (At(t).z, y + .49f * r, 1.01f * r, height * .56f * r),
+                        (At(t + .038f).z, y + .52f * r, 1.08f * r, height * .64f * r),
+                        (At(t + .201f).z, y + .53f * r, .93f * r, (i == 2 ? .38f : .53f) * r));
+                    b.Tube(At(t) + Vector3.up * r * (.49f + height * .56f),
+                        At(t + .038f) + Vector3.up * r * (.52f + height * .64f),
+                        r * .108f, r * .061f, BroodBronze, 6);
+                }
+                return;
+            }
             float top = y + r * 1.035f;
             b.Hull(Chamfer, x, At(.586f).z, r * .811f, length * .306f, top - r * .321f, top + r * .042f,
                 f.Edge, f.Carbon);
-            int slots = faction == 1 ? 2 : faction == 3 ? 5 : 3;
+            int slots = faction == 1 ? 6 : 3;
             for (int i = 0; i < slots; i++)
             {
                 float z = At(.587f + .425f * ((i + .5f) / slots - .5f)).z;
-                b.Box(x, z, r * (.58f - .24f * i / slots), length * .128f / slots,
-                    top + r * .026f, top + r * .069f, i == 0 ? f.Edge : Joint);
+                b.Box(x, z, r * (.67f - .18f * i / slots), length * .102f / slots,
+                    top + r * .026f, top + r * .092f, i == 0 ? f.Badge : Steel);
             }
         }
 
@@ -645,8 +666,8 @@ namespace Tide
                 Vector3 m = Vector3.Lerp(p, t, .476f), k = Vector3.Lerp(q, c, .476f);
                 Vector3 u = Vector3.Lerp(p, t, .65f), v = Vector3.Lerp(q, c, .65f);
                 b.Quad(p, q, k, m, f.Plate, n);
-                b.Quad(m, k, v, u, f.Core, n);
-                b.Quad(u, v, c, t, f.Carbon, n);
+                b.Quad(m, k, v, u, faction == 1 ? f.Badge : f.Edge, n);
+                b.Quad(u, v, c, t, faction == 2 ? f.Plate : f.Carbon, n);
             }
             b.Face(a - wall, a + wall, t, f.Edge, Vector3.forward);
             b.Face(d - wall, d + wall, c, Joint, Vector3.back);
@@ -805,26 +826,30 @@ namespace Tide
         {
             Forge b = design.Hull;
             const int segments = 24;
+            // Rotors take the beam scale on both axes. Compensate the fixed
+            // shroud before the hull is stretched so blade clearance stays even.
+            float aspect = design.Profile.x / design.Profile.z;
             Vector3 Point(int index, float radius, float y)
             {
                 float angle = index * 2 * Mathf.PI / segments;
-                return V(x + Mathf.Sin(angle) * r * radius, y, z + Mathf.Cos(angle) * r * radius);
+                return V(x + Mathf.Sin(angle) * r * radius, y, z + Mathf.Cos(angle) * r * radius * aspect);
             }
             for (int i = 0; i < segments; i++)
             {
                 Vector3 outward = Point(i, 1, 0) - V(x, 0, z);
-                Alloy paint = i % 12 < 2 ? f.Stripe : f.Plate;
+                Alloy paint = i % 12 == 0 ? f.Stripe : f.Plate;
                 void Band(float from, float y0, float to, float y1, Alloy metal, Vector3 normal)
                     => b.Quad(Point(i, from, y0), Point(i + 1, from, y0), Point(i + 1, to, y1),
                         Point(i, to, y1), metal, normal);
-                Band(.865f, -.114f, 1, .014f, Steel, outward);
-                Band(1, .014f, .975f, .098f, paint, outward);
+                float baseY = faction == 0 ? -.114f : -.082f;
+                Band(.865f, baseY, 1, .014f, Steel, outward);
+                Band(1, .014f, .975f, .098f, faction == 1 && i % 6 == 2 ? f.Badge : paint, outward);
                 Band(.975f, .098f, .925f, .12f, paint, Vector3.up);
                 int period = faction == 1 ? 8 : faction == 3 ? 4 : 6;
                 Band(.925f, .12f, .847f, .116f, i % period == 0 ? f.Conduit : Steel, Vector3.up);
                 Band(.847f, .116f, .801f, .083f, f.Carbon, Vector3.up);
-                Band(.801f, .083f, .771f, -.114f, i % period < 2 ? Joint : f.Carbon, -outward);
-                Band(.771f, -.114f, .865f, -.114f, Joint, Vector3.down);
+                Band(.801f, .083f, .785f, baseY, i % period < 2 ? Joint : f.Carbon, -outward);
+                Band(.785f, baseY, .865f, baseY, Joint, Vector3.down);
                 if (i % 6 == 0)
                     b.Tube(V(x, -.033f, z), Point(i, .812f, -.056f), .016f, .012f, Steel, 5);
             }

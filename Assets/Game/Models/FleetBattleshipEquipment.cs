@@ -10,14 +10,14 @@ namespace Tide
             if (d.HullLength <= 0) return;
             switch (f.Faction)
             {
-                case 0 when d.MainBattery != null: GeuBattleshipOutfit(b, f); break;
-                case 1: BrigadeBattleshipOutfit(design, b, f); break;
+                case 0 when d.MainBattery != null: GeuBattleshipOutfit(b, f, ServiceHeight(d, design.Profile.y)); break;
+                case 1: BrigadeBattleshipOutfit(design, b, f, ServiceHeight(d, design.Profile.y)); break;
                 case 2: IskurBattleshipOutfit(b, f); break;
                 case 3: XebyllBattleshipOutfit(design, b, f); break;
             }
         }
 
-        static void GeuBattleshipOutfit(Forge b, Finish f)
+        static void GeuBattleshipOutfit(Forge b, Finish f, float rail)
         {
             // Cantilevered flag deck over the navigation bridge, with an
             // enclosed spotting station and a long-base optical rangefinder.
@@ -38,7 +38,7 @@ namespace Tide
             {
                 float wing = s * .328f;
                 b.Tube(V(s * .206f, .467f, bridge), V(wing, .635f, bridge), .021f, .015f, Steel, 6);
-                GeuCatwalk(b, wing, -.262f, -.034f, .646f, .057f);
+                GeuCatwalk(b, wing, -.262f, -.034f, .646f, rail);
                 b.Box(s * .274f, -.03f, .054f, .014f, .645f, .707f, f.Plate);
                 b.Box(s * .274f, -.015f, .042f, .004f, .682f, .697f, Glass);
                 b.Box(s * .317f, -.024f, .015f, .011f, .703f, .716f, Lamp);
@@ -95,7 +95,7 @@ namespace Tide
             }
         }
 
-        static void BrigadeBattleshipOutfit(Design design, Forge b, Finish f)
+        static void BrigadeBattleshipOutfit(Design design, Forge b, Finish f, float rail)
         {
             float water = design.Draft;
             Alloy bronze = f.Edge.Shade(1.17f);
@@ -133,7 +133,7 @@ namespace Tide
                     b.Box(s * .285f, z, .004f, .004f, water + .263f, water + .299f, Joint);
                     b.Box(s * .27f, z, .004f, .004f, water + .347f, water + .382f, f.Plate);
                 }
-                GeuCatwalk(b, s * .307f, -.202f, .043f, water + .314f, .023f);
+                GeuCatwalk(b, s * .307f, -.202f, .043f, water + .314f, rail);
                 b.Box(x, .045f, .022f, .004f, water + .381f, water + .391f, s < 0 ? Hot : f.Core);
 
                 // Satellite terminals and paired bearing receivers above the bridge wings.

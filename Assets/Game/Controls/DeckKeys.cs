@@ -26,6 +26,7 @@ namespace Tide
                 return key != KeyCode.None && down(key);
             }
 
+            public bool Down(KeyCode key) => down(key);
             public bool Bare(KeyCode key) => !Alt && !Control && !Shift && down(key);
         }
 
@@ -34,6 +35,12 @@ namespace Tide
         void HandleFieldKeys(FieldKeys keys)
         {
             if (OrdersBlocked || Menu || chatOpen || panel >= 0 || rebind != null || DirectKeys && keys.Camera) return;
+            if (Hot && FieldHasAuthority)
+            {
+                bool spawning = hudTab == HudTab.Equipment && W.Config.Mode == Rule.Sandbox &&
+                    (Lead == null || !Lead.Def.Builder && Lead.Def.Factory == Branch.None);
+                if (PickPriority(keys) || (!spawning || keys.Control || keys.Alt) && HotInput(keys)) return;
+            }
             // Only unmodified 1–4 are borrowed from control groups while browsing plans.
             if (FieldHasAuthority && hudTab == HudTab.Equipment)
             {
@@ -48,7 +55,7 @@ namespace Tide
             }
             UpdateSelectionHotkeys(keys);
             if (!FieldHasAuthority) return;
-            if (DirectKeys) UpdateQuickSelection(keys);
+            if (DirectKeys && !Hot) UpdateQuickSelection(keys);
             UpdateOrderHotkeys(keys);
         }
 
@@ -87,8 +94,9 @@ namespace Tide
             ("Toggle cloak", KeyCode.L, KeyCode.L, ActionKind.Cloak)
         };
 
+        bool Hot;
         bool DirectKeys, showKeyLabels = true;
-        string KeyPreference(string name) => (DirectKeys ? "direct." : "key.") + name;
+        string KeyPreference(string name) => (Hot ? "hot." : DirectKeys ? "direct." : "key.") + name;
 
         void SetKeyLayout(bool direct)
         {
@@ -107,7 +115,7 @@ namespace Tide
             if (!FieldHasAuthority) return false;
             var lead = Lead;
             if (hudTab == MainDeck(lead) && (hudTab != HudTab.Equipment ||
-                hudPage == 0 && hudTier == highestBuildTier && hudCategory == 0)) return false;
+                hudPage == 0 && hudTier == highestBuildTier && hudCategory == BuildCategory.All)) return false;
             if (lead != null && lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None && hudTab == HudTab.Systems)
                 return false;
             OpenDeckTab(HudTab.Basics);
@@ -182,10 +190,24 @@ namespace Tide
                 ? ((int)key - (int)KeyCode.Alpha0).ToString() : key.ToString()
         };
 
-        string BindingLabel(string name, KeyCode fallback) => ShortKey(Binding(name, fallback));
+        string BindingLabel(string name, KeyCode fallback)
+        {
+            if (Hot && FieldHasAuthority)
+            {
+                switch (name)
+                {
+                    case "Select matching blueprint": return HotLabel("Same blueprint");
+                    case "Select matching tech tier": return HotLabel("Same tier");
+                    case "Select matching category": return HotLabel("Same category");
+                    case "Cycle selected categories": return HotLabel("Next category");
+                }
+            }
+            return ShortKey(Binding(name, fallback));
+        }
 
         string DeckTabKey(HudTab tab)
         {
+            if (Hot && tab is HudTab.Systems or HudTab.Basics) return "";
             var binding = deckTabs[(int)tab];
             return BindingLabel(binding.Name, binding.Key);
         }
@@ -196,9 +218,11 @@ namespace Tide
 
         static bool BuildTierKey(KeyCode key) => key >= KeyCode.Alpha1 && key <= KeyCode.Alpha4;
 
+        // Saved groups must stay reachable when selecting a producer opens Build.
         bool TierShortcut(KeyCode key)
         {
-            if (Lead?.Def.Builder != true) return true;
+            if (Hot && (key == KeyCode.Alpha1 || key == KeyCode.Alpha2)) return false;
+            if (Lead == null || !Lead.Def.Builder && Lead.Def.Factory == Branch.None) return true;
             for (int i = 0; i < fieldGroups.Length; i++)
                 if (fieldGroups[i] != null && Binding(fieldGroupNames[i], i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i) == key)
                     return false;
@@ -208,8 +232,8 @@ namespace Tide
         bool GridVisible(Unit lead)
         {
             bool producer = lead != null && lead.Owner == Local && (lead.Def.Factory != Branch.None || lead.Def.Builder);
-            return hudTab == HudTab.Equipment && (producer || W.Config.Mode == Rule.Sandbox) ||
-                hudTab == HudTab.Basics && producer && lead.Ready;
+            if (producer) return lead.CanPlan && hudTab == HudTab.Equipment;
+            return hudTab == HudTab.Equipment && W.Config.Mode == Rule.Sandbox;
         }
 
         bool OrderNeedsAlt(ActionKind kind, Unit lead) =>
@@ -232,6 +256,9 @@ namespace Tide
 
         string ActionKey(ActionKind kind)
         {
+            if (Hot && kind == ActionKind.Ping) return HotLabel("Alert");
+            if (Hot && kind == ActionKind.Pause && Lead != null && Lead.Def.Factory != Branch.None) return "";
+            if (Hot && hotOrders.TryGetValue(kind, out var label)) return HotLabel(label);
             foreach (var order in fieldTools)
                 if (order.Action == kind)
                 {
@@ -292,7 +319,7 @@ namespace Tide
                 if (tab == HudTab.Equipment) Toast("Select a builder or factory to open Build");
                 return;
             }
-            bool defaultOrders = tab == HudTab.Orders && lead.Ready && !lead.Def.Building &&
+            bool defaultOrders = !Hot && tab == HudTab.Orders && lead.Ready && !lead.Def.Building &&
                 !lead.Def.Builder && lead.Def.Factory == Branch.None;
             OpenDeckTab(defaultOrders || tab == HudTab.Equipment && hudTab == tab ? HudTab.Basics : tab);
         }
@@ -317,7 +344,7 @@ namespace Tide
             if (hudTab != HudTab.Equipment) OpenDeckTab(HudTab.Equipment);
             else
             {
-                int pages = Mathf.Max(1, CollectDeckSpecs(lead, true));
+                int pages = Mathf.Max(1, CollectDeckSpecs(lead));
                 hudPage = (hudPage + direction + pages) % pages;
             }
         }
@@ -343,7 +370,7 @@ namespace Tide
                 if (keys.Pressed("Selection filters", KeyCode.N)) HudToggleDrawer(HudDrawer.Selection);
             }
 
-            if (DirectKeys ? !keys.Alt : keys.Alt && !keys.Control)
+            if ((!Hot || Lead == null || !Lead.Def.Builder && Lead.Def.Factory == Branch.None && W.Config.Mode == Rule.Sandbox) && (DirectKeys ? !keys.Alt : keys.Alt && !keys.Control))
             {
                 for (int i = 0; i < deckSlots.Length; i++)
                 {
@@ -359,20 +386,20 @@ namespace Tide
             if (keys.Control) return;
             foreach (var utility in deckUtilities)
             {
+                if (Hot && (utility.Action == ActionKind.Repeat || utility.Action == ActionKind.Pause && Lead != null && Lead.Def.Factory != Branch.None)) continue;
                 if (keys.Alt != UtilityNeedsAlt(utility.Action) || !keys.Pressed(utility.Name, DirectKeys ? utility.Direct : utility.Key)) continue;
                 Unit lead = SyncDeckSelection();
                 if (DirectKeys && !DirectUtility(lead, utility.Action)) continue;
-                if (lead != null && lead.Ready && lead.Owner == Local) ActivateUtility(lead, utility.Action);
+                if (lead != null && lead.CanPlan && lead.Owner == Local) ActivateUtility(lead, utility.Action);
             }
         }
 
         void RemoveSlot(Unit lead, int slot, bool batch)
         {
-            if (lead == null || !lead.Ready || lead.Owner != Local || lead.Def.Factory == Branch.None) return;
-            bool catalog = hudTab == HudTab.Equipment;
-            CollectDeckSpecs(lead, catalog);
-            int index = (catalog ? hudPage * DeckSize : 0) + slot;
-            if (index >= hudSpecs.Count || hudSpecs[index] == null) return;
+            if (lead == null || !lead.CanPlan || lead.Owner != Local || lead.Def.Factory == Branch.None) return;
+            CollectDeckSpecs(lead);
+            int index = hudPage * DeckSize + slot;
+            if (index >= hudSpecs.Count || lockedPlans.Contains(hudSpecs[index])) return;
             for (int n = 0; n < (batch ? 5 : 1); n++)
                 HudSend(ActionKind.RemoveProduction, text: hudSpecs[index].Id);
         }

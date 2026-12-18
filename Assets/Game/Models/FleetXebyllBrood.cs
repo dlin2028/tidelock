@@ -5,9 +5,9 @@ namespace Tide
     public sealed partial class Fleet
     {
         static readonly Alloy BroodBronze = new Alloy(.538f, .328f, .205f, metal: .51f, roughness: .46f);
-        static readonly Alloy BroodTeal = new Alloy(.043f, .37f, .324f, emissive: .14f, metal: .22f, roughness: .19f);
+        static readonly Alloy BroodTeal = new Alloy(.089f, .236f, .222f, emissive: .012f, metal: .25f, roughness: .212f);
         static readonly Alloy BroodMuscle = new Alloy(.356f, .087f, .079f, roughness: .36f, coating: Coating.Grown);
-        static readonly Alloy BroodVein = new Alloy(.396f, .704f, .5f, emissive: .18f, roughness: .32f);
+        static readonly Alloy BroodVein = new Alloy(.266f, .425f, .359f, emissive: .031f, roughness: .369f);
 
         static readonly Alloy FieldBronze = new Alloy(.393f, .371f, .308f, metal: .53f, roughness: .52f);
         static readonly Alloy FieldGlass = new Alloy(.102f, .211f, .214f, metal: .31f, roughness: .23f);
@@ -23,30 +23,41 @@ namespace Tide
                 (top.z + length, top.y - .41f * depth, width * .78f, .26f * depth));
         }
 
+        // Two ceramic lips carry the load around the observation glass. The
+        // feeder branches follow its crown, leaving a clear view on either side.
         static void BroodCell(Forge b, Vector3 center, float width, float length, float depth, Finish f)
         {
             float x = center.x, y = center.y, z = center.z;
-            float rim = y + depth * .45f;
-            float pane = rim + depth * .11f;
             b.Hull(Carapace, x, z, width * 1.13f, length * 1.11f, y - depth, y + .17f * depth, Joint, f.Plate, .13f);
-            b.Hull(Carapace, x, z, width * .92f, length * .94f, y + .13f * depth, rim, Dark, BroodBronze, .08f);
-            b.Hull(Carapace, x, z, width * .72f, length * .86f, rim - .08f * depth, pane, Glass, BroodTeal, .09f);
-            float band = Mathf.Min(.014f, length * .06f);
+            b.Hull(Carapace, x, z, width * .8f, length * .9f, y + .12f * depth, y + .26f * depth, Dark, Joint, .08f);
+            float sill = y + depth * .24f;
+            b.Loft(x, Glass, BroodTeal, .84f,
+                (z - length * .802f, sill, width * .22f, depth * .08f),
+                (z - length * .58f, sill, width * .502f, depth * .32f),
+                (z, sill, width * .569f, depth * .32f),
+                (z + length * .51f, sill, width * .496f, depth * .32f),
+                (z + length * .817f, sill, width * .199f, depth * .07f));
+            Vector3 At(float u, float v, float h) => V(x + u * width, y + h * depth, z + v * length);
             for (int s = -1; s <= 1; s += 2)
-            for (int i = -1; i <= 1; i++)
             {
-                float latch = s * width * (i == 0 ? .78f : .69f);
-                b.Box(x + latch, z + i * length * .414f, width * .163f, band,
-                    y + .12f * depth, pane + .004f, i == 0 ? f.Stripe : Steel);
+                b.Rib(At(s * .327f, .95f, .072f), At(s * 1.222f, -.08f, .681f),
+                    At(s * .373f, -.929f, .162f), width * .336f, depth * .29f, f, f.Plate, blunt: .49f);
+                // Narrow pressure bands land on the ceramic lips.
+                float rBand = Mathf.Min(.012f, length * .041f);
+                b.Tube(At(-.816f, s * .373f, .523f), At(-.369f, s * .373f, .601f), rBand * 1.23f, rBand, BroodBronze, 6);
+                b.Tube(At(-.369f, s * .373f, .601f), At(.369f, s * .373f, .601f), rBand, rBand, Joint, 6);
+                b.Tube(At(.369f, s * .373f, .601f), At(.816f, s * .373f, .523f), rBand, rBand * 1.23f, BroodBronze, 6);
             }
-            Vector3 At(float u, float v) => V(x + u * width * .72f, pane, z + v * length * .86f);
-            float r = Mathf.Min(.008f, width * .051f);
-            b.Tube(At(0, -.84f), At(0, .84f), r * 1.25f, r * .55f, BroodVein, 5);
-            for (int i = 0; i < 5; i++)
+            float r = Mathf.Min(.005f, width * .028f);
+            b.Tube(At(-.09f, -.58f, .56f), At(.09f, .51f, .56f), r, r * .45f, BroodVein, 5);
+            for (int i = 0; i < 4; i++)
             {
-                float t = -.71f + .265f * i;
-                float edge = (i % 2 == 0 ? 1 : -1) * (1 - t * t);
-                b.Tube(At(0, t), At(.74f * edge, t + .25f), r * .91f, r * .22f, BroodVein, 5);
+                float v = -.49f + .212f * i;
+                float side = i % 2 == 0 ? 1 : -1;
+                Vector3 fork = At(side * .209f, v + .129f, .549f);
+                b.Tube(At(.165f * (v + .035f), v, .56f), fork, r * .75f, r * .57f, BroodVein, 5);
+                b.Tube(fork, At(side * .371f, v + .18f, .502f), r * .57f, r * .18f, BroodVein, 5);
+                b.Tube(fork, At(side * .266f, v + .315f, .535f), r * .46f, r * .14f, BroodVein, 5);
             }
         }
 
@@ -99,23 +110,24 @@ namespace Tide
                 // central slot clear for elevation and independent recoil.
                 float back = d.Role == Role.Artillery ? .526f : d.Role == Role.AA ? .252f : .394f;
                 float w = (span + .122f) * size;
-                swivel.Shell(0, f.Plate, FieldBronze, .273f,
+                swivel.Shell(0, f.Plate, BroodBronze, .597f,
                     (-.019f * size, -.076f * size, w * .82f, .224f * size),
                     (.072f * size, -.113f * size, w, .293f * size),
                     ((rise - .104f) * size, -.131f * size, w * .947f, .214f * size));
-                swivel.Loft(0, Joint, f.Plate, .314f,
+                swivel.Loft(0, Joint, f.Plate, .638f,
                     (-back * size, (rise - .104f) * size, w * .663f, .076f * size),
                     (-.221f * size, (rise - .117f) * size, w * .897f, .116f * size),
                     (-.118f * size, (rise - .121f) * size, w * .939f, .095f * size));
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float outer = s * (span + .061f) * size;
-                    swivel.Loft(outer, f.Plate, f.Edge, .283f,
-                        (-.272f * size, .147f * size, .045f * size, .057f * size),
-                        (-.103f * size, (rise - .069f) * size, .073f * size, .113f * size),
+                    swivel.Loft(outer, f.Carbon, f.Plate, .717f,
+                        (-.296f * size, .147f * size, .042f * size, .052f * size),
+                        (-.192f * size, (rise - .082f) * size, .078f * size, .097f * size),
+                        (-.051f * size, (rise - .069f) * size, .081f * size, .113f * size),
                         (.119f * size, (rise - .085f) * size, .049f * size, .064f * size));
-                    swivel.Box(outer, -.154f * size, .028f * size, .054f * size,
-                        (rise - .023f) * size, (rise + .018f) * size, Steel);
+                    XebyllBundle(swivel, P(s * (span + .099f), .14f, -.252f),
+                        P(s * (span + .125f), rise - .021f, .04f), .011f * size);
                 }
             }
             // Alternating quills slide separately but all of their sockets
@@ -282,8 +294,12 @@ namespace Tide
             float deck = frame.Deck + .08f;
             XebyllGround(design, d, frame, deck, rover, f);
             XebyllEquipment(b, f, d, frame, deck);
-            VisionBlocks(b, f, V(-.175f, deck - .016f, frame.Length * .648f), .124f);
-            RadioWhip(b, V(-frame.Axle * .59f, deck - .056f, -.663f * frame.Length), .664f, .187f);
+            // The sensor carriers and the sower already have a recessed bow
+            // array. Keep their exposed forward culture windows unobstructed.
+            if (d.Role is Role.Tank or Role.Heavy or Role.Engineer || d.Role == Role.Artillery && tier == 2)
+                VisionBlocks(b, f, V(-.175f, deck - .016f, frame.Length * .648f), .124f);
+            RadioWhip(b, V(-frame.Axle * .59f, deck - .056f, -.663f * frame.Length),
+                Mathf.Min(.612f, .425f / ScaleOf(d)), .187f);
             switch (d.Role)
             {
                 case Role.Scout:

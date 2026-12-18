@@ -366,6 +366,7 @@ namespace Tide
                 Branch branch=factory.Def.Factory;
                 if (factory.Paused || factory.Off || !string.IsNullOrEmpty(factory.Upgrade)) continue;
                 int tier=factory.Def.Tier;
+                if (Doctrines && factory.Def.Id=="1.cell" && factory.BrigadeRelay==0) continue;
                 if (factory.Rally.Count==0)
                 {
                     Vector2 exit=Map.Clamp(factory.Pos+(adaptiveStrategy ? MotionDirection(factory.Facing) : Vector2.up)*(factory.Def.Radius+6));
@@ -438,8 +439,8 @@ namespace Tide
                     else if (tier>=2) choice=Role.Heavy;
                     else choice=Role.Tank;
                 }
-                Spec unit=null;
-                for (int t=tier;t>0;t--)
+                Spec unit=Doctrines ? StrategySpecialist(brain,factory,choice,sequence) : null;
+                for (int t=tier;unit==null && t>0;t--)
                 {
                     var candidate=StrategySpec(factory.Def.Faction,choice,t,branch);
                     if (CanMake(factory,candidate)) { unit=candidate; break; }

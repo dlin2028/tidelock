@@ -4,6 +4,19 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        // The three fibres terminate in a common crimp at each end. Both
+        // anchors belong to the same assembly, including on traversing mounts.
+        private static void XebyllBundle(Forge b, Vector3 foot, Vector3 head, float radius)
+        {
+            Vector3 axis = head - foot;
+            Vector3 offset = Vector3.Cross(axis, Vector3.up).normalized * (radius * 1.94f);
+            for (int i = -1; i <= 1; i++)
+                b.Tube(foot + offset * i, head + offset * i, radius, radius * .87f,
+                    i == 0 ? BroodMuscle : BroodMuscle.Shade(.74f), 6);
+            b.Tube(foot - axis * .029f, foot + axis * .124f, radius * 3.68f, radius * 3.21f, Joint, 8, BroodBronze);
+            b.Tube(head + axis * .034f, head - axis * .142f, radius * 3.42f, radius * 3.09f, Joint, 8, BroodBronze);
+        }
+
         // Sealed wheel motors and exposed flexures keep the little scouts low
         // enough to settle into the soil. Heavier workshops share an extra axle.
         private void XebyllWheels(Design design, GroundFrame frame, Spec d, Finish f)
@@ -37,13 +50,18 @@ namespace Tide
                     }
                     b.Tube(V(x * .5f, y + .08f, z), V(x, y, z), .063f, .081f, Joint);
                     float top = 2 * tire + .054f;
-                    b.Loft(x, Joint, f.Plate, .59f,
-                        (z - tire * 1.22f, top - .103f, frame.Belt * .85f, .022f),
-                        (z - tire * .54f, top, frame.Belt * 1.19f, .033f),
-                        (z + tire * .39f, top + .018f, frame.Belt * 1.22f, .032f),
-                        (z + tire * 1.29f, top - .093f, frame.Belt * .71f, .023f));
-                    b.Box(x, z, frame.Belt * .82f, .021f, top + .031f, top + .051f, f.Stripe);
-                    b.Tube(V(x * .64f, top - .075f, z), V(x, top, z), .046f, .043f, FieldRubber);
+                    b.Loft(x, Joint, f.Plate, .751f,
+                        (z - tire * 1.24f, top - .083f, frame.Belt * .62f, .028f),
+                        (z - tire * .66f, top + .007f, frame.Belt * 1.16f, .04f),
+                        (z - tire * .106f, top + .039f, frame.Belt * 1.26f, .054f),
+                        (z + tire * .52f, top + .009f, frame.Belt * 1.17f, .046f),
+                        (z + tire * 1.17f, top - .081f, frame.Belt * .57f, .024f));
+                    b.Tube(V(x * .64f, top + .016f, z), V(x, top + .027f, z), .034f, .031f, Joint);
+                    b.Tube(V(x + edge * .89f, top + .036f, z), V(x + edge * 1.29f, top + .036f, z),
+                        .037f, .028f, BroodBronze, 8, Joint);
+                    if (i == axles - 1)
+                        XebyllBundle(b, V(x * .722f, (frame.Deck + .08f) * .924f, .18f * frame.Length),
+                            V(x, top + .041f, z - tire * .22f), .013f);
                     MountWheel(design, wheels, V(x, y, z), edge * 1.16f, f);
                 }
             }
@@ -83,8 +101,12 @@ namespace Tide
             {
                 float x = s * w;
                 b.Box(x * .388f, front + .011f, .011f, .005f, deck * .617f, deck * .65f, Lamp);
-                b.Rib(V(x * .537f, .617f * deck, .933f * l), V(x, 1.296f * deck, .138f * l),
-                    V(x * .79f, .832f * deck, -.891f * l), w * .162f, .061f, f, f.Stripe, blunt: .32f);
+                // The forward shell laps over the seam in the narrower aft
+                // panel. Both stop short of the sights and rotating banks.
+                b.Rib(V(x * .87f, .913f * deck, .079f * l), V(x * 1.03f, 1.171f * deck, -.518f * l),
+                    V(x * .719f, .786f * deck, -.923f * l), w * .235f, .074f, f, f.Plate, blunt: .47f);
+                b.Rib(V(x * .49f, .628f * deck, .986f * l), V(x * 1.114f, 1.211f * deck, .414f * l),
+                    V(x * .85f, 1.031f * deck, -.166f * l), w * .291f, .079f, f, f.Plate, blunt: .55f);
                 if (marine)
                 {
                     b.Tube(V(x * .687f, .653f * deck, -.744f * l), V(x * .698f, deck * .639f, -.983f * l),
@@ -98,8 +120,7 @@ namespace Tide
                         (-.52f * l, deck - .024f, frame.Belt, .096f),
                         (.116f * l, deck - .065f, frame.Belt * .937f, .085f),
                         (.881f * l, deck - .127f, frame.Belt * .62f, .063f));
-                    b.Box(rail, -.321f * l, frame.Belt * .724f, .044f, deck + .026f, deck + .068f, f.Stripe);
-                    b.Panel(rail, -.588f * l, frame.Belt * .58f, .124f, deck + .076f, f);
+                    b.Box(rail, -.321f * l, frame.Belt * .724f, .031f, deck + .026f, deck + .068f, f.Stripe);
                     // Narrow stanchions support a continuous grip along the outboard service panels.
                     float handrail = rail + s * frame.Belt * .49f;
                     Vector3 PostTop(float z) => V(handrail, deck + .112f - .135f * z, z * l);
@@ -115,30 +136,36 @@ namespace Tide
                     // Red Caldera's newer dorsal effect comes from the starboard
                     // cradle. Keep both growth cells on earlier replay models.
                     float cradle = x * .94f;
-                    b.Hull(Chamfer, cradle, -.559f * l, .207f, .459f, deck - .138f, deck + .13f, Joint, f.Plate);
+                    b.Loft(cradle, Joint, f.Plate, .69f,
+                        (-.963f * l, deck, .103f, .079f), (-.788f * l, deck + .025f, .19f, .109f),
+                        (-.37f * l, deck + .025f, .21f, .11f), (-.189f * l, deck, .129f, .054f));
                     if (s > 0 && d.Guns.Length > 2)
                     {
-                        XebyllHatch(b, V(cradle, deck + .15f, -.693f * l), .137f, .185f, .079f, f);
+                        BroodCell(b, V(cradle, deck + .15f, -.693f * l), .137f, .185f, .079f, f);
                         XebyllVents(design, d, f, 2, V(cradle, deck + .218f, -.414f * l), Vector3.up, .081f);
                     }
-                    else XebyllHatch(b, V(cradle, deck + .15f, -.559f * l), .137f, .363f, .079f, f);
+                    else BroodCell(b, V(cradle, deck + .15f, -.559f * l), .158f, .377f, .09f, f);
                 }
                 if (d.Role == Role.Heavy && tier == 2)
                 {
-                    b.Hull(Chamfer, x * .81f, .803f * l, .251f, .247f, deck * .335f, deck + .032f,
-                        Joint, f.Plate, .197f, s * 11);
-                    b.Box(x * .827f, .867f * l, .139f, .023f, deck + .022f, deck + .04f, f.Stripe, s * 11);
+                    b.Loft(x * .81f, Joint, f.Plate, .52f,
+                        (.47f * l, deck * .689f, .179f, .221f * deck),
+                        (.68f * l, deck * .701f, .27f, .353f * deck),
+                        (.887f * l, deck * .669f, .249f, .327f * deck),
+                        (1.013f * l, deck * .596f, .178f, .173f * deck));
+                    b.Rib(V(x * .53f, deck * .66f, .947f * l), V(x * 1.122f, deck * 1.216f, .832f * l),
+                        V(x * 1.033f, deck * .874f, .513f * l), .106f, .056f, f, f.Edge, blunt: .443f);
                 }
             }
 
             switch (d.Role)
             {
                 case Role.Scout:
-                    // A low, serrated scoop remains visible during the burrow transition.
+                    // A shallow skid protects the forward optics on rough ground.
                     b.Hull(Chamfer, 0, .94f * l, w * 1.09f, .144f, .058f, .242f, Steel, f.Plate);
                     for (int i = -2; i <= 2; i++)
                         b.Box(i * .117f, 1.077f * l, .042f, .068f, .046f, .097f, Joint);
-                    XebyllHatch(b, V(0, deck, -.543f * l), .165f, .276f, .085f, f);
+                    BroodCell(b, V(0, deck + .041f, -.358f * l), .194f, .413f * l, .114f, f);
                     break;
                 case Role.Tank:
                     // Fenjaw recesses the forward roller inside its bow.
@@ -152,7 +179,7 @@ namespace Tide
                     for (int i = -2; i <= 2; i++)
                         b.Tube(V(.336f * i * width - .023f, .153f, roller), V(.336f * i * width + .023f, .153f, roller),
                             .086f, .086f, Joint);
-                    XebyllHatch(b, V(0, deck + .013f, -.543f * l), w * .532f, l * .298f, .104f, f);
+                    BroodCell(b, V(0, deck + .051f, -.553f * l), w * .551f, l * .334f, .134f, f);
                     if (marine)
                     {
                         // The diving salvage rig carries the collected material in
@@ -160,7 +187,7 @@ namespace Tide
                         for (int s = -1; s <= 1; s += 2)
                         {
                             float x = s * frame.Axle;
-                            b.Loft(x, Joint, f.Plate, .819f,
+                            b.Loft(x, Joint, f.Plate, .904f,
                                 (-1.015f * l, deck, .113f, .091f), (-.812f * l, deck + .041f, .195f, .165f),
                                 (-.323f * l, deck + .036f, .181f, .159f), (.016f * l, deck - .026f, .118f, .07f));
                             for (int band = 0; band < 3; band++)
@@ -185,25 +212,31 @@ namespace Tide
                         // banks, outboard of the triple swivel's swept volume.
                         float x = s * (tier == 2 ? frame.Axle : .438f * w);
                         float radius = tier == 2 ? .243f : .151f;
-                        b.Loft(x, Joint, FieldRubber, .82f, (.182f * l, deck, .089f, .077f),
+                        b.Loft(x, Joint, f.Plate, .82f, (.182f * l, deck, .089f, .077f),
                             (.345f * l, deck, radius, .13f), (.663f * l, deck - .024f, radius, .115f),
                             (.778f * l, deck - .036f, .094f, .084f));
-                        XebyllHatch(b, V(x, deck + .101f, .48f * l), radius * .778f, .247f, .045f, f);
+                        BroodCell(b, V(x, deck + .132f, .48f * l), radius * .798f, .242f * l, .087f, f);
                     }
                     break;
                 case Role.Heavy when tier == 2:
-                case Role.AA when tier == 1:
-                    XebyllHatch(b, V(0, deck + .016f, -.59f * l), w * .482f, l * .266f, .092f, f);
+                    // The offset traverse leaves the starboard half of the deck free.
+                    BroodCell(b, V(w * .19f, deck + .046f, -.61f * l), w * .452f, l * .262f, .126f, f);
                     break;
+                case Role.AA when tier == 1:
                 case Role.AA when tier == 2:
-                    b.Hull(Chamfer, 0, -.613f, .577f, .277f, deck - .096f, deck + .132f, Joint, f.Plate);
-                    for (int s = -1; s <= 1; s += 2)
-                        XebyllHatch(b, V(s * .273f, deck + .142f, -.637f), .168f, .201f, .063f, f);
+                    // The sensors are mounted on the two edges of this rear
+                    // saddle. The culture can be replaced between their pivots.
+                    b.Loft(0, Joint, f.Plate, .533f,
+                        (-.928f * l, deck, w * .68f, .079f),
+                        (-.726f * l, deck + .023f, w, .125f),
+                        (-.447f * l, deck + .027f, w, .126f),
+                        (-.262f * l, deck, w * .72f, .066f));
+                    BroodCell(b, V(0, deck + .166f, -.608f * l), w * .418f, .246f * l, .09f, f);
                     break;
                 case Role.AA:
                 case Role.Radar:
-                    b.Hull(Chamfer, 0, 0, .306f, .388f, deck - .066f, deck + .079f, Joint, f.Plate);
-                    XebyllHatch(b, V(0, deck - .015f, .613f * l), .189f, .221f, .079f, f);
+                    b.Hull(Carapace, 0, 0, .306f, .388f, deck - .066f, deck + .079f, Joint, f.Plate);
+                    BroodCell(b, V(0, deck - .015f, .621f * l), .189f, .201f * l, .091f, f);
                     break;
             }
         }
@@ -217,13 +250,17 @@ namespace Tide
             float length = frame.Length;
             float roof = deck + (light ? .086f : .145f) + .034f * tier;
             float z = -.428f * length;
-            b.Hull(Chamfer, 0, z, width, .46f * length, deck - .101f, roof, Joint, f.Plate);
+            b.Shell(0, Joint, f.Plate, .547f,
+                (deck - .101f, z, width * .797f, .451f * length),
+                (deck + .056f, z, width * 1.114f, .486f * length),
+                (roof - .033f, z, width, .448f * length),
+                (roof, z, width * .832f, .405f * length));
             float chamberLength = shore && tier == 3 ? .222f : length * .341f;
-            XebyllHatch(b, V(0, roof + .017f, -.092f - chamberLength), width * .695f, chamberLength, .073f, f);
+            BroodCell(b, V(0, roof + .028f, -.092f - chamberLength), width * .779f, chamberLength, .113f, f);
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * width;
-                b.Tube(V(x, deck + .059f, -.083f), V(s * .134f, deck + .107f, .285f), .039f, .051f, FieldRubber);
+                XebyllBundle(b, V(x * .939f, deck + .104f, -.083f), V(s * .169f, deck + .09f, .285f), .017f);
                 if (shore)
                 {
                     // A sealed sonar housing runs down each side of the littoral
@@ -271,7 +308,10 @@ namespace Tide
                         b.Tube(V(mount, deck, aft), V(mount, roof, aft), .085f, .061f, Steel);
                         b.Tube(V(mount, roof, aft), V(rail, y, z), .041f, .041f, Joint);
                         b.Tube(V(mount, roof, aft), V(0, roof, aft), .056f, .056f, f.Plate);
-                        b.Hull(Chamfer, mount, aft, .105f, .199f, roof - .083f, roof + .076f, FieldBronze, f.Stripe);
+                        b.Hull(Carapace, mount, aft, .113f, .199f, roof - .083f, roof + .076f, Joint, f.Plate);
+                        b.Box(mount, aft, .087f, .024f, roof + .073f, roof + .08f, f.Stripe);
+                        for (int pin = -1; pin <= 1; pin += 2)
+                            b.Post(mount, aft + .108f * pin, roof + .065f, roof + .091f, .029f, BroodBronze);
                     }
                     if (tier == 3)
                     {
@@ -290,8 +330,9 @@ namespace Tide
                         float at = -.163f - i * .315f;
                         float half = tier == 1 ? .078f : tier == 2 ? .151f : .207f;
                         float rack = x + s * (half - .037f);
-                        b.Hull(Chamfer, rack, at, half, .146f, deck - .041f, roof + .026f, Joint, f.Plate);
-                        b.Box(rack, at, half * .827f, .023f, roof + .018f, roof + .036f, f.Stripe);
+                        b.Shell(rack, Joint, f.Plate, .682f, (deck - .041f, at, half * .82f, .128f),
+                            (roof - .038f, at, half, .153f), (roof + .026f, at, half * .82f, .119f));
+                        b.Box(rack, at, half * .798f, .016f, roof + .018f, roof + .036f, i == 0 ? f.Stripe : BroodBronze);
                         b.Panel(rack, at - .069f, half * .65f, .039f, roof + .031f, f);
                         b.Post(rack, at + .067f, roof + .024f, roof + .043f, .022f, f.Carbon);
                     }
@@ -316,7 +357,7 @@ namespace Tide
                 {
                     b.Tube(V(s * .393f, roof, -.978f), V(s * .498f, roof, -.978f),
                         .292f, .295f, f.Plate, 12, FieldBronze);
-                    b.Hull(Chamfer, s * .515f, -.978f, .096f, .336f, deck - .034f, roof + .076f, Joint, f.Stripe);
+                    b.Hull(Carapace, s * .515f, -.978f, .096f, .336f, deck - .034f, roof + .076f, Joint, f.Plate);
                 }
             }
             b.Post(0, .291f, deck - .054f, deck + .134f, .194f, FieldBronze);
@@ -330,17 +371,24 @@ namespace Tide
             if (role == Role.Shield)
             {
                 // The nurse circulates repair medium through two reciprocating pumps.
-                XebyllHatch(b, V(0, deck + .074f, -.381f), .282f, .453f, .135f, f);
+                // A separate return filter sits behind the high-pressure rack.
+                BroodCell(b, V(0, deck + .052f, -.788f), .215f, .184f, .117f, f);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float x = s * .237f;
-                    b.Tube(V(x, deck + .046f, -.345f), V(x, deck + .107f, .367f), .054f, .07f, FieldRubber);
+                    XebyllBundle(b, V(x * .827f, deck + .089f, -.345f), V(x, deck + .123f, .216f), .018f);
                     b.Post(x, .367f, deck - .097f, deck + .229f, .176f, Joint);
                     var pump = new Forge();
                     pump.Post(0, 0, -.166f, .049f, .127f, FieldGlass);
-                    pump.Hull(Circle12, 0, 0, .151f, .151f, .03f, .128f, f.Plate, FieldBronze);
-                    pump.Box(0, 0, .096f, .035f, .126f, .134f, f.Badge);
-                    pump.Box(0, 0, .035f, .096f, .127f, .135f, f.Badge);
+                    pump.Shell(0, Joint, f.Plate, 1, (.03f, 0, .128f, .128f),
+                        (.06f, 0, .165f, .165f), (.112f, 0, .132f, .132f));
+                    pump.Tube(V(0, .108f, 0), V(0, .127f, 0), .091f, .082f, BroodBronze, 12, Joint);
+                    pump.Tube(V(0, .124f, 0), V(0, .135f, 0), .059f, .054f, Glass, 10, BroodTeal);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i * Mathf.PI / 3;
+                        pump.Post(.108f * Mathf.Cos(a), .108f * Mathf.Sin(a), .104f, .12f, .011f, Steel);
+                    }
                     // One pump supplies the visible flow, the other is the return.
                     Articulate(design, pump, V(x, deck + .268f, .367f), Motion.Pulse, s < 0 ? 0 : 1,
                         tip: s > 0 ? Vector3.up * .135f : default);
@@ -364,7 +412,7 @@ namespace Tide
             b.Box(0, -1.264f, .375f, .024f, .367f, deck, Dark);
             var chamber = new Forge();
             chamber.Hull(Carapace, 0, 0, .292f, .686f, -.224f, .063f, FieldRubber, FieldBronze);
-            XebyllHatch(chamber, V(0, .092f, 0), .204f, .546f, .106f, f);
+            BroodCell(chamber, V(0, .092f, 0), .231f, .547f, .116f, f);
             Articulate(design, chamber, V(0, deck + .284f, -.061f), Motion.Pulse,
                 tip: Vector3.up * .16f);
         }

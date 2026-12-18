@@ -15,6 +15,7 @@ Shader "Tidelock/Flight"
             #pragma vertex FlightVert
             #pragma fragment FlightFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/Game/Signals/FlightLights.hlsl"
 
             struct Input
             {
@@ -30,6 +31,7 @@ Shader "Tidelock/Flight"
                 nointerpolation float2 style : TEXCOORD1;
                 half4 color : COLOR;
                 float2 surface : TEXCOORD2;
+                half3 scatter : TEXCOORD3;
             };
 
             Fragment FlightVert(Input v)
@@ -37,10 +39,22 @@ Shader "Tidelock/Flight"
                 Fragment o;
                 o.position = TransformObjectToHClip(v.position);
                 o.uv = v.particle.xy;
-                // Orbs and beams carry an animation phase in place of the particle seed.
-                o.style = float2(v.particle.z, v.particle.z >= 5.0 ? v.particle.w : frac(v.particle.w * .75487767) * 61.0);
+                o.style = float2(v.particle.z, frac(v.particle.w * .75487767) * 61.0);
                 o.color = v.color;
                 o.surface = v.position.xz;
+                o.scatter = 0;
+                if (v.particle.z >= 2.0 && v.particle.z < 2.75)
+                {
+                    // Puffs are in the camera plane. Project the sun onto that
+                    // plane to keep the lit side consistent when the view turns.
+                    o.surface = mul((float3x3)GetWorldToViewMatrix(), _MainLightPosition.xyz).xy;
+                    o.scatter = FlightScatter(v.position);
+                }
+                else if (v.particle.z >= 5.0)
+                {
+                    o.surface = float2(abs(v.particle.x), saturate(_MainLightPosition.y));
+                    o.scatter = FlightScatter(v.position);
+                }
                 return o;
             }
 
@@ -59,14 +73,14 @@ Shader "Tidelock/Flight"
                 return lerp(rows.x, rows.y, t.y);
             }
 
-            float Eddies(float2 p)
+            float3 Eddies(float2 p)
             {
                 const float2x2 twist = float2x2(1.63, 1.25, -1.25, 1.63);
                 float coarse = FlightNoise(p);
-                p = mul(twist, p) + 13.7;
+                p = mul(twist, p) + 13.7 + coarse * float2(.88, -.73);
                 float middle = FlightNoise(p);
-                p = mul(twist, p) - 5.23;
-                return .56 * coarse + .29 * middle + .15 * FlightNoise(p);
+                p = mul(twist, p) - 5.23 + middle * float2(-.63, .81);
+                return float3(coarse, middle, FlightNoise(p));
             }
 
             half4 FlightFrag(Fragment i) : SV_Target
@@ -75,108 +89,83 @@ Shader "Tidelock/Flight"
                 float rr = dot(p, p);
                 float mode = i.style.x;
                 half3 tint = i.color.rgb;
-                half strength = i.color.a;
+                half luminance = dot(tint, half3(.2126,.7152,.0722));
+                tint = lerp(tint, luminance.xxx, .16);
+                half strength = saturate(i.color.a);
                 if (mode < .75)
                 {
-                    float halo = exp2(-5.6 * rr) * .41 + exp2(-32.0 * rr);
-                    halo *= 1.0 - smoothstep(.48, 1.0, rr);
-                    return half4(tint * (strength * halo), 0);
+                    // A short hot highlight over a very faint scattering tail.
+                    float hot = exp2(-52.0 * rr);
+                    float halo = .145 * (1.0 - smoothstep(0.0, .95, rr)) / (1.0 + 12.0 * rr);
+                    half3 core = lerp(tint, luminance.xxx, .32 * hot);
+                    return half4((tint * halo + core * (.71 * hot)) * strength, 0);
                 }
                 if (mode < 1.75)
                 {
-                    float across = saturate(1.0 - p.x * p.x);
-                    float profile = across * across * (.30 + .70 * across * across);
-                    return half4(tint * (strength * profile), 0);
+                    float core = exp2(-8.0 * p.x * p.x);
+                    float profile = .72 * core + .28 * (1.0 - smoothstep(.08, 1.0, abs(p.x)));
+                    return half4(lerp(tint, luminance.xxx, core * .18) * (strength * profile), 0);
                 }
                 float age = frac(mode) * 2.0;
                 float2 offset = float2(i.style.y, i.style.y * .487);
                 if (mode < 2.75)
                 {
-                    float2 flow = p * 3.25 + offset + float2(.36, -1.19) * age;
-                    float billow = Eddies(flow);
-                    float radius = sqrt(rr);
-                    float envelope = 1.0 - smoothstep(.38, 1.0, radius);
-                    float mass = saturate(.89 - radius + (billow - .46) * 1.16);
-                    half opacity = saturate(strength * envelope * mass * 1.52);
-                    float lighting = .74 + p.y * .26 - p.x * .12 + billow * .46;
-                    half3 scattering = tint * lighting + half3(.10, .097, .09) * (1.0 - mass);
+                    // Large eddies displace the mass while smaller ones break
+                    // up its edges. Let the column thin as it entrains air.
+                    float2 flow = p * (1.92 + .73 * age) + offset + float2(.41, -1.06) * age;
+                    float3 noise = Eddies(flow) - .5;
+                    float2 q = p + noise.xy * (.47 + .34 * age);
+                    float column = .85 - dot(q, q) * 1.19 + dot(noise, float3(.79, .58, .37));
+                    float boundary = (1.0 - p.x * p.x) * (1.0 - p.y * p.y);
+                    float density = saturate(column - age * .22) * smoothstep(.025, .48, boundary);
+                    half opacity = strength * (1.0 - exp2(-density * (3.4 - 1.75 * age)));
+                    float sun = saturate(.52 + .57 * dot(q, i.surface) + .41 * noise.y);
+                    half3 ash = lerp(tint, luminance.xxx, .24 + .4 * age);
+                    half3 ambient = ash * (.62 + .56 * sun - .21 * density);
+                    half3 bounce = half3(.082, .088, .096) * (1.0 - density);
+                    half3 scattering = ambient + bounce + min(i.scatter, 1.5) * (.24 - .14 * density);
                     return half4(scattering * opacity, opacity);
-                }
-                if (mode >= 8.0)
-                {
-                    // An opaque shadow hides the far half of the tilted accretion disk.
-                    float r = sqrt(rr);
-                    float2 disc = float2(dot(p, float2(.94, .34)), dot(p, float2(-.34, .94)));
-                    float ring = length(disc * float2(1, 3.7));
-                    float noise = FlightNoise(float2(ring * 15.0 - i.style.y, disc.x * 4.0));
-                    float shadow = 1.0 - smoothstep(.348, .38, r);
-                    float band = exp2(-31.0 * (ring - .62) * (ring - .62)) * (.43 + noise);
-                    band *= (1.0 - shadow * smoothstep(-.14, -.07, disc.y)) * (1.0 - smoothstep(.81, .99, r));
-                    float rim = exp2(-490.0 * (r - .38) * (r - .38));
-                    half3 light = (tint + .16) * (band + rim) + rim * rim * .7;
-                    return half4(light * strength, shadow * strength);
-                }
-                if (mode >= 7.0)
-                {
-                    // Use the depth of a sphere to bend the moving bands under its bright limb.
-                    float r = sqrt(rr);
-                    float depth = sqrt(saturate(1.0 - rr / .74));
-                    float limb = exp2(-283.0 * (r - .84) * (r - .84));
-                    float phase = depth * 16.0 - i.style.y + p.y * 2.0;
-                    float band = .5 + .5 * sin(phase + FlightNoise(p * 5.0 + i.style.y * .13) * 2.4);
-                    float face = 1.0 - smoothstep(.82, .88, r);
-                    half3 light = tint * ((.13 + .31 * band) * face + limb) + .36 * limb * limb;
-                    return half4(light * strength, face * strength * .27);
-                }
-                if (mode >= 6.0)
-                {
-                    // Counter-rotating strands around an irregular, white-hot channel.
-                    float phase = i.style.y;
-                    float travel = i.uv.y * 24.0 - phase;
-                    float noise = FlightNoise(float2(travel, p.x * 3.2 + phase * .36)) - .5;
-                    float x = p.x + noise * .16;
-                    float wave = .56 * sin(travel * .76 + noise * .38);
-                    float strand = abs(abs(x) - abs(wave));
-                    float filaments = exp2(-175.0 * strand * strand);
-                    float core = exp2(-36.0 * x * x);
-                    float envelope = 1.0 - smoothstep(.62, 1.0, abs(p.x));
-                    half3 light = tint * (.65 * filaments + .24 + noise * .32) + core;
-                    return half4(light * (strength * envelope), 0);
-                }
-                if (mode >= 5.0)
-                {
-                    float phase = i.style.y;
-                    float2 axis = float2(cos(phase), sin(phase));
-                    float2 spun = float2(dot(p, axis), dot(p, float2(-axis.y, axis.x)));
-                    float noise = FlightNoise(spun * 4.0 + phase * .4) - .5;
-                    float r = sqrt(rr) + .08 * noise;
-                    float corona = exp2(-150.0 * (r - .71) * (r - .71));
-                    float filament = spun.y + .24 * sin(spun.x * 6.0 + phase) + .12 * noise;
-                    float core = exp2(-9.0 * rr);
-                    float face = 1.0 - smoothstep(.62, .77, r);
-                    half3 energy = tint * (.26 * face + corona + .9 * exp2(-91.0 * filament * filament));
-                    energy += (tint + half3(.77, .84, 1)) * core;
-                    return half4(energy * (strength * (1.0 - smoothstep(.78, 1.0, r))), .93 * face * strength);
                 }
                 if (mode > 3.75)
                 {
-                    float foam = Eddies(i.surface * 8.0);
+                    if (mode >= 5.0)
+                    {
+                        // Interpolate distance and width separately so the two
+                        // shoulders stay straight across the quad's diagonal.
+                        float x = i.uv.x / max(.00001, i.surface.x);
+                        float t = i.uv.y;
+                        float travel = t - (mode - 5.0);
+                        float3 eddy = Eddies(offset + float2(x * 2.25, travel * 4.5)) - .5;
+                        float ridge = .59 + .24 * eddy.x + .12 * eddy.y;
+                        float flank = abs(x) - ridge;
+                        float density = 1.0 - smoothstep(.025, .37, abs(flank));
+                        density *= saturate(.82 + .58 * eddy.y + .35 * eddy.z);
+                        density *= (1.0 - smoothstep(.82, 1.0, abs(x))) *
+                            smoothstep(0.0, .055, t) * (1.0 - smoothstep(.83, 1.0, t));
+                        // A shaded inner face remains visible over sand. The
+                        // outer rim and nearby flashes catch light over water.
+                        half rim = smoothstep(-.16, .11, flank + .11 * eddy.z);
+                        half3 vapor = tint * (.35 + rim * (.52 + .23 * i.surface.y));
+                        vapor += half3(.08, .09, .10) + min(i.scatter, 1.5) * .21;
+                        half opacity = strength * density;
+                        return half4(vapor * opacity, opacity);
+                    }
+                    float foam = dot(Eddies(i.surface * 8.0), float3(.56, .29, .15));
                     float edge = abs(p.x + .52 * (foam - .5));
                     half density = strength * (1.0 - smoothstep(.08, .92, edge)) * smoothstep(.19, .76, foam);
                     return half4(tint * density, density);
                 }
                 float t = i.uv.y;
-                float2 flow = offset + float2(p.x * 3.7, t * 5.1 - age * 2.71);
-                float turbulence = Eddies(flow) - .5;
-                float radius = .16 + .56 * smoothstep(0.0, .48, t);
-                float lateral = abs(p.x + turbulence * .32 * t);
-                float edge = lateral / max(.08, radius + turbulence * (.09 + .37 * t));
-                float fade = 1.0 - smoothstep(.17, 1.0, t - turbulence * .33);
-                float plume = (1.0 - smoothstep(.04, 1.0, edge)) * fade;
-                float core = exp2(-6.5 * edge * edge) * (1.0 - smoothstep(.08, .68, t));
-                float heat = plume * (1.17 + turbulence * .91) + core * 1.21;
-                half3 light = lerp(tint, half3(1, .98, .94), core * .84);
-                return half4(light * (strength * heat * (1.0 - smoothstep(.86, 1.0, t))), 0);
+                float3 noise = Eddies(offset + float2(p.x * 2.6, t * 3.4 - age * 2.71)) - .5;
+                float radius = .22 + .47 * smoothstep(0.0, .31, t);
+                float lateral = abs(p.x + (.12 + .56 * t) * noise.x);
+                float edge = lateral / (radius * (1.0 + noise.y * .63));
+                float fade = 1.0 - smoothstep(.17, .92, t - noise.z * .45 - noise.y * .21);
+                float plume = (1.0 - smoothstep(.09, 1.0, edge)) * fade;
+                float core = exp2(-5.1 * edge * edge) * (1.0 - smoothstep(.11, .57, t));
+                float border = (1.0 - smoothstep(.77, 1.0, abs(p.x))) * (1.0 - smoothstep(.83, 1.0, t));
+                half3 flame = tint * plume * (1.01 + noise.z * .71) + half3(1, .91, .73) * (1.14 * core);
+                return half4(flame * (strength * border), 0);
             }
             ENDHLSL
         }

@@ -89,47 +89,40 @@ namespace Tide
         {
             float shoulder = walker ? .812f : .654f;
             float height = walker ? 2.293f : 2.218f;
-            float width = walker ? .241f : .19f;
-            float length = walker ? .704f : .52f;
+            const float width = .216f;
+            float length = walker ? .704f : .576f;
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * shoulder;
-                // A split cowl encloses the muscle supply above the shoulder bearing.
-                b.Loft(x, Joint, f.Plate, .618f,
-                    (-1.15f * length, height - .088f, width * .515f, .056f),
-                    (-.81f * length, height - .048f, width * .92f, .098f),
-                    (-.39f * length, height - .032f, width * 1.044f, .112f),
-                    (.123f * length, height - .083f, width, .108f),
-                    (.726f * length, height - .218f, width * .49f, .032f));
-                XebyllHatch(b, V(x, height + .069f, -.442f * length), width * .59f, length * .418f, .062f, f);
-                // A fine stack of gill covers follows the slope ahead of the glass.
-                int plates = walker ? 6 : 4;
-                for (int i = 0; i < plates; i++)
-                {
-                    float t = (i + .5f) / plates;
-                    float z = (.122f + .414f * t) * length;
-                    float y = height + .026f - .14f * t;
-                    b.Box(x, z, width * (.604f - .273f * t), .011f,
-                        y - .024f, y + .007f, i == 0 ? f.Stripe : Joint);
-                }
+                // Raised aft fairing around the inspection window. The glazed
+                // channel feeds the actuator bundles under the front lip.
+                b.Loft(x, f.Plate, f.Plate.Shade(1.09f), .81f,
+                    (-1.2f * length, height + .081f, width * .46f, .041f),
+                    (-.953f * length, height + .031f, width * .84f, .104f),
+                    (-.514f * length, height - .007f, width, .156f),
+                    (-.217f * length, height - .014f, width * 1.034f, .144f),
+                    (.145f * length, height - .073f, width, .113f),
+                    (.632f * length, height - .192f, width * .57f, .047f));
+                BroodCell(b, V(x, height + .124f, -.522f * length), width * .803f, length * .484f, .114f, f);
                 for (int edge = -1; edge <= 1; edge += 2)
                 {
                     float rail = edge * width;
-                    b.Rib(V(x + rail * .395f, height - .189f, length * .62f),
-                        V(x + rail * 1.62f, height + .322f, -.559f * length),
-                        V(x + rail * .337f, height - .031f, -1.083f * length),
-                        width * .157f, .041f, f, edge == s ? f.Stripe : FieldBronze, blunt: .41f);
+                    b.Rib(V(x + rail * .389f, height - .164f, length * .59f),
+                        V(x + rail * 1.51f, height + .206f, -.138f * length),
+                        V(x + rail * .481f, height + .101f, -1.17f * length),
+                        width * .299f, .064f, f, edge == s ? f.Stripe : BroodBronze, blunt: .57f);
                 }
                 // Paired muscle bundles tie the bronze shoulder collar to the elbow.
                 for (int strand = -1; strand <= 1; strand++)
                 {
                     float pin = x + .051f * strand;
                     b.Tube(V(pin, 1.95f, .147f), V(pin, ElbowHeight + .091f, ElbowReach + .081f),
-                        .026f, .018f, strand == 0 ? FieldRubber : FieldRubber.Shade(.78f));
-                    b.Tube(V(pin, 1.94f, -.133f), V(pin, 1.607f, -.129f), .023f, .016f, FieldRubber);
+                        .026f, .018f, strand == 0 ? BroodMuscle : BroodMuscle.Shade(.78f));
+                    b.Tube(V(pin, 1.94f, -.133f), V(pin, 1.583f, -.152f), .023f, .016f, BroodMuscle);
                 }
-                b.Tube(V(x - .121f, 1.599f, .237f), V(x + .121f, 1.599f, .237f), .059f, .059f, Joint, 10, FieldBronze);
-                b.Tube(V(x, 2.029f, .123f), V(x * .61f, 1.858f, .301f), .057f, .039f, FieldRubber);
+                b.Tube(V(x - .121f, 1.557f, .243f), V(x + .121f, 1.557f, .243f), .059f, .059f, Joint, 10, BroodBronze);
+                b.Tube(V(x - .086f, 1.583f, -.152f), V(x + .086f, 1.583f, -.152f), .038f, .038f, Steel, 8, Joint);
+                b.Tube(V(x, 2.029f, .123f), V(x * .61f, 1.858f, .301f), .057f, .039f, BroodMuscle);
                 b.Tube(V(x * .837f, 2.123f, -.395f), V(x * .41f, 1.729f, -.366f), .051f, .037f, FieldRubber);
                 if (walker)
                 {
@@ -170,15 +163,18 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = .764f * s;
-                b.Tube(V(.51f * s, .607f, -1.173f), V(.51f * s, .629f, 1.171f), .103f, .076f, FieldRubber);
+                b.Tube(V(.51f * s, .607f, -1.173f), V(.51f * s, .629f, 1.171f), .103f, .076f, Joint);
                 b.Loft(x, f.Carbon, f.Plate, .562f,
                     (-1.31f, .518f, .18f, .125f), (-.659f, .594f, .253f, .191f),
                     (.569f, .586f, .249f, .188f), (1.299f, .503f, .157f, .111f));
-                for (int i = -2; i <= 2; i++)
+                // Fair the paired growth chambers into the track shoulders,
+                // retaining separate filter access at either end of the run.
+                for (int end = -1; end <= 1; end += 2)
                 {
-                    float z = i * .407f;
-                    float y = .786f - .019f * i * i;
-                    XebyllHatch(b, V(x, y, z), .109f, .164f, .049f, f);
+                    BroodCell(b, V(x, .805f, end * .298f), .132f, .259f, .082f, f);
+                    XebyllHatch(b, V(x, .738f, end * .814f), .109f, .164f, .076f, f);
+                    XebyllBundle(b, V(x * .843f, .741f, end * .769f),
+                        V(x * .891f, .805f, end * .386f), .012f);
                 }
                 b.Hull(Chamfer, .557f * s, 1.337f, .187f, .27f, .187f, .592f, Joint, f.Plate, .228f, s * -19);
                 b.Box(.567f * s, 1.319f, .103f, .023f, .582f, .599f, f.Stripe, s * -19);

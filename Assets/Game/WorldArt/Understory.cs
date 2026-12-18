@@ -17,6 +17,8 @@ namespace Tide
         sealed class Patch
         {
             public readonly (Cover Species, Matrix4x4 Matrix)[] Plants = new (Cover, Matrix4x4)[Sites];
+            public readonly float[] FlattenedUntil = new float[Sites];
+            public readonly Vector2[] Direction = new Vector2[Sites];
             public int Count;
             public int LastFrame;
         }
@@ -70,8 +72,37 @@ namespace Tide
             for (int i = 0; i < batches.Length; i++) batches[i] = new Batch((Cover)i);
         }
 
-        public void Draw(Camera cam)
+        int lastViewer;
+        float clock;
+
+        // Touch just the cached ground-cover patches beneath the actual wheel,
+        // shoe or sole. Neither collision nor reclaimable scenery changes.
+        internal void Press(Vector2 point, Vector2 forward, float width, float length, float until)
         {
+            if (patches.Count == 0) return;
+            float reach = width + length;
+            for (int z = Mathf.FloorToInt((point.y - reach) / PatchSize); z * PatchSize <= point.y + reach; z++)
+            for (int x = Mathf.FloorToInt((point.x - reach) / PatchSize); x * PatchSize <= point.x + reach; x++)
+            {
+                if (!patches.TryGetValue(new Vector2Int(x, z), out var patch)) continue;
+                for (int i = 0; i < patch.Count; i++)
+                {
+                    ref var plant = ref patch.Plants[i];
+                    if (plant.Species is Cover.Stone or Cover.Gravel) continue;
+                    Vector2 delta = new Vector2(plant.Matrix.m03, plant.Matrix.m23) - point;
+                    if (Mathf.Abs(Vector2.Dot(delta, forward)) > length ||
+                        Mathf.Abs(delta.x * forward.y - delta.y * forward.x) > width + .045f) continue;
+                    patch.FlattenedUntil[i] = until;
+                    patch.Direction[i] = forward;
+                }
+            }
+        }
+
+        public void Draw(Camera cam, float time, int viewer)
+        {
+            if (viewer != lastViewer || time < clock) patches.Clear();
+            lastViewer = viewer;
+            clock = time;
             if (!material || !cam || cam.orthographicSize >= FarZoom) return;
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             Vector2 low = Vector2.one * size, high = Vector2.zero;
@@ -114,7 +145,17 @@ namespace Tide
                 {
                     ref var plant = ref patch.Plants[i];
                     Batch batch = batches[(int)plant.Species];
-                    batch.Instances[batch.Count++] = plant.Matrix;
+                    Matrix4x4 matrix = plant.Matrix;
+                    float remaining = patch.FlattenedUntil[i] - time;
+                    if (remaining > 0)
+                    {
+                        float bend = Mathf.SmoothStep(0, 1, remaining / 18) * matrix.m11;
+                        Vector2 direction = patch.Direction[i];
+                        matrix.m01 += direction.x * bend * .78f;
+                        matrix.m21 += direction.y * bend * .78f;
+                        matrix.m11 -= bend * .88f;
+                    }
+                    batch.Instances[batch.Count++] = matrix;
                     if (batch.Count == batch.Instances.Length) batch.Flush(cam, material);
                 }
             }
@@ -147,16 +188,18 @@ namespace Tide
                 return (state >> 8) * (1f / 16777216f);
             }
 
+            // A reused patch may have a different number of plants at its new location.
+            Array.Clear(patch.FlattenedUntil, 0, patch.Count);
             patch.Count = 0;
             for (int i = 0; i < Sites; i++)
             {
                 Vector2 p = new Vector2((x + Next()) * PatchSize, (z + Next()) * PatchSize);
-                const float span = .30f;
+                const float span = .14f;
                 if (p.x < span || p.y < span || p.x >= size - span || p.y >= size - span) continue;
                 float h = landscape.SurfaceHeight(p);
                 if (h < -.08f) continue;
-                float patchiness = Mathf.PerlinNoise(p.x * .093f, p.y * .093f);
-                float cover = Mathf.PerlinNoise(p.x * .42f, p.y * .42f);
+                float patchiness = Mathf.PerlinNoise(p.x * .25f, p.y * .25f);
+                float cover = Mathf.PerlinNoise(p.x * .93f, p.y * .93f);
                 float density = Mathf.Clamp01((patchiness * .62f + cover * .38f - .39f) * 3.35f);
                 bool beach = h < 1.15f;
                 if (Next() > density * (desert && !beach ? .32f : 1)) continue;
@@ -181,12 +224,18 @@ namespace Tide
                 else if (roll < .21f && cover > .55f) species = Cover.Flowers;
                 else species = patchiness > .55f ? Cover.Meadow : Cover.Sedge;
 
-                float scale = (.62f + .66f * Next()) * (.80f + .37f * density);
+                // Tufts use a narrow scale distribution to keep their tips at 20–50 cm.
+                float scale = species switch
+                {
+                    Cover.Meadow or Cover.Sedge or Cover.Flowers => .9f + .2f * Next(),
+                    Cover.Scrub or Cover.Reeds => .27f + .13f * Next(),
+                    Cover.Gravel => .12f + .07f * Next(),
+                    _ => .23f + .11f * Next()
+                };
                 if (alpine)
                 {
                     if (species == Cover.Stone) scale *= 1.13f + .87f * density;
                     if (species == Cover.Scrub) scale *= 1.58f;
-                    if (species == Cover.Flowers) scale *= 1.28f;
                 }
                 Vector3 pos = new Vector3(p.x, h, p.y);
                 Quaternion rot = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.AngleAxis(Next() * 360, Vector3.up);
@@ -216,7 +265,7 @@ namespace Tide
             }
             void Blade(Vector3 root, Vector3 tip, Vector3 side, Color baseColor, Color tipColor)
             {
-                Vector3 knee = Vector3.Lerp(root, tip, .52f) + Vector3.up * .047f;
+                Vector3 knee = Vector3.Lerp(root, tip, .52f) + Vector3.up * Mathf.Min(.047f, (tip.y - root.y) * .19f);
                 Color mid = Color.Lerp(baseColor, tipColor, .67f);
                 int a = Vertex(root - side, baseColor), b = Vertex(root + side, baseColor);
                 int c = Vertex(knee - side * .73f, mid), d = Vertex(knee + side * .73f, mid);
@@ -273,10 +322,10 @@ namespace Tide
                 for (int i = 0; i < (scrub ? 35 : 24); i++)
                 {
                     Vector3 axis = Radial(i * 2.4f + Next() * .6f);
-                    Vector3 basePoint = axis * ((scrub ? .14f : .24f) * Next()) - Vector3.up * .035f;
-                    Vector3 side = Vector3.Cross(axis, Vector3.up) * (scrub ? .047f : .023f);
-                    float rise = (scrub ? .35f : .20f) * (.56f + .58f * Next());
-                    Vector3 end = basePoint + axis * (.075f + Next() * .19f) + Vector3.up * rise;
+                    Vector3 basePoint = axis * ((scrub ? .14f : .115f) * Next()) - Vector3.up * (scrub ? .035f : .006f);
+                    Vector3 side = Vector3.Cross(axis, Vector3.up) * (scrub ? .047f : .006f);
+                    float rise = scrub ? .35f * (.56f + .58f * Next()) : .029f + .022f * Next();
+                    Vector3 end = basePoint + axis * ((scrub ? .075f : .012f) * (1 + Next() * 2.5f)) + Vector3.up * rise;
                     Blade(basePoint, end, side, root, tip * (.71f + .34f * Next()));
                 }
                 if (species == Cover.Flowers)
@@ -284,12 +333,12 @@ namespace Tide
                     for (int i = 0; i < 5; i++)
                     {
                         Vector3 stem = Radial(Next() * 6.28f);
-                        Vector3 end = stem * (.22f * Next()) + Vector3.up * (.20f + Next() * .09f);
-                        Blade(stem * .04f - Vector3.up * .02f, end, stem * .008f, root, tip);
+                        Vector3 end = stem * (.094f * Next()) + Vector3.up * (.044f + Next() * .028f);
+                        Blade(stem * .04f - Vector3.up * .006f, end, stem * .002f, root, tip);
                         int center = Vertex(end, new Color(.90f, .62f, .20f));
                         for (int petal = 0; petal < 5; petal++)
                         {
-                            Vector3 point = end + Radial(petal * 1.25664f) * .032f + Vector3.up * .014f;
+                            Vector3 point = end + Radial(petal * 1.25664f) * .008f + Vector3.up * .003f;
                             int edge = Vertex(point, new Color(.96f, .90f, .73f));
                             Face(center, edge, petal == 4 ? center + 1 : edge + 1);
                         }

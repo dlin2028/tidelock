@@ -11,6 +11,61 @@ namespace Tide
             b.Tube(lip, lip - Vector3.forward * .012f, r * .83f, r * .81f, Steel, 12, Dark);
         }
 
+        private static void BrigadeSponsons(Design design, Spec d, Finish f, float beam, float deck, bool landing)
+        {
+            Forge b = design.Hull;
+            bool carrier = d.Role == Role.Carrier;
+            float outboard = beam + (landing ? .042f : carrier ? .063f : .137f);
+            if (!landing && !carrier) design.TwinKeels = P(0, outboard);
+            design.Width = outboard + .088f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * outboard;
+                if (landing)
+                {
+                    // Shrouded crawler bogies under the amphibious hull. The belt
+                    // wraps around the end rollers and runs beneath every wheel.
+                    float axle = side * .238f;
+                    b.Box(axle, -.13f, .059f, 1.379f, .014f, .139f, Dark);
+                    b.Box(axle, -.13f, .074f, 1.379f, .002f, .017f, Joint);
+                    b.Box(axle, -.13f, .074f, 1.379f, .125f, .14f, Joint);
+                    for (int i = 0; i < 16; i++)
+                    {
+                        Vector3 hub = V(axle, .071f, -1.502f + i * .183f);
+                        Vector3 rim = Vector3.right * (side * .073f);
+                        if (i is 0 or 15) b.Tube(hub - rim, hub + rim, .069f, .069f, Joint, 12);
+                        b.Tube(hub, hub + rim * 1.02f, .058f, .052f, Dark, 10, Steel);
+                        b.Tube(hub + rim, hub + rim * 1.09f, .032f, .028f, Joint, 8, f.Plate);
+                    }
+                    b.Hull(Chamfer, side * beam, -.124f, .058f, 1.475f,
+                        .103f, deck - .028f, f.Plate, Joint);
+                }
+                else
+                {
+                    // Paired swept box girders carry the outboard pumps. Keep a
+                    // short solid platform under the battlecruiser's boat davits.
+                    float nose = carrier ? 1.196f : d.Role == Role.Sonar ? .967f : .684f;
+                    b.Loft(x, Joint, f.Plate, .46f,
+                        (-1.769f, 0, .057f, .091f), (-1.15f, .008f, .078f, .118f),
+                        (-.478f, .011f, .072f, .099f), (nose, .078f, .007f, .035f));
+                    BrigadeWaterjet(b, x, -.011f, -1.752f, .042f);
+                    for (int i = 0; i < 2; i++)
+                        b.Box(side * (outboard - .095f), -.97f + i * .683f,
+                            .136f, i == 0 ? .151f : .087f, .054f, .118f, f.Plate, side * 21);
+                }
+
+                // Low, aft-facing intakes share the folded louvers of Brigade's
+                // ground vehicles. Stop aft of the rescue boat and elevator.
+                float top = landing ? deck + .032f : carrier ? .196f : .182f;
+                float stern = landing ? -1.519f : -1.725f;
+                DriveBlade(b, f, side,
+                    (stern, outboard + .009f, top - .046f, .047f, .076f),
+                    (stern + .119f, outboard, top, .088f, .098f),
+                    (stern + .482f, outboard - .008f, top - .018f, .078f, .087f),
+                    (stern + .587f, outboard - .029f, top - .072f, .042f, .058f));
+            }
+        }
+
         private void BrigadeDiver(Design design, Spec d, int tier, Finish f)
         {
             Forge b = design.Hull;
@@ -30,19 +85,20 @@ namespace Tide
                 (.014f, -.8f * length, .037f, .218f), (.259f, -.885f * length, .012f, .082f));
             b.Hull(Chamfer, 0, -.817f * length, span * .76f, .104f, -.019f, .018f, Steel, f.Plate);
 
-            // Keep the mast clear of the magazine and the picket's forward array.
+            // Hard fairings keep the fleet finish above the anechoic tiles.
+            var fairing = new Finish(f.Faction, mobile: true, layer: Layer.Naval);
             float sail = strategic ? -.574f : tier == 1 ? -.19f : .364f;
             if (d.Id == "1.submarine1")
-                BrigadeDrowseSail(design, h, sail, f);
+                BrigadeDrowseSail(design, h, sail, fairing);
             else if (d.Id == "1.submarine2")
-                BrigadeKeeningKnifeSail(design, h, sail, f);
+                BrigadeKeeningKnifeSail(design, h, sail, fairing);
             else if (d.Id == "1.missilesub3")
             {
                 // Black Telegram's longer sail encloses both fairwater plane roots.
                 // Keep the scope on its original axis aft of the missile deck.
                 float center = sail - .092f;
                 b.Hull(BrigadeSailFoil, 0, center, .098f, .354f, h - .044f, h + .038f, f.Plate, f.Plate, .32f);
-                b.Hull(BrigadeSailFoil, 0, center, .066f, .247f, h, h + .134f, f.Plate, f.Carbon, .09f);
+                b.Hull(BrigadeSailFoil, 0, center, .066f, .247f, h, h + .134f, fairing.Plate, f.Carbon, .09f);
                 b.Hull(BrigadeSailFoil, 0, center, .06f, .225f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
                 BrigadeSailFittings(design, h, center, f);
             }
@@ -62,11 +118,6 @@ namespace Tide
                     b.Shell(0, Joint, f.Plate, .794f, (.088f, .639f, .131f, .311f),
                         (.157f, .639f, .108f, .26f), (.194f, .639f, .064f, .151f));
             }
-            // Repeated narrow markings keep the dark skin legible between
-            // the tail and sail without adding exposed fittings to the hull.
-            for (int i = 0; i < 3; i++)
-                b.Box(0, -.37f * length + i * .071f, beam * .27f, .009f, h * .932f, h + .003f,
-                    i == 0 ? f.Stripe : Steel);
             var planes = new Forge();
             float root = tier == 2 ? .045f : beam * .84f;
             for (int s = -1; s <= 1; s += 2)
@@ -74,7 +125,17 @@ namespace Tide
                 float x = s * (root + span) * .5f;
                 planes.Hull(Chamfer, x, 0, (span - root) * .5f, .098f, -.022f, .019f,
                     Joint, f.Plate, .17f);
-                planes.Box(x, 0, .024f, .079f, .019f, .022f, f.Stripe);
+                planes.Box(x, 0, .012f, .074f, .019f, .022f, fairing.Edge, s * 16);
+                // The pump intakes slope into the narrowing hull behind the
+                // sail. Keep the slots clear of the aft steering surfaces.
+                float z = -length * (strategic ? .581f : .479f);
+                float hood = s * beam * .54f;
+                float y = h * (strategic ? .713f : .872f);
+                b.Loft(hood, f.Carbon, fairing.Plate, .56f,
+                    (z - .223f, y * .73f, .019f, .028f), (z - .087f, y * .891f, .049f, .041f),
+                    (z + .112f, y, .055f, .038f), (z + .242f, y, .018f, .009f));
+                CoolingSlots(b, V(hood, y * .891f + .041f, z - .087f), V(hood, y + .038f, z + .112f),
+                    Vector3.right * .026f, Vector3.right * .031f, Vector3.up * .007f);
                 // Flush flank arrays, longer on the hunter.
                 float l = tier == 2 ? .824f : .526f;
                 b.Loft(s * beam * .906f, Joint, f.Plate, .61f,

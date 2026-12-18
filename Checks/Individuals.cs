@@ -61,11 +61,14 @@ namespace Tide
             float initialPitch = tank.Mounts[1].Pitch;
             int commanded = tank.Mounts[0].Target, automatic = tank.Mounts[1].Target;
             var fired = new HashSet<Shot>();
-            Remember(w, tank, fired);
-            for (int n = 0; n < 11; n++)
+            using var fleet = new Fleet(w);
+            int parts = 0;
+            float[] alignment = { 1, 1 };
+            for (int n = 0; n < 12; n++)
             {
-                w.Step(null);
+                if (n > 0) w.Step(null);
                 Remember(w, tank, fired);
+                parts |= fleet.ProbeWeaponParts(tank, alignment);
             }
             int surfaceShots = 0, airShots = 0;
             foreach (Shot shot in fired)
@@ -73,7 +76,6 @@ namespace Tide
                 if (shot.Gun == tank.Def.Guns[0]) surfaceShots++;
                 if (shot.Gun == tank.Def.Guns[1]) airShots++;
             }
-            int parts = Fleet.ProbeWeaponParts(w, tank, out float[] alignment);
             Test.Check("10.04", commanded == surface.Id && tank.First?.Target == surface.Id && surfaceShots > 0 &&
                 Vector2.Distance(tank.Pos, closer.Pos) < Vector2.Distance(tank.Pos, surface.Pos),
                 $"The ordered hull was {surface.Id}, skipping closer hull {closer.Id}; the commanded mount fired {surfaceShots} rounds");
@@ -121,17 +123,20 @@ namespace Tide
             {
                 Unit gun = Add(w, "0.arty1", 0, 60, 60);
                 Unit insideDeadZone = Add(w, "1.heavy3", 1, 55, 60);
-                Unit beyondRange = Add(w, "1.heavy3", 1, 60, 120);
+                Unit beyondRange = Add(w, "1.heavy3", 1, 60, 168);
                 w.Step(new[] { Order(insideDeadZone, ActionKind.Stance, 1, value: 2), Order(beyondRange, ActionKind.Stance, 1, value: 2) });
                 int rejected = gun.Mounts[0].Target;
                 int shotsBefore = w.Shots.Count;
                 Unit eligible = Add(w, "1.heavy3", 1, 60, 86);
                 w.Step(new[] { Order(eligible, ActionKind.Stance, 1, value: 2) });
-                int shotTarget = w.Shots.Count > 0 ? w.Shots[0].Target : 0;
+                int acquired = gun.Mounts[0].Target;
+                // The high-arc mount must finish elevating after acquisition.
+                for (int i = 0; i < 10 && w.Shots.Count == 0; i++) w.Step(null);
+                int shotTarget = w.Shots.Count > 0 && w.Shots[0].Source == gun.Id ? w.Shots[0].Target : 0;
                 Test.Check("10.09", rejected == 0 && shotsBefore == 0 && shotTarget == eligible.Id,
                     $"The battery skipped a target 5 units away inside minimum {gun.Def.Guns[0].Min:F0} and fired at ID {shotTarget} at 26 units");
-                Test.Check("10.10", rejected == 0 && gun.Mounts[0].Target == eligible.Id && shotTarget == eligible.Id,
-                    $"The battery skipped a target 60 units away beyond maximum {gun.Def.Guns[0].Range:F0} and acquired ID {gun.Mounts[0].Target} at 26 units");
+                Test.Check("10.10", rejected == 0 && acquired == eligible.Id && shotTarget == eligible.Id,
+                    $"The battery skipped a target 108 units away beyond maximum {gun.Def.Guns[0].Range:F0} and acquired ID {acquired} at 26 units");
             }
 
             using (var w = FlatWorld())
@@ -237,6 +242,12 @@ namespace Tide
             w.Hit(regenerative, 80);
             w.Hit(ordinary, 80);
             float regenBefore = regenerative.HP, normalBefore = ordinary.HP;
+            if (w.FieldSupport)
+            {
+                Advance(w, 50);
+                Test.Check("10.22", Near(regenerative.HP, regenBefore) && Near(ordinary.HP, normalBefore),
+                    "Neither tank regenerated during the five seconds after a hit");
+            }
             Advance(w, 20);
             float regen = regenerative.HP - regenBefore, ordinaryRegen = ordinary.HP - normalBefore;
             Test.Check("10.22", Near(regen, 2 * regenerative.Def.Regen) && Near(ordinaryRegen, 0),
@@ -276,8 +287,13 @@ namespace Tide
             for (int i = 0; i < travel.Length; i++)
                 for (int j = i + 1; j < travel.Length; j++)
                     distinct &= Mathf.Abs(travel[i] - travel[j]) > .2f && Vector3.Distance(leg[i], leg[j]) > .015f;
-            Test.Check("10.24", distinct && travel[1] > travel[2] && travel[2] > travel[0] && travel[0] > travel[3],
-                $"Murican, Cybraig, Iskur and Xebyll command rigs traveled {travel[0]:F2}, {travel[1]:F2}, {travel[2]:F2} and {travel[3]:F2}; renderer sampled different leg poses {leg[0].ToString("F2")} {leg[1].ToString("F2")} {leg[2].ToString("F2")} {leg[3].ToString("F2")}");
+            bool planted = true;
+            foreach (string id in new[] { "0.commander", "1.commander", "2.commander", "3.commander", "1.walker4", "3.walker4" })
+                foreach (int fps in new[] { 15, 30, 60, 120 })
+                    foreach (int turn in new[] { -45, 45 })
+                        planted &= Fleet.CheckFootwork(w.Specs[id], fps, turn);
+            Test.Check("10.24", planted && distinct && travel[1] > travel[2] && travel[2] > travel[0] && travel[0] > travel[3],
+                $"Murican, Cybraig, Iskur and Xebyll command rigs traveled {travel[0]:F2}, {travel[1]:F2}, {travel[2]:F2} and {travel[3]:F2}; feet settled after turning and walking at 15–120 fps = {planted}, sampled leg poses {leg[0].ToString("F2")} {leg[1].ToString("F2")} {leg[2].ToString("F2")} {leg[3].ToString("F2")}");
         }
 
         static List<int> FireTimes(World w, Unit source, Unit target, int steps)
@@ -331,6 +347,36 @@ namespace Tide
 
     public sealed partial class Fleet
     {
+        internal static bool CheckFootwork(Spec spec, int fps, float turn)
+        {
+            var unit = new Unit { Def = spec };
+            float scale = ScaleOf(unit), dt = 1f / fps;
+            var previous = new Odometer();
+            var stride = new Stride();
+            stride.Reset(unit, Vector2.zero, 0, scale);
+            int steps = 0;
+            for (int frame = 1; frame <= 9 * fps; frame++)
+            {
+                float seconds = frame * dt;
+                float yaw = turn * Mathf.Clamp01(seconds * 2);
+                Vector2 forward = P(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad));
+                Vector2 center = forward * (Mathf.Clamp(seconds - 3, 0, 4) * spec.Speed);
+                Vector2 left = stride.Left.Print, right = stride.Right.Print;
+                stride.Advance(unit, previous, center, yaw, scale, dt, seconds);
+                if (stride.Left.Print != left && stride.Right.Print != right) return false;
+                if (seconds > 3 && seconds <= 7 && (stride.Left.Print != left || stride.Right.Print != right)) steps++;
+                if (frame == 3 * fps || frame == 9 * fps)
+                {
+                    foreach (var foot in new[] {stride.Left, stride.Right})
+                        if (Mathf.Abs(Mathf.DeltaAngle(foot.Yaw, yaw)) > 8 || stride.Weight > .001f)
+                            return false;
+                }
+                previous.Heading = yaw;
+                previous.Position = center;
+            }
+            return steps >= 4;
+        }
+
         internal static Vector3 ProbeLeg(Unit unit, float phase, int foot)
         {
             Gait gait = StriderGait(unit.Def.Faction);
@@ -338,33 +384,28 @@ namespace Tide
             return new Vector3(pitch, offset.y, offset.z);
         }
 
-        internal static int ProbeWeaponParts(World world, Unit unit, out float[] alignment)
+        // Compare the tilted model at each release with the actual shot sight.
+        // Use the rendered opening to account for off-center mounts.
+        internal int ProbeWeaponParts(Unit unit, float[] alignment)
         {
-            var fleet = new Fleet(world);
-            try
+            Design design = GetDesign(unit.Def, unit.Id);
+            int mounted = 0;
+            Quaternion hull = Quaternion.Euler(8, unit.Facing, -5);
+            Vector3 position = new Vector3(unit.Pos.x, unit.Y, unit.Pos.y);
+            PoseAlpha = 0;
+            foreach (Part part in design.Parts)
             {
-                Design design = fleet.GetDesign(unit.Def, unit.Id);
-                int mounted = 0;
-                alignment = new float[unit.Mounts.Length];
-                Quaternion hull = Quaternion.Euler(8, unit.Facing, -5);
-                foreach (Part part in design.Parts)
-                    if (part.Motion == Motion.Gun && part.Batch.Mesh.vertexCount > 0)
-                    {
-                        mounted |= 1 << part.Index;
-                        Mount mount = unit.Mounts[part.Index];
-                        fleet.Pose(part, unit.Def, unit, hull, 0, 0, 0, 0, out _, out Quaternion local);
-                        Vector3 expected = Quaternion.Euler(-mount.Pitch, mount.Yaw, 0) * Vector3.forward;
-                        alignment[part.Index] = Vector3.Dot(hull * local * Vector3.forward, expected);
-                    }
-                return mounted;
+                if (part.Motion != Motion.Gun || part.Batch.Mesh.vertexCount == 0 || !FiredBarrel(unit, part)) continue;
+                Mount mount = unit.Mounts[part.Index];
+                if (mount.Fired < 0 || mount.Fired != world.Tick - 1 || !mount.FiredSight.HasValue) continue;
+                mounted |= 1 << part.Index;
+                Pose(part, unit.Def, unit, hull, 0, 0, 0, 0, out var pivot, out var local, position);
+                var tip = part.Gimbal.Sight(mount, unit.Def.Guns[part.Index]);
+                Vector3 opening = position + hull * (pivot + local * tip) * ScaleOf(unit);
+                Vector3 expected = (mount.FiredSight.Value - opening).normalized;
+                alignment[part.Index] = Mathf.Min(alignment[part.Index], Vector3.Dot(hull * local * Vector3.forward, expected));
             }
-            finally
-            {
-                foreach (Batch batch in fleet.batches) UnityEngine.Object.DestroyImmediate(batch.Mesh);
-                UnityEngine.Object.DestroyImmediate(fleet.armorMaterial);
-                UnityEngine.Object.DestroyImmediate(fleet.weather);
-                if (fleet.shadowMaterial != null) UnityEngine.Object.DestroyImmediate(fleet.shadowMaterial);
-            }
+            return mounted;
         }
     }
 }

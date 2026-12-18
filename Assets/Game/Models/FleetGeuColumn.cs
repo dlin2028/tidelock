@@ -573,6 +573,8 @@ namespace Tide
             }
         }
 
+        private const float CrosswireHeadOffset = .483f;
+
         private void GeuSupport(Design design, Spec d, int tier, GroundFrame frame, Finish f)
         {
             var b = design.Hull;
@@ -581,10 +583,10 @@ namespace Tide
             bool halfTrack = d.Role == Role.AA && tier == 2;
             if (d.Role == Role.Jammer)
             {
-                // Crosswire has a long, narrow cab-over tractor. A radar crossbar
-                // spans the observation platform ahead of the two canisters.
+                // Keep the tracking heads over the fenders and below the
+                // interceptor's traverse, with a clear view over the cab.
                 design.Length = 1.472f;
-                design.Width = 1.005f;
+                design.Width = CrosswireHeadOffset + .093f;
                 GeuAxles(design, f, .385f, .177f, -1.134f, -.727f, .686f, 1.102f);
                 b.Hull(Chamfer, 0, -.081f, .286f, 1.303f, .138f, .391f, Joint, Steel);
                 b.Hull(Chamfer, 0, -.901f, .475f, .544f, .377f, .447f, Joint, f.Plate);
@@ -592,18 +594,23 @@ namespace Tide
                 GeuCab(b, f, -.067f, 1.048f, .407f, .279f, .251f, .241f);
                 GeuCase(b, f, .374f, .737f, .415f, .084f, .183f, .236f);
                 GeuMount(design, d, f, 0, V(0, .447f, -.94f), .432f, 1.095f, rise: .272f);
-                // The interceptor can sweep over the cab and low crossbar.
-                b.Post(0, .375f, .272f, .789f, .081f, Joint);
-                b.Hull(Chamfer, 0, .375f, .984f, .126f, .675f, .828f, f.Plate, f.Edge);
+                b.Post(0, .375f, .272f, .739f, .071f, Joint);
+                b.Hull(Chamfer, 0, .375f, CrosswireHeadOffset, .081f, .663f, .764f, f.Plate, f.Edge);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     GeuCase(b, f, s * .329f, .06f, .221f, .127f, .34f, .226f);
                     GeuLightGuard(b, f, s * .297f, 1.396f, .383f);
-                    b.Tube(V(s * .062f, .476f, .375f), V(s * .771f, .711f, .375f), .042f, .034f, Steel, 6);
-                    b.Box(s * .529f, .498f, .346f, .016f, .702f, .804f, Glass);
-                    b.Box(s * .843f, .375f, .052f, .119f, .826f, .84f, f.Stripe);
+                    float x = s * CrosswireHeadOffset;
+                    b.Tube(V(s * .055f, .457f, .375f), V(x, .664f, .375f), .032f, .025f, Steel, 6);
+                    b.Box(s * .24f, .454f, .155f, .009f, .683f, .739f, Glass);
+                    b.Shell(x, f.Plate, f.Edge, .28f, (.614f, .371f, .061f, .072f),
+                        (.663f, .375f, .093f, .116f), (.766f, .375f, .093f, .116f),
+                        (.81f, .36f, .064f, .078f));
+                    b.Box(x, .491f, .065f, .009f, .677f, .751f, Joint);
+                    b.Box(x, .501f, .048f, .006f, .692f, .735f, Glass);
+                    b.Box(x, .365f, .057f, .018f, .809f, .816f, f.Stripe);
                 }
-                b.Post(0, .375f, .823f, .861f, .051f, Warning);
+                b.Post(0, .375f, .757f, .793f, .034f, Warning);
                 return;
             }
             if (d.Role == Role.Artillery && !train)

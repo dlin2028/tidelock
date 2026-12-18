@@ -20,6 +20,7 @@ namespace Tide
             camera.pixelRect = new Rect(0, 0, 1200, 750);
             try
             {
+                Test.Check("23.23 23.24", game.Ranges && game.Sensors, "A new game starts with Ranges and Intel enabled");
                 using (var world = NewWorld())
                 {
                     game.W = world;
@@ -30,11 +31,22 @@ namespace Tide
                     game.W = world;
                     game.VerifyInterfaceReadouts(camera);
                     game.VerifyInterfaceConfiguration();
+                    game.VerifyUnitPreviews();
+                }
+                using (var world = NewWorld())
+                {
+                    game.W = world;
+                    game.VerifyBuildCategories();
                 }
                 using (var world = NewWorld())
                 {
                     game.W = world;
                     game.VerifyEngineerPlans();
+                }
+                using (var world = NewWorld())
+                {
+                    game.W = world;
+                    game.VerifyUpgradeAssistance(camera);
                 }
                 using (var world = NewWorld())
                 {
@@ -63,6 +75,118 @@ namespace Tide
 
     public partial class Game
     {
+        void CheckPreviewPlacement()
+        {
+            const float bottom = 670;
+            bool clear = true;
+            foreach (float width in new[] { 1260f, 1440f, 1920f })
+            {
+                var drawer = new Rect(width - 508, bottom - 351, 496, 342);
+                var tool = new Rect(12, bottom - 40, Mathf.Min(424, width * .5f - 279), 32);
+                var message = new Rect(width * .5f - 255, bottom - 56, 510, 36);
+                foreach (float height in new[] { 88f, 118f, 240f, 322f })
+                {
+                    var right = PreviewBounds(width, bottom, height, new Vector2(width / 2, 780), Rect.zero, tool);
+                    var left = PreviewBounds(width, bottom, height, right.center, Rect.zero, tool);
+                    var alternate = PreviewBounds(width, bottom, height, new Vector2(450, 780), drawer, tool);
+                    clear &= right.x > width / 2 && left.xMax < width / 2 && left == alternate && !left.Overlaps(drawer);
+                    foreach (var card in new[] { left, right })
+                        clear &= card.y > 263 && card.yMax < bottom && !card.Overlaps(tool) && !card.Overlaps(message);
+                }
+            }
+            Test.Check("01.04", clear, "Hover cards leave the command bar, active tool, lesson, drawer, pointer and message strip clear.");
+        }
+
+        public void VerifyUnitPreviews()
+        {
+            var scout = W.Specs["0.scout1"];
+            var repair = W.Specs["0.mobileshield2"];
+            var defense = W.Specs["0.mobilejammer2"];
+            Test.Check("01.04", RoleTitle(scout) == "Land scout" && RoleTitle(W.Specs["0.airscout1"]) == "Air scout" &&
+                Purpose(scout).Contains("unarmed") && RoleTitle(repair) == "Field repair" &&
+                SignalGlyph.Symbol(repair) == Role.Engineer && SignalGlyph.Symbol(defense) == Role.Interceptor &&
+                RoleTitle(W.Specs["1.mobileshield2"]) == "Mobile shield" &&
+                RoleTitle(W.Specs["2.arty1"]) == "Forward observer" && RoleTitle(W.Specs["3.fighter2"]) == "Air scavenger",
+                "Land and air scouts, repairs, defenses, observers and scavengers use current faction roles.");
+            GuideCatalog();
+            foreach (string query in new[] { "Land scout", "buggy", scout.Name })
+            {
+                guideQuery = query;
+                guideDirty = true;
+                GuideFind(9);
+                Test.Check("01.05", guideResults.Any(e => e.Spec == scout && e.Role == "Land scout"),
+                    $"The guide finds the same land scout by '{query}'.");
+            }
+            GuideResetFilters();
+            CheckPreviewPlacement();
+        }
+
+        public void VerifyBuildCategories()
+        {
+            var expected = new[] { "Production", "Eco", "Offense", "Defense", "Support", "Intel", "Special" };
+            Test.Check("22.18", categoryNames.Skip(1).SequenceEqual(expected) &&
+                HudCategory(W.Specs["0.mex1"]) == BuildCategory.Eco &&
+                HudCategory(W.Specs["0.arty1"]) == BuildCategory.Offense &&
+                HudCategory(W.Specs["0.mobilejammer2"]) == BuildCategory.Defense &&
+                HudCategory(W.Specs["3.mobileshield2"]) == BuildCategory.Support &&
+                HudCategory(W.Specs["2.arty1"]) == BuildCategory.Intel &&
+                HudCategory(W.Specs["0.bastion4"]) == BuildCategory.Special,
+                "Catalog tabs follow battlefield roles, including faction-specific support and experimental plans.");
+            var home = W.Get(W.Players[Local].Commander).Pos;
+            bool sorted = true, filtered = true;
+            for (int faction = 0; faction < 4; faction++)
+            foreach (var source in new[] { Role.Engineer, Role.Factory })
+            {
+                Unit producer = W.Add(W.Find(faction, source, 3, Branch.Land), Local, home);
+                Selected.Clear();
+                Selected.Add(producer.Id);
+                SyncDeckSelection();
+                OpenDeckTab(HudTab.Equipment);
+                CollectDeckSpecs(producer);
+                Spec[] all = hudSpecs.ToArray();
+                sorted &= all.SequenceEqual(all.OrderBy(HudCategory).ThenBy(d => d.Tier));
+                if (source == Role.Engineer)
+                {
+                    var plans = W.Specs.Values.Where(d => W.CanMake(producer, d)).ToArray();
+                    sorted &= hudTier == plans.Max(d => d.Tier) &&
+                        plans.Where(d => d.Tier == hudTier).ToHashSet().SetEquals(all);
+                }
+                else sorted &= all.Length > DeckSize;
+                foreach (BuildCategory category in Enum.GetValues(typeof(BuildCategory)))
+                {
+                    hudPage = 2;
+                    SelectCategory(category);
+                    filtered &= hudPage == 0;
+                    CollectDeckSpecs(producer);
+                    filtered &= hudSpecs.SequenceEqual(all.Where(d => category == BuildCategory.All || HudCategory(d) == category));
+                    if (category != BuildCategory.All) filtered &= categoryAvailable[(int)category] == (hudSpecs.Count != 0);
+                }
+            }
+            Test.Check("22.18", sorted, "All four factions list categories before tech tiers across catalog pages.");
+            Test.Check("22.20", filtered, "Category tabs reset pagination and filter both engineers and factories without losing plans.");
+
+            var yard = W.Add(W.Find(0, Role.Factory, 1, Branch.Land), Local, home);
+            string[] original = { "0.scout1", "0.tank1", "0.engineer1", "0.aa1", "0.arty1" };
+            yard.Queue.AddRange(original);
+            GroupQueue(yard, null);
+            bool stable = yard.Queue.SequenceEqual(original) && queueView.Select(item => item.Slot).SequenceEqual(new[] { 1, 4, 3, 2, 0 });
+            W.Issue(new Command { Kind = ActionKind.RemoveProduction, Player = Local, Ids = new[] { yard.Id }, Value = queueView[2].Slot });
+            stable &= yard.Queue.SequenceEqual(new[] { "0.scout1", "0.tank1", "0.engineer1", "0.arty1" });
+            yard.Upgrade = yard.Def.Upgrade;
+            GroupQueue(yard, null, true);
+            stable &= queueView.Select(item => item.Slot).SequenceEqual(new[] { 0, 2, 4, 3, 1 });
+            Test.Check("22.20", stable, "Grouped jobs preserve queue indices, remove the intended unit and account for a leading upgrade.");
+            var orders = new List<Order> {
+                new() { Kind = ActionKind.Move }, new() { Kind = ActionKind.Build, Text = "0.radar1" },
+                new() { Kind = ActionKind.Build, Text = "0.mex1" }, new() { Kind = ActionKind.Build, Text = yard.Def.Id }
+            };
+            GroupQueue(yard, orders);
+            Test.Check("22.20", queueView.Select(item => item.Slot).SequenceEqual(new[] { 3, 2, 1, 0 }) && orders[0].Kind == ActionKind.Move,
+                "Construction orders group by category without moving waypoints in the underlying route.");
+            Selected.Clear();
+            SyncDeckSelection();
+        }
+
         public void VerifyInterfaceSelection(Camera camera)
         {
             Unit commander = W.Get(W.Players[0].Commander);
@@ -232,15 +356,40 @@ namespace Tide
                     $"Radar and vision overlay added {intel.vertices - baseline.vertices} mesh vertices");
                 Test.Check("23.24", ranges.vertices > baseline.vertices,
                     $"Selected commander weapon range added {ranges.vertices - baseline.vertices} mesh vertices");
+                commander.Enhancements.Add(Enhancement.Torpedo);
+                var upgraded = signals.InterfaceOverlayGeometry(this, camera);
+                commander.Enhancements.Remove(Enhancement.Torpedo);
+                Test.Check("23.24", !ranges.colors.Contains(RangeInk.Torpedo) && upgraded.colors.Contains(RangeInk.Torpedo),
+                    "The commander gains a green ring with the torpedo upgrade");
             }
 
             for (int i = 0; i < 420 && launcher.Ammo == 0; i++) W.Step(Array.Empty<Command>());
             HudReadout loadedReadout = ReadHudUnit(launcher);
-            W.Issue(new Command { Kind = ActionKind.Missile, Ids = new[] { launcher.Id }, Pos = launcher.Pos + Vector2.right * 25 });
+            W.Issue(new Command { Kind = ActionKind.Missile, Ids = new[] { launcher.Id }, Pos = launcher.Pos + Vector2.right * 65 });
             HudReadout firedReadout = ReadHudUnit(launcher);
             Test.Check("23.19", missileReadout.AmmoMax > 0 && missileReadout.Ammo == 0 && loadedReadout.Ammo == 1 &&
                 firedReadout.Ammo == 0 && W.Shots.Any(shot => shot.Source == launcher.Id && shot.Gun.Kind == ShotKind.Tactical),
                 $"Tactical launcher indicator advanced {missileReadout.Ammo} to {loadedReadout.Ammo} to {firedReadout.Ammo} out of {loadedReadout.AmmoMax} as a round was built and fired");
+
+            Unit foundry = W.Add(W.Specs["0.bastion4"], 0, home + Vector2.left * 20);
+            Unit sub = W.Add(W.Specs["0.submarine1"], 0, home + Vector2.down * 20);
+            Unit omni = W.Add(W.Specs["0.omni3"], 0, home + Vector2.right * 20);
+            Selected.Clear();
+            Selected.AddRange(new[] { foundry.Id, sub.Id, omni.Id });
+            Ranges = Sensors = true;
+            using var overlay = new Signals(W);
+            var rings = overlay.InterfaceOverlayGeometry(this, camera);
+            Test.Check("23.24", rings.colors.Contains(RangeInk.Direct) && rings.colors.Contains(RangeInk.Indirect) &&
+                rings.colors.Contains(RangeInk.AntiAir) && rings.colors.Contains(RangeInk.Torpedo),
+                "A mixed siege unit and a submarine draw distinct direct, indirect, anti-air and torpedo rings");
+            Test.Check("23.23", rings.colors.Contains(RangeInk.Radar) && rings.colors.Contains(RangeInk.Omni) &&
+                rings.colors.Contains(RangeInk.Sonar) && rings.colors.Contains(RangeInk.Vision),
+                "Radar, omni, sonar and vision colors appear in the tactical mesh");
+            // A pack can give the two secondary mounts identical reach.
+            foundry.Def.Guns[2].Range = foundry.Def.Guns[1].Range;
+            var shared = overlay.InterfaceOverlayGeometry(this, camera);
+            Test.Check("23.24", shared.colors.Contains(RangeInk.Direct) && shared.colors.Contains(RangeInk.AntiAir),
+                "Equal direct and anti-air ranges retain both colors");
         }
 
         public void VerifyEngineerPlans()
@@ -277,7 +426,7 @@ namespace Tide
                         Selected.Add(worker.Id);
                         CancelTool();
                         SyncDeckSelection();
-                        int pages = CollectDeckSpecs(worker, true);
+                        int pages = CollectDeckSpecs(worker);
                         if (hudTier != 2 || !plans.SetEquals(hudSpecs) || hudSpecs.Count != plans.Count)
                             failures.Add(worker.Def.Id + " catalog " + string.Join(",", plans.Except(hudSpecs).Select(d => d.Id)));
                         for (int page = 0; page < pages; page++)
@@ -314,6 +463,41 @@ namespace Tide
                 $"All three engineer branches across four factions placed {orders} T2 orders from Build, including supports after HQs.");
         }
 
+        public void VerifyUpgradeAssistance(Camera camera)
+        {
+            var plan = W.Find(0, Role.Extractor);
+            var site = W.Map.Deposits.First(d => d.Kind == DepositKind.Mass && W.CanPlace(plan, d.Pos)).Pos;
+            var extractor = W.Add(plan, Local, site);
+            var engineer = W.Add(W.Find(0, Role.Engineer), Local, site + Vector2.right * 8);
+            PrepareInterfaceCamera(camera, site);
+            fieldPointerCamera = camera;
+            fieldPointerPixel = FieldUnitPixel(extractor, camera);
+            Cursor = site;
+            Selected.Clear();
+            Selected.Add(engineer.Id);
+
+            IssueContextOrder();
+            Test.Check("22.19", pending.SingleOrDefault()?.Kind == ActionKind.Guard,
+                "Right-clicking an idle, undamaged extractor orders Guard.");
+            pending.Clear();
+            W.Hit(extractor, 20);
+            IssueContextOrder();
+            Test.Check("22.19", pending.SingleOrDefault()?.Kind == ActionKind.Repair,
+                "Right-clicking a damaged extractor orders repairs before an upgrade starts.");
+            pending.Clear();
+
+            W.Issue(new Command { Kind = ActionKind.Upgrade, Ids = new[] { extractor.Id }, Player = Local });
+            W.Step(null);
+            float solo = extractor.Project;
+            IssueContextOrder();
+            W.Step(pending.ToArray());
+            pending.Clear();
+            float assisted = extractor.Project - solo;
+            Test.Check("06.06 22.19", engineer.First?.Kind == ActionKind.Assist && engineer.First.Target == extractor.Id &&
+                solo > 0 && assisted > solo,
+                $"Right-clicking an upgrading extractor issued {engineer.First?.Kind}. Progress per tick went from {solo:P2} to {assisted:P2}.");
+        }
+
         public void VerifyDeckCommands()
         {
             Unit commander = W.Get(W.Players[Local].Commander);
@@ -326,7 +510,7 @@ namespace Tide
             }
 
             Select(commander);
-            CollectDeckSpecs(commander, true);
+            CollectDeckSpecs(commander);
             bool builds = true;
             for (int i = 0; i < DeckSize; i++)
             {
@@ -353,25 +537,41 @@ namespace Tide
             {
                 Unit yard = W.Add(W.Find(faction, Role.Factory, tier, branch), Local, commander.Pos + new Vector2(10 * tier, 10 + faction));
                 Select(yard);
-                CollectDeckSpecs(yard, false);
-                if (hudTab != HudTab.Basics || hudSpecs.Count != DeckSize || hudSpecs.Distinct().Count() != DeckSize)
-                    failures.Add(yard.Def.Id + " layout");
-                for (int slot = 0; slot < DeckSize; slot++)
+                int pages = CollectDeckSpecs(yard);
+                var expected = W.Specs.Values.Where(d => W.CanMake(yard, d)).ToHashSet();
+                if (hudTab != HudTab.Equipment || hudSpecs.Count != expected.Count || !expected.SetEquals(hudSpecs))
+                    failures.Add(yard.Def.Id + " full catalog");
+                for (int page = 0; page < pages; page++)
                 {
-                    Spec shown = hudSpecs[slot];
-                    ActivateSlot(yard, slot, false);
-                    if (W.CanMake(yard, shown))
+                    hudPage = page;
+                    for (int slot = 0; slot < DeckSize && page * DeckSize + slot < hudSpecs.Count; slot++)
                     {
+                        Spec shown = hudSpecs[page * DeckSize + slot];
+                        ActivateSlot(yard, slot, false);
                         available++;
                         if (pending.Count != 1 || pending[0].Kind != ActionKind.Train || pending[0].Text != shown.Id ||
-                            !pending[0].Ids.SequenceEqual(new[] { yard.Id })) failures.Add(yard.Def.Id + " train " + slot);
+                            !pending[0].Ids.SequenceEqual(new[] { yard.Id })) failures.Add(yard.Def.Id + " build " + shown.Id);
+                        pending.Clear();
                     }
-                    else
+                }
+                if (tier < 3)
+                {
+                    SelectBuildTier(tier + 1);
+                    CollectDeckSpecs(yard);
+                    if (hudSpecs.Count == 0) failures.Add(yard.Def.Id + " missing previews");
+                    for (int slot = 0; slot < Math.Min(DeckSize, hudSpecs.Count); slot++)
                     {
+                        var shown = hudSpecs[slot];
+                        ActivateSlot(yard, slot, false);
+                        RemoveSlot(yard, slot, false);
+                        if (pending.Count != 0 || !lockedPlans.Contains(shown) || W.CanMake(yard, shown))
+                            failures.Add(yard.Def.Id + " locked " + shown.Id);
                         locked++;
-                        if (shown == null || pending.Count != 0) failures.Add(yard.Def.Id + " locked/empty " + slot);
+                        pending.Clear();
                     }
-                    pending.Clear();
+                    SelectDeckTab(HudTab.Equipment, yard);
+                    if (hudTab != HudTab.Equipment || hudTier != 0 || hudCategory != BuildCategory.All)
+                        failures.Add(yard.Def.Id + " reset");
                 }
             }
             Test.Check("22.18", failures.Count == 0 && available > 0 && locked > 0,
@@ -382,10 +582,38 @@ namespace Tide
             Unit other = W.Add(land.Def, Local, commander.Pos + Vector2.up * 13);
             Unit tank = W.Add(W.Find(0, Role.Tank), Local, commander.Pos + Vector2.right * 13);
             Select(land);
+            SelectCategory(BuildCategory.Intel);
+            CollectDeckSpecs(land);
+            var options = new OrderOptions(hudSelected, Local);
+            ActivateOrder(ActionKind.Patrol);
+            bool patrol = Tool == ActionKind.Patrol && hudTab == HudTab.Equipment && hudCategory == BuildCategory.Intel;
+            ActivateOrder(ActionKind.Patrol);
+            Test.Check("22.18 23.25", patrol && !Tool.HasValue && pending.Count == 0 &&
+                options.Hint(FindOrder(ActionKind.Patrol).Value).Contains("new units"),
+                "Patrol arms and cancels without leaving the factory's Intel filter. Its hint describes the rally route.");
+            HudToggleDrawer(HudDrawer.Map);
+            var destination = land.Pos + Vector2.up * 22;
+            MapInput(MapPoint(destination), 1);
+            bool mapMove = pending.Count == 1 && pending[0].Kind == ActionKind.Move &&
+                pending[0].Ids.SequenceEqual(new[] { land.Id }) && Vector2.Distance(pending[0].Pos, destination) < .01f;
+            pending.Clear();
+            HudToggleDrawer(HudDrawer.Map);
+            Test.Check("23.25", mapMove && hudDrawer == HudDrawer.None && hudCategory == BuildCategory.Intel,
+                "Right-clicking the tactical map sends the selected factory a rally destination and keeps Build open.");
+            bool scout = hudSpecs.Count == 1 && hudSpecs[0].Role == Role.Scout;
+            ActivateSlot(land, 0, false);
+            RemoveSlot(land, 0, false);
+            scout &= pending.Count == 2 && pending[0].Text == "0.scout1" && pending[1].Text == pending[0].Text &&
+                pending[0].Kind == ActionKind.Train && pending[1].Kind == ActionKind.RemoveProduction;
+            pending.Clear();
+            bool cleared = ReturnToMainDeck() && hudCategory == BuildCategory.All && hudTab == HudTab.Equipment;
+            OpenDeckTab(HudTab.Orders);
+            Test.Check("22.18 22.20", scout && cleared && ReturnToMainDeck() && hudTab == HudTab.Equipment && !ReturnToMainDeck(),
+                "A factory's filtered Build grid queues and removes the displayed scout. Escape clears filters, returns from Orders and exits at the main grid.");
             Selected.Add(other.Id);
             Selected.Add(tank.Id);
             ActivateSlot(SyncDeckSelection(), 0, true);
-            ActivateSlot(land, 1, false);
+            ActivateSlot(land, hudSpecs.FindIndex(d => d.Role == Role.Engineer), false);
             HudSend(ActionKind.RemoveProduction, text: tank.Def.Id);
             HudSend(ActionKind.RemoveProduction, text: tank.Def.Id);
             ActivateUtility(land, ActionKind.Repeat);
@@ -440,8 +668,8 @@ namespace Tide
             Press(KeyCode.Comma);
             bool systems = hudTab == HudTab.Systems;
             Press(KeyCode.Z);
-            Test.Check("22.18 23.02", extractor && batch && utilities && catalog && queue && systems && hudTab == HudTab.Basics,
-                "Recalled commander and factory in sequence, armed an extractor, queued five tanks, toggled repeat and pause, armed rally, then switched between four panels");
+            Test.Check("22.18 23.02", extractor && batch && utilities && catalog && queue && systems && hudTab == HudTab.Equipment,
+                "Recalled commander and factory in sequence, armed an extractor, queued five tanks, toggled repeat and pause, armed rally, then returned from Queue and Upgrades to Build");
             chatOpen = true;
             Press(KeyCode.Q, alt: true);
             chatOpen = false;
@@ -513,6 +741,12 @@ namespace Tide
             Tap(KeyCode.BackQuote);
             Tap(KeyCode.Q);
             bool placement = Lead == commander && Blueprint == hudSpecs[0] && SlotLabel(0) == "Q";
+            var options = new OrderOptions(hudSelected, Local);
+            Test.Check("23.25", primaryOrders.Select(order => ActionKey(order.Kind)).SequenceEqual(
+                "QWERTASDFG".Select(key => "Alt+" + key)) && supportOrders.Count(order => options.Allows(order.Kind)) == 6 &&
+                primaryOrders.Concat(supportOrders).Select(order => order.Kind).OrderBy(k => k)
+                    .SequenceEqual(fieldTools.Select(entry => entry.Action).OrderBy(k => k)),
+                "The panel covers each field order once. The commander gets six support actions under the two shortcut rows.");
             Tap(KeyCode.E);
             placement &= Blueprint == hudSpecs[2];
             Tap(KeyCode.F);
@@ -650,6 +884,7 @@ namespace Tide
                 Blueprint == hudSpecs[0] && Binding("Patrol order", KeyCode.W) == KeyCode.W,
                 "A confirmed Q/W swap survived a layout reload and still left combat W bound to patrol");
             Keys[slot] = KeyCode.F13;
+            CancelTool();
             Tap(KeyCode.F13);
             bool rebound = SlotLabel(0) == "F13" && Blueprint == hudSpecs[0];
             SetKeyLayout(false);
@@ -704,7 +939,7 @@ namespace Tide
 
     public sealed partial class Signals
     {
-        public (int vertices, int labels) InterfaceOverlayGeometry(Game game, Camera camera)
+        public (int vertices, int labels, HashSet<Color32> colors) InterfaceOverlayGeometry(Game game, Camera camera)
         {
             using var frame = new CameraFrame();
             selectedIds.Clear();
@@ -714,7 +949,8 @@ namespace Tide
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var buffer = (SignalMesh)typeof(SignalCanvas).GetField("mesh", flags).GetValue(frame.Canvas);
             var vertices = (List<Vector3>)typeof(SignalMesh).GetField("vertices", flags).GetValue(buffer);
-            return (vertices.Count, frame.Labels.Count);
+            var colors = (List<Color32>)typeof(SignalMesh).GetField("colors", flags).GetValue(buffer);
+            return (vertices.Count, frame.Labels.Count, colors.Select(c => new Color32(c.r, c.g, c.b, 255)).ToHashSet());
         }
     }
 }

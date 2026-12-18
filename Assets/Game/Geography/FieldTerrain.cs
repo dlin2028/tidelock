@@ -169,10 +169,14 @@ namespace Tide
         static float Upland(float noise, float bank, float scale)
             => noise * 2 + scale * Smooth(.027f, .17f, bank) * Mathf.Max(0, noise + .21f);
 
-        static float Ford(float h, float along, float center, float width, float bank)
+        float Ford(float h, float along, float center, float width, float bank)
         {
             float ramp = 1 - Smooth(width * .73f, width * 1.85f, Mathf.Abs(along - center));
             float shelf = -.38f + 3.1f * Smooth(-.024f, .05f, bank);
+            // Only the crest needs to be dry. Keep the adjacent shallows
+            // submerged and retain the full ford width for formations.
+            if (StrategicFords)
+                shelf += .42f * (1 - Smooth(2.55f * spacing, 4 * spacing, Mathf.Abs(along - center) * Size));
             return Mathf.Max(h, Mathf.Lerp(-28, shelf, ramp));
         }
 
@@ -282,6 +286,8 @@ namespace Tide
                 || kind == MapKind.Strait || kind == MapKind.Scarcity)
             {
                 Vector2 bank = BankSpawns[index];
+                // Leave the two contested riverbanks open for forward bases.
+                if (strategicEstuary && index < 2) bank.x *= 1.65f;
                 return new Vector2(.5f + (bank.y + bank.x) * Diagonal, .5f + (bank.y - bank.x) * Diagonal);
             }
             if ((kind == MapKind.Islands || kind == MapKind.Archipelago) && index < IslandCenters.Length)
@@ -293,11 +299,14 @@ namespace Tide
         {
             // Keep small planetary landing pads clear of channels and mountain paths.
             float inner = Mathf.Min(Size * (Planet ? .082f : .175f), 34) + spacing * 1.43f;
-            float outer = inner + Mathf.Min(Size * (Planet ? .036f : .105f), 22);
+            float outer = inner + (strategicEstuary ? 38 : Mathf.Min(Size * (Planet ? .036f : .105f), 22));
             for (int i = 0; i < Starts.Length; i++)
             {
                 if (!occupiedStarts[i]) continue;
                 Vector2 p = Starts[i];
+                // Inland starts sit well above sea level. Grade the pad to the
+                // surrounding upland so the approaches do not form a circular cliff.
+                float pad = strategicEstuary ? Mathf.Max(2.4f, Height(p)) : 2.4f;
                 int minX = Mathf.Max(0, Mathf.FloorToInt((p.x - outer) / spacing));
                 int minZ = Mathf.Max(0, Mathf.FloorToInt((p.y - outer) / spacing));
                 int maxX = Mathf.Min(samples - 1, Mathf.CeilToInt((p.x + outer) / spacing));
@@ -307,7 +316,7 @@ namespace Tide
                 {
                     float d = (p - new Vector2(x * spacing, z * spacing)).magnitude;
                     int index = z * samples + x;
-                    heights[index] = Mathf.Lerp(2.4f, heights[index], Smooth(inner, outer, d));
+                    heights[index] = Mathf.Lerp(pad, heights[index], Smooth(inner, outer, d));
                 }
             }
         }
@@ -337,6 +346,8 @@ namespace Tide
                 PlaceLocalDeposit(Starts[spawn], rotation + .7f, 31 * local, DepositKind.Hydro, plant, paired);
             }
 
+            if (strategicEstuary) CrossingResources(extractor);
+
             int extras = Mathf.Clamp(Mathf.RoundToInt(Size / 17), 14, 136);
             if (kind == MapKind.Scarcity) extras /= 3;
             if (kind == MapKind.Bounty) extras *= 2;
@@ -361,6 +372,44 @@ namespace Tide
                 if (!symmetric) continue;
                 Deposits.Add(new Deposit { Pos = other, Kind = deposit });
                 placed++;
+            }
+        }
+
+        // A pair of buildable expansion sites on either bank of each ford.
+        // Preserve rotational pairs in ranked games, including the resource layout.
+        internal readonly List<Vector2> Bridgeheads = new();
+
+        void CrossingResources(Spec extractor)
+        {
+            var offsets = new[] { Vector2.zero, new Vector2(10, 10), new Vector2(-10, -10) };
+            foreach (int sign in new[] { -1, 1 })
+            {
+                float along = symmetric ? sign * .187f : sign < 0 ? -.205f : .169f;
+                for (int i = 0; i < 28; i++)
+                {
+                    float across = .15f + .009f * (i % 7);
+                    float shift = (i / 7 - 1) * .014f;
+                    Vector2 a = new Vector2(.5f + (along + shift + across) * Diagonal,
+                        .5f + (along + shift - across) * Diagonal) * Size;
+                    Vector2 b = symmetric ? Vector2.one * Size - a : a + new Vector2(-1, 1) * (2 * across * Diagonal * Size);
+                    a = DepositCenter(a, DepositKind.Mass);
+                    b = DepositCenter(b, DepositKind.Mass);
+                    if (!Clear(a) || !Clear(b)) continue;
+                    Bridgeheads.Add(a);
+                    Bridgeheads.Add(b);
+                    foreach (Vector2 center in new[] { a, b })
+                        foreach (var offset in offsets)
+                            Deposits.Add(new Deposit { Pos = center + offset, Kind = DepositKind.Mass });
+                    break;
+                }
+            }
+
+            bool Clear(Vector2 center)
+            {
+                if (NearStart(center, 60) || DepositWithin(center, 38)) return false;
+                foreach (var offset in offsets)
+                    if (!Site(center + offset, extractor)) return false;
+                return true;
             }
         }
 

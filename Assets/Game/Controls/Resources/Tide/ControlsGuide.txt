@@ -1,6 +1,42 @@
+TIDELOCK    /    HOTBUILD
+
+F1 opens Controls. Choose Hotbuild, Direct or Classic. On Mac, Alt is Option.
+Use Key bindings to search, rebind or copy a Tidelock Hotbuild profile.
+Copy profile and Paste profile use the clipboard. Esc cancels an edit.
+
+FIRST FACTORY
+Comma selects and centers the commander. Alt+Comma selects without centering.
+Press W and click open land. Press W again before placing to cycle factory types.
+Once construction starts, Ctrl+Shift+D selects the nearest land factory.
+W queues an engineer, E a scout, T a tank, Y artillery and U anti-air.
+Hold Shift for five. Z toggles repeat. M requests the main factory upgrade.
+Shift+Esc finishes the current project and clears pending work and repeat.
+Right-click a queue icon to remove one. Drag a pending unit to reorder it.
+Shift-click a later job to make it next. The active project keeps its progress.
+Ctrl+F saves one queue per factory blueprint. Ctrl+Shift+F appends it.
+
+CONSTRUCTION
+S power    F extraction    X ground defense    C air defense    V coastal defense
+E intel    R shields       D storage           T strategic      Y support
+Repeat a family key within a second to cycle available plans. Shift-click to queue.
+
+SELECTION AND MOVEMENT
+Ctrl+D / A / S selects land / air / naval forces. Add Shift for the nearest factory.
+Alt+Period selects the nearest idle engineer. Shift+Period also centers the camera.
+Alt+Shift+Period adds the next engineer. Ctrl+H keeps the nearer half of a group.
+Click a type portrait to isolate it. Shift-click or right-click removes that type.
+Ctrl+number stores a group. Alt+1 and Alt+2 recall the first two. Use 3–0 for others.
+1 move    2 attack    A attack-move    Q patrol    I assist    G guard
+Esc cancels targeting first. With mobile units selected, Esc stops orders.
+Right-drag open terrain for a formation preview. Release to commit.
+Ctrl+C copies the lead route. Ctrl+V replaces orders. Ctrl+Shift+V appends.
+Shift+Z distributes the lead route across selected units.
+Ctrl+M pins the minimap. Home opens split view. End closes it.
+F5–F8 send an alert, move ping, attack ping or marker.
+
 TIDELOCK    /    DIRECT KEYS
 
-F1 opens controls. Direct is the default. Choose Classic for the old layout.
+F1 opens controls. Select Direct for the positional grid.
 Each layout saves its own bindings. F1 → Key labels shows or hides the keys on tiles.
 On Mac, Alt means Option and Ctrl means Control.
 F1 → Key bindings groups actions by task. To swap compatible keys,
@@ -8,7 +44,7 @@ press the replacement key again when prompted. Esc cancels.
 
 FIRST ORDERS
 Backtick → Alt+X → click a gold diamond     Build an extractor with the commander.
-X until Land → Shift+Q                  Queue five tanks per land factory.
+X until Land → Shift+Q                  Queue five frontline units per land factory.
 C → A → click the map                   Attack-move with your army.
 
 SELECTION
@@ -21,6 +57,12 @@ X cycles land, air and naval factories without moving the camera.
 It selects every ready factory in one branch, including busy ones.
 C selects armed mobile units. Builders, commanders and transports stay behind.
 
+BOMBARDMENT
+Choose Ground fire. Click for one aim point or drag from the center to set a radius.
+Fire continues until you replace the order or press Stop. Hold fire silences automatic
+defenses. A scout or radar can direct aimed fire beyond visual range. Incoming heavy
+shells give your sensors a rough enemy battery sector. Move before the rounds land.
+
 COMMAND GRID
 Press a tile's key. The selection determines what each key does.
 Build shows plans from left to right, with the current queue below.
@@ -28,20 +70,18 @@ Right-click a queue entry to remove that job or waypoint.
 
 Selection       Q             W             E             R             T
 Troops          Move          Patrol        Guard         Ground fire   Coordinate
-Land factory    Tank          Engineer      Scout         Artillery     Anti-air
-Air factory     Fighter       Engineer      Bomber        Scout plane   Transport
-Naval factory   Frigate       Engineer      Submarine     Destroyer     Cruiser
 
 Selection       A             S             D             F             G
 Troops          Attack-move   Stop          Attack        Formation     Team ping
-Land factory    Heavy tank    Shield        Radar         T2 tank       Jammer
-Air factory     Gunship       Radar         Torpedo plane T2+ fighter   T2 transport
-Naval factory   Battleship    Battlecruiser Carrier       Missile sub   Sonar
 
-With a build or train grid visible, hold Alt to see and use troop orders.
+Factories open Build. Q W E R T select plans 1–5 and A S D F G select 6–10.
+The units on those keys change with the factory, filters and page.
+With Build open, hold Alt to use the troop keys.
 Press O for Orders to use those commands directly. Tab restores the main grid.
-The air factory's Scout plane key trains T1 until T3 is unlocked. Once it
-trains T3, click T1 Scout plane below the grid to queue the cheaper plane.
+Tiles show a portrait, a map icon and the unit's role for your faction.
+Hover over a tile or a visible unit for tactics and stats. Press / while
+pointing at it to open the guide. Search by role, name or class.
+For air scouts, select an air factory and choose Intel. Pick T1 or T3.
 
 BUILD AND CATALOG
 Builders open Build at their highest available tier, including experimental
@@ -50,7 +90,13 @@ Choose a tier with 1–4 or click its tab. Saved groups keep their number keys.
 Click a category to narrow the list. Click it again to clear that filter.
 Scroll to change pages. Use the tile keys shown on the current page.
 Alt+X selects a T1 extractor. Alt+B selects a T1 generator.
-At factories, B toggles Units. In sandbox, B toggles Spawn.
+Factories open Build. Select a higher tier to preview locked units.
+Press B at a factory to clear filters. Repeating a tile key queues another unit.
+Queue opens By category. Numbers show build order. Choose Sequence to
+see jobs in that order. Changing the view keeps your orders intact.
+In Sandbox, clear your selection and press B. Choose Friendly or Enemy.
+Click Enemy again to cycle opponents. Click the faction name to change rosters.
+Pick a unit and click the map. Shift-click to place more.
 Ctrl+number, Shift+number, bookmarks and templates still work.
 
 FACTORIES
@@ -61,17 +107,20 @@ Ctrl+Shift+key            Remove up to five matching units at each factory
 V   Set rally point         N   Repeat queue         M   Pause or resume work
 
 ORDERS
+Select your units to see order icons at the lower left. Hover for details.
+Click an order icon to use it while keeping Build or Queue open.
 Hold Shift to see your units' paths, rally routes and construction sites.
 Right-click gives a context order. Hold Shift while clicking to append a stop.
 Shift+drag edits a waypoint. Shift+right-click removes it.
 Right-click or Esc cancels an armed tool.
 V       Cycle troop stance    N       Target priorities, then Q W E R T or A
 J       Load                  K       Unload                   L   Ferry
-Alt+U   Dive or surface       Alt+L   Toggle cloak
+Alt+U   Dive or surface
 Shift+G starts a team note at the pointer. Press Return to post it.
 
 BUILDERS
 Y   Assist       U   Repair       I   Reclaim       V   Area reclaim       H   Capture
+Select engineers and right-click a building during an upgrade to speed it up.
 Buildings snap to the grid. Drag for a line. Hold Ctrl to lock the row to one axis.
 Hold Shift while placing to queue construction. Drag between deposits for extractors.
 Ctrl+right-click a deposit to build an extractor or hydro plant.
@@ -80,7 +129,7 @@ Select a builder and use Alt+Shift+1 to 6 to place a template. R rotates it 90 d
 Semicolon distributes work among builders or assigns them to nearby projects.
 
 PANELS
-Tab         Main grid                      B          Toggle catalog
+Tab         Main grid                      B          Build catalog
 O           Orders                         1–4        Tier while browsing
 Comma       Upgrades and abilities         Page Up    Previous page
 Period      Queue                          Page Down  Next page
@@ -92,6 +141,7 @@ Press Esc on the main grid to open the menu.
 CAMERA AND MATCH
 Find layers, teams, selection filters, the guide and F1 below your resources.
 Click the upper-right selection for the unit portrait and full status.
+Click Map beside Orders to open the minimap while units are selected.
 Click or drag the minimap to move the camera. The thick edge faces forward.
 Right-click the minimap to move units or set a factory rally. Shift adds a stop.
 Wheel               Zoom around the pointer     Home            Frame the battlefield
@@ -116,9 +166,13 @@ F5   Same blueprint     F6   Same tier          F7   Same category
 F8   Cycle categories   F9   All mobile units
 Hold Shift with F2, F3, F5, F6, F7 or F9 to limit selection to the view.
 F10  Weapon ranges      F11  Intelligence ranges   F12  Salvage labels
+Both range layers start on. Open Layers (Alt+M) for the color key.
+Overlapping ranges of the same color share one outline.
+Red marks direct fire, yellow indirect fire, green torpedoes and light blue anti-air.
+Cyan marks radar and brown marks omni. Dashed inner rings show minimum range.
 
 CLASSIC    /    F1 → Classic
-Hold Alt for build and train tiles. Shift+Alt+key queues five.
+Hold Alt for Build tiles. Shift+Alt+key queues five.
 Right-click a tile to remove one matching unit.
 Z   Main grid        Backtick   Templates         Backspace   Stop
 Alt+B   Generator    Alt+X      Extractor

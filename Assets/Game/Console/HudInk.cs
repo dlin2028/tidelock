@@ -172,16 +172,6 @@ namespace Tide
             return "Ready";
         }
 
-        static string HudStatText(Spec d)
-        {
-            string s = HudNumber(d.HP) + " health";
-            if (d.Speed > 0 && !d.Building) s += "  •  " + HudNumber(d.Speed * 10) + " m/s";
-            if (d.Power > 0) s += "  •  " + HudNumber(d.Power) + " build power";
-            foreach (Gun gun in d.Guns)
-                s += "\n" + gun.Kind + "  •  " + HudNumber(gun.Damage) + " dmg  •  " + HudNumber(gun.Range * 10) + " m";
-            return s;
-        }
-
         static void HudMark(Rect r, HudIcon icon, Color color, float thickness = 1.25f)
         {
             if (Event.current.type != EventType.Repaint) return;

@@ -14,6 +14,7 @@ namespace Tide
             public Spec Product;
             public int Owner;
             public float Work, Mass, Energy, Power, Amount;
+            public bool Coastal;
             public readonly List<Unit> Workers = new List<Unit>(4);
         }
 
@@ -42,6 +43,7 @@ namespace Tide
         public void Industry()
         {
             IndustrySources();
+            if (Doctrines) BrigadeStep();
             for (int i = 0; i < industryJobCount; i++)
             {
                 industryJobs[i].Workers.Clear();
@@ -157,12 +159,21 @@ namespace Tide
             job.Mass = Mathf.Max(0, mass);
             job.Energy = Mathf.Max(0, energy);
             job.Power = job.Amount = 0;
+            job.Coastal = Doctrines && !FieldSupport && kind == IndustryTask.Foundation && site.Def.Id == "1.cell" && BrigadeCutwater(site);
             return job;
+        }
+
+        static float IndustryCellPower(IndustryJob job, Unit worker, float power)
+        {
+            if (job.Coastal && worker.Role == Role.Engineer && worker.Def.Faction == 1 ||
+                job.Kind == IndustryTask.Train && worker == job.Site && worker.BrigadeRelay == 2)
+                return power * 1.5f;
+            return power;
         }
 
         void IndustryAssign(IndustryJob job, Unit worker, float power)
         {
-            job.Power += power;
+            job.Power += IndustryCellPower(job, worker, power);
             job.Workers.Add(worker);
             industryByActor[worker.Id] = job;
         }
@@ -303,6 +314,7 @@ namespace Tide
 
         void IndustryAssist(Unit u)
         {
+            if (Doctrines && u.Def.Id == "1.cell") return;
             var first = u.First;
             if (first == null)
             {
@@ -334,6 +346,15 @@ namespace Tide
                 worker = target;
                 order = target.First;
             }
+        }
+
+        // Automatic assistance has no order. Use the job that received work this
+        // tick so the station arms and the beam follow the same project.
+        internal Unit AutomaticStationTarget(Unit station)
+        {
+            if (station.Role != Role.Station || station.First != null || !station.Powered || station.Paused ||
+                station.Power <= .01f || !industryByActor.TryGetValue(station.Id, out var job)) return null;
+            return job.Site == station || job.Site.Dead ? null : job.Site;
         }
 
         void IndustryAutoStation(Unit station)
@@ -382,8 +403,13 @@ namespace Tide
                 IndustryShiftProduction(u, false);
                 return;
             }
+            // Keep the queue intact while the deck is submerged or the assembly line is moving.
+            if (FieldSupport && !u.Def.Building && (u.Layer == Layer.Sub ||
+                u.Def.Factory != Branch.Air && (u.Velocity.sqrMagnitude > .01f ||
+                u.Def.Id == "0.breakwater4" && Map.Height(u.Pos) < 0))) return;
             if (Players[u.Owner].Count >= Config.Cap || !CanMake(u, d))
                 return;
+            if (Doctrines && u.Def.Id == "1.cell" && u.BrigadeRelay == 0) return;
             var train = IndustryNewJob(IndustryTask.Train, u, d, u.Owner, d.Work, d.Mass, d.Energy);
             IndustryAssign(train, u, Mathf.Max(1, power));
         }
@@ -529,7 +555,7 @@ namespace Tide
                     else if (power <= 0)
                         power = job.Kind == IndustryTask.Ammunition ? 12 : 1;
                 }
-                worker.Power = power * fraction;
+                worker.Power = IndustryCellPower(job, worker, power) * fraction;
             }
         }
 
@@ -563,11 +589,10 @@ namespace Tide
             float mass, energy;
             if (target.Def.Debris)
             {
-                mass = target.Salvage * fraction;
-                energy = target.SalvageEnergy * fraction;
-                target.Salvage -= mass;
-                target.SalvageEnergy -= energy;
+                IndustryTakeSalvage(target, fraction, out mass, out energy);
             }
+            else if (Doctrines && target.BroodExpiry != 0)
+                mass = energy = 0;
             else
             {
                 float construction = Mathf.Min(1, target.Progress);
@@ -586,6 +611,16 @@ namespace Tide
             foreach (var u in job.Workers)
                 if (u.First != null && u.First.Kind == ActionKind.AreaReclaim && u.First.Target == target.Id)
                     u.First.Target = 0;
+        }
+
+        // A wreck is shared by ordinary reclaim and local Xebyll recovery.
+        // Either use spends the proportional mass and energy together, exactly once.
+        static void IndustryTakeSalvage(Unit wreck, float fraction, out float mass, out float energy)
+        {
+            mass = wreck.Salvage * fraction;
+            energy = wreck.SalvageEnergy * fraction;
+            wreck.Salvage -= mass;
+            wreck.SalvageEnergy -= energy;
         }
 
         void IndustryCapture(IndustryJob job)

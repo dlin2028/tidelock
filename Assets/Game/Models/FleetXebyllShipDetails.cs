@@ -4,7 +4,24 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        private void SmeltstormSuperstructure(Design design, Finish f, float deck)
+        // A shallow ceramic brow wraps around the forward windows. Two swept
+        // stiffeners run back to the mast, leaving the centre free for optics.
+        static void XebyllBridgeRoof(Forge b, Finish f, float z, float top, float w, float length, float depth)
+        {
+            b.Shell(0, FieldBronze, f.Plate, .55f,
+                (top - depth - .002f, z, w * .97f, length * .97f),
+                (top - depth * .56f, z + .005f, w, length * 1.02f),
+                (top, z, w * .904f, length * .903f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Rib(V(s * w * .76f, top - .005f, z - length * .72f),
+                    V(s * w * .96f, top + .027f, z + length * .22f),
+                    V(s * w * .31f, top - .005f, z + length * .91f),
+                    .019f, .011f, f, BroodBronze, blunt: .59f);
+            }
+        }
+
+        private void SmeltstormSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
             // Carry the launcher on the same armored deck as the bridge.
@@ -18,7 +35,7 @@ namespace Tide
                 (sill, .033f, .166f, .174f));
             Deckhouse(b, FieldGlass, Joint, (sill, .033f, .166f, .174f),
                 (roof, .042f, .171f, .183f));
-            b.Hull(Chamfer, 0, .042f, .184f, .193f, roof - .001f, roof + .013f, FieldBronze, f.Edge);
+            XebyllBridgeRoof(b, f, .042f, roof + .013f, .184f, .193f, .013f);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .04f, sill, .207f), V(i * .041f, roof, .225f), .004f, .004f, Steel, 4);
 
@@ -33,7 +50,7 @@ namespace Tide
             b.Hull(Chamfer, 0, -.598f, .119f, .125f, lip - .014f, lip, FieldBronze, Joint);
             for (int s = -1; s <= 1; s += 2)
             {
-                GeuCatwalk(b, s * .157f, -.604f, -.17f, gallery, .035f);
+                GeuCatwalk(b, s * .157f, -.604f, -.17f, gallery, rail);
                 for (int i = -2; i <= 2; i++)
                     b.Tube(V(s * .166f, sill, .033f + i * .061f),
                         V(s * .171f, roof, .042f + i * .065f), .004f, .004f, Steel, 4);
@@ -98,7 +115,7 @@ namespace Tide
             }
         }
 
-        private void BlackCalderaSuperstructure(Design design, Finish f, float deck)
+        private void BlackCalderaSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
             // The armored citadel joins the two raised secondary gun platforms.
@@ -112,12 +129,12 @@ namespace Tide
                 (sill, -.033f, .154f, .167f));
             Deckhouse(b, FieldGlass, Joint, (sill, -.033f, .154f, .167f),
                 (roof, -.026f, .164f, .176f));
-            b.Hull(Chamfer, 0, -.026f, .178f, .189f, roof - .002f, roof + .014f, FieldBronze, f.Edge);
+            XebyllBridgeRoof(b, f, -.026f, roof + .014f, .178f, .189f, .014f);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .039f, sill, .134f), V(i * .042f, roof, .15f), .004f, .004f, Steel, 4);
             for (int s = -1; s <= 1; s += 2)
             {
-                GeuCatwalk(b, s * .207f, -.681f, .098f, gallery + .009f, .035f);
+                GeuCatwalk(b, s * .207f, -.681f, .098f, gallery + .009f, rail);
                 for (int i = -2; i <= 2; i++)
                     b.Tube(V(s * .154f, sill, -.033f + i * .06f),
                         V(s * .164f, roof, -.026f + i * .063f), .004f, .004f, Steel, 4);
@@ -283,7 +300,7 @@ namespace Tide
             b.Hull(Chamfer, 0, .159f, .232f, .162f, sill - .023f, sill, f.Edge, Steel);
             Deckhouse(b, FieldGlass, Joint, (sill, .159f, .196f, .135f),
                 (roof, .172f, .206f, .145f));
-            b.Hull(Chamfer, 0, .172f, .219f, .158f, roof - .002f, roof + .018f, f.Plate, f.Edge);
+            XebyllBridgeRoof(b, f, .172f, roof + .018f, .219f, .158f, .018f);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .049f, sill, .294f), V(i * .051f, roof, .317f), .005f, .005f, FieldBronze, 4);
             for (int side = -1; side <= 1; side += 2)
@@ -376,7 +393,7 @@ namespace Tide
             b.Hull(Chamfer, 0, .436f, .193f, .163f, sill - .025f, sill, f.Edge, Steel);
             Deckhouse(b, FieldGlass, Joint, (sill, .436f, .158f, .129f),
                 (top, .448f, .167f, .136f));
-            b.Hull(Chamfer, 0, .448f, .18f, .15f, top - .002f, top + .017f, f.Plate, f.Edge);
+            XebyllBridgeRoof(b, f, .448f, top + .017f, .18f, .15f, .017f);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .041f, sill, .565f), V(i * .043f, top, .584f), .005f, .005f, FieldBronze, 4);
             for (int side = -1; side <= 1; side += 2)
@@ -463,7 +480,7 @@ namespace Tide
             b.Hull(Chamfer, 0, bridge, .246f, .179f, sill - .027f, sill, f.Edge, Steel, .04f);
             Deckhouse(b, FieldGlass, Joint, (sill, bridge, .196f, .131f),
                 (.616f, bridge + .009f, .207f, .143f));
-            b.Hull(Chamfer, 0, bridge + .009f, .222f, .158f, .614f, .636f, f.Plate, f.Edge, .05f);
+            XebyllBridgeRoof(b, f, bridge + .009f, .636f, .222f, .158f, .02f);
             for (int i = -3; i <= 3; i++)
                 b.Tube(V(i * .051f, sill, .579f), V(i * .054f, .616f, .6f), .005f, .005f, FieldBronze, 4);
             SightHead(b, f, V(.1f, .636f, .507f), .071f);
@@ -561,22 +578,20 @@ namespace Tide
         // Ash Borough
         static void XebyllAshBoroughDetails(Forge b, Finish f)
         {
-            // Four pairs of swept gills vent the pressure chambers flanking the launch vault.
-            var nacre = FieldBronze;
-            var lagoon = FieldGlass.Shade(1.32f);
+            // Four pairs of flush cooling ports flank the launch vault.
+            var nacre = BroodBronze;
+            var lagoon = BroodTeal;
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 Side(float x, float y, float z) => V(s * x, y, z);
                 for (int i = 0; i < 4; ++i)
                 {
                     float z = .085f - .243f * i;
-                    float flare = i == 1 || i == 2 ? 1 : .76f;
-                    b.Shell(s * .342f, f.Carbon, lagoon, .83f,
-                        (.062f, z - .074f, .082f, .057f), (.164f, z - .041f, .155f * flare, .099f),
-                        (.252f, z, .139f * flare, .086f), (.314f, z + .036f, .067f, .041f));
-                    b.Rib(Side(.206f, .32f, z + .163f), Side(.47f + .2f * flare, .423f, z + .106f),
-                        Side(.364f, .08f, z - .111f), .111f, .079f, f, i == 0 ? f.Stripe : nacre,
-                        Side(.72f, 1, 0), .38f);
+                    float x = .329f * s;
+                    b.Hull(Carapace, x, z, .091f, .12f, .162f, .253f, FieldBronze, f.Carbon, .17f);
+                    b.Hull(Carapace, x, z, .061f, .088f, .25f, .26f, Joint, lagoon, .085f);
+                    b.Rib(Side(.223f, .289f, z + .14f), Side(.381f, .33f, z + .057f),
+                        Side(.427f, .132f, z - .059f), .042f, .028f, f, nacre, Side(.72f, 1, 0), .58f);
                 }
                 b.Rib(Side(.114f, .277f, .321f), Side(.387f, .496f, -.186f), Side(.136f, .252f, -.698f),
                     .061f, .057f, f, nacre, blunt: .37f);
@@ -730,8 +745,8 @@ namespace Tide
         static void XebyllGutterEelDetails(Forge b, Finish f)
         {
             // Swept gill covers shelter the Eel's paired listening organs ahead of the dive planes.
-            var nacre = FieldBronze;
-            b.Loft(0, f.Carbon, FieldBronze.Shade(1.32f), .94f,
+            var nacre = BroodBronze;
+            b.Loft(0, f.Carbon, BroodBronze, .94f,
                 (.553f, .118f, .072f, .044f), (.797f, .131f, .157f, .103f),
                 (1.076f, .127f, .179f, .098f), (1.246f, .098f, .157f, .067f),
                 (1.374f, .064f, .077f, .024f));
@@ -754,11 +769,10 @@ namespace Tide
                         Cheek(.248f + .008f * i, -.012f, z - .187f),
                         .037f, .039f, f, i == 2 ? f.Stripe : nacre, Cheek(.8f, 1, 0), .39f);
                 }
-                Vector3 organ = Cheek(.171f, .072f, 1.176f);
-                Vector3 Lens(float depth) => organ + depth * Cheek(.71f, .53f, .46f);
-                b.Tube(organ, Lens(.088f), .086f, .073f, FieldBronze, 12, nacre);
-                b.Tube(Lens(.087f), Lens(.104f), .061f, .049f, Glass, 12, FieldGlass);
-                b.Tube(Lens(.103f), Lens(.111f), .033f, .021f, Dark, 10, f.Core);
+                // A hydrophone strip follows the narrowing forebody.
+                b.Loft(side * .173f, FieldBronze, BroodTeal, .62f,
+                    (1.073f, .132f, .042f, .029f), (1.179f, .104f, .063f, .032f),
+                    (1.313f, .053f, .022f, .019f));
                 b.Rib(Cheek(.068f, .072f, 1.364f), Cheek(.171f, .232f, 1.197f),
                     Cheek(.248f, .153f, 1.068f), .038f, .029f, f, nacre, blunt: .35f);
             }
@@ -804,11 +818,9 @@ namespace Tide
                     (1.412f, .029f, .018f, .018f));
                 b.Rib(At(.109f, .123f, 1.359f), At(.216f, .337f, 1.16f), At(.259f, .105f, .787f),
                     .061f, .041f, f, nacre, blunt: .26f);
-                Vector3 socket = At(.235f, .126f, 1.162f);
-                Vector3 Eye(float t) => socket + t * At(.67f, .56f, .49f);
-                b.Tube(socket, Eye(.096f), .088f, .073f, FieldBronze, 12, nacre);
-                b.Tube(Eye(.095f), Eye(.113f), .062f, .052f, Glass, 12, FieldGlass);
-                b.Tube(Eye(.112f), Eye(.12f), .029f, .019f, Dark, 10, Hot);
+                b.Loft(side * .281f, FieldBronze, BroodTeal, .58f,
+                    (.979f, .087f, .017f, .038f), (1.101f, .107f, .059f, .051f),
+                    (1.186f, .103f, .049f, .048f), (1.305f, .069f, .02f, .026f));
                 for (int i = 0; i < 3; i++)
                 {
                     float z = 1.097f - i * .068f;

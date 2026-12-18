@@ -118,7 +118,8 @@ namespace Tide
                 Label(new Rect(left + 14, top, 198, 28), p.Seat.Name, 15, Team(i), TextAnchor.MiddleLeft, true);
                 Label(new Rect(left + 213, top, 184, 28), W.Factions[p.Seat.Faction], 14, White);
                 Label(new Rect(left + 397, top, 74, 28), "Team " + (p.Seat.Team + 1), 14, Muted);
-                Label(new Rect(left + 471, top, 77, 28), p.Out ? "Defeated" : p.Seat.AI ? "AI" : "Human", 14, p.Out ? Red : Muted);
+                string control = i >= W.Config.Seats.Length ? "Sandbox" : p.Seat.AI ? "AI" : "Human";
+                Label(new Rect(left + 471, top, 77, 28), p.Out ? "Defeated" : control, 14, p.Out ? Red : Muted);
                 if (Observing && Button(new Rect(left + 548, top, 112, 28), "Perspective", Viewer == i, "Follow this player's fog of war", 13))
                 {
                     UseObserverPerspective(i, focus: true);
@@ -311,7 +312,7 @@ namespace Tide
             void CatalogRows()
             {
                 Row("Select a builder", "Open Build at its highest available tier");
-                Row(TabKey(HudTab.Equipment) + "   /   1–4", "Toggle catalog, filter by tier while open");
+                Row(TabKey(HudTab.Equipment) + "   /   1–4", "Open Build, filter by tier if unassigned");
                 Row(BindingLabel("Previous catalog page", KeyCode.PageUp) + "   /   " + BindingLabel("Next catalog page", KeyCode.PageDown),
                     "Previous or next page, or scroll the grid");
             }
@@ -333,7 +334,7 @@ namespace Tide
                 Row(QuickKey(QuickPick.Army) + "   /   Shift+" + QuickKey(QuickPick.Army), "Army, army on screen");
                 Row("Ctrl + number", "Save group. Double-tap to center.");
                 Row("Number   /   Shift + number", "Recall group, add group to selection");
-                Heading("BUILD AND TRAIN");
+                Heading("BUILD AND PRODUCTION");
                 Row(Grid(0), "First five plans on this page");
                 Row(Grid(5), "Next five plans on this page");
                 Row("Shift + key", "Queue five at each compatible factory");
@@ -355,7 +356,7 @@ namespace Tide
                 Row("Right-click   /   Shift + click", "Context order, append to route");
                 Row(TabKey(HudTab.Systems) + "   /   " + TabKey(HudTab.Templates), "Upgrades and abilities, templates");
                 Heading("CAMERA AND MATCH");
-                Row("Click or drag on minimap", "Move view. Right-click to move units.");
+                Row("Map beside Orders", "Drag to pan. Right-click to move units.");
                 Row("Space + " + BindingLabel("Pan north", KeyCode.W) + BindingLabel("Pan west", KeyCode.A) +
                     BindingLabel("Pan south", KeyCode.S) + BindingLabel("Pan east", KeyCode.D), "Pan, or use arrows or middle drag");
                 Row("Space + " + BindingLabel("Orbit left", KeyCode.Q) + " " + BindingLabel("Orbit right", KeyCode.E) + "   /   Wheel", "Rotate, zoom to cursor");
@@ -363,7 +364,7 @@ namespace Tide
                 Row("P   /   Return   /   Esc", "Pause, chat, cancel or go back");
                 return;
             }
-            Heading("BUILD AND TRAIN  /  ALT IS OPTION ON MAC");
+            Heading("BUILD AND PRODUCTION  /  ALT IS OPTION ON MAC");
             Row("Alt + " + Grid(0), "First five plans on this page");
             Row("Alt + " + Grid(5), "Next five plans on this page");
             Row("Shift + key or click", "Queue five units at each factory");
@@ -390,7 +391,7 @@ namespace Tide
             Row(ActionKey(ActionKind.Stance) + "  /  " + ActionKey(ActionKind.Priority), "Cycle stance, choose targeting priority");
             Row(ActionKey(ActionKind.Dive) + "  /  " + ActionKey(ActionKind.Cloak), "Dive or surface, toggle cloak");
             Heading("CAMERA AND MATCH");
-            Row("Click or drag on minimap", "Move view. Right-click to move units.");
+            Row("Map beside Orders", "Drag to pan. Right-click to move units.");
             Row("Wheel  /  Middle drag", "Zoom to cursor, drag the map");
             Row(BindingLabel("Pan north", KeyCode.W) + BindingLabel("Pan west", KeyCode.A) + BindingLabel("Pan south", KeyCode.S) +
                 BindingLabel("Pan east", KeyCode.D) + "  /  " + BindingLabel("Orbit left", KeyCode.Q) + " " + BindingLabel("Orbit right", KeyCode.E) +
@@ -400,9 +401,11 @@ namespace Tide
             Row("Space  /  + −  /  Return", "Pause, change speed, team chat");
         }
 
-        void ChooseLayout(bool direct)
+        void ChooseLayout(bool direct, bool hot = false)
         {
-            if (direct == DirectKeys) return;
+            if (direct == DirectKeys && Hot == hot) return;
+            Hot = hot;
+            PlayerPrefs.SetInt("hotLayout", hot ? 1 : 0);
             SetKeyLayout(direct);
             PlayerPrefs.SetInt("directKeys", direct ? 1 : 0);
             PlayerPrefs.Save();
@@ -474,9 +477,10 @@ namespace Tide
                 PlayerPrefs.SetInt("showKeyLabels", showKeyLabels ? 1 : 0);
                 PlayerPrefs.Save();
             }
-            Label(new Rect(r.x + 740, r.y, 74, 38), "Layout", 15, Muted);
-            if (Button(new Rect(r.x + 814, r.y, 118, 38), "Direct", DirectKeys, "Single-key command grid")) ChooseLayout(true);
+            if (Button(new Rect(r.x + 690, r.y, 116, 38), "Hotbuild", Hot)) ChooseLayout(true,true);
+            if (Button(new Rect(r.x + 814, r.y, 118, 38), "Direct", DirectKeys && !Hot, "Single-key command grid")) ChooseLayout(true);
             if (Button(new Rect(r.x + 942, r.y, 118, 38), "Classic", !DirectKeys, "WASD camera and Alt grid")) ChooseLayout(false);
+            if (Hot) { HotGuide(r); return; }
             if (guidePage == 0) { DrawShortcutGuide(r); return; }
             Label(new Rect(r.x + 568, r.y, 167, 38), "Click a key to edit", 14, Muted);
             var ev = Event.current;

@@ -28,6 +28,34 @@ namespace Tide
             foreach (Unit unit in Units)
             {
                 hash.Add(unit);
+                if (UnitClasses && !unit.Def.Debris)
+                {
+                    hash.Add(unit.SlowedUntil); hash.Add(unit.SuppressedUntil); hash.Add(unit.ExposedUntil);
+                    hash.Add(unit.CorrodedUntil); hash.Add(unit.CorrodedBy); hash.Add(unit.CorrosionOwner);
+                    hash.Add(unit.NextCorrosion); hash.Add(unit.CorrosionDamage);
+                    foreach (Mount mount in unit.Mounts) hash.Add(mount.Sequence);
+                }
+                if (SiegeRules && !unit.Def.Debris)
+                {
+                    hash.Add(unit.DriveOfflineUntil); hash.Add(unit.SaturatedUntil);
+                    hash.Add(unit.LastAbsorbed); hash.Add(unit.Strikes);
+                    foreach (Mount mount in unit.Mounts)
+                    {
+                        hash.Add(mount.DisabledUntil);
+                        hash.Add(mount.BraceStart);
+                    }
+                }
+                if (Doctrines && !unit.Def.Debris)
+                {
+                    hash.Add(unit.BrigadeRelay);
+                    hash.Add(unit.BrigadeGuard);
+                    hash.Add(unit.BrigadePack);
+                    hash.Add(unit.BrigadeAnchored);
+                    hash.Add(unit.Biomass);
+                    hash.Add(unit.BroodExpiry);
+                    hash.Add(unit.BroodNext);
+                    hash.Add(unit.Burrowed);
+                }
                 if (UsesBomberRuns(unit) && motionStates.TryGetValue(unit.Id, out var bomber) && bomber.Run != null)
                 {
                     hash.Add(bomber.Run.Enemy);
@@ -43,8 +71,17 @@ namespace Tide
                 hash.Add(flight.Site); hash.Add(flight.GroundY); hash.Add(flight.Berth);
                 hash.Add(state.Dock); hash.Add(state.Docked); hash.Add(state.Origin); hash.Add(state.Orbit);
             }
+            if (Doctrines) HashXebyll(ref hash);
             hash.Add(Shots.Count);
-            foreach (Shot shot in Shots) hash.Add(shot);
+            foreach (Shot shot in Shots)
+            {
+                hash.Add(shot);
+                if (UnitClasses)
+                {
+                    hash.Add(shot.Barrel); hash.Add(shot.Gun.Barrels); hash.Add(shot.Gun.Linked);
+                    hash.Add((int)shot.Gun.Debuff); hash.Add(shot.Gun.Duration);
+                }
+            }
 
             foreach (var impact in combatExplosions)
             {

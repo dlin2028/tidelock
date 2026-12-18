@@ -30,40 +30,19 @@ namespace Tide
             design.Length = 2;
             design.Width = beam;
             design.Draft = water;
-            DisplacementHull(b, f, beam, deck, water, landing, flight);
-            if (landing)
-            {
-                // Recessed tracks under the sponsons support the ship on the beach.
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    float x = s * .238f;
-                    b.Hull(Chamfer, x, -.127f, .062f, 1.484f, .002f, .146f, Dark, Joint);
-                    for (int i = 0; i < 16; i++)
-                    {
-                        Vector3 hub = V(x, .071f, -1.504f + i * .183f);
-                        b.Tube(hub, hub + Vector3.right * (s * .069f), .066f, .061f, Steel, 8, f.Plate);
-                    }
-                }
-            }
+            // Long Beam carries the same launch deck on two narrow powered hulls.
+            if (!flight || f.Faction != 2)
+                DisplacementHull(b, f, beam, deck, water, landing, flight);
             if (flight)
             {
                 FlightIsland(design, d, f, deck);
                 return;
             }
-            bool trimaran = !landing && f.Faction == 1;
-            if (trimaran || d.Role == Role.Battlecruiser && f.Faction == 2)
+            switch (f.Faction)
             {
-                float x = beam + (trimaran ? .137f : .187f);
-                design.Width = x + .068f;
-                design.TwinKeels = P(0, x);
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    b.Loft(s * x, f.Plate, f.Edge, .476f,
-                        (-1.769f, 0, .042f, .095f), (-1.15f, .008f, .068f, .118f),
-                        (-.478f, .011f, .062f, .099f), (trimaran ? .684f : .068f, .078f, .007f, .035f));
-                    b.Hull(Chamfer, s * (x + beam) * .48f, -.811f, .138f, .576f,
-                        .052f, deck - .018f, f.Plate, f.Edge, .208f);
-                }
+                case 1: BrigadeSponsons(design, d, f, beam, deck, landing); break;
+                case 2: IskurStabilizers(design, d, f, beam, deck); break;
+                case 3: XebyllChannels(design, d, f, beam, deck); break;
             }
             bool picket = d.Role == Role.Cruiser;
             float bridgeZ = sonar ? .47f : picket ? -.009f : f.Faction == 2 ? .249f : f.Faction == 1 ? .016f : .356f;
@@ -72,6 +51,7 @@ namespace Tide
             float height = d.Tier == 1 ? .307f : capital ? .199f : .255f;
             b.Hull(Chamfer, 0, -.185f, width * .987f, .911f, deck - .022f, deck + height * .369f, f.Plate, f.Edge);
             float roof = deck + height * .369f;
+            float rail = ServiceHeight(d, design.Profile.y);
             bool standardBridge = false;
             switch (d.Id)
             {
@@ -84,13 +64,13 @@ namespace Tide
                 case "1.cruiser2": FlickerwakeSuperstructure(design, f, roof); break;
                 case "3.cruiser2": CoilbackSuperstructure(design, f, roof); break;
                 case "2.cruiser2": SextantSuperstructure(design, f, roof); break;
-                case "3.battlecruiser3": SmeltstormSuperstructure(design, f, roof); break;
-                case "3.battleship3": BlackCalderaSuperstructure(design, f, roof); break;
+                case "3.battlecruiser3": SmeltstormSuperstructure(design, f, roof, rail); break;
+                case "3.battleship3": BlackCalderaSuperstructure(design, f, roof, rail); break;
                 case "2.battleship3": PrizeAngleSuperstructure(design, f, roof); break;
-                case "2.battlecruiser3": PaleCurrentSuperstructure(design, f, roof); break;
-                case "1.battlecruiser3": BreakPulseSuperstructure(design, f, roof); break;
-                case "1.battleship3": QuietThunderSuperstructure(design, f, roof); break;
-                case "2.mobilesonar2": HydrolineSuperstructure(design, f, roof, deck); break;
+                case "2.battlecruiser3": PaleCurrentSuperstructure(design, f, roof, rail); break;
+                case "1.battlecruiser3": BreakPulseSuperstructure(design, f, roof, rail); break;
+                case "1.battleship3": QuietThunderSuperstructure(design, f, roof, rail); break;
+                case "2.mobilesonar2": HydrolineSuperstructure(design, f, roof, deck, rail); break;
                 case "1.mobilesonar2": EchoKnotSuperstructure(design, f, roof, deck); break;
                 case "3.mobilesonar2": TideEarSuperstructure(design, f, roof, deck); break;
                 default:
@@ -129,7 +109,7 @@ namespace Tide
                     }
                     RadioWhip(b, V(x, deck + .001f, -.84f), .276f);
                 }
-                design.Width = beam + .099f;
+                design.Width = Mathf.Max(design.Width, beam + .099f);
             }
             if (sonar)
             {
@@ -345,6 +325,13 @@ namespace Tide
             b.Hull(Chamfer, width, 1.192f, .079f, .218f, deck - .029f, floor + .017f, f.Edge, f.Plate);
             GeuMount(design, d, f, 0, V(width, floor + .019f, 1.192f), .132f, .268f);
             FitEquipment(design, d, b, f);
+            // Preserve the working lane and deck-edge stations above the hulls.
+            switch (f.Faction)
+            {
+                case 1: BrigadeSponsons(design, d, f, width, deck, false); break;
+                case 2: IskurCarrierKeels(design, d, f, width, deck); break;
+                case 3: XebyllChannels(design, d, f, width, deck); break;
+            }
             b.BeginCloseUp();
             // Starboard lifts, arresting cables, outriggers and landing lights.
             for (int i = -1; i <= 1; i += 2)
@@ -408,6 +395,26 @@ namespace Tide
             }
         }
 
+        // Group individual raft canisters on longer decks. Their dimensions
+        // follow the rail height so each stays small enough for a crew to move.
+        static void LifeRafts(Forge b, Spec d, float x, float z, float floor, bool cantilever = false)
+        {
+            float rail = ServiceHeight(d);
+            float half = Mathf.Min(.104f, rail * 1.02f);
+            float r = Mathf.Min(.032f, rail * .38f);
+            int count = Mathf.Clamp(Mathf.FloorToInt(.114f / half), 1, 5);
+            float shelf = floor + r * .61f;
+            b.Box(x, z, cantilever ? .049f : r * 1.29f, .124f, floor, shelf, Joint);
+            for (int i = 0; i < count; i++)
+            {
+                float mid = z + (i - .5f * (count - 1)) * (.234f / count);
+                float y = shelf + r * .91f;
+                b.Tube(V(x, y, mid - half), V(x, y, mid + half), r, r, FieldTrim, 8, Steel);
+                for (int side = -1; side <= 1; side += 2)
+                    b.Box(x, mid + side * half * .62f, r * 1.04f, r * .145f, shelf, y + r * 1.04f, Joint);
+            }
+        }
+
         static void DeckFittings(Forge b, Finish f, float beam, float deck, Spec d)
         {
             // Rails stay at crew scale across a tenfold change in hull length.
@@ -417,15 +424,7 @@ namespace Tide
             {
                 GeuCatwalk(b, s * w, -1.49f, .858f, deck, rail);
                 for (int i = 0; i < 4; i++)
-                {
-                    float z = -.919f + .327f * i;
-                    float x = s * (beam - .057f);
-                    b.Box(x, z, .048f, .126f, deck, deck + .024f, Joint);
-                    b.Tube(V(x, deck + .05f, z - .109f), V(x, deck + .05f, z + .109f),
-                        .033f, .033f, f.Edge, 8, Steel);
-                    for (int j = -1; j <= 1; j += 2)
-                        b.Box(x, z + j * .063f, .036f, .006f, deck + .017f, deck + .084f, Joint);
-                }
+                    LifeRafts(b, d, s * (beam - Mathf.Min(.057f, rail * .69f + .012f)), -.919f + .327f * i, deck);
                 for (int i = 0; i < 6; i++)
                     b.Box(s * beam * .967f, -.376f + i * .092f, .006f, .023f, deck - .086f, deck - .069f, Dark);
                 BowAnchor(b, f, s, 0, beam, deck + .018f, 1.658f, 1.766f, .655f * beam / .392f);

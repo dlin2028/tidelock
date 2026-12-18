@@ -8,8 +8,9 @@ namespace Tide
     public enum Layer { Land, Air, Naval, Sub, Amphibious, Hover }
     public enum Branch { None, Land, Air, Naval }
     [Flags] public enum Targets { None=0, Ground=1, Air=2, Sea=4, Sub=8, Surface=5, All=15 }
+    public enum Debuff { None, Slow, Suppress, Expose, Corrode }
     public enum ShotKind { Bolt, Shell, Rocket, Torpedo, Bomb, Beam, Disruptor, Tractor, Tactical, Nuke, AntiMissile, AntiTorpedo, AntiNuke }
-    public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Teleport, Overcharge, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson }
+    public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Teleport, Overcharge, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson, PrioritizeProduction, FinishProduction }
     public enum Enhancement { None, Engineering, Industry, Range, Damage, Shield, Regen, Stealth, Cloak, Teleport, Resource, Missile, Torpedo, Special }
     public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
     // Match IDs are stored in recordings and multiplayer setups. ID 5 is retired.
@@ -35,7 +36,8 @@ namespace Tide
     [Serializable] public class Seat { public int Team, Faction, Spawn; public string Name; public bool AI; }
     [Serializable] public class Setup
     {
-        public int Seed=144, Km=5, Cap=1000, MaxTier=4, Difficulty=1, Army=0;
+        public const int SkirmishKm = 10;
+        public int Seed=144, Km=SkirmishKm, Cap=1000, MaxTier=4, Difficulty=1, Army=0;
         public bool Guided, Fog=true, Share=true, Ranked=false;
         public float StartMass=600, StartEnergy=3000, Income=1;
         public MapKind Map=MapKind.Estuary;
@@ -54,9 +56,27 @@ namespace Tide
         public ShotKind Kind;
         public Targets Hits=Targets.Surface;
         public float Range=27, Min, Damage=25, Speed=58, Reload=1.2f, Splash, Turn, Spread, Arc=360, Traverse=180, Elevation=90, SalvoDelay=.18f;
-        public int Salvo=1;
+        public int Salvo=1, Barrels=1;
+        // Damage is for one firing event, shared by all simultaneous projectiles.
+        public bool Linked;
+        public Debuff Debuff;
+        public float Duration=2.5f;
         public bool Stationary, FriendlyFire;
-        internal bool HighArc, Sweeping;
+        internal bool HighArc, Sweeping, OffHand;
+        internal float Bearing;
+        // Siege behavior, armor penetration and projectile models depend on the
+        // original weapon class. Keep it when a mod clones a tuned blueprint.
+        [SerializeField] float profileRange;
+        internal float ProfileRange => profileRange > 0 ? profileRange : Range;
+        internal bool Battery => Kind == ShotKind.Shell && !DirectProjectile && ProfileRange >= 150;
+        [SerializeField] internal float UpgradedRange;
+        internal void ExtendRange() => SetRange(Range * 2, Min);
+        internal void SetRange(float max, float min = 0)
+        {
+            profileRange = ProfileRange;
+            Range = max;
+            Min = min;
+        }
         // Zero preserves old untimed sweeps. A continuous beam has no burst deadline.
         internal int BeamTicks;
         internal bool ContinuousBeam => BeamTicks == int.MaxValue;
@@ -64,24 +84,26 @@ namespace Tide
         // Keep shell models and impact effects independent of the flight solver.
         internal bool DirectProjectile;
         internal ShotKind Trajectory => HighArc ? ShotKind.Shell : DirectProjectile ? ShotKind.Bolt : Kind;
-        internal float Bearing;
         internal DeckMount Deck;
         internal Gun Copy() => (Gun)MemberwiseClone();
         public string Effect="";
     }
     [Serializable] public class Spec
     {
-        public string Id, Name, Description="", Upgrade="", SupportUpgrade="";
+        public string Id, Name, ClassName="", Description="", Upgrade="", SupportUpgrade="";
         public Role Role;
         public int Tier=1, Faction, Slots=1, Capacity, AmmoMax, Staging;
         public Layer Layer;
         public Branch Factory, MadeAt;
         internal float FactoryRoof => (Factory == Branch.Air ? .421f : Factory == Branch.Naval ? .36f : .51f)
             + Mathf.Clamp(Tier, 1, 4) * .082f;
+        // Ship blueprints use a four-unit waterline in model space.
+        // Zero keeps pre-v30 replay footprints and modded units unchanged.
+        internal float HullLength;
         public bool Building, HQ, Stealth, Cloak, CanDive, Explosive, Support;
         public float Radius=1.25f, HP=200, Speed=5, Accel=9, Turn=135, Altitude=9, Fuel, Regen, DeathBlast;
         public float Mass=50, Energy=300, Work=60, Power, Reach=12, MassIn, EnergyIn, Drain, MassStore, EnergyStore;
-        public float Vision=35, Radar, Sonar, Omni, Jamming, Veil, Shield, Bubble, Recharge;
+        public float Vision=35, WaterVision, Radar, Sonar, Omni, Jamming, Veil, Shield, Bubble, Recharge;
         public Gun[] Guns=Array.Empty<Gun>();
         internal Gun MainBattery, DeckAirDefense, BowTorpedo, SternSecondary;
         internal bool FixedWing => Layer == Layer.Air &&
@@ -115,10 +137,13 @@ namespace Tide
     public class Mount
     {
         public int Target, Burst, Sequence, Fired = -1;
-        internal int PreviousFired = -1, TwoShotsAgo = -1, PrimeStart = -1, Primed = -100, Heated = -100;
+        internal int DisabledUntil, BraceStart = -1;
+        internal int PreviousFired = -1, PreviousBarrelFired = -1, PrimeStart = -1, Primed = -100, Heated = -100;
         internal float StoredHeat, ResidualHeat, PrimeDuration;
         internal Gun LastGun, PrimingGun;
+        internal int[] BarrelTicks;
         internal Vector3 FiredDirection;
+        internal Vector3? FiredSight;
         public Vector3? BeamEnd;
         internal int BeamVictim;
         internal Vector3 BeamLocalOffset;
@@ -126,6 +151,8 @@ namespace Tide
         internal Vector3 BeamPoint(float alpha) => Sweep?.Previous is Vector3 previous
             ? Vector3.Lerp(previous, BeamEnd.Value, alpha) : BeamEnd.Value;
         public float Yaw, Pitch, Cooldown, PrevYaw, PrevPitch;
+        // Render samples for tracking incoming shots, which have no unit Target.
+        internal (int Tick, float Yaw, float Pitch) InterceptPose = (-1, 0, 0), PreviousInterceptPose = (-1, 0, 0);
         internal bool Returning;
         internal bool Tracking => Returning || Target != 0 || Cooldown > 0;
 
@@ -137,13 +164,17 @@ namespace Tide
             _ => 0f
         };
     }
-    public class Unit
+    public partial class Unit
     {
         public int Id, Owner, OriginalOwner, Carrier, Level, Kills, Ammo, Stance, Priority, Target, LastHit=-1000, NextPath, Birth;
+        internal int DriveOfflineUntil, SaturatedUntil, LastAbsorbed = -1000, Strikes;
+        internal int SlowedUntil, SuppressedUntil, ExposedUntil, CorrodedUntil, CorrodedBy, CorrosionOwner, NextCorrosion;
+        internal float CorrosionDamage;
         public Spec Def;
         public Vector2 Pos, Prev, Velocity, Goal, PrevVelocity;
         public float PrevFacing, PrevHeight;
         internal float PrevProject;
+        internal float PrevHealthFraction = -1;
         public float Y, Facing, HP, MaxHP, Shield, Fuel, Experience, Progress=1, Capture, Project, Power, MassBonus, EnergyBonus, DiscountMass, DiscountEnergy, Cooldown;
         public bool Dead, Paused, Off, Repeat, Diving, AutoCharge, Cloaked, Active=true;
         internal bool PowerStarved;
@@ -158,6 +189,7 @@ namespace Tide
         public readonly List<Vector2> Route=new List<Vector2>();
         public Mount[] Mounts;
         public readonly Dictionary<int,float> DamageBy=new Dictionary<int,float>();
+        public bool CanPlan => Ready || (!Dead && Carrier == 0 && Def.Building && Def.Factory != Branch.None);
         public bool Ready => !Dead && Progress>=1 && Carrier==0;
         public bool Powered => Ready && Active && !Off;
         public Role Role => Def.Role;
@@ -198,18 +230,19 @@ namespace Tide
     public class Shot
     {
         public Spec Emitter;
-        public int Source, Owner, Target, Slot;
+        public int Source, Owner, Target, Slot, Barrel;
         public Gun Gun;
         public Vector3 Pos, Prev, Velocity, Goal, Origin, TargetLocalOffset;
         public float Age, Life, Damage;
         internal FreeFlight? Launch;
         internal float ContactSeconds;
+        internal uint Observers, Reported;
         public bool Dead;
     }
     public struct Flash
     {
         public Ruin Ruin; public Spec Emitter; public Shot Flight; public Gun Gun;
-        public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot; public string Kind;
+        public Vector3 Pos, End; public float Radius; public int Tick, Owner, Source, Slot, Barrel; public string Kind;
         internal Unit[] ArcTargets;
         // Ground contact or splash origin before the visual effect is fitted to a unit.
         internal Vector3? TerrainImpact;

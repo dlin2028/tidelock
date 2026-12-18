@@ -4,7 +4,7 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
-        private void PaleCurrentSuperstructure(Design design, Finish f, float deck)
+        private void PaleCurrentSuperstructure(Design design, Finish f, float deck, float rail)
         {
             var b = design.Hull;
             // Both fast battlecruisers carry their forward launcher on this gallery.
@@ -37,7 +37,7 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 RadioWhip(b, V(s * .134f, .527f, .051f), .132f);
-                GeuCatwalk(b, s * .143f, -.258f, -.138f, gallery, .035f);
+                GeuCatwalk(b, s * .143f, -.258f, -.138f, gallery, rail);
                 b.Box(s * .048f, -.737f, .039f, .093f, .385f, .39f, Dark);
                 for (int i = -2; i <= 2; i++)
                     b.Box(s * .048f, -.737f + i * .034f, .04f, .004f, .389f, .395f, Steel);
@@ -591,7 +591,7 @@ namespace Tide
         }
 
         // Hydroline
-        private void HydrolineSuperstructure(Design design, Finish f, float floor, float deck)
+        private void HydrolineSuperstructure(Design design, Finish f, float floor, float deck, float rail)
         {
             var b = design.Hull;
             // Wide bridge wings overlook the transducer well and both side passages.
@@ -602,7 +602,7 @@ namespace Tide
             GeuCab(b, f, 0, .456f, gallery, .218f, .171f, .101f, .043f);
             for (int side = -1; side <= 1; side += 2)
             {
-                GeuCatwalk(b, side * .282f, .327f, .585f, gallery, .046f);
+                GeuCatwalk(b, side * .282f, .327f, .585f, gallery, rail);
                 RadioWhip(b, V(side * .174f, gallery + .1f, .382f), .16f);
                 b.Hull(Chamfer, side * .089f, 1.129f, .085f, .188f, deck, deck + .026f, Joint, f.Edge);
                 b.Box(side * .089f, 1.129f, .066f, .146f, deck + .026f, deck + .032f, f.Plate);

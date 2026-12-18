@@ -677,12 +677,12 @@ namespace Tide
                     top * 1.015f, top * 1.067f, i == 2 ? Warning : Steel);
             b.Hull(Chamfer, x, depth * .071f, w * .787f, depth * .171f,
                 top * .793f, top * .962f, f.Plate, f.Stripe, .11f);
-            // Swept, open shoulder armor rides the turret, leaving the center clear for elevation.
-            float crest = x + side * w * (giant ? 1.63f : 1.28f);
-            StriderArch(b, V(x + side * w * .66f, top * .77f, depth * .22f),
-                V(x + side * w * .53f, top * .71f, -depth * .83f),
-                V(crest, top * (giant ? 1.72f : 1.48f), -depth * .97f),
-                V(crest, top * 1.38f, -depth * (giant ? 1.73f : 1.46f)), w * .46f, f);
+            // A guard spans the cooler without rising into the loader's path.
+            float crest = x + side * w * 1.026f;
+            StriderArch(b, V(x + side * w * .58f, top * .69f, depth * .22f),
+                V(x + side * w * .52f, top * .654f, -depth * .83f),
+                V(crest, top * 1.136f, -depth * .42f),
+                V(crest, top * 1.086f, -depth * .945f), w * .328f, f);
             if (!giant) return;
             float outside = x + side * w * .88f;
             b.Loft(outside, f.Carbon, f.Edge, .371f,
@@ -722,31 +722,27 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * size * .712f;
-                float aft = faction == 1 ? 1.4f : faction == 2 ? .978f : 1.077f;
-                float flare = faction == 1 ? 1.069f : faction == 3 ? .749f : .598f;
-                float sweep = faction == 2 ? 1.22f : faction == 3 ? .701f : .848f;
-                float tipWidth = faction == 3 ? .229f : faction == 0 ? .15f : .049f;
+                float aft = faction == 1 ? 1.102f : faction == 2 ? .978f : 1.077f;
+                float flare = faction == 1 ? .836f : faction == 3 ? .749f : .598f;
+                float sweep = faction == 2 ? .956f : faction == 3 ? .701f : .848f;
+                float tipWidth = faction == 3 ? .229f : .15f;
                 if (tier >= 3)
                     BatteryCheek(mount, s, tier, size, depth, rise, f);
                 else
                     DriveBlade(mount, f, s,
-                        (-depth * aft, size * flare, rise * (faction == 1 ? 1.397f : .955f), size * tipWidth, rise * .491f),
+                        (-depth * aft, size * flare, rise * (faction == 1 ? 1.148f : .955f), size * tipWidth, rise * .491f),
                         (-depth * .615f, size * .766f, rise * 1.248f, size * .365f, rise * .961f),
                         (-depth * .126f, size * .824f, rise * 1.145f, size * .316f, rise * .889f),
                         (depth * .29f, size * .796f, rise, size * .261f, rise * .768f),
                         (depth * sweep, size * .647f, rise * .729f, size * tipWidth, rise * .428f));
                 if (siege && tier >= 2)
                 {
-                    float spreadWidth = faction == 1 ? 1.62f : 1.45f;
-                    float vane = faction == 3 ? .247f : .121f;
-                    DriveBlade(mount, f, s,
-                        (-depth * 1.61f, size * spreadWidth, rise * 2.03f, size * vane, rise * .346f),
-                        (-depth * 1.19f, size * 1.272f, rise * 1.704f, size * .284f, rise * .813f),
-                        (-depth * .513f, size * 1.071f, rise * 1.136f, size * .269f, rise * .654f),
-                        (-depth * .114f, size * .941f, rise * .754f, size * .113f, rise * .389f));
+                    // The recuperator returns to a sleeve on the rear of the cradle.
+                    Vector3 sleeve = V(s * size * 1.055f, rise * .916f, -depth * 1.103f);
                     mount.Tube(V(x, rise * .51f, -depth * .49f),
-                        V(s * size * 1.27f, rise * 1.11f, -depth * 1.272f),
-                        size * .205f, size * .129f, f.Carbon, 8, f.Conduit);
+                        sleeve, size * .192f, size * .135f, f.Carbon, 8, f.Conduit);
+                    mount.Tube(sleeve + Vector3.forward * (.176f * depth), sleeve,
+                        size * .161f, size * .153f, f.Plate, 10, Joint);
                 }
                 if (size < .328f) continue;
                 mount.Hull(Armor(faction), x * .54f, -depth * .792f, size * .239f, depth * .321f,
@@ -797,7 +793,7 @@ namespace Tide
                 if (supergun)
                 {
                     // These long cheek braces travel with the turret instead of crossing its swept path.
-                    Vector3 high = V(side * size * 1.18f, rise * (faction == 2 ? 1.95f : 1.49f), -depth * .61f);
+                    Vector3 high = V(side * size * 1.18f, rise * 1.49f, -depth * .61f);
                     SiteBus(mount, f, heel, high, Vector3.up, size * .175f);
                     SiteBus(mount, f, high, V(side * size * .57f, rise * .65f, -depth),
                         Vector3.up, size * .163f);
@@ -965,9 +961,10 @@ namespace Tide
                 float x = side * (.245f + .064f * tier);
                 float top = .283f + tier * .113f;
                 if (faction == 1)
-                    rack.Hull(Wedge, x, -.36f, .137f, .449f, .189f, top + .217f, Joint, f.Stripe, .44f, -side * 18);
+                    rack.Hull(Chamfer, x, -.366f, .137f, .391f, .189f, top + .038f, Joint, f.Plate, .21f, -side * 12);
                 if (faction == 2)
-                    rack.Tube(V(x, .271f, -.365f), V(x * 1.52f, top + .213f, -.732f), .113f, .041f, f.Plate, 7, Lamp);
+                    IskurFork(rack, f, V(x, .242f, -.343f), V(x * 1.26f, top + .044f, -.545f),
+                        V(x, .205f, -.692f), .078f);
                 float width = .144f + tier * .042f;
                 float half = .394f + tier * .073f;
                 rack.Tube(V(0, .165f, -.139f), V(x, .24f, -.139f), .143f, .133f, Steel, 8);
@@ -1038,8 +1035,9 @@ namespace Tide
             {
                 float h = .459f + tier * .086f;
                 rack.Post(0, -.255f, .157f, h, .076f, Steel);
-                rack.Hull(Armor(faction), 0, -.255f, .164f, .086f, h - .089f, h + .09f, f.Carbon, f.Stripe, .12f);
-                rack.Box(0, -.175f, .123f, .014f, h - .037f, h + .038f, f.Core);
+                rack.Hull(Armor(faction), 0, -.255f, .155f, .082f, h - .067f, h + .057f, f.Carbon, f.Plate, .12f);
+                rack.Box(0, -.175f, .119f, .014f, h - .038f, h + .022f, Glass);
+                rack.Box(-.089f, -.159f, .016f, .004f, h - .02f, h + .005f, f.Core);
             }
             Articulate(design, rack, pivot, Motion.Traverse, slot);
             Articulate(design, pods, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips);
@@ -1047,40 +1045,30 @@ namespace Tide
 
         private static void SkyFairing(Forge b, Finish f, float x, int side, float width, float length, int tier, bool experimental)
         {
-            float height = experimental ? .44f : .135f + .059f * tier;
+            float height = experimental ? .246f : .113f + .026f * tier;
             Vector3 At(float u, float y, float z) => V(x + side * width * u, y, z * length);
             switch (f.Faction)
             {
                 case 1:
-                    // Segmented overlapping covers, narrow at the front.
-                    for (int j = 0; j <= tier; j++)
-                    {
-                        float z = length * (.64f - .268f * j);
-                        float h = height * (.51f + .44f * j / tier);
-                        b.Hull(Wedge, x + side * j * .025f, z, width * (.84f + j * .097f),
-                            length * .32f, .04f, h, j == 1 ? f.Edge : f.Carbon, f.Plate, .28f);
-                    }
-                    StriderVane(b, At(.88f, .054f, .545f), At(.46f, height * .65f, .046f),
-                        At(1.1f + tier * .4f, height * 1.23f, -.26f * tier), .056f, f.Edge, f.Carbon);
+                    // Vented shrouds stop short of the forward tube collars.
+                    BrigadeCooler(b, f, side, V(Mathf.Abs(x), .093f, length * .782f),
+                        V(Mathf.Abs(x) + .26f * width, height, -.071f * length), width * .871f);
                     break;
                 case 2:
-                    IskurSpar(b, f, At(-.78f, .107f, .758f), At(.43f, height, -.147f),
-                        width * .661f, width * .42f, .048f);
-                    IskurFork(b, f, At(.63f, .073f, .726f), At(1.18f + tier * .21f, height * .84f,
-                        tier == 2 ? -.59f : .31f), At(.48f, height, -.11f), .084f);
-                    if (tier == 3)
-                        IskurSpar(b, f, At(.34f, .14f, .094f), At(1.62f, .469f, -.648f), .129f, .03f, .051f);
+                    IskurFork(b, f, At(-.72f, .089f, .73f), At(.15f, height, -.021f),
+                        At(.72f, .089f, .73f), width * .42f);
+                    IskurOptics(b, f, At(.15f, height, -.021f), Vector3.forward, width * .197f);
                     break;
                 case 3:
-                    b.Rib(At(0, .076f, .73f), At(.06f, height * 1.58f, .34f),
-                        At(.68f, height * .53f, -.42f), width * 1.23f, .127f, f, f.Edge);
-                    for (int j = 0; j < tier; j++)
-                    {
-                        float z = .54f - j * .31f;
-                        b.Rib(At(.593f, .078f, z), At(1.52f, height, z - .113f),
-                            At(1.32f + j * .23f, height * (1.13f + j * .23f), z - .458f),
-                            .093f, .09f, f, j == 0 ? f.Stripe : f.Edge, Vector3.right * side);
-                    }
+                    // Two ceramic skins close over the feed, with a narrow
+                    // inspection window down the centre of the rack.
+                    b.Loft(x, Joint, f.Plate, .81f,
+                        (-.11f * length, .073f, width * .58f, .033f),
+                        (.169f * length, .083f, width, height - .083f),
+                        (.514f * length, .083f, width * .937f, height - .089f),
+                        (.802f * length, .076f, width * .678f, .022f));
+                    b.Rib(At(0, height - .027f, .031f), At(0, height + .048f, .341f),
+                        At(0, height - .041f, .68f), width * .275f, .026f, f, BroodTeal, blunt: .62f);
                     break;
             }
         }

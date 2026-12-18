@@ -170,7 +170,7 @@ namespace Tide
                     if (order==null) StrategyMaintain(worker,player,harvest,brain);
                     continue;
                 }
-                int land=brain.Count(Role.Factory,Branch.Land), air=brain.Count(Role.Factory,Branch.Air);
+                int land=brain.Count(Role.Factory,Branch.Land)-(Doctrines ? brain.Total("1.cell") : 0), air=brain.Count(Role.Factory,Branch.Air);
                 if (land==0 && local && StrategyBuild(worker,brain,Role.Factory,home-front*13,branch:Branch.Land)) continue;
 
                 float grid=plan.Energy+plan.PendingPower-plan.Drain;
@@ -204,6 +204,9 @@ namespace Tide
                     StrategyBuild(worker,brain,Role.Factory,home+new Vector2(13,-7),branch:Branch.Air)) continue;
                 if (local && brain.EnemyAir>=2/defense && brain.Count(Role.AA)-brain.Count(Role.AA,Branch.Land)<2 &&
                     plan.MassRoom>0 && StrategyBuild(worker,brain,Role.AA,home+front*12)) continue;
+                if (Doctrines && worker.Def.Id=="1.engineer1" && land>0 && mines>=3 && plan.Spare &&
+                    brain.Total("1.cell")==0 && CanMake(worker,Specs["1.cell"]) &&
+                    StrategyOrderBuild(worker,brain,Specs["1.cell"],Snap(Specs["1.cell"],home+front*25))) continue;
                 if (local && plan.Spare && StrategyInfrastructure(worker,player,brain,home,enemy,front,tech,grid)) continue;
                 if (worker.First!=null) continue;
                 if (StrategyMaintain(worker,player,harvest,brain)) continue;

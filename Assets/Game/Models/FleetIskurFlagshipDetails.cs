@@ -79,20 +79,25 @@ namespace Tide
         // Lattice Envoy
         static void IskurLatticeEnvoyDetails(Forge b, Finish f)
         {
-            // Canted receive panels sit on short trunnions above the shoulder fairings.
+            // Brace each survey mast against the front pivot. The lower tie
+            // triangulates the outboard bearing without closing the aperture.
             for (int s = -1; s <= 1; s += 2)
             {
-                float x = .654f * s;
-                b.Hull(Chamfer, x, -.156f, .13f, .153f, 2.132f, 2.232f, f.Plate, Steel);
-                b.Post(x, -.166f, 2.227f, 2.391f, .043f, Joint);
-                b.Tube(V(x - .113f, 2.377f, -.166f), V(x + .113f, 2.377f, -.166f), .031f, .031f, Steel, 10);
-                b.Shell(x, f.Plate, f.Edge, .127f, (2.281f, -.109f, .149f, .041f),
-                    (2.47f, -.181f, .149f, .037f), (2.493f, -.191f, .13f, .027f));
-                for (int i = 0; i < 4; i++)
-                    b.Box(x, -.078f - i * .017f, .132f, .016f, 2.296f + i * .044f, 2.335f + i * .044f, f.Carbon);
+                Vector3 At(float x, float y, float z) => V(x * s, y, z);
+                Vector3 foot = At(.684f, 2.11f, .183f);
+                Vector3 bearing = At(1.053f, 2.341f, -.381f);
+                Vector3 mast = At(.418f, 2.416f, -.47f);
+                Vector3 tie = At(.796f, 2.069f, -.199f);
+                IskurFork(b, f, foot, bearing, mast, .075f);
+                IskurSpar(b, f, mast, foot, .036f, .054f, .027f);
+                b.Tube(tie, bearing, .039f, .027f, Joint, 8);
+                b.Tube(tie, Vector3.Lerp(bearing, foot, .51f), .021f, .017f, Steel, 6);
+                b.Tube(tie, Vector3.Lerp(bearing, mast, .53f), .021f, .017f, Steel, 6);
+                b.Tube(bearing - Vector3.up * .043f, bearing + Vector3.up * .03f, .059f, .055f, f.Edge, 10, f.Plate);
+                b.Tube(bearing + Vector3.up * .03f, bearing + Vector3.up * .041f, .031f, .029f, Steel, 8, Joint);
+                b.Hull(Chamfer, .684f * s, .179f, .084f, .073f, 2.047f, 2.138f, f.Plate, Steel);
+                b.Box(.684f * s, .249f, .057f, .006f, 2.091f, 2.122f, Glass);
             }
-            SightHead(b, f, V(-.071f, 2.213f, .126f), .167f);
-            RadioWhip(b, V(.654f, 2.216f, -.271f), .616f);
         }
 
         // Sunline
@@ -178,10 +183,8 @@ namespace Tide
         // Skyline Relay
         static void IskurSkylineRelayDetails(Forge b, Finish f)
         {
-            // Three fixed collectors below the rotating array. The original return optic
-            // protrudes through the centre of each coated objective.
-            var coating = Glass;
-            var iris = Glass;
+            // Retain the six mounting flats for the finder and yoke. Each
+            // telescope has a recessed primary and a three-vane secondary.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 120 * i, 0);
@@ -203,15 +206,19 @@ namespace Tide
                     void Band(float back, float r0, float front, float r1, Alloy paint, Vector3 normal) =>
                         b.Quad(Axis(back) + u * r0, Axis(back) + v * r0,
                             Axis(front) + v * r1, Axis(front) + u * r1, paint, normal);
+                    b.Face(Axis(.024f), Axis(.024f) + u * .119f, Axis(.024f) + v * .119f, Joint, -sight);
                     Band(.024f, .119f, .127f, .319f, f.Plate.Shade(.84f), u + v);
-                    Band(.127f, .319f, .157f, .342f, f.Stripe, u + v);
+                    Band(.127f, .319f, .157f, .342f, f.Edge, u + v);
                     Band(.157f, .342f, .309f, .361f, f.Plate, u + v);
-                    Band(.309f, .361f, .319f, .298f, Piston, sight);
-                    Band(.319f, .298f, .226f, .193f, f.Badge, sight);
+                    Band(.309f, .361f, .319f, .298f, Steel, sight);
+                    Band(.319f, .298f, .219f, .229f, f.Carbon, sight);
+                    Band(.219f, .229f, .196f, .174f, f.Edge, sight);
+                    if (j % 2 == 0)
+                        b.Tube(Axis(.286f), Axis(.281f) + u * .284f, .007f, .009f, Steel, 4);
                 }
-                b.Tube(Axis(.212f), Axis(.249f), .232f, .214f, Steel, 20, f.Edge);
-                b.Tube(Axis(.247f), Axis(.284f), .209f, .187f, coating, 20, coating);
-                b.Tube(Axis(.283f), Axis(.293f), .148f, .134f, iris, 20, Glass);
+                b.Tube(Axis(-.015f), Axis(.198f), .114f, .178f, Joint, 20, f.Edge);
+                b.Tube(Axis(.197f), Axis(.205f), .15f, .144f, Steel, 24, IskurFilter);
+                b.Tube(Axis(.256f), Axis(.301f), .044f, .036f, f.Carbon, 12, f.Edge);
 
                 // One, two and three registration strokes on the upper flats.
                 Vector3 Mark(float x, float t) =>
@@ -237,7 +244,7 @@ namespace Tide
                     b.Tube(sleeve, hinge, .024f, .024f, Piston, 8);
                     b.Tube(Pivot(.239f), Pivot(.409f), .102f, .098f, f.Carbon, 12, Steel);
                     b.Tube(Pivot(.406f), Pivot(.429f), .082f, .064f, f.Plate, 12, f.Badge);
-                    b.Tube(Pivot(.427f), Pivot(.435f), .027f, .023f, f.Edge, 8, f.Core);
+                    b.Tube(Pivot(.427f), Pivot(.435f), .027f, .023f, f.Edge, 8, Steel);
                 }
             }
         }
@@ -265,31 +272,33 @@ namespace Tide
                 Vector3 toe = radial * 1.563f;
                 b.Box(toe.x, toe.z, .091f, .009f, .115f, .12f, f.Stripe, angle);
 
-                // The polished ram is visible through a fork of folded porcelain.
-                Vector3 Ram(float y) => At(0, y, 1.477f - y * .184f);
-                b.Tube(Ram(.108f), Ram(.311f), .079f, .073f, f.Edge, 10, Steel);
-                b.Tube(Ram(.268f), Ram(.293f), .077f, .077f, Warning, 10);
-                b.Tube(Ram(.3f), Ram(.47f), .047f, .047f, Piston, 10);
-                b.Tube(Ram(.444f), Ram(.553f), .063f, .083f, f.Carbon, 10);
-                for (int s = -1; s <= 1; s += 2)
-                    IskurSpar(b, f, At(.143f * s, .102f, 1.428f), At(.161f * s, .557f, 1.325f),
-                        .059f, .073f, .058f, radial);
-
-                // The clamp encloses both rim segments. Paired index marks point inboard.
-                Shoe(1.302f, .284f, .207f, .516f, .65f, f.Edge, f.Carbon);
-                Shoe(1.305f, .266f, .192f, .644f, .699f, f.Plate.Shade(.8f), f.Plate);
+                // A pair of cylinders bears on each shoe. Route their pressure
+                // lines back along the two guide members below the corner clamp.
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    Vector3 Mark(float x, float z) => At(s * x, .701f, z);
-                    b.Quad(Mark(.077f, 1.223f), Mark(.128f, 1.223f), Mark(.207f, 1.344f),
-                        Mark(.156f, 1.344f), f.Stripe, Vector3.up);
-                    b.Quad(Mark(.151f, 1.362f), Mark(.203f, 1.362f), Mark(.191f, 1.38f),
-                        Mark(.139f, 1.38f), f.Badge, Vector3.up);
+                    Vector3 Ram(float y) => At(.062f * s, y, 1.477f - y * .184f);
+                    b.Tube(Ram(.108f), Ram(.311f), .042f, .038f, f.Edge, 10, Steel);
+                    b.Tube(Ram(.28f), Ram(.298f), .041f, .041f, Warning, 10);
+                    b.Tube(Ram(.3f), Ram(.47f), .022f, .022f, Piston, 10);
+                    b.Tube(Ram(.444f), Ram(.553f), .031f, .047f, f.Carbon, 10);
+                    Vector3 elbow = At(.142f * s, .216f, 1.442f);
+                    b.Tube(Ram(.192f), elbow, .007f, .007f, Steel, 6);
+                    b.Tube(elbow, At(.159f * s, .54f, 1.372f), .007f, .007f, Steel, 6);
+                    IskurSpar(b, f, At(.143f * s, .102f, 1.428f), At(.161f * s, .557f, 1.325f),
+                        .047f, .053f, .043f, radial);
                 }
-                Vector3 Lock(float y) => At(0, y, 1.349f);
-                b.Tube(Lock(.696f), Lock(.716f), .103f, .091f, Steel, 12, f.Carbon);
-                b.Tube(Lock(.714f), Lock(.722f), .069f, .067f, f.Conduit, 12);
-                b.Tube(Lock(.719f), Lock(.735f), .053f, .043f, Joint, 6, f.Plate);
+
+                // Recessed tie rods hold the two halves of the ceramic cap.
+                Shoe(1.302f, .284f, .207f, .516f, .65f, f.Edge, f.Carbon);
+                Shoe(1.305f, .266f, .192f, .644f, .699f, f.Plate.Shade(.8f), f.Plate);
+                Vector3 panel = radial * 1.342f;
+                b.Panel(panel.x, panel.z, .083f, .067f, .702f, f, angle);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Vector3 lockPin = At(.139f * s, .698f, 1.315f);
+                    b.Tube(lockPin, lockPin + Vector3.up * .011f, .031f, .027f, Steel, 10, Joint);
+                    b.Tube(lockPin, lockPin + Vector3.up * .016f, .017f, .015f, Joint, 6, f.Plate);
+                }
             }
         }
     }

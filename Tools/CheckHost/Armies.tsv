@@ -1,0 +1,65 @@
+Map	Tier	Faction	Army
+Desert	1	0	1*engineer1 2*scout1 7*tank1 2*aa1 1*arty1
+Desert	1	1	2*scout1 1*engineer1 9*tank1 2*aa1
+Desert	1	2	2*scout1 6*tank1 1*arty1 2*aa1 1*engineer1
+Desert	1	3	2*engineer1 1*scout1 6*tank1 1*arty1 2*aa1
+Desert	2	0	3*heavy2 1*mobileshield2 4*tank1 2*aa2 1*mobileradar2 2*arty2 1*engineer2 1*engineer1
+Desert	2	1	2*scout1 9*tank1 3*tank2 1*heavy2 1*mobilejammer2 2*aa1 1*mobileradar2 1*engineer2
+Desert	2	2	2*heavy2 4*tank2 1*mobileshield2 1*arty2 1*aa2 2*scout1 1*arty1 1*engineer2
+Desert	2	3	2*heavy2 5*tank1 2*mobileshield2 1*mobilejammer2 2*aa2 2*tank2 1*engineer2
+Desert	3	0	2*heavy3 4*heavy2 2*mobileshield2 1*aa3 2*arty2 1*airscout3 2*fighter3 1*engineer3
+Desert	3	1	2*heavy3 6*tank1 3*tank2 2*heavy2 1*mobilejammer2 1*airscout3 2*fighter3 2*aa2 1*engineer3
+Desert	3	2	2*heavy3 2*heavy2 2*mobileshield2 3*tank2 2*arty2 1*airscout3 2*fighter3 1*aa3 1*engineer3
+Desert	3	3	2*heavy3 3*heavy2 2*mobileshield2 2*tank2 2*arty2 1*aa3 2*fighter3 1*engineer3
+Desert	4	0	1*bastion4 1*heavy3 3*heavy2 1*mobileshield2 1*aa3 2*fighter3 1*airscout3 1*engineer3
+Desert	4	1	1*walker4 2*heavy3 6*tank1 3*tank2 1*airscout3 3*fighter3 1*mobilejammer2 1*heavy2 1*engineer2
+Desert	4	2	1*flyingcarrier4 1*heavy3 2*mobileshield2 3*tank2 3*fighter3 1*airscout3 2*scout1 1*engineer3
+Desert	4	3	1*behemoth4 2*heavy2 2*mobileshield2 3*tank2 1*aa3 2*fighter3 1*heavy3 1*engineer3
+Viridia	1	0	1*scout1 1*engineer1 5*tank1 3*arty1 2*aa1
+Viridia	1	1	2*scout1 1*engineer1 6*tank1 2*arty1 2*aa1
+Viridia	1	2	2*scout1 5*tank1 2*arty1 2*aa1 1*engineer1
+Viridia	1	3	2*engineer1 1*scout1 5*tank1 3*arty1 2*aa1
+Viridia	2	0	3*heavy2 3*arty2 2*aa2 1*mobileshield2 1*mobileradar2 1*engineer2 2*tank1
+Viridia	2	1	1*heavy2 6*tank1 2*arty2 1*mobilejammer2 1*mobileshield2 2*aa2 2*transport1 2*scout1 1*engineer2
+Viridia	2	2	2*heavy2 2*arty2 2*arty1 2*scout1 1*mobileshield2 2*aa2 2*tank2 1*engineer2
+Viridia	2	3	3*heavy2 2*arty2 2*mobileshield2 2*aa2 2*arty1 1*tank2 1*engineer2
+Viridia	3	0	2*heavy3 3*arty2 3*heavy2 1*aa3 1*mobileshield2 1*transport2 2*fighter2 1*engineer2 2*scout1 2*tank2
+Viridia	3	1	1*heavy3 6*tank1 2*heavy2 3*arty2 2*aa2 1*airscout3 2*fighter3 2*bomber3 1*mobilejammer2
+Viridia	3	2	2*heavy3 3*arty2 2*mobileshield2 2*arty1 2*scout1 1*airscout3 3*fighter3 1*aa3 1*engineer3 2*tank2
+Viridia	3	3	2*heavy3 2*heavy2 3*arty2 2*mobileshield2 1*aa3 2*fighter3 2*tank2 1*engineer3
+Viridia	4	0	1*supergun4 2*heavy3 1*aa3 2*arty2 2*fighter3 1*airscout3 1*mobileshield2 1*engineer3
+Viridia	4	1	1*omni4 2*heavy3 9*tank1 3*arty2 1*aa3 3*fighter3 2*bomber3 1*airscout3 2*heavy2
+Viridia	4	2	1*supergun4 2*heavy3 2*mobileshield2 2*airscout3 3*fighter3 1*aa3 2*arty1 1*engineer3
+Viridia	4	3	1*walker4 1*heavy3 2*heavy2 2*mobileshield2 1*aa3 3*fighter3 2*tank2 1*engineer3
+Ares	1	0	2*scout1 2*engineer1 6*tank1 2*aa1 1*arty1
+Ares	1	1	2*scout1 2*engineer1 6*tank1 2*aa1 1*arty1
+Ares	1	2	2*scout1 6*tank1 1*arty1 2*aa1 1*engineer1
+Ares	1	3	2*engineer1 1*scout1 5*tank1 2*arty1 2*aa1
+Ares	2	0	3*tank2 5*tank1 1*engineer1 2*heavy2 1*mobileshield2 2*aa2 1*mobileradar2 1*arty2
+Ares	2	1	4*tank2 1*mobileshield2 3*scout1 1*heavy2 6*tank1 1*mobilejammer2 2*fighter2 1*engineer2
+Ares	2	2	5*tank2 2*mobileshield2 2*scout1 2*heavy2 1*aa2 1*engineer2
+Ares	2	3	4*tank2 2*heavy2 2*mobileshield2 2*aa2 1*arty2 1*engineer2 2*tank1
+Ares	3	0	2*heavy3 3*tank2 4*tank1 2*engineer1 1*aa3 1*mobileshield2 3*fighter2 1*airscout3 2*arty2 1*engineer3
+Ares	3	1	2*destroyer2 3*tank2 2*mobileshield2 1*heavy3 3*tank1 1*airscout3 2*fighter3 2*submarine2 1*navalengineer2
+Ares	3	2	2*heavy3 5*tank2 2*mobileshield2 2*arty2 1*airscout3 2*fighter3 1*aa3 1*engineer2 2*scout1
+Ares	3	3	2*heavy3 4*tank2 2*mobileshield2 2*heavy2 1*aa3 2*fighter3 2*arty2 1*engineer3
+Ares	4	0	1*breakwater4 3*tank2 4*tank1 2*engineer1 3*fighter3 1*airscout3 1*aa3 2*heavy2 1*engineer3
+Ares	4	1	1*walker4 2*destroyer2 4*tank2 2*submarine2 2*fighter2 1*airscout3 1*heavy3 3*tank1 1*navalengineer2
+Ares	4	2	1*ark4 5*tank2 2*mobileshield2 2*airscout3 3*fighter3 1*heavy3 1*engineer2
+Ares	4	3	1*walker4 4*tank2 2*mobileshield2 2*heavy2 3*fighter3 1*aa3 1*heavy3 1*engineer3
+Pelagos	1	0	1*navalengineer1 2*frigate1 2*submarine1 1*airscout1 1*fighter1
+Pelagos	1	1	1*navalengineer1 2*submarine1 2*frigate1 1*airscout1 1*fighter1 1*scout1
+Pelagos	1	2	1*navalengineer1 2*frigate1 1*submarine1 2*airscout1 2*fighter1
+Pelagos	1	3	2*navalengineer1 2*frigate1 2*submarine1 1*fighter1 1*airscout1
+Pelagos	2	0	2*destroyer2 1*cruiser2 1*submarine2 1*mobilesonar2 2*fighter2 1*navalengineer2
+Pelagos	2	1	2*destroyer2 2*submarine2 1*mobilesonar2 1*cruiser2 1*navalengineer1 2*fighter1 1*scout1
+Pelagos	2	2	2*destroyer2 1*mobilesonar2 1*submarine2 1*cruiser2 2*fighter2 1*navalengineer1 1*airscout1
+Pelagos	2	3	1*destroyer2 2*submarine2 1*cruiser2 1*mobilesonar2 2*frigate1 1*navalengineer1 2*fighter1
+Pelagos	3	0	1*battleship3 1*carrier3 2*destroyer2 1*cruiser2 1*submarine2 1*mobilesonar2 2*fighter3 1*airscout3
+Pelagos	3	1	2*battlecruiser3 2*destroyer2 1*submarine2 1*mobilesonar2 1*cruiser2 1*airscout3 2*fighter3 2*navalengineer1
+Pelagos	3	2	1*battleship3 2*mobilesonar2 2*submarine2 1*cruiser2 1*destroyer2 1*airscout3 3*fighter3 1*navalengineer2
+Pelagos	3	3	1*battleship3 2*destroyer2 2*submarine2 1*cruiser2 1*mobilesonar2 2*fighter3 1*navalengineer2
+Pelagos	4	0	1*breakwater4 1*battleship3 2*destroyer2 1*cruiser2 1*submarine2 1*mobilesonar2 2*fighter3 1*navalengineer1
+Pelagos	4	1	1*carrier4 2*submarine2 1*cruiser2 1*mobilesonar2 2*fighter3 1*airscout3 1*destroyer2 1*navalengineer1
+Pelagos	4	2	1*ark4 1*battleship3 2*mobilesonar2 2*submarine2 1*cruiser2 2*fighter3 1*airscout3 1*navalengineer2
+Pelagos	4	3	1*gunship4 1*battleship3 1*destroyer2 2*submarine2 1*cruiser2 1*mobilesonar2 3*fighter3 1*navalengineer2

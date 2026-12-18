@@ -29,11 +29,12 @@ namespace Tide
                         aircraftBerths[state.Dock] = occupied | state.Flight.BerthMask;
                     }
                 }
-                if (u.Def.Capacity > 0 || u.First?.Kind != ActionKind.Load || u.Paused)
+                if (u.First?.Kind != ActionKind.Load || u.Paused || u.Def.Capacity > 0 && !Doctrines)
                     continue;
                 Unit transport = Get(u.First.Target);
                 if (transport == null || transport.First != null || !Allies(u.Owner, transport.Owner)
-                    || !MotionCanCarry(transport, u) || MotionFreeSlots(transport) < Mathf.Max(1, u.Def.Slots))
+                    || !MotionCanCarry(transport, u) || MotionFreeSlots(transport) < Mathf.Max(1, u.Def.Slots)
+                    || u.Def.Capacity > 0 && MotionCanCarry(u, transport))
                     continue;
                 if (!motionLoadRequests.TryGetValue(transport.Id, out Unit previous)
                     || (u.Pos - transport.Pos).sqrMagnitude < (previous.Pos - transport.Pos).sqrMagnitude)
@@ -190,8 +191,8 @@ namespace Tide
             MotionAirStep(u, target, false);
         }
 
-        private static float MotionCruise(Unit u, float throttle = 1) =>
-            u.Def.Speed * (u.Def.Fuel > 0 && u.Fuel <= 0 ? Mathf.Min(.48f, throttle) : throttle);
+        private float MotionCruise(Unit u, float throttle = 1) =>
+            TravelSpeed(u) * (u.Def.Fuel > 0 && u.Fuel <= 0 ? Mathf.Min(.48f, throttle) : throttle);
 
         private static float MotionCruiseHeight(Unit u) => u.Def.Fuel > 0 && u.Fuel <= 0
             ? Mathf.Max(2.5f, u.Def.Altitude * .42f) : Mathf.Max(3, u.Def.Altitude);
@@ -296,7 +297,11 @@ namespace Tide
             }
         }
 
-        private static bool MotionCanCarry(Unit transport, Unit passenger)
+        public bool CanCarry(Unit transport, Unit passenger) =>
+            transport != null && passenger != null && Allies(transport.Owner, passenger.Owner)
+            && MotionCanCarry(transport, passenger) && MotionFreeSlots(transport) >= Mathf.Max(1, passenger.Def.Slots);
+
+        private bool MotionCanCarry(Unit transport, Unit passenger)
         {
             if (transport == passenger || !transport.Ready || !passenger.Ready || transport.Def.Capacity <= 0
                 || passenger.Def.Building || passenger.Def.Speed <= 0 || passenger.Cargo.Count != 0
@@ -305,8 +310,23 @@ namespace Tide
             if (passenger.Role == Role.Commander
                 && (transport.Role != Role.Transport || transport.Layer != Layer.Air || transport.Def.Tier < 2))
                 return false;
-            return Mathf.Max(1, passenger.Def.Slots) <= transport.Def.Capacity;
+            if (Mathf.Max(1, passenger.Def.Slots) > transport.Def.Capacity) return false;
+            if (!Doctrines) return true;
+            if (passenger.BroodExpiry != 0) return false;
+            return transport.Def.Id switch
+            {
+                "0.frigate1" => passenger.Role == Role.Engineer && passenger.Def.Tier == 1,
+                "0.tank2" => passenger.Def.Tier == 1 && passenger.Def.Slots == 1,
+                "0.mobileshield2" => transport.Cargo.Count == 0 && passenger.HP < passenger.MaxHP
+                    && GeuArmor(passenger),
+                "1.heavy3" => passenger.Def.Id == "1.tank1",
+                _ => true
+            };
         }
+
+        // A naval escort has to stop short of the shoreline on both legs.
+        private static float MotionBoardingRange(Unit transport, Unit passenger) =>
+            transport.Layer == Layer.Naval ? 10 : transport.Def.Radius + passenger.Def.Radius + 2.2f;
 
         private int MotionFreeSlots(Unit transport)
         {
@@ -326,12 +346,15 @@ namespace Tide
             if (target == null || !Allies(actor.Owner, target.Owner))
                 return MotionPop(actor);
             Unit transport = actor.Def.Capacity > 0 ? actor : target;
+            // An empty surface carrier may itself be a passenger of a larger lift.
+            if (Doctrines && transport == actor && target.Def.Capacity > 0 && !MotionCanCarry(actor, target))
+                transport = target;
             Unit passenger = transport == actor ? target : actor;
             if (!MotionCanCarry(transport, passenger) || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
                 return MotionPop(actor);
 
             float distance = Vector2.Distance(transport.Pos, passenger.Pos);
-            float boarding = transport.Def.Radius + passenger.Def.Radius + 2.2f;
+            float boarding = MotionBoardingRange(transport, passenger);
             if (transport == actor && transport.Layer == Layer.Air && distance <= boarding + 4)
                 state.Landing = MotionDropHeight(transport.Pos);
             if (distance > boarding)
@@ -351,7 +374,7 @@ namespace Tide
                 || passenger.First.Target != transport.Id || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
                 return false;
 
-            float boarding = transport.Def.Radius + passenger.Def.Radius + 2.2f;
+            float boarding = MotionBoardingRange(transport, passenger);
             if (transport.Layer == Layer.Air && (transport.Pos - passenger.Pos).sqrMagnitude < (boarding + 4) * (boarding + 4))
                 state.Landing = MotionDropHeight(transport.Pos);
             if (MotionTravel(transport, state, passenger.Pos, boarding))
@@ -366,6 +389,10 @@ namespace Tide
             passenger.Launch = null;
             if (passenger.First?.Kind == ActionKind.Load && passenger.First.Target == transport.Id)
                 passenger.Orders.RemoveAt(0);
+            else if (transport.Def.Id == "0.mobileshield2" && passenger.Owner == transport.Owner)
+                // A recovery order recalls this vehicle. Leave it at the workshop
+                // instead of immediately resuming its previous advance.
+                passenger.Orders.Clear();
             transport.Cargo.Add(passenger.Id);
             passenger.Carrier = transport.Id;
             passenger.Velocity = Vector2.zero;
@@ -410,7 +437,10 @@ namespace Tide
                 return false;
             }
 
-            if (MotionTouchdownTravel(transport, state, pickup))
+            // A ferry returning to water must reach its original pier. Stopping at
+            // shore-transfer distance again can put the next passenger out of reach.
+            bool precise = transport.Layer != Layer.Air && Map.Pass(pickup, transport.Layer, transport.Def.Radius);
+            if (precise ? MotionTravel(transport, state, pickup, 1) : MotionTouchdownTravel(transport, state, pickup))
                 return true;
             if (!MotionGroundAccess(transport) || Tick < state.ArrivalRetry)
                 return false;
@@ -428,6 +458,7 @@ namespace Tide
                         || (!requested && (passenger.First != null || passenger.Role == Role.Commander)))
                         continue;
                     float d = (transport.Pos - passenger.Pos).sqrMagnitude;
+                    if (transport.Layer != Layer.Air && d > 100) continue;
                     if (d < nearest || (d == nearest && best != null && passenger.Id < best.Id))
                     {
                         best = passenger;
@@ -450,6 +481,8 @@ namespace Tide
 
         private bool MotionTouchdownTravel(Unit transport, MotionState state, Vector2 point)
         {
+            if (transport.Layer != Layer.Air)
+                return MotionTravel(transport, state, point, transport.Layer == Layer.Naval ? 9 : 4);
             float approach = Mathf.Max(10, transport.Def.Speed);
             if (transport.Layer == Layer.Air && (transport.Pos - point).sqrMagnitude <= approach * approach)
                 state.Landing = MotionDropHeight(transport.Pos);
@@ -517,6 +550,14 @@ namespace Tide
                     Vector2 probe = center + MotionDirection(i * 360f / samples + transport.Facing) * radius;
                     if (!Map.Pass(probe, passenger.Layer, passenger.Def.Radius))
                         continue;
+                    if (transport.Layer != Layer.Air)
+                    {
+                        float separation = transport.Def.Radius + passenger.Def.Radius + .15f;
+                        float distance = (probe - transport.Pos).sqrMagnitude;
+                        if (distance < separation * separation || distance > 100) continue;
+                        if (transport.Layer == Layer.Land && !MotionTerrainClear(transport, transport.Pos, probe))
+                            continue;
+                    }
                     bool clear = true;
                     foreach (Unit other in motionObstacles)
                     {

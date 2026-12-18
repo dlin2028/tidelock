@@ -171,6 +171,20 @@ namespace Tide
             }
         }
 
+        const int FlashLimit = 180, FlightLimit = 560;
+        // The last sixteen slots in each pass are for strategic exchanges.
+        // Use the same allowance when a round moves into its contact frame.
+        static int SalvoReserve(Gun gun, Spec emitter) => gun?.Kind switch
+        {
+            ShotKind.Nuke or ShotKind.AntiNuke => 32,
+            ShotKind.Tactical => 16,
+            ShotKind.Shell when emitter?.Role == Role.Supergun => 16,
+            _ => 0
+        };
+
+        static bool FlightAvailable(int drawn, Shot shot) =>
+            drawn < FlightLimit || drawn < FlightLimit + SalvoReserve(shot.Gun, shot.Emitter);
+
         void DrawEffects(Game game, Camera camera, float detail, CameraFrame frame)
         {
             int viewer = game.Viewer;
@@ -182,6 +196,7 @@ namespace Tide
             int navalBursts = 0;
             int fireBursts = 0;
             int projectiles = 0;
+            int extraSearch = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
             // A sweep can outlast the entire flash history while traversing. Draw one ray per active mount.
@@ -195,7 +210,8 @@ namespace Tide
                 var beam = new Flash
                 {
                     Source = source.Id, Owner = source.Owner, Emitter = source.Def, Gun = gun, Slot = slot,
-                    Pos = World.CombatMuzzle(source, gun), End = mount.BeamPoint(game.Alpha)
+                    Pos = World.CombatMuzzle(source, gun), End = mount.BeamPoint(game.Alpha),
+                    Barrel = gun.Linked ? 0 : FiringPose.Discharge(mount) % Mathf.Max(1, gun.Barrels)
                 };
                 if (!frame.Canvas.InView((beam.Pos + beam.End) * .5f, (beam.End - beam.Pos).magnitude * .5f + 10)) continue;
                 float age = Age(game, mount.Sweep.Started);
@@ -209,9 +225,9 @@ namespace Tide
             }
             for (int i = world.Flashes.Count - 1; i >= 0; i--)
             {
-                // Past the ordinary-effects budget only lingering blasts and
-                // nukes can draw. Skip the run of newer ordinary impacts.
-                if (ordinaryFlashes >= 180 && i > world.LastLargeFlash)
+                // Tactical hits can be too small for LastLargeFlash. Search a
+                // bounded run of recent events for them before jumping back.
+                if (ordinaryFlashes >= FlashLimit && i > world.LastLargeFlash && ++extraSearch > 512)
                 {
                     i = world.LastLargeFlash;
                     if (i < 0) break;
@@ -220,7 +236,11 @@ namespace Tide
                 if (flash.Kind == "fire" || flash.Kind == "launch") continue;
                 float linger = Spectacle.LargeBlastDuration(flash);
                 bool priority = linger > 0 && lingeringBlasts < 24;
-                if (!priority && flash.Kind != "nuke" && ordinaryFlashes >= 180) continue;
+                if (!priority && ordinaryFlashes >= FlashLimit)
+                {
+                    int reserve = SalvoReserve(flash.Gun ?? flash.Flight?.Gun, flash.Emitter);
+                    if (ordinaryFlashes >= FlashLimit + reserve) continue;
+                }
                 float age = Age(game, flash.Tick);
                 if (flash.Kind == "beam")
                 {
@@ -257,7 +277,7 @@ namespace Tide
                 {
                     var shot = flash.Flight;
                     float delay = ContactDelay(shot);
-                    if (age < World.Dt && projectiles < 560)
+                    if (age < World.Dt && FlightAvailable(projectiles, shot))
                     {
                         float fraction = delay > 0f ? Mathf.Clamp01(age / delay) : 1f;
                         var head = Vector3.Lerp(shot.Prev, shot.Launch.HasValue ? shot.Pos : flash.Pos, fraction);
@@ -265,8 +285,11 @@ namespace Tide
                         {
                             float previous = shot.Launch.HasValue ? shot.Age - delay :
                                 Mathf.Floor((shot.Age - .0001f) / World.Dt) * World.Dt;
-                            DrawProjectile(camera, frame, shot, head, previous + Mathf.Min(age, delay),
-                                clock, detail, friendly, viewer, fraction);
+                            // A very short flight can finish before its first rendered frame.
+                            // Stop its sampling clock at contact so the flash still starts at release.
+                            float sampled = Mathf.Min(age, delay);
+                            DrawProjectile(camera, frame, shot, head, previous + sampled,
+                                clock - (age - sampled), detail, friendly, viewer, fraction);
                             projectiles++;
                         }
                     }
@@ -299,7 +322,7 @@ namespace Tide
                 if (age >= duration) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
                 bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
-                if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, out var port))
+                if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, flash.Barrel, out var port))
                     flash.Pos = port.Point;
                 Vector3 origin = flash.Ruin?.Impact ?? flash.Pos;
                 if (!startVisible || (!fixedContact && !frame.Canvas.InView(origin, margin))) continue;
@@ -334,7 +357,7 @@ namespace Tide
                         fireBursts++;
                     }
                 }
-                else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
+                else DrawFlash(frame, flash, age, age / duration, detail);
                 if (priority) lingeringBlasts++;
                 else ordinaryFlashes++;
             }
@@ -342,8 +365,7 @@ namespace Tide
             foreach (Shot shot in world.Shots)
             {
                 if (shot.Dead || shot.Gun == null) continue;
-                ShotKind kind = shot.Gun.Kind;
-                if (projectiles >= 560 && kind != ShotKind.Nuke && kind != ShotKind.AntiNuke) continue;
+                if (!FlightAvailable(projectiles, shot)) continue;
                 Vector3 point = Vector3.LerpUnclamped(shot.Prev, shot.Pos, game.Alpha);
                 bool friendly = Friendly(viewer, shot.Owner);
                 if (!frame.Canvas.InView(point, 16) || (!friendly && !world.Lit(viewer, Xz(point)))) continue;
@@ -400,7 +422,7 @@ namespace Tide
                 if (unit.Def.Debris) continue;
                 bool smoke = damaged < 42 && zoom < 76 && unit.HP < .46f * unit.MaxHP;
                 bool working = unit.Powered && !unit.Paused && serviceView && activity < 64 && HasActivity(unit);
-                if (!smoke && !working && (!unit.Powered || unit.Def.Bubble <= 0 && (!unit.Def.Builder || unit.Power <= .03f))) continue;
+                if (unit.ServiceTarget == 0 && !smoke && !working && (!unit.Powered || unit.Def.Bubble <= 0 && (!unit.Def.Builder || unit.Power <= .03f))) continue;
                 if (world.Seen(viewer, unit) != Visibility.Visible) continue;
                 Vector3 position = Pose(unit, game.Alpha);
                 if (!frame.Canvas.InView(position, Mathf.Max(16, unit.Def.Bubble))) continue;
@@ -411,12 +433,13 @@ namespace Tide
                 }
                 if (!unit.Powered) continue;
                 if (working && DrawActivity(frame, camera, unit, position, clock, detail)) activity++;
-                if (unit.Def.Bubble > 0 && unit.Shield > 0 && shields < 32)
+                if (unit.Def.Bubble > 0 && shields < 32 && (unit.Shield > 0 ||
+                    world.FieldSupport && unit.ShieldBreakTick >= 0 && world.Tick - unit.ShieldBreakTick < 5))
                 {
-                    DrawShield(mesh, camera, position, unit, Clock(game), detail);
+                    DrawShield(mesh, camera, position, unit, clock, detail);
                     shields++;
                 }
-                if (unit.Def.Builder && unit.Power > .03f && beams < 70 && DrawWorkBeam(game, frame, camera, unit, position, detail))
+                if ((unit.ServiceTarget != 0 || unit.Def.Builder && unit.Power > .03f) && beams < 70 && DrawWorkBeam(game, frame, camera, unit, position, detail))
                     beams++;
             }
         }
@@ -429,21 +452,18 @@ namespace Tide
             Unit victim = mount?.BeamVictim > 0 ? world.Get(mount.BeamVictim) : null;
             bool endVisible = victim == null || world.Seen(viewer, victim) == Visibility.Visible;
             if (endVisible && victim != null && mount.Sweep == null)
-            {
-                Vector2 p = Vector2.Lerp(victim.Prev, victim.Pos, game.Alpha);
-                float height = Mathf.Lerp(victim.PrevHeight, victim.Y, game.Alpha);
-                float facing = Mathf.LerpAngle(victim.PrevFacing, victim.Facing, game.Alpha);
-                flash.End = new Vector3(p.x, height, p.y) + Quaternion.AngleAxis(facing, Vector3.up) * mount.BeamLocalOffset;
-            }
+                flash.End = FiringPose.BeamContact(mount, victim, game.Alpha);
             endVisible = endVisible && world.Lit(viewer, Xz(flash.End));
             if (!startVisible && !endVisible) return false;
-            if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, out var port))
+            if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, flash.Barrel, out var port))
                 flash.Pos = port.Point;
             Vector3 start = startVisible ? flash.Pos : Vector3.Lerp(flash.End, flash.Pos, .16f);
             Vector3 end = endVisible ? flash.End : Vector3.Lerp(flash.Pos, flash.End, .16f);
             RayLook ray = Ray(flash.Emitter, flash.Gun, flash.Slot, out var energy);
             float? targetRadius = mount?.Sweep?.Miss == true ? null : victim?.Def.Radius ?? 0;
-            DrawRay(frame, camera, start, end, targetRadius, intensity, energy, startVisible, endVisible, ray, age, duration);
+            // Scatter belongs to the firing event, independent of camera and interpolated pose.
+            int shotSeed = unchecked(flash.Source * 97 + flash.Slot * 17 + (mount?.Sweep?.Started ?? flash.Tick) * 59);
+            DrawRay(frame, camera, start, end, targetRadius, intensity, energy, startVisible, endVisible, ray, age, duration, shotSeed);
             return true;
         }
 
@@ -451,15 +471,15 @@ namespace Tide
         {
             switch (kind)
             {
-                case "shield": return .62f;
+                case "shield": return .42f;
                 case "crash": return 1.6f;
-                case "build": return 1.25f;
-                case "teleport": return 1.36f;
+                case "build": return .73f;
+                case "teleport": return 1.05f;
                 default: return 1.05f;
             }
         }
 
-        void DrawFlash(Game game, Camera camera, CameraFrame frame, Flash flash, float age, float t, float detail)
+        void DrawFlash(CameraFrame frame, Flash flash, float age, float t, float detail)
         {
             Vector3 pos = flash.Pos;
             if (flash.Kind == "crash" && flash.End != default)
@@ -467,81 +487,96 @@ namespace Tide
             pos.y = Mathf.Max(pos.y, Mathf.Max(0, world.Map.Height(Xz(pos))) + .14f);
             float radius = Mathf.Clamp(flash.Radius, .4f, world.Size * .25f);
             float brightness = 1 - t;
-            Vector3 elevated = pos + Vector3.up * radius * .22f;
-            var mesh = frame.Effects;
+            float pixel = frame.Canvas.UnitsPerPixel(pos);
+            int seed = (flash.Tick * 53 + Mathf.RoundToInt(pos.x * 17 + pos.z * 29)) & 65535;
+            var fx = frame.Flight;
             switch (flash.Kind)
             {
                 case "shield":
-                    float size = Mathf.Clamp(radius * .12f, .72f, 3.3f);
-                    Billboard(mesh, camera, pos, size * (1 + t * 1.6f), size * (.75f + t), Opacity(Blue, .85f * brightness));
-                    ScreenPulse(frame.Canvas, pos, 5 + 23 * t, Opacity(Teal, brightness * .85f), 1.45f, 6);
+                    // A contact glints where the field absorbed it. Keep this
+                    // legible even on the last hit that exhausts the shield.
+                    float size = Mathf.Max(7 * pixel, Mathf.Clamp(radius * .075f, .53f, 1.73f));
+                    float flare = brightness * brightness;
+                    fx.Glow(pos, size, Opacity(Blue, flare));
+                    if (detail > .2f)
+                    {
+                        var span = Radial(seed * .13f) * (size * (.18f + .65f * t));
+                        var core = Opacity(Spindrift, .84f * flare);
+                        fx.Streak(pos - span, pos, .008f, size * .078f, Opacity(Blue, 0), core);
+                        fx.Streak(pos, pos + span, size * .078f, .008f, core, Opacity(Blue, 0));
+                    }
                     break;
 
                 case "build":
-                    GroundWave(mesh, camera, Xz(pos), radius * (.8f + t * 1.3f), .16f, Opacity(Teal, brightness * .85f), 4);
-                    ScreenPulse(frame.Canvas, elevated, 8 + 17 * t, Opacity(Teal, brightness * .55f), 1.3f, 4);
-                    Billboard(mesh, camera, elevated, radius * .33f, radius * (1.2f + t * 2.6f), Opacity(Teal, .40f * brightness));
+                    // Also used by field repairs and brood production.
+                    Vector3 seam = pos + Vector3.up * (.71f * radius);
+                    fx.Glow(seam, Mathf.Max(7 * pixel, radius * .61f), Opacity(Teal, .79f * brightness));
+                    if (detail > .2f)
+                        WeldingSparks(fx, seam, Mathf.Min(1.43f, radius * .61f), t, seed, detail);
                     break;
 
                 case "teleport":
-                    GroundWave(mesh, camera, Xz(pos), radius * (.25f + t * 1.8f), .26f, Opacity(Violet, brightness * .92f), 24);
-                    GroundWave(mesh, camera, Xz(pos), radius * (.19f + t * 1.2f), .19f, Opacity(Teal, brightness * .78f), 16);
-                    Billboard(mesh, camera, pos + Vector3.up * radius * 1.65f, radius * (.30f + t * .25f),
-                        radius * (1.9f + t), Opacity(Violet, brightness * .82f));
-                    DrawSparks(mesh, camera, pos, radius * 1.02f, t, 9, Teal, flash.Tick);
+                    // Both ends are culled independently. Never draw toward
+                    // the other end of a jump through unexplored terrain.
+                    fx.Glow(pos, Mathf.Max(pixel * 9, radius * .72f), Opacity(Violet, brightness));
+                    if (detail <= .16f) break;
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var offset = Radial(i * 2.4f + Hash01(seed, i)) * radius;
+                        Vector3 basePoint = pos + offset * (.21f + .37f * t);
+                        float h = (.24f + Hash01(seed + 5, i)) * radius * (1 - t * t);
+                        fx.Streak(basePoint, basePoint + Vector3.up * h, .021f * radius, .009f * radius,
+                            Opacity(Violet, brightness * .64f), Opacity(Teal, 0));
+                        fx.Puff(basePoint + offset * (.42f * t), radius * (.16f + .32f * t),
+                            Opacity(Spindrift, .28f * Mathf.Sin(t * Mathf.PI)), seed + i, t);
+                    }
                     break;
 
                 case "crash":
                 case "blast":
-                    DrawBlast(mesh, camera, pos, radius, t, detail, flash.Tick);
-                    if (detail < .72f && radius >= 1.1f)
-                        ScreenPulse(frame.Canvas, pos, Mathf.Lerp(6, 18, t), Opacity(Gold, .71f * brightness * (1 - detail)), 1.35f, 12);
+                    DrawBlast(fx, pos, radius, t, detail, seed, pixel);
                     break;
 
                 default:
                     Color color = Mods.Effect(world, flash.Kind, Teal);
-                    Billboard(mesh, camera, elevated, radius * (1 + t), radius * (.7f + t), Opacity(color, .79f * brightness));
-                    ScreenPulse(frame.Canvas, elevated, 6 + 14 * t, Opacity(color, .72f * brightness), 1.35f, 8);
+                    fx.Glow(pos + Vector3.up * radius * .22f, Mathf.Max(pixel * 7, radius * .86f),
+                        Opacity(color, .82f * brightness));
                     break;
             }
         }
 
-        void DrawBlast(SignalMesh mesh, Camera camera, Vector3 pos, float radius, float t, float detail, int seed)
+        void DrawBlast(FlightMesh fx, Vector3 pos, float radius, float t, float detail, int seed, float pixel)
         {
-            float growth = 1 - (1 - t) * (1 - t);
-            float heat = (1 - t) * (1 - t);
-            Billboard(mesh, camera, pos + Vector3.up * radius * (.25f + t * .34f), radius * (.49f + growth * .99f),
-                radius * (.57f + growth * .85f), Opacity(Ember, .84f * heat), 14);
-            Billboard(mesh, camera, pos + Vector3.up * radius * .37f, radius * (.35f + growth * .4f),
-                radius * (.40f + growth * .44f), Opacity(Gold, heat * .89f), 12);
-            if (radius > .75f)
-                GroundWave(mesh, camera, Xz(pos), radius * (.29f + growth * 1.53f), Mathf.Clamp(radius * .075f, .16f, .50f),
-                    Opacity(Gold, (1 - t) * .67f), radius > 4 ? 32 : 18);
-            if (detail <= .16f) return;
-
-            DrawSparks(mesh, camera, pos, radius * 1.43f, t, radius > 4 ? 12 : 6, Gold, seed);
-            if (t <= .13f) return;
-            for (int i = 0; i < 3; i++)
-            {
-                float a = Hash01(seed, i) * 6.28f;
-                float shift = radius * (.12f + t * .45f) * (i + 1);
-                Vector3 smoke = pos + new Vector3(Mathf.Cos(a) * shift, radius * (t * .90f + .19f + .23f * i), Mathf.Sin(a) * shift);
-                float spread = radius * (.26f + t * .51f);
-                Billboard(mesh, camera, smoke, spread, spread * 1.17f, Opacity(Smoke, detail * (1 - t) * .53f), 9);
-            }
+            float ground = world.Map.Height(Xz(pos));
+            bool surface = pos.y - Mathf.Max(0, ground) < radius + .4f;
+            bool water = surface && ground < -.05f;
+            float size = Mathf.Min(radius * .69f, 5);
+            float heat = Mathf.Clamp01(1 - t * 7);
+            fx.Glow(pos, Mathf.Max(pixel * 8, size * .77f), Opacity(water ? Spindrift : Ivory, heat * .89f));
+            if (detail > .16f)
+                BurstCloud(fx, pos, size, t, seed, Ember, water, radius > 4 ? 6 : 4);
+            else
+                fx.Puff(pos + Vector3.up * (size * t), Mathf.Max(4 * pixel, size * (.42f + t)),
+                    Opacity(water ? Spindrift : surface ? GroundDust : Soot, .66f * (1 - t)), seed, t);
         }
 
         void DrawShield(SignalMesh mesh, Camera camera, Vector3 center, Unit unit, float clock, float detail)
         {
-            float max = unit.Def.Shield + (unit.Has(Enhancement.Shield) ? 650 : 0);
+            float max = world.ShieldCapacity(unit);
             float power = Mathf.Clamp01(unit.Shield / Mathf.Max(1, max));
-            float alert = unit.LastHit < 0 ? 0 : 1 - Mathf.Clamp01((clock - unit.LastHit * World.Dt) / .9f);
+            float alert = unit.LastHit < 0 ? 0 : 1 - Mathf.Clamp01((clock - unit.LastHit * World.Dt) / .58f);
             float alpha = detail * (.47f + .53f * power);
             float radius = unit.Def.Bubble;
-            const int segments = 28;
-            const int layers = 7;
+            if (unit.Shield <= 0)
+            {
+                float collapse = Mathf.Clamp01((clock - unit.ShieldBreakTick * World.Dt) / .45f);
+                radius *= 1 - collapse * collapse;
+                alpha *= 1 - collapse;
+            }
+            int segments = detail > .5f ? 28 : 16;
+            int layers = detail > .5f ? 7 : 4;
             Vector3 look = -camera.transform.forward;
-            Color tint = Color.Lerp(Blue, Teal, .37f + .22f * Mathf.Sin(clock * 1.9f));
+            Color tint = Color.Lerp(Blue, Spindrift, .67f - .36f * alert);
 
             for (int level = 0; level < layers; level++)
             {
@@ -556,22 +591,17 @@ namespace Tide
                     Vector3 nc = DomeLatitude(nextLatitude, b);
                     Vector3 nd = DomeLatitude(nextLatitude, a);
                     float facing = Vector3.Dot((na + nb + nc + nd) * .25f, look);
-                    if (facing < -.15f) continue;
+                    if (facing < -.15f || alert <= 0 && facing > .81f) continue;
                     Color ca = DomeTint(tint, look, na, alpha, alert);
                     Color cb = DomeTint(tint, look, nb, alpha, alert);
                     Color cc = DomeTint(tint, look, nc, alpha, alert);
                     Color cd = DomeTint(tint, look, nd, alpha, alert);
                     mesh.Quad(center + radius * na, center + radius * nb, center + radius * nc, center + radius * nd,
                         ca, cb, cc, cd);
-
-                    if (level == 2 || level == 5)
-                    {
-                        Color line = Opacity(tint, alpha * (.065f + alert * .15f));
-                        Ribbon(mesh, camera, center + radius * na, center + radius * nb, .075f, line, line);
-                    }
                 }
             }
-            GroundWave(mesh, camera, Xz(center), radius, .15f, Opacity(tint, alpha * (.28f + .25f * alert)), 42);
+            // One stationary footprint marks the actual protection radius.
+            GroundWave(mesh, camera, Xz(center), radius, .105f, Opacity(tint, alpha * (.24f + .2f * alert)), 42);
         }
 
         static Vector3 DomeLatitude(float latitude, float longitude)
@@ -583,49 +613,52 @@ namespace Tide
         static Color DomeTint(Color color, Vector3 look, Vector3 normal, float alpha, float alert)
         {
             float edge = 1 - Mathf.Abs(Vector3.Dot(look, normal));
-            return Opacity(color, (edge * edge * (.15f + alert * .24f) + .025f) * alpha);
+            float rim = edge * edge * edge;
+            return Opacity(color, (rim * (.091f + alert * .15f) + .011f * alert) * alpha);
         }
 
         bool DrawWorkBeam(Game game, CameraFrame frame, Camera camera, Unit builder, Vector3 start, float detail)
         {
             Order order = builder.First;
-            if (order == null) return false;
-            Unit next = world.Get(order.Target);
+            Unit next = builder.ServiceTarget != 0 ? world.Get(builder.ServiceTarget) :
+                order != null ? world.Get(order.Target) : world.AutomaticStationTarget(builder);
             if (next == null || world.Seen(game.Viewer, next) != Visibility.Visible) return false;
-            Color tint = WaypointColor(order.Kind);
+            var kind = builder.ServiceTarget == 0 ? order?.Kind ?? ActionKind.Assist :
+                next.Role == Role.Wreck ? ActionKind.Reclaim : ActionKind.Repair;
+            Color tint = WaypointColor(kind);
             if (fleet != null && fleet.TryOutlet(builder.Id, -1, out var outlet)) start = outlet.Point;
             else start.y += builder.Def.Radius * .94f + .22f;
             Vector3 end = Pose(next, game.Alpha);
             end.y += next.Def.Radius * (.33f + .34f * next.Progress);
             float clock = Clock(game);
-            bool salvage = next.Ruin != null && (order.Kind == ActionKind.Reclaim || order.Kind == ActionKind.AreaReclaim);
+            bool reclaim = kind is ActionKind.Reclaim or ActionKind.AreaReclaim;
+            bool salvage = next.Ruin != null && reclaim;
             if (salvage)
             {
                 end = next.Ruin.Center(clock - next.Ruin.Tick * World.Dt) + Vector3.up * (.3f * next.Ruin.Radius * Mathf.Sqrt(Mathf.Clamp01(next.HP / next.MaxHP)));
                 DrawSalvage(frame, start, end, next, clock, detail);
             }
-            float pulse = .77f + Mathf.Sin(clock * 15 + builder.Id) * .17f;
-            Ribbon(frame.Effects, camera, start, end, .31f, Opacity(tint, .42f * pulse * detail), Opacity(tint, .82f * pulse * detail));
-            Ribbon(frame.Effects, camera, start, end, .097f, Opacity(Ivory, .68f * detail), Opacity(tint, .82f * detail));
-            for (int i = 0; i < 3; i++)
-            {
-                float slider = Mathf.Repeat(clock * 2.3f + i / 3f + builder.Id * .17f, 1);
-                Vector3 step = Vector3.Lerp(start, end, salvage ? 1 - slider : slider);
-                Billboard(frame.Effects, camera, step, .18f, .21f, Opacity(Ivory, .81f * detail), 6);
-            }
-            Billboard(frame.Effects, camera, end, .49f, .36f, Opacity(tint, .74f * detail), 8);
+            // The tool traces one line. A short travelling highlight shows
+            // which way material moves, including reclaim of intact units.
+            var fx = frame.Flight;
+            float width = Mathf.Clamp(frame.Canvas.UnitsPerPixel(end) * 1.08f, .029f, .092f);
+            float power = detail * (.78f + Mathf.Sin(clock * 15 + builder.Id) * .12f);
+            fx.Streak(start, end, width, width * 1.16f, Opacity(tint, power * .53f), Opacity(tint, power * .79f));
             if (camera.orthographicSize < 54)
             {
-                Color light = Fleet.PowerColor(builder.Def.Faction);
-                frame.Flight.Glow(start, .88f, Opacity(light, pulse * .9f));
-                frame.Flight.Glow(end, 1.24f, Opacity(tint, pulse));
-                float spread = Mathf.Min(next.Def.Radius, 3) * .29f;
-                for (int i = 0; i < 3; i++)
+                float phase = Mathf.Repeat(clock * 1.87f + builder.Id * .17f, 1);
+                float tail = Mathf.Max(0, phase - .13f);
+                if (!salvage)
+                    fx.Streak(Vector3.Lerp(start, end, reclaim ? 1 - tail : tail),
+                        Vector3.Lerp(start, end, reclaim ? 1 - phase : phase), width, width * .89f,
+                        Opacity(tint, 0), Opacity(Ivory, power * Mathf.Sin(phase * Mathf.PI)));
+                fx.Glow(start, .31f, Opacity(Color.Lerp(Fleet.PowerColor(builder.Def.Faction), Ivory, .52f), power));
+                fx.Glow(end, .55f, Opacity(tint, power));
+                if (!reclaim && kind != ActionKind.Capture)
                 {
-                    float angle = clock * 3 + i * (Mathf.PI * 2 / 3);
-                    Vector3 site = end + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * spread;
-                    frame.Flight.Streak(start, site, .023f, .047f, Opacity(light, .12f), Opacity(light, .64f));
-                    frame.Flight.Glow(site, .28f, Opacity(Ivory, pulse));
+                    float cycle = clock * 3.1f + builder.Id * .17f;
+                    int batch = Mathf.FloorToInt(cycle);
+                    WeldingSparks(fx, end, .52f, cycle - batch, builder.Id + batch, power);
                 }
             }
             return true;
@@ -644,18 +677,19 @@ namespace Tide
             }
         }
 
-        static void DrawSparks(SignalMesh mesh, Camera camera, Vector3 center, float radius, float t, int count, Color color, int seed)
+        // Each hot chip follows one ballistic arc. Both endpoints are sampled
+        // on that arc so the tip leads on the descent as well as on the rise.
+        static void WeldingSparks(FlightMesh fx, Vector3 origin, float span, float t, int seed, float strength)
         {
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < 4; i++)
             {
-                float angle = (i + Hash01(seed + 77, i) * .63f) * (Mathf.PI * 2 / count);
-                float lift = .35f + Hash01(seed, i) * .67f;
-                Vector3 velocity = new Vector3(Mathf.Cos(angle), lift, Mathf.Sin(angle)) * radius;
-                Vector3 point = center + velocity * (t + .08f);
-                point.y -= t * t * radius * .39f;
-                Vector3 tail = point - velocity * (.08f + t * .18f);
-                Ribbon(mesh, camera, tail, point, Mathf.Clamp(radius * .042f, .085f, .47f),
-                    Opacity(color, 0), Opacity(color, (1 - t) * .95f));
+                float u = t * (1.15f + .53f * Hash01(seed, i)) - i * .084f;
+                if (u <= 0 || u >= 1) continue;
+                Vector3 speed = Radial(i * 2.4f + seed) * (.52f + .57f * Hash01(seed + 3, i));
+                speed.y = .84f + .77f * Hash01(seed + 7, i);
+                Vector3 Point(float age) => origin + (speed - Vector3.up * (1.81f * age)) * (span * age);
+                fx.Streak(Point(Mathf.Max(0, u - .113f)), Point(u), .004f, .013f * span + .004f,
+                    Opacity(Ember, 0), Opacity(Gold, strength * (1 - u)));
             }
         }
 
@@ -669,12 +703,6 @@ namespace Tide
             }
         }
 
-        static void ScreenPulse(SignalCanvas canvas, Vector3 point, float radius, Color color, float width, int sides)
-        {
-            Vector2 p = canvas.Project(point);
-            if (canvas.Contains(p, radius)) canvas.Ring(p, radius, radius * .85f, color, sides, width);
-        }
-
         static void Ribbon(SignalMesh mesh, Camera camera, Vector3 start, Vector3 end, float width, Color a, Color b)
         {
             Vector3 side = Vector3.Cross(camera.transform.forward, end - start);
@@ -682,21 +710,6 @@ namespace Tide
             else side.Normalize();
             side *= width * .5f;
             mesh.Quad(start - side, end - side, end + side, start + side, a, b, b, a);
-        }
-
-        static void Billboard(SignalMesh mesh, Camera camera, Vector3 point, float width, float height, Color color, int sides = 10)
-        {
-            Vector3 right = camera.transform.right * width;
-            Vector3 up = camera.transform.up * height;
-            Vector3 prev = point + right;
-            Color transparent = Opacity(color, 0);
-            for (int i = 1; i <= sides; i++)
-            {
-                float theta = i * (Mathf.PI * 2 / sides);
-                Vector3 next = point + right * Mathf.Cos(theta) + up * Mathf.Sin(theta);
-                mesh.Triangle(point, prev, next, color, transparent, transparent);
-                prev = next;
-            }
         }
     }
 }

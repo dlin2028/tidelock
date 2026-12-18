@@ -11,6 +11,8 @@ namespace Tide
                 Army=new List<Unit>(), Launchers=new List<Unit>(), Contacts=new List<Unit>();
             public readonly List<Vector2> Sites=new List<Vector2>(), Path=new List<Vector2>();
             public readonly Dictionary<(Role,Branch),int> Planned=new Dictionary<(Role,Branch),int>();
+            public readonly Dictionary<string,int> Blueprints=new Dictionary<string,int>();
+            public int Total(string id) => Blueprints.TryGetValue(id,out int count) ? count : 0;
             public int NextThink, Ground, Air, Sea, EnemyAir, EnemySea, EnemyBuildings, NextCoast, NextFerry;
             public int AdvancedEngineers, EliteEngineers;
             public int NextStrike;
@@ -27,6 +29,7 @@ namespace Tide
 
             public void CountSpec(Spec spec)
             {
+                Blueprints[spec.Id]=Total(spec.Id)+1;
                 Planned[(spec.Role,Branch.None)]=Count(spec.Role)+1;
                 Branch branch=spec.Factory!=Branch.None ? spec.Factory : spec.MadeAt;
                 if (branch!=Branch.None) Planned[(spec.Role,branch)]=Count(spec.Role,branch)+1;
@@ -150,6 +153,7 @@ namespace Tide
             brain.Launchers.Clear();
             brain.Contacts.Clear();
             brain.Planned.Clear();
+            brain.Blueprints.Clear();
             brain.Sites.Clear();
             brain.Ground=brain.Air=brain.Sea=0;
             brain.EnemyAir=brain.EnemySea=brain.EnemyBuildings=0;
@@ -185,7 +189,8 @@ namespace Tide
                     }
                     if (unit.Def.AmmoMax>0) brain.Launchers.Add(unit);
                     if (unit.Def.Building || unit.Def.Builder ||
-                        (unit.Def.Guns.Length==0 && unit.Role!=Role.Scout && unit.Role!=Role.Transport && unit.Role!=Role.Shield)) continue;
+                        (unit.Def.Guns.Length==0 && unit.Role!=Role.Scout && unit.Role!=Role.Transport && unit.Role!=Role.Shield &&
+                        !(Doctrines && unit.Def.Id is "2.arty1" or "2.mobilesonar2" or "3.mobilejammer2" or "1.mobilejammer2"))) continue;
                     brain.Army.Add(unit);
                     if (unit.Layer==Layer.Air) brain.Air++;
                     else if (StrategySea(unit.Layer)) brain.Sea++;

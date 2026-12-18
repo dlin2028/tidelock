@@ -230,8 +230,8 @@ namespace Tide
         private static void Reacquire()
         {
             using var w = Fixture(fog: true);
-            Unit a = Add(w, "0.fighter3", 0, 139, 148);
-            Unit b = Add(w, "0.fighter3", 1, 161, 152);
+            Unit a = Add(w, "0.fighter3", 0, 121, 148);
+            Unit b = Add(w, "0.fighter3", 1, 179, 152);
             a.Facing = -90;
             b.Facing = 90;
             bool lost = false, returned = false;
@@ -280,8 +280,8 @@ namespace Tide
         private static void ShipStaging()
         {
             using var world = Fixture(ocean: true);
-            Unit carrier = world.Add(world.Find(0, Role.Carrier, 3), 0, new Vector2(115, 125));
-            Unit aircraft = Add(world, "0.fighter1", 0, 82, 114);
+            Unit carrier = world.Add(world.Find(2, Role.Carrier, 3), 0, new Vector2(115, 125));
+            Unit aircraft = Add(world, "2.fighter1", 0, 82, 114);
             aircraft.Fuel = 0;
             Send(world, carrier, ActionKind.Move, new Vector2(115, 220));
             int ticks = Wait(world, 315, () => aircraft.Fuel >= aircraft.Def.Fuel * .9f);
@@ -293,8 +293,8 @@ namespace Tide
         private static void DeckParking()
         {
             using var world = Fixture(ocean: true);
-            Unit ship = Add(world, "0.carrier3", 0, 90, 120);
-            Unit fighter = Add(world, "0.fighter1", 0, 66, 120);
+            Unit ship = Add(world, "2.carrier3", 0, 90, 120);
+            Unit fighter = Add(world, "2.fighter1", 0, 66, 120);
             fighter.Facing = ship.Facing = 90;
             Send(world, ship, ActionKind.Move, new Vector2(220, 120));
             Step(world, 75);
@@ -353,9 +353,9 @@ namespace Tide
             using (var world = Fixture(fog: true))
             {
                 Unit radar = Add(world, "0.airradar2", 0, 70, 125);
-                Unit tank = Add(world, "1.tank1", 1, 168, 125);
-                Unit normal = Add(world, "1.airscout1", 1, 171, 100);
-                Unit stealth = Add(world, "1.airscout3", 1, 171, 150);
+                Unit tank = Add(world, "1.tank1", 1, 266, 125);
+                Unit normal = Add(world, "1.airscout1", 1, 269, 100);
+                Unit stealth = Add(world, "1.airscout3", 1, 269, 180);
                 world.Step(null);
                 Visibility groundReturn = world.Seen(0, tank);
                 Visibility normalReturn = world.Seen(0, normal);

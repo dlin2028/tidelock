@@ -41,8 +41,8 @@ namespace Tide
                 if (HudActionButton(Cell(index % 2, index / 2), icon, layer.ToString(), HudLayerSetting(layer), true, tip))
                     ToggleHudLayer(layer);
             }
-            Layer(HudLayer.Ranges, HudIcon.Range, "Weapon and construction ranges");
-            Layer(HudLayer.Intel, HudIcon.Radar, "Radar, sonar, and vision ranges");
+            Layer(HudLayer.Ranges, HudIcon.Range, "Selected units' weapons, shields and support fields");
+            Layer(HudLayer.Intel, HudIcon.Radar, "Friendly sensors, jamming, stealth and selected units' sight");
             Layer(HudLayer.Paths, HudIcon.Paths, "Selected units' paths and build sites. Hold Shift to see all of yours.");
             Layer(HudLayer.Salvage, HudIcon.Reclaim, "Recoverable resources in debris");
             Layer(HudLayer.Health, HudIcon.Repair, "Health, shields, veterancy and fuel");
@@ -58,29 +58,73 @@ namespace Tide
             Rect comms = new Rect(r.x + 9, r.y + 148, r.width - 18, 20);
             if (HudActionButton(comms, HudIcon.Chat, "Team channels", hudDrawer == HudDrawer.Team, true, "Forces, transfers, and chat"))
                 HudToggleDrawer(HudDrawer.Team);
+
+            HudRangeKey(new Rect(r.x + 10, comms.yMax + 9, r.width - 20, 211));
+        }
+
+        void HudRangeKey(Rect r)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float y = r.y;
+            void Heading(string title, string action, KeyCode key)
+            {
+                Ink.Box(new Rect(r.x, y, r.width, 1), hudRule);
+                Rect line = new Rect(r.x, y + 3, r.width, 22);
+                HudHeader(line, title);
+                if (showKeyLabels) Ink.Label(line, BindingLabel(action, key), 11, hudMute, TextAnchor.MiddleRight, true);
+                y += 26;
+            }
+            void Sample(float x, Color color, string label, bool dashed)
+            {
+                int count = dashed ? 3 : 1;
+                for (int i = 0; i < count; i++)
+                    Ink.Box(new Rect(x + 7 * i, y + 8, dashed ? 4 : 18, 3), color);
+                Ink.Label(new Rect(x + 25, y, r.width / 2 - 25, 19), label, 12, hudText);
+            }
+            void Row(Color left, string first, Color right, string second, bool dashed = false, bool rightDashed = false)
+            {
+                Sample(r.x, left, first, dashed);
+                Sample(r.center.x + 2, right, second, dashed || rightDashed);
+                y += 19;
+            }
+
+            Heading("RANGES", "Toggle weapon ranges", KeyCode.F10);
+            Row(RangeInk.Direct, "Direct fire", RangeInk.Indirect, "Indirect fire");
+            Row(RangeInk.Torpedo, "Torpedo", RangeInk.AntiAir, "Anti-air");
+            Row(RangeInk.Interception, "Interception", RangeInk.Shield, "Shield", rightDashed: true);
+            Row(RangeInk.Construction, "Build reach", RangeInk.Xebyll, "Xebyll support", dashed: true);
+            Ink.Label(new Rect(r.x, y, r.width, 19), "Dashed inner rings show minimum range.", 11, hudMute);
+            y += 25;
+            Heading("INTEL", "Toggle intelligence ranges", KeyCode.F11);
+            Row(RangeInk.Radar, "Radar", RangeInk.Omni, "Omni");
+            Row(RangeInk.Sonar, "Sonar", RangeInk.Vision, "Vision", dashed: true);
+            Row(RangeInk.Jamming, "Jamming", RangeInk.Stealth, "Stealth", dashed: true);
         }
 
         void HudTool()
         {
             Rect r = HudToolRect;
             HudPanel(r);
-            Ink.Box(new Rect(r.x, r.y, 2, r.height), hudTeal);
             ActionKind kind = Tool.Value;
+            bool enemy = kind == ActionKind.Spawn && hudSpawnOwner != Local;
+            Color accent = enemy ? hudDanger : hudTeal;
+            Ink.Box(new Rect(r.x, r.y, 2, r.height), accent);
             string name = Blueprint != null ? HudTier(Blueprint.Tier) + " " + RoleTitle(Blueprint) :
                 kind == ActionKind.Build ? "Template  •  " + BindingLabel("Rotate template", KeyCode.R) + " rotates" : HudName(kind.ToString());
             if (kind == ActionKind.Build && Blueprint != null && hudTab == HudTab.Equipment && showKeyLabels)
             {
                 int slot = hudSpecs.IndexOf(Blueprint) - hudPage * DeckSize;
-                if (slot >= 0 && slot < DeckSize) name = SlotLabel(slot) + "   " + name;
+                if (Hot) name = FamilyLabel(Blueprint,false) + "   " + name;
+                else if (slot >= 0 && slot < DeckSize) name = SlotLabel(slot) + "   " + name;
             }
-            string prompt = kind == ActionKind.Build || Blueprint?.Role == Role.Extractor ? ConstructionPrompt(Blueprint) :
-                kind == ActionKind.Spawn ? "Place on terrain" :
+            string prompt = kind == ActionKind.Spawn ? (enemy ? "Place enemy" : "Place friendly") :
+                kind == ActionKind.Build ? ConstructionPrompt(Blueprint) :
                 kind == ActionKind.AreaReclaim ? "Drag across the salvage area" :
                 kind == ActionKind.Attack || kind == ActionKind.Capture || kind == ActionKind.Repair || kind == ActionKind.Assist ||
                 kind == ActionKind.Load || kind == ActionKind.Reclaim || kind == ActionKind.Overcharge || kind == ActionKind.Guard
                 ? "Choose a target" : "Choose a position";
             float titleWidth = (r.width - 54) * .48f;
-            Ink.Label(new Rect(r.x + 12, r.y, titleWidth, r.height), HudFit(name, titleWidth, 13), 13, hudTeal, TextAnchor.MiddleLeft, true);
+            Ink.Label(new Rect(r.x + 12, r.y, titleWidth, r.height), HudFit(name, titleWidth, 13), 13, accent, TextAnchor.MiddleLeft, true);
             Ink.Label(new Rect(r.x + titleWidth + 19, r.y, r.width - titleWidth - 50, r.height), prompt, 13, hudMute);
             if (HudIconButton(new Rect(r.xMax - 30, r.y + 4, 25, 24), HudIcon.X, false, "Cancel command • Esc"))
                 CancelTool();
@@ -180,8 +224,11 @@ namespace Tide
 
         void HudGroupBar(Rect r)
         {
-            Ink.Box(r, hudDeep);
-            Ink.Box(new Rect(r.x, r.y, r.width, 1), hudRule);
+            if (!Hot)
+            {
+                Ink.Box(r, hudDeep);
+                Ink.Box(new Rect(r.x, r.y, r.width, 1), hudRule);
+            }
             if (hudIdleSample != (W, W.Tick, Local, Viewer))
             {
                 hudIdleSample = (W, W.Tick, Local, Viewer);
@@ -200,6 +247,7 @@ namespace Tide
                 hudReadyFactories.Set(ready);
             }
 
+            if (Hot) { HotGroups(); return; }
             float x = r.x + 12;
             bool Shortcut(float width, string label, string key, string tip, bool enabled, string count = null)
             {
@@ -362,7 +410,8 @@ namespace Tide
             {
                 Unit unit = hudSelected[hudDrawerPage * pageSize + i];
                 Rect item = new Rect(r.x + 13, r.y + 180 + i * 25, r.width - 55, 22);
-                if (HudPress(item, i == 0 && hudDrawerPage == 0, true, "Focus this unit • Double-click to isolate"))
+                PreviewLive(item, unit, "Click to focus. Double-click to isolate this unit.");
+                if (HudPress(item, i == 0 && hudDrawerPage == 0, true, null))
                 {
                     Focus(unit.Pos);
                     if (Event.current.clickCount > 1)
@@ -373,10 +422,10 @@ namespace Tide
                         Sounds?.Play("select", unit.Def);
                     }
                 }
-                Ink.Glyph(new Rect(item.x + 6, item.y + 3, 16, 16), unit.Role, Team(unit.Owner));
+                StrategicIcon(new Rect(item.x + 3, item.y, 22, 22), unit.Def, Team(unit.Owner));
                 Ink.Label(new Rect(item.x + 29, item.y, 152, 22), HudFit(RoleTitle(unit.Def), 148, 13), 13, hudText, TextAnchor.MiddleLeft, true);
                 Ink.Label(new Rect(item.x + 182, item.y, 164, 22), HudFit(unit.Def.Name, 161, 12), 12, hudMute);
-                HudBar(new Rect(item.xMax - 85, item.y + 9, 73, 3), unit.HP / Mathf.Max(1, unit.MaxHP), hudTeal);
+                HudBar(new Rect(item.xMax - 85, item.y + 9, 73, 3), HealthBarHP(unit) / Mathf.Max(1, unit.MaxHP), hudTeal);
                 if (HudIconButton(new Rect(item.xMax + 4, item.y, 25, 22), HudIcon.X, false, "Remove from selection"))
                     HudRemoveUnit(unit.Id);
             }

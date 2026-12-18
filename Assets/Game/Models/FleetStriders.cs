@@ -421,34 +421,52 @@ namespace Tide
                 StriderPiston(thigh, V(pin, -.041f, -bend * .41f), V(pin, -LegHalf, bend * .92f), .024f);
                 thigh.Tube(V(pin, -.045f, -bend * .37f), V(pin, -.052f, .004f), .042f, .048f, Joint, 7);
             }
-            thigh.Tube(V(side * r * .94f, -.174f, bend * .24f), V(side * r * 1.01f, -.317f, bend * .6f), .014f, .012f, f.Stripe, 6);
+            if (faction == 3)
+            {
+                // Leave the rotary joint bare. Each bundle terminates on its
+                // own leg segment, so the strands stay taut through a step.
+                Vector3 upper = V(side * r * 1.04f, -.104f, bend * .23f);
+                Vector3 lower = V(side * r * .774f, -.489f, bend * .849f);
+                StriderTendons(thigh, upper, lower, side);
+            }
+            else
+                thigh.Tube(V(side * r * .94f, -.174f, bend * .24f), V(side * r * 1.01f, -.317f, bend * .6f), .014f, .012f, f.Stripe, 6);
             Articulate(design, thigh, V(x, Hip, 0), Motion.Stride, index);
 
             var shin = new Forge();
             float cap = side * (r + .011f);
-            shin.Tube(V(-cap, 0, 0), V(cap, 0, 0), .117f, .117f, Joint, 12, Dark);
+            shin.Tube(V(-cap, 0, 0), V(cap, 0, 0), .117f, .117f, faction == 1 ? f.Edge : Joint, 12, Dark);
             shin.Tube(V(cap, 0, 0), V(cap + side * .022f, 0, 0), .096f, .085f, f.Plate, 12, Steel);
             shin.Tube(V(cap, 0, 0), V(cap + side * .029f, 0, 0), .051f, .044f, f.Carbon, 8, Steel);
             shin.Tube(Vector3.zero, V(0, -LegHalf, -bend), .78f * r, .49f * r, Dark, 10);
-            shin.Shell(0, f.Plate, f.Plate.Shade(1.14f), power,
-                (-.529f, -bend * .9f + .024f, .55f * r, .093f),
-                (-.429f, -bend * .73f + .041f, .78f * r, .125f),
-                (-.223f, -bend * .38f + .038f, 1.01f * r, .169f),
-                (-.119f, -bend * .2f + .011f, .929f * r, .15f),
-                (-.082f, -bend * .14f, .69f * r, .101f));
-            shin.Shell(0, f.Plate, f.Stripe, power,
-                (-.154f, .114f - bend * .227f, .46f * r, .071f),
-                (-.013f, .108f, .837f * r, .111f),
-                (.087f, .093f, .712f * r, .089f),
-                (.135f, .062f, .464f * r, .061f));
+            if (faction == 1)
+                shin.Shell(0, f.Plate, f.Plate.Shade(1.12f), .39f,
+                    (-.527f, -bend * .89f, .65f * r, .059f),
+                    (-.246f, -bend * .42f, .776f * r, .084f),
+                    (-.154f, -bend * .26f, .972f * r, .136f),
+                    (-.081f, -bend * .14f, .706f * r, .085f));
+            else
+                shin.Shell(0, f.Plate, f.Plate.Shade(1.14f), power,
+                    (-.529f, -bend * .9f + .024f, .55f * r, .093f),
+                    (-.429f, -bend * .73f + .041f, .78f * r, .125f),
+                    (-.223f, -bend * .38f + .038f, 1.01f * r, .169f),
+                    (-.119f, -bend * .2f + .011f, .929f * r, .15f),
+                    (-.082f, -bend * .14f, .69f * r, .101f));
+            if (faction is 0 or 2)
+                shin.Shell(0, f.Plate, f.Plate.Shade(1.09f), power,
+                    (-.154f, .114f - bend * .227f, .46f * r, .071f),
+                    (-.013f, .108f, .837f * r, .111f),
+                    (.087f, .093f, .712f * r, .089f),
+                    (.135f, .062f, .464f * r, .061f));
             for (int i = -1; i <= 1; i += 2)
             {
                 float pin = r * i * .71f;
                 StriderPiston(shin, V(pin, -.014f, -.089f), V(pin, -LegHalf, -bend - .047f), .036f);
                 shin.Tube(V(pin, -LegHalf, -bend - .052f), V(pin, -LegHalf, -bend), .04f, .046f, Joint);
             }
-            StriderChannel(shin, V(side * r * .983f, -.209f, -bend * .353f + .084f),
-                V(side * r * .715f, -.447f, -bend * .76f + .078f), side * Vector3.right, .044f, f);
+            if (faction != 3)
+                StriderChannel(shin, V(side * r * .983f, -.209f, -bend * .353f + .084f),
+                    V(side * r * .715f, -.447f, -bend * .76f + .078f), side * Vector3.right, .044f, f);
             ShinArmor(shin, side, r, bend, faction, f);
             if (walker && faction == 3)
             {
@@ -486,13 +504,38 @@ namespace Tide
             {
                 float toe = i * r * .534f;
                 float length = faction == 1 ? .361f : .322f;
-                foot.Hull(Chamfer, toe, length * .61f, r * .48f, length * .39f, -Ankle, -.083f, Dark, Joint, .087f);
+                foot.Hull(Chamfer, toe, length * .61f, r * .48f, length * .39f, -Ankle + .014f, -.083f, Dark, Joint, .087f);
                 foot.Loft(toe, Steel, f.Plate, power,
                     (.081f, -.032f, r * .39f, .045f), (.161f, -.041f, r * .519f, .069f),
                     (length * .77f, -.067f, r * .444f, .057f), (length, -.095f, r * .39f, .028f));
-                foot.Box(toe, .186f, r * .29f, .009f, -.019f, .009f, faction == 0 ? Warning : f.Stripe);
+                foot.Box(toe, .186f, r * .29f, .009f, -.019f, .019f, faction == 0 ? Warning : f.Stripe);
+                // Replaceable tread bars end on the same plane as the heel.
+                for (int bar = 0; bar < 4; bar++)
+                    foot.Box(toe, length * (.33f + .18f * bar), r * .5f, length * .054f,
+                        -Ankle, -.111f, faction == 3 ? BroodBronze : Steel);
             }
             Articulate(design, foot, V(x, Ankle, 0), Motion.Foot, index);
+        }
+
+        private static void StriderTendons(Forge limb, Vector3 a, Vector3 b, int side)
+        {
+            Vector3 outward = Vector3.right * side;
+            for (int i = -1; i <= 1; i++)
+            {
+                Vector3 shift = Vector3.forward * (.039f * i);
+                Vector3 mid = (a + b) * .5f + shift + outward * .031f;
+                Alloy strand = i == 0 ? BroodMuscle : BroodMuscle.Shade(.81f);
+                limb.Tube(a + shift, mid, .014f, .023f, strand, 6);
+                limb.Tube(mid, b + shift, .023f, .014f, strand, 6);
+            }
+            void Clamp(Vector3 pin)
+            {
+                limb.Tube(pin - outward * .054f, pin + outward * .034f, .077f, .064f, Joint, 12, BroodBronze);
+                limb.Tube(pin + outward * .033f, pin + outward * .042f, .049f, .044f, Dark, 10, Steel);
+                limb.Tube(pin + outward * .041f, pin + outward * .051f, .023f, .02f, Joint, 6, FieldBronze);
+            }
+            Clamp(a);
+            Clamp(b);
         }
 
         // Keep the pads and braces local to the lower leg so the articulated
@@ -512,10 +555,18 @@ namespace Tide
                     shin.Box(0, .232f, radius * .71f, .012f, -.083f, -.049f, f.Stripe);
                     break;
                 case 1:
-                    // Outer hinge cheek and parallel link on the reverse knee.
-                    shin.Tube(outward * radius, outward * (radius + .041f), .14f, .126f, Joint, 12, f.Edge);
+                    // An ochre rotary drive carries the reverse knee. Two
+                    // exposed actuators run from the crosshead to the ankle.
+                    shin.Tube(outward * radius, outward * (radius + .041f), .132f, .126f, Joint, 12, f.Edge);
                     shin.Tube(outward * (radius + .04f), outward * (radius + .053f), .093f, .087f, Dark, 10, Steel);
-                    StriderPiston(shin, V(x, -.063f, -.043f), V(x * .68f, -.51f, -bend * .73f), .036f);
+                    shin.Tube(-outward * radius, -outward * (radius + .018f), .079f, .073f, Joint, 12, Steel);
+                    shin.Tube(-outward * (radius + .016f), -outward * (radius + .025f), .047f, .041f, Dark, 8, Joint);
+                    shin.Tube(V(-radius, -.165f, .218f), V(radius, -.165f, .218f), .052f, .052f, Joint, 10, f.Edge);
+                    for (int i = -1; i <= 1; i += 2)
+                    {
+                        float rod = i * radius * .53f;
+                        StriderPiston(shin, V(rod, -.165f, .231f), V(rod, -LegHalf, -bend + .061f), .031f);
+                    }
                     break;
                 case 2:
                     shin.Shell(0, f.Edge, f.Plate, .49f,
@@ -525,18 +576,7 @@ namespace Tide
                         (-.026f, .157f, radius * .69f, .059f));
                     break;
                 case 3:
-                    // Parallel bundles terminate in two clamped sockets on the shin.
-                    Vector3 a = V(1.05f * x, -.081f, -.023f);
-                    Vector3 b = V(.76f * x, -.485f, -.82f * bend);
-                    for (int i = -1; i <= 1; i++)
-                    {
-                        Vector3 shift = Vector3.forward * (.039f * i);
-                        Vector3 mid = (a + b) * .5f + shift + outward * .022f;
-                        shin.Tube(a + shift, mid, .014f, .024f, FieldRubber, 6);
-                        shin.Tube(mid, b + shift, .024f, .014f, FieldRubber, 6);
-                    }
-                    shin.Tube(a - outward * .054f, a + outward * .034f, .077f, .064f, Joint, 8, FieldGlass);
-                    shin.Tube(b - outward * .048f, b + outward * .034f, .073f, .059f, Dark, 8, FieldBronze);
+                    StriderTendons(shin, V(1.05f * x, -.081f, -.023f), V(.76f * x, -.485f, -.82f * bend), side);
                     break;
             }
         }
@@ -697,9 +737,6 @@ namespace Tide
                 b.Box(i * width * .264f, .463f, .004f, .004f, 2.111f, 2.157f, Steel);
             b.Hull(faction == 2 ? Carapace : Chamfer, 0, .218f, width + .022f, .267f,
                 2.157f, 2.223f, f.Plate, f.Plate.Shade(1.09f), .1f);
-            b.Panel(-.094f, .182f, .083f, .078f, 2.228f, f);
-            b.Hull(Chamfer, .112f, .206f, .063f, .076f, 2.221f, 2.237f, Joint, f.Plate);
-            b.Box(.112f, .207f, .025f, .004f, 2.234f, 2.243f, Steel);
             for (int s = -1; s <= 1; s += 2)
             {
                 b.Box(s * width * .69f, .465f, .018f, .004f, 2.126f, 2.139f, Lamp);
@@ -730,10 +767,8 @@ namespace Tide
                 StriderChannel(b, V(side * .096f, 2.361f, .288f), V(side * .084f, 2.264f, .497f),
                     Vector3.up, .047f, f);
                 if (caldera)
-                {
-                    b.Tube(V(side * .171f, 2.205f, .335f), V(side * .274f, 2.336f, .519f), .086f, .056f, f.Plate);
-                    b.Tube(V(side * .274f, 2.336f, .519f), V(side * .177f, 2.362f, .727f), .057f, .006f, f.Edge);
-                }
+                    b.Rib(V(side * .179f, 2.123f, .532f), V(side * .316f, 2.439f, .239f),
+                        V(side * .251f, 2.281f, -.054f), .079f, .068f, f, BroodBronze, blunt: .64f);
                 else
                     StriderVane(b, V(side * .095f, 2.185f, .521f), V(side * .186f, 2.212f, .217f),
                         V(side * .416f, 2.482f, -.422f), .042f, f.Plate, f.Stripe);
@@ -752,11 +787,22 @@ namespace Tide
                 {
                     var top = V(x * 1.25f, .121f + .028f * (i % 3), z * 1.25f);
                     rotor.Tube(V(x, -.039f, z), top, .061f, .05f, Steel, 8, Dark);
-                    rotor.Tube(top, top + Vector3.up * .006f, .041f, .04f, f.Carbon, 8, f.Core);
+                    rotor.Tube(top, top + Vector3.up * .006f, .041f, .04f, f.Carbon, 10, FieldGlass);
+                    rotor.Tube(top + Vector3.up * .005f, top + Vector3.up * .011f, .024f, .019f, Steel, 8, BroodTeal);
                 }
                 else rotor.Hull(Pierced, x, z, .07f, .143f, -.048f, .078f, f.Carbon, f.Conduit, .24f, a + 41);
             }
-            rotor.Hull(Circle8, 0, 0, .122f, .122f, -.081f, .107f, f.Carbon, f.Core);
+            rotor.Hull(Circle8, 0, 0, .122f, .122f, -.081f, .107f, f.Carbon, caldera ? FieldBronze : f.Core);
+            if (caldera)
+            {
+                rotor.Hull(Circle12, 0, 0, .081f, .081f, .103f, .123f, Joint, f.Plate);
+                rotor.Box(0, 0, .047f, .009f, .121f, .134f, Steel);
+                for (int i = 0; i < 8; i++)
+                {
+                    var stud = V(Circle8[i].x * .094f, .106f, Circle8[i].y * .094f);
+                    rotor.Tube(stud, stud + Vector3.up * .009f, .009f, .008f, Joint, 6, Steel);
+                }
+            }
             Articulate(design, rotor, V(0, 2.339f, -.308f), Motion.Beacon);
         }
 
@@ -807,10 +853,13 @@ namespace Tide
                 .033f, .027f, Joint, 8, Steel);
             float plate = x + side * r * .943f;
             b.Hull(Chamfer, plate, -.148f, .055f, .14f, 1.969f, 2.154f + rise, Joint, f.Edge, .16f);
-            if (side < 0)
-                RadioWhip(b, V(plate, 2.141f + rise, -.233f), walker ? .747f : .611f, .216f);
-            else
-                SightHead(b, f, V(plate, 2.142f + rise, -.104f), .146f);
+            if (faction == 0 || walker)
+            {
+                if (side < 0)
+                    RadioWhip(b, V(plate, 2.141f + rise, -.233f), walker ? .747f : .611f, .216f);
+                else
+                    SightHead(b, f, V(plate, 2.142f + rise, -.104f), .146f);
+            }
             float outer = plate + side * .055f;
             b.Box(outer, -.148f, .009f, .091f, 2.018f, 2.107f + rise, f.Plate);
             for (int pin = -1; pin <= 1; pin += 2)
@@ -864,12 +913,6 @@ namespace Tide
                         V(tip - side * .247f, 2.397f + rise, span - .061f), r * .279f, f);
                     StriderChannel(b, V(x, 2.161f + rise, .151f), V(x, 2.039f, .339f), Vector3.forward, .073f, f);
                     break;
-                case 2:
-                    b.Loft(x, Steel, f.Edge, .744f, (-.428f, 2.079f, .079f, .07f),
-                        (-.185f, 2.192f, .132f, .079f), (.049f, 2.189f, .094f, .046f),
-                        (.104f, 2.161f, .055f, .023f));
-                    StriderChannel(b, V(x, 2.266f, -.19f), V(x, 2.231f, .061f), Vector3.up, .064f, f);
-                    break;
             }
         }
 
@@ -882,11 +925,24 @@ namespace Tide
                 (-.15f, -.023f, .73f * width, .107f), (.069f, -.021f, width, .136f),
                 (.286f, -.007f, .936f * width, .116f), (.435f, .004f, .68f * width, .085f));
             float crest = width * (walker ? .903f : .916f);
-            arm.Loft(0, Joint, f.Plate, .31f,
-                (.107f, .006f, width * .784f, crest * .713f),
-                (.297f, .014f, width * 1.031f, crest),
-                (reach * .543f, .013f, width, crest * .914f),
-                (reach * .774f, .002f, width * .812f, crest * .54f));
+            if (!walker && faction == 2)
+            {
+                // A ceramic sleeve shields the beam collimator. The open
+                // braces carry it back to the elbow casting on either side.
+                arm.Tube(V(0, 0, .344f), V(0, 0, .806f), .083f, .059f, Joint, 12);
+                arm.Tube(V(0, 0, .723f), V(0, 0, .878f), .078f, .069f, f.Plate, 12, f.Edge);
+            }
+            else if (!walker && faction == 3)
+            {
+                arm.Tube(V(0, 0, .362f), V(0, 0, .837f), .087f, .062f, f.Carbon, 12);
+                arm.Tube(V(0, 0, .766f), V(0, 0, .841f), .078f, .073f, BroodBronze, 12, Joint);
+            }
+            else if (walker || faction == 0)
+                arm.Loft(0, Joint, f.Plate, .31f,
+                    (.107f, .006f, width * .784f, crest * .713f),
+                    (.297f, .014f, width * 1.031f, crest),
+                    (reach * .543f, .013f, width, crest * .914f),
+                    (reach * .774f, .002f, width * .812f, crest * .54f));
             arm.Hull(Chamfer, 0, .326f, width * .676f, .115f, crest - .03f, crest + .026f, Joint, Dark);
             for (int row = -3; row <= 3; row++)
                 arm.Box(0, .324f + .028f * row, width * .525f, .006f, crest + .023f, crest + .036f,
@@ -901,8 +957,12 @@ namespace Tide
                         (.609f, .011f, .058f, .124f), (.818f, 0, .041f, .065f));
                     FlightRail(arm, V(edge, .086f, .397f), V(edge * 1.48f, .132f, .894f),
                         V(edge * 1.17f, .034f, 1.604f), .044f, .061f, faction, f);
-                    StriderVane(arm, V(edge, .117f, .424f), V(edge, .049f, .927f),
-                        V(edge * 1.75f, .335f, .17f), .041f, f.Plate, f.Conduit);
+                    if (faction == 3)
+                        arm.Rib(V(edge, .042f, .109f), V(edge * 1.53f, .219f, .429f),
+                            V(edge, .067f, .807f), .058f, .043f, f, BroodBronze, blunt: .58f);
+                    else
+                        StriderVane(arm, V(edge, .117f, .424f), V(edge, .049f, .927f),
+                            V(edge * 1.75f, .335f, .17f), .041f, f.Plate, f.Conduit);
                     for (int layer = 0; layer < 3; layer++)
                         arm.Box(edge + s * .047f, .321f + layer * .103f, .019f, .031f,
                             -.056f, .093f, layer == 2 ? Warning : Joint);
@@ -926,13 +986,28 @@ namespace Tide
                     arm.Box(x, 1.01f, radius * .723f, .043f, radius * 1.746f, radius * 2.056f, f.Stripe);
                     arm.Tube(V(x, 0, 1.29f), V(x, 0, 1.36f), radius * 1.04f, radius * 1.04f, Joint, 10);
                 }
+                else if (faction == 1)
+                {
+                    // Separate blast sleeves for each tube of the paired rack.
+                    arm.Tube(V(x, 0, .368f), V(x, 0, .889f), radius * 1.49f, radius * 1.41f, f.Plate, 10, Dark);
+                    arm.Tube(V(x, 0, .812f), V(x, 0, .848f), radius * 1.46f, radius * 1.46f, f.Edge, 10);
+                }
                 EmitterCollar(arm, tips[i], reach * (walker ? .207f : .148f), radius, radius * (walker ? 1.248f : 1),
                     f.Plate, walker ? Dark : f.Core);
             }
             for (int s = -1; s <= 1; s += 2)
             {
-                StriderChannel(arm, V(s * width * .806f, crest * .961f, .301f),
-                    V(s * width * .694f, crest * .689f, reach * .708f), Vector3.up, .033f, f);
+                if (!walker && faction == 1)
+                    arm.Box(s * .084f, .559f, .014f, .208f, -.041f, .038f, Joint);
+                else if (!walker && faction == 2)
+                    IskurSpar(arm, f, V(s * .081f, .056f, .296f), V(s * .052f, .038f, .805f),
+                        .042f, .025f, .033f, Vector3.right * s);
+                else if (!walker && faction == 3)
+                    arm.Rib(V(s * .067f, .048f, .24f), V(s * .147f, .128f, .445f),
+                        V(s * .044f, .031f, .795f), .059f, .057f, f, BroodBronze, blunt: .54f);
+                else
+                    StriderChannel(arm, V(s * width * .806f, crest * .961f, .301f),
+                        V(s * width * .694f, crest * .689f, reach * .708f), Vector3.up, .033f, f);
             }
             if (count > 1) (tips[0], tips[count / 2]) = (tips[count / 2], tips[0]);
             Articulate(design, arm, V(shoulder, ElbowHeight, ElbowReach), Motion.Gun, tips: tips);

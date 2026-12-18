@@ -24,6 +24,8 @@ namespace Tide
             public bool Describe(Unit unit, out string identity, out string work)
                 => game.CheckIntelCard(unit, out identity, out work);
 
+            public string ProductionTitle(Spec spec) => "Producing " + game.RoleTitle(spec);
+
             public void Dispose()
             {
                 game.W = null;
@@ -42,7 +44,9 @@ namespace Tide
             Reconnaissance();
         }
 
-        static World Fixture(params Deposit[] deposits)
+        static World Fixture(params Deposit[] deposits) => FixtureAt(Tape.CurrentVersion, deposits);
+
+        static World FixtureAt(int version, params Deposit[] deposits)
         {
             const int resolution = 145;
             var map = new CustomMap
@@ -57,12 +61,14 @@ namespace Tide
 
             var world = new World(new Setup
             {
-                Km = 7, Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Mode = Rule.Sandbox, Army = 0,
+                Km = 7, Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Mode = Rule.Sandbox, Army = 0, Fog = false,
                 StartEnergy = 6000, StartMass = 1000, Share = false,
                 Seats = new[] { new Seat { Spawn = 0 }, new Seat { Spawn = 1, Team = 1, Faction = 1 },
                     new Seat { Spawn = 2 }, new Seat { Spawn = 3, Team = 2, Faction = 2 } }
-            });
+            }, version);
             foreach (Unit unit in world.Units) world.Remove(unit);
+            // Start with blank exploration, independent of the opening commanders' sight ranges.
+            world.Config.Fog = true;
             // Dynamic probe assemblies can omit nested JSON entries. Use the same authored sites in either runner.
             if (world.Map.Deposits.Count != deposits.Length)
             {
@@ -104,7 +110,7 @@ namespace Tide
             using World world = Fixture();
             Vector2 hidden = new Vector2(214.5f, 358.5f);
             Unit radar = Spawn(world, 2, "0.radar2", new Vector2(139.5f, hidden.y));
-            Unit blockedScout = Spawn(world, 0, "0.scout1", new Vector2(166.5f, hidden.y));
+            Unit blockedScout = Spawn(world, 0, "0.scout1", new Vector2(172.5f, hidden.y));
             Unit factory = Spawn(world, 1, "1.land1", hidden);
             Unit tank = Spawn(world, 1, "1.tank1", hidden + Vector2.up * 15);
             Step(world);
@@ -118,14 +124,14 @@ namespace Tide
             Test.Check("15.10", !world.Lit(0, hidden) && !world.Explored(0, hidden) && !world.Explored(2, hidden),
                 $"Radar contact position lit {world.Lit(0, hidden)}, explored {world.Explored(0, hidden)}, ally explored {world.Explored(2, hidden)}");
 
-            Unit plane = Spawn(world, 0, "0.airscout1", new Vector2(307.5f, hidden.y));
+            Unit plane = Spawn(world, 0, "0.airscout1", new Vector2(364.5f, hidden.y));
             world.Issue(Order(plane, ActionKind.Move, hidden + Vector2.right * 15));
             bool revealed = Until(world, () => world.Seen(0, factory) == Visibility.Visible && world.Seen(0, tank) == Visibility.Visible, 100);
             Test.Check("15.15 15.16", revealed && world.Seen(2, factory) == Visibility.Visible && world.Lit(2, hidden)
                 && !world.Config.Share && world.Seen(3, factory) == Visibility.Hidden,
                 $"Scout arrived at x {plane.Pos.x:0}, ally sees {States(world, 2, factory, tank)}, unrelated seat sees {world.Seen(3, factory)}");
 
-            world.Issue(Order(plane, ActionKind.Move, new Vector2(307.5f, hidden.y)));
+            world.Issue(Order(plane, ActionKind.Move, new Vector2(364.5f, hidden.y)));
             bool left = Until(world, () => world.Seen(0, tank) == Visibility.Tracked && !world.Lit(0, hidden), 110);
             Test.Check("15.11 15.14", left && world.Explored(0, hidden) && world.Explored(2, hidden)
                 && world.Seen(2, tank) == Visibility.Tracked,
@@ -134,6 +140,7 @@ namespace Tide
             Test.Check("15.17", world.Seen(0, tank) == Visibility.Unknown && world.Seen(0, factory) == Visibility.Tracked,
                 $"After 31.2 seconds beyond direct sight, {States(world, 0, tank, factory)}");
 
+            world.Remove(blockedScout);
             world.Issue(Order(radar, ActionKind.Toggle));
             Step(world);
             Contact remembered = world.Contacts(0).FirstOrDefault(c => c.Id == factory.Id);
@@ -150,8 +157,9 @@ namespace Tide
         static void MassedVision()
         {
             using World all = Fixture();
-            using World first = Fixture();
-            using World second = Fixture();
+            // Compare the tiled result with the direct sight kernel on the same terrain.
+            using World first = FixtureAt(30);
+            using World second = FixtureAt(30);
             var scout = new Spec { Role = Role.Scout, Vision = 58 };
             for (int i = 0; i < 130; i++)
             {
@@ -194,9 +202,9 @@ namespace Tide
         static void RadarPlatforms()
         {
             using World world = Fixture();
-            Vector2 pad = Base - Vector2.right * 90;
-            Unit target = Spawn(world, 1, "1.tank1", pad + Vector2.right * 66);
-            Unit far = Spawn(world, 1, "1.tank1", pad + Vector2.right * 114);
+            Vector2 pad = Base - Vector2.right * 150;
+            Unit target = Spawn(world, 1, "1.tank1", pad + Vector2.right * 126);
+            Unit far = Spawn(world, 1, "1.tank1", pad + Vector2.right * 186);
             Unit mobile = Spawn(world, 0, "0.mobileradar2", pad);
             Step(world);
             Visibility nearAtStart = world.Seen(0, target), farAtStart = world.Seen(0, far);
@@ -205,6 +213,7 @@ namespace Tide
             Test.Check("15.06", nearAtStart == Visibility.Unknown && farAtStart == Visibility.Hidden && acquired && mobile.Pos.x > pad.x + 23,
                 $"{mobile.Def.Name} moved {mobile.Pos.x - pad.x:0} units with range {mobile.Def.Radar:0}, far contact {farAtStart} then {world.Seen(0, far)}");
             world.Remove(mobile);
+            far = Spawn(world, 1, "1.tank1", pad + Vector2.right * 282);
             Unit plane = Spawn(world, 0, "0.airradar2", pad);
             Step(world);
             Test.Check("15.05", plane.Layer == Layer.Air && plane.Y > world.Map.Height(plane.Pos) + 1
@@ -218,23 +227,23 @@ namespace Tide
             Unit array = Spawn(world, 0, "0.radar2", pad);
             Step(world);
             Test.Check("15.08", shortRange == Visibility.Hidden && array.Def.Building && world.Seen(0, far) == Visibility.Unknown,
-                $"At 114 units, {mast.Def.Name} range {mast.Def.Radar:0} saw {shortRange} and {array.Def.Name} range {array.Def.Radar:0} saw {world.Seen(0, far)}");
+                $"At 282 units, {mast.Def.Name} range {mast.Def.Radar:0} saw {shortRange} and {array.Def.Name} range {array.Def.Radar:0} saw {world.Seen(0, far)}");
         }
 
         static void SonarPlatforms()
         {
             using World world = Fixture();
             Unit normal = Spawn(world, 3, "2.submarine1", Pond + Vector2.up * 15);
-            Unit distant = Spawn(world, 3, "2.submarine1", Pond + Vector2.up * 45);
+            Unit distant = Spawn(world, 3, "2.submarine1", Pond + Vector2.up * 57);
             Unit stealth = Spawn(world, 1, "1.submarine1", Pond + Vector2.down * 24);
             Unit frigate = Spawn(world, 0, "0.frigate1", Pond);
             Step(world);
             Visibility near = world.Seen(0, normal), far = world.Seen(0, distant);
             world.Issue(Order(frigate, ActionKind.Move, Pond + Vector2.up * 36));
-            bool advanced = Until(world, () => world.Seen(0, distant) == Visibility.Unknown, 120);
+            bool advanced = Until(world, () => world.Seen(0, distant) == Visibility.Visible, 120);
             float advancedRange = Vector2.Distance(frigate.Pos, distant.Pos);
-            Test.Check("15.07", near == Visibility.Unknown && far == Visibility.Hidden && advanced && frigate.Pos.y > Pond.y + 20,
-                $"{frigate.Def.Name} sonar initially saw near {near} and far {far}, then detected the far submarine at {advancedRange:0} units");
+            Test.Check("15.07", near == Visibility.Visible && far == Visibility.Hidden && advanced && frigate.Pos.y > Pond.y + 20,
+                $"{frigate.Def.Name} water vision initially saw near {near} and far {far}, then detected the far submarine at {advancedRange:0} units");
             world.Remove(frigate);
             Unit sonar = Spawn(world, 0, "0.sonar1", Pond);
             Unit radar = Spawn(world, 0, "0.radar2", Pond - Vector2.right * 52);
@@ -246,10 +255,10 @@ namespace Tide
             world.Issue(Order(sonar, ActionKind.Toggle));
             Step(world);
             Visibility radarAlone = world.Seen(0, normal);
-            Unit omni = Spawn(world, 0, "0.omni3", Pond - Vector2.right * 52);
+            Unit omni = Spawn(world, 0, "0.omni3", Pond - Vector2.right * 105);
             Step(world);
             Test.Check("15.04 15.09", radarAlone == Visibility.Hidden && world.Seen(0, normal) == Visibility.Visible
-                && world.Seen(0, stealth) == Visibility.Visible && world.Seen(0, distant) == Visibility.Unknown,
+                && world.Seen(0, stealth) == Visibility.Visible && world.Seen(0, distant) == Visibility.Visible,
                 $"Radar alone {radarAlone}, {radar.Def.Name} range {radar.Def.Radar:0}, {omni.Def.Name} sonar {omni.Def.Sonar:0} and Omni {omni.Def.Omni:0} see {States(world, 0, normal, distant, stealth)}");
         }
 
@@ -259,7 +268,7 @@ namespace Tide
             Unit radar = Spawn(world, 0, "0.radar2", Base - Vector2.right * 90);
             Unit tank = Spawn(world, 1, "1.tank1", Base);
             Unit heavy = Spawn(world, 1, "1.heavy3", Base + Vector2.up * 12);
-            Unit outside = Spawn(world, 1, "1.tank1", Base + Vector2.down * 50);
+            Unit outside = Spawn(world, 1, "1.tank1", Base + Vector2.down * 96);
             Step(world);
             Test.Check("15.18 15.20", world.Seen(0, tank) == Visibility.Unknown && world.Seen(0, heavy) == Visibility.Hidden
                 && world.Seen(0, outside) == Visibility.Unknown && heavy.Powered,
@@ -269,7 +278,7 @@ namespace Tide
             Test.Check("15.21", world.Seen(0, tank) == Visibility.Hidden && world.Seen(0, outside) == Visibility.Unknown,
                 $"{field.Def.Name} veil {field.Def.Veil:0} covers its neighbor at {Vector2.Distance(field.Pos, tank.Pos):0} units while the distant unit remains {world.Seen(0, outside)}");
             world.Issue(Order(field, ActionKind.Toggle));
-            Unit jammer = Spawn(world, 1, "1.jammer2", Base + Vector2.left * 7);
+            Unit jammer = Spawn(world, 1, "1.jammer2", Base + Vector2.down * 48);
             Step(world);
             Contact[] echoes = world.Contacts(0).Where(c => c.Def == null && c.Id < 0).ToArray();
             Test.Check("15.23", world.Seen(0, tank) == Visibility.Hidden && world.Seen(0, outside) == Visibility.Hidden
@@ -285,30 +294,23 @@ namespace Tide
                 && world.Contacts(0).All(c => c.Def != null);
             world.Remove(omni);
             world.Issue(Order(jammer, ActionKind.Toggle));
-            Unit walker = Spawn(world, 1, "1.walker4", Base + Vector2.right * 32);
+            Unit walker = Spawn(world, 1, "1.walker4", Base + Vector2.right * 78);
             Step(world);
             Visibility before = world.Seen(0, tank);
             world.Issue(Order(walker, ActionKind.Move, Base + Vector2.right * 9));
             bool moved = Until(world, () => world.Seen(0, tank) == Visibility.Hidden, 125);
-            Test.Check("15.25", before >= Visibility.Unknown && moved && walker.Powered && walker.Pos.x < Base.x + 20,
+            Test.Check("15.25", before >= Visibility.Unknown && moved && walker.Powered && walker.Pos.x <= Base.x + walker.Def.Veil + 1,
                 $"{walker.Def.Name} moved to {Vector2.Distance(walker.Pos, tank.Pos):0} units, veil {walker.Def.Veil:0}, escort changed from {before} to {world.Seen(0, tank)}");
             world.Issue(Order(walker, ActionKind.Stop));
 
             Unit scout = Spawn(world, 0, "0.airscout1", walker.Pos + Vector2.right * 25);
             Step(world);
-            Visibility cloaked = world.Seen(0, walker);
             world.Issue(Order(walker, ActionKind.Cloak));
             Step(world);
-            Visibility exposed = world.Seen(0, walker);
-            world.Issue(Order(walker, ActionKind.Cloak));
-            Step(world);
-            bool recloaked = world.Seen(0, walker) == Visibility.Hidden;
-            world.Issue(Order(scout, ActionKind.Move, walker.Pos));
-            bool close = Until(world, () => world.Seen(0, walker) == Visibility.Visible, 100);
-            Test.Check("15.22", cloaked == Visibility.Hidden && exposed == Visibility.Visible && walker.Cloaked && recloaked && close
-                && Vector2.Distance(scout.Pos, walker.Pos) < 12,
-                $"Cloak at long visual range {cloaked}, toggled off {exposed}, toggled on and close scout at {Vector2.Distance(scout.Pos, walker.Pos):0} units sees {world.Seen(0, walker)}");
-            Test.Check("15.27", countered && close, $"Omni revealed both masked contacts and cleared echoes {countered}, scout revealed cloak at close range {close}");
+            bool identified = world.Seen(0, walker) == Visibility.Visible;
+            Test.Check("15.22", identified && !walker.Cloaked && walker.Def.Stealth,
+                "Stealth conceals radar returns but cannot hide Night Estuary from an overhead scout.");
+            Test.Check("15.27", countered && identified, "Omni and direct observation both identify masked units.");
         }
 
         static void PowerFailure()
@@ -360,7 +362,7 @@ namespace Tide
             bool expansionSeen = world.Seen(0, expansion) == Visibility.Visible && world.Explored(0, deposit);
             bool armySeen = army.All(u => world.Seen(0, u) == Visibility.Visible);
             Test.Check("15.28", factoryUnknown && !cardInFog && factorySeen && queuedWork > 0 && factory.Def.Factory == Branch.Land
-                && name.Contains(factory.Def.Name) && production.Contains(world.Specs["1.tank1"].Name),
+                && name.Contains(factory.Def.Name) && production.Contains(cards.ProductionTitle(world.Specs["1.tank1"])),
                 $"Hover card in fog {cardInFog}, on sight {name} and {production}, queue progress {queuedWork:P1}");
             Test.Check("15.30", walker != null && walker.Def.Tier == 4 && walker.Progress > 0 && walker.Progress < 1
                 && cards.Describe(walker, out _, out string construction) && construction.StartsWith("Under construction", StringComparison.Ordinal),
@@ -371,7 +373,7 @@ namespace Tide
             Test.Check("15.33", expansionUnknown && expansionSeen && expansion != null && Vector2.Distance(expansion.Pos, deposit) < .1f,
                 $"Scouted extractor at {expansion?.Pos}, initially unknown {expansionUnknown}, site lit {world.Lit(0, deposit)}");
 
-            world.Issue(Order(scout, ActionKind.Move, Base + Vector2.up * 120));
+            world.Issue(Order(scout, ActionKind.Move, Base + Vector2.up * 174));
             bool tracking = Until(world, () => army.All(u => world.Seen(0, u) == Visibility.Tracked)
                 && world.Seen(0, factory) == Visibility.Tracked, 100);
             Vector2 target = Base - Vector2.right * 28;
@@ -395,13 +397,13 @@ namespace Tide
                 && revealedTier.Contains("T2"),
                 $"Out-of-sight refit started {refitStarted}, completed {refitFinished}, contact {upgrading}, re-scout reveals {revealedTier}, income {world.Players[1].EnergyRate:0}");
 
-            Unit attacked = Spawn(world, 0, "0.tank1", turret.Pos + Vector2.right * 24);
-            Unit flank = Spawn(world, 0, "0.tank1", turret.Pos + Vector2.right * 52);
+            Unit attacked = Spawn(world, 0, "0.tank1", turret.Pos + Vector2.right * 44);
+            Unit flank = Spawn(world, 0, "0.tank1", turret.Pos + Vector2.right * 86);
             world.Issue(Order(turret, ActionKind.Stance));
             bool exposedFlank = Until(world, () => attacked.HP < attacked.MaxHP, 60);
             Test.Check("15.34", world.Seen(0, turret) == Visibility.Visible && turret.Def.Guns[0].Range < Vector2.Distance(turret.Pos, flank.Pos)
                 && exposedFlank && flank.HP == flank.MaxHP,
-                $"Visible {turret.Def.Name} range {turret.Def.Guns[0].Range:0} hit the 24-unit approach ({attacked.HP:0}/{attacked.MaxHP:0}) while the 52-unit flank stayed at {flank.HP:0}/{flank.MaxHP:0}");
+                $"Visible {turret.Def.Name} range {turret.Def.Guns[0].Range:0} hit the 44-unit approach ({attacked.HP:0}/{attacked.MaxHP:0}) while the 86-unit flank stayed at {flank.HP:0}/{flank.MaxHP:0}");
         }
     }
 

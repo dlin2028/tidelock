@@ -119,11 +119,28 @@ namespace Tide
                 b.Box(x, -.548f, .046f, .012f, 2.557f, 2.566f, f.Stripe);
                 b.Tube(V(x, 2.543f, -.588f), V(x, s < 0 ? 2.741f : 2.637f, -.632f), .009f, .003f, Steel, 6);
             }
-            b.Shell(0, f.Edge, f.Plate, .56f, (2.216f, .221f, .321f, .272f),
-                (2.252f, .221f, .327f, .264f), (2.289f, .221f, .266f, .214f));
-            IskurHatch(b, f, 0, .201f, 2.289f, .069f);
+            // The roof carries a single smoked instrument window, with an
+            // octagonal pressure frame and accessible dogs on the ceramic rim.
+            b.Hull(Circle8, 0, .195f, .374f, .328f, 2.167f, 2.304f, f.Plate, f.Plate, .18f, 22.5f);
+            b.Hull(Circle8, 0, .195f, .214f, .186f, 2.299f, 2.321f, Joint, f.Edge, .068f, 22.5f);
+            b.Hull(Circle8, 0, .195f, .183f, .157f, 2.318f, 2.326f, f.Carbon, Glass, .043f, 22.5f);
+            // Divide the broad window into shallow, separately sealed panes.
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 Corner(int n) => V(.168f * Mathf.Cos((n + .5f) * Mathf.PI / 4), 2.326f,
+                    .195f + .145f * Mathf.Sin((n + .5f) * Mathf.PI / 4));
+                Vector3 hub = V(0, 2.342f, .195f);
+                Vector3 rim = Corner(i);
+                b.Face(hub, rim, Corner(i + 1), Glass, Vector3.up);
+                b.Tube(hub, rim, .003f, .004f, Joint, 5);
+            }
+            b.Hull(Circle8, 0, .195f, .029f, .029f, 2.337f, 2.35f, Joint, f.Edge, .08f, 22.5f);
             for (int s = -1; s <= 1; s += 2)
-                b.Panel(.164f * s, .196f, .039f, .112f, 2.293f, f);
+            {
+                b.Box(.209f * s, .195f, .013f, .052f, 2.303f, 2.314f, f.Edge);
+                b.Box(.211f * s, .195f, .011f, .029f, 2.313f, 2.319f, Steel);
+                b.Box(.083f * s, .401f, .031f, .007f, 2.302f, 2.308f, Joint);
+            }
         }
 
         private void IskurTurret(Forge b, int tier, bool siege, float size, Finish f)
@@ -134,7 +151,7 @@ namespace Tide
                 Vector3 At(float x, float y, float z) => V(s * x, y, z) * size;
                 if (siege)
                 {
-                    Vector3 knee = tier == 1 ? At(.47f, 1.34f, -1.57f) : At(1.38f, 1.4f, -1.98f);
+                    Vector3 knee = tier == 1 ? At(.47f, 1.34f, -1.57f) : At(1.14f, 1.096f, -1.363f);
                     IskurFork(b, f, At(.68f, .61f, -.46f), knee, At(.05f, .56f, -1.27f), size * .24f);
                 }
                 else if (tier == 1)

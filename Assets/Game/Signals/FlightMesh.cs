@@ -7,7 +7,7 @@ namespace Tide
 {
     internal sealed class FlightMesh : IDisposable
     {
-        enum Sprite { Glow, Streak, Puff, Flame, Wake, Orb, Torrent, Sphere, BlackHole }
+        enum Sprite { Glow, Streak, Puff, Flame, Wake, Vapor }
 
         readonly Mesh mesh;
         readonly List<Vector3> positions;
@@ -52,36 +52,16 @@ namespace Tide
                 color, color, Sprite.Glow, 0, 0);
         }
 
-        public void Orb(Vector3 center, float radius, Color color, float phase)
-        {
-            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
-                color, color, Sprite.Orb, phase, 0);
-        }
-
-        public void Sphere(Vector3 center, float radius, Color color, float phase)
-        {
-            if (radius <= 0 || color.a <= 0) return;
-            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
-                color, color, Sprite.Sphere, phase, 0);
-        }
-
-        public void BlackHole(Vector3 center, float radius, Color color, float phase)
-        {
-            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
-                color, color, Sprite.BlackHole, phase, 0);
-        }
-
-        public void Torrent(Vector3 from, Vector3 to, float radius, Color color, float phase)
-        {
-            Vector3 side = Vector3.Cross(forward, to - from).normalized * radius;
-            Quad(from, to, side, side, color, color, Sprite.Torrent, phase, 0);
-        }
-
         public void Puff(Vector3 center, float radius, Color color, float seed, float age01)
         {
             if (radius <= 0 || color.a <= 0) return;
-            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
-                color, color, Sprite.Puff, seed, age01);
+            // A stable lean and aspect per puff break up repeated silhouettes
+            // without spawning more particles or advancing a random stream.
+            float lean = Mathf.Repeat(seed * .618034f, 1) - .5f;
+            float shape = Mathf.Repeat(seed * .414214f, 1) - .5f;
+            Vector3 rise = (up * (1 + shape * .34f) + right * (lean * .48f)) * radius;
+            Vector3 width = right * ((1 - shape * .34f) * radius);
+            Quad(center - rise, center + rise, width * .92f, width * 1.08f, color, color, Sprite.Puff, seed, age01);
         }
 
         public void Streak(Vector3 from, Vector3 to, float startRadius, float endRadius, Color start, Color end)
@@ -91,6 +71,22 @@ namespace Tide
             if (side.sqrMagnitude < .0000001f) return;
             side.Normalize();
             Quad(from, to, side * startRadius, side * endRadius, start, end, Sprite.Streak, 0, 0);
+        }
+
+        // Both shoulders share one camera-facing strip. Carry signed width so
+        // the shader can recover the cross-section even across a steep taper.
+        public void VaporTrail(Vector3 from, Vector3 to, float startRadius, float endRadius,
+            Color start, Color end, float seed, float phase)
+        {
+            if (start.a <= 0 && end.a <= 0 || startRadius <= 0 && endRadius <= 0) return;
+            Vector3 side = Vector3.Cross(forward, to - from);
+            if (side.sqrMagnitude < .0000001f) return;
+            side.Normalize();
+            startRadius = Mathf.Max(0, startRadius);
+            endRadius = Mathf.Max(0, endRadius);
+            // The final sprite range stores elapsed seconds without a wrap.
+            Quad(from, to, side * startRadius, side * endRadius, start, end,
+                (float)Sprite.Vapor + Mathf.Max(0, phase), seed, startRadius, endRadius);
         }
 
         public void Wake(Vector3 from, Vector3 to, float startRadius, float endRadius, Color start, Color end)
@@ -106,19 +102,25 @@ namespace Tide
             if (radius <= 0 || color.a <= 0) return;
             Vector3 side = Vector3.Cross(forward, to - from);
             float span = side.magnitude;
+            side = span > .0001f ? side / span : -right;
+            // End-on flames keep their turbulent profile. Foreshorten around
+            // the hot base instead of overlaying another circular flare.
             if (span < radius)
             {
-                Color core = color;
-                core.a *= 1 - span / radius;
-                Glow(from, radius, core);
+                Vector3 extension = Vector3.Cross(side, forward) * (radius - span);
+                from -= extension * .34f;
+                to += extension * .66f;
             }
-            if (span < .0001f) return;
-            side *= radius / span;
+            side *= radius;
             Quad(from, to, side, side, color, color, Sprite.Flame, seed, age01);
         }
 
         void Quad(Vector3 a, Vector3 b, Vector3 sideA, Vector3 sideB, Color start, Color end,
-            Sprite sprite, float seed, float age)
+            Sprite sprite, float seed, float age) =>
+            Quad(a, b, sideA, sideB, start, end, (int)sprite + .5f * Mathf.Clamp01(age), seed, 1, 1);
+
+        void Quad(Vector3 a, Vector3 b, Vector3 sideA, Vector3 sideB, Color start, Color end,
+            float mode, float seed, float widthA, float widthB)
         {
             int first = positions.Count;
             positions.Add(a - sideA);
@@ -129,11 +131,10 @@ namespace Tide
             colors.Add(start);
             colors.Add(end);
             colors.Add(end);
-            float mode = (int)sprite + .5f * Mathf.Clamp01(age);
-            parameters.Add(new Vector4(-1, 0, mode, seed));
-            parameters.Add(new Vector4(1, 0, mode, seed));
-            parameters.Add(new Vector4(1, 1, mode, seed));
-            parameters.Add(new Vector4(-1, 1, mode, seed));
+            parameters.Add(new Vector4(-widthA, 0, mode, seed));
+            parameters.Add(new Vector4(widthA, 0, mode, seed));
+            parameters.Add(new Vector4(widthB, 1, mode, seed));
+            parameters.Add(new Vector4(-widthB, 1, mode, seed));
             if (indices.Count > first / 4 * 6) return;
             indices.Add(first);
             indices.Add(first + 1);

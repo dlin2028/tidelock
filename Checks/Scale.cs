@@ -72,15 +72,15 @@ namespace Tide
             silo.Ammo=1;
             w.Issue(new Command {Kind=ActionKind.Missile,Ids=new[]{silo.Id},Pos=depot.Pos});
             int live=0;
-            for(int i=0; i<940 && !depot.Dead;i++)
+            float travelTicks=Vector2.Distance(depot.Pos,silo.Pos)/(silo.Def.Guns[0].Speed*World.Dt);
+            for(int i=0; i<travelTicks+5 && !depot.Dead;i++)
             {
                 w.Step(null);
                 if(w.Shots.Count>0) live++;
             }
             var distance=Vector2.Distance(depot.Pos,silo.Pos);
-            float travelTicks=distance/(silo.Def.Guns[0].Speed*World.Dt);
-            Test.Check("02.12 02.14 02.15",silo.Ammo==0 && depot.Dead && Mathf.Abs(live-travelTicks)<2 && distance>w.Specs["0.tank1"].Guns[0].Range*300,
-                $"From one corner to another, a tier 3 silo destroyed the distant factory across {distance/100:0.0} km after {live} in-flight ticks. The tier 1 tank covers 0.29 km.");
+            Test.Check("02.12 02.14 02.15",silo.Ammo==0 && depot.Dead && Mathf.Abs(live-travelTicks)<2 && distance>11000 && w.Specs["0.tank1"].Guns[0].Range==18*500f/256,
+                $"From one corner to another, a tier 3 silo destroyed the distant factory across {distance/100:0.0} km after {live} in-flight ticks. The tier 1 tank covers {w.Specs["0.tank1"].Guns[0].Range/100:0.00} km.");
         }
     }
 }

@@ -13,7 +13,9 @@ ditto -x -k Tidelock-macOS.zip "$scratch"
 app="$scratch/Tidelock/Tidelock.app"
 codesign --verify --deep --strict "$app"
 cmp "$scratch/Tidelock/Services/tidelock_service.py" Services/tidelock_service.py
-cmp "$scratch/Tidelock/Play.md" Play.md
+for file in Play.md UnitConcepts.html FactionPlaybook.html FactionStrategies.md FactionBalance.md FactionBalance.csv; do
+    cmp "$scratch/Tidelock/$file" "$file"
+done
 cmp "$scratch/Tidelock/TerrainCredits.md" Assets/Game/WorldArt/TerrainCredits.md
 if ! lsof -iTCP:8741 -sTCP:LISTEN >/dev/null; then
     python3 "$scratch/Tidelock/Services/tidelock_service.py" --port 8741 --data-dir "$scratch/records" > .audit/unpacked-relay.log 2>&1 &

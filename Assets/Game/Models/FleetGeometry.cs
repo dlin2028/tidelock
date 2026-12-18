@@ -48,63 +48,56 @@ namespace Tide
             {
                 Faction = faction;
                 Carbon = new Alloy(.091f, .099f, .102f, 0, 0, .09f, .73f);
-                Color power = PowerColor(faction);
-                // Small lenses stay readable. Long cable runs are insulated material.
-                Core = new Alloy(power.r, power.g, power.b, 0, mobile ? 1.67f : 2, .12f, .185f);
-                Conduit = mobile
-                    ? new Alloy(.16f + power.r * .26f, .16f + power.g * .26f, .16f + power.b * .26f, metal: .26f, roughness: .45f)
-                    : new Alloy(power.r, power.g, power.b, 0, 1.28f, .25f, .235f);
-                if (mobile && faction != 0)
-                {
-                    // Low-gloss service paint. Reserve livery and emission for
-                    // narrow markings and glass, even on the older cast shells.
-                    Plate = layer switch
-                    {
-                        Layer.Sub => new Alloy(.172f, .195f, .207f, metal: .09f, roughness: .73f),
-                        Layer.Naval when faction == 1 => new Alloy(.37f, .415f, .467f, .012f, 0, .22f, .58f, Coating.Field),
-                        Layer.Naval when faction == 2 => new Alloy(.593f, .628f, .638f, .012f, 0, .18f, .52f, Coating.Field),
-                        Layer.Naval => new Alloy(.405f, .466f, .465f, .012f, 0, .21f, .63f, Coating.Field),
-                        Layer.Air when faction == 1 => new Alloy(.279f, .319f, .36f, metal: .17f, roughness: .58f),
-                        Layer.Air when faction == 2 => new Alloy(.557f, .602f, .646f, metal: .16f, roughness: .57f),
-                        Layer.Air => new Alloy(.355f, .406f, .386f, metal: .2f, roughness: .63f),
-                        _ when faction == 1 => new Alloy(.312f, .333f, .325f, .012f, 0, .23f, .57f, Coating.Field),
-                        _ when faction == 2 => new Alloy(.583f, .586f, .551f, .012f, 0, .19f, .64f, Coating.Field),
-                        _ => new Alloy(.464f, .406f, .301f, .012f, 0, .18f, .63f, Coating.Field)
-                    };
-                    Edge = Plate.Shade(1.164f);
-                    Badge = faction == 2 ? Joint : new Alloy(.734f, .738f, .685f);
-                    Stripe = new Alloy(.344f, .366f, .357f, .387f, 0, .14f, .59f);
-                    Core = new Alloy(.23f, .428f, .487f, emissive: .21f, metal: .16f, roughness: .159f);
-                    Conduit = new Alloy(.215f, .257f, .271f, metal: .42f, roughness: .37f);
-                    return;
-                }
+                // Keep the same fabrication and service markings ashore, afloat
+                // and in flight. Exposed fittings use the darker edge finishes.
+                bool marine = mobile && layer == Layer.Naval;
+                bool air = mobile && layer == Layer.Air;
+                bool submerged = mobile && layer == Layer.Sub;
                 switch (faction)
                 {
                     case 1:
-                        Plate = new Alloy(.188f, .217f, .267f, .012f, 0, .33f, .36f, Coating.Chitin);
-                        Edge = new Alloy(.687f, .474f, .218f, 0, 0, .48f, .425f);
-                        Stripe = new Alloy(.64f, .27f, .1f, .86f);
-                        Badge = new Alloy(.967f, .673f, .299f);
+                        // Graphite armour with folded seams and worn ochre edges.
+                        Plate = new Alloy(.234f, .261f, .288f, metal: .26f, roughness: .55f, coating: Coating.Chitin);
+                        if (marine) Plate = Plate.Shade(1.34f);
+                        if (air) Plate = Plate.Shade(1.1f);
+                        Edge = new Alloy(.597f, .424f, .212f, metal: .38f, roughness: .51f);
+                        Badge = new Alloy(.817f, .578f, .24f);
+                        Stripe = new Alloy(.397f, .365f, .296f, .37f);
+                        Core = new Alloy(.648f, .346f, .131f, emissive: mobile ? .14f : 1.71f, roughness: .18f);
+                        Conduit = new Alloy(.335f, .277f, .212f, metal: .42f, roughness: .45f);
                         break;
                     case 2:
-                        Plate = new Alloy(.768f, .81f, .847f, .012f, 0, .13f, .35f, Coating.Ceramic);
-                        Edge = new Alloy(.257f, .285f, .355f, 0, 0, .64f, .32f);
-                        Stripe = new Alloy(.32f, .37f, .74f, .88f);
-                        Badge = new Alloy(.144f, .138f, .211f);
+                        // Pearl composite on dark titanium spars. The optical
+                        // coating is confined to the instruments and glazing.
+                        Plate = new Alloy(.72f, .739f, .728f, metal: .14f, roughness: .46f, coating: Coating.Ceramic);
+                        if (marine) Plate = Plate.Shade(.91f);
+                        Edge = new Alloy(.308f, .34f, .398f, metal: .52f, roughness: .39f);
+                        Badge = new Alloy(.199f, .207f, .282f);
+                        Stripe = new Alloy(.326f, .393f, .443f, .38f);
+                        Core = new Alloy(.382f, .373f, .592f, emissive: mobile ? .16f : 1.72f, roughness: .166f);
+                        Conduit = new Alloy(.269f, .277f, .351f, metal: .41f, roughness: .35f);
                         break;
                     case 3:
-                        Carbon = new Alloy(.19f, .076f, .062f, 0, 0, .065f, .51f, Coating.Grown);
-                        Plate = new Alloy(.543f, .297f, .18f, .012f, 0, .042f, .555f, Coating.Grown);
-                        Edge = new Alloy(.8f, .634f, .409f, 0, 0, .089f, .491f, Coating.Grown);
-                        Stripe = new Alloy(.64f, .274f, .148f, .82f);
-                        Badge = new Alloy(.958f, .804f, .645f);
+                        // Fired copper shells on a blackened frame. Inspection
+                        // windows share the blue-green tint of the culture cells.
+                        Plate = new Alloy(.464f, .251f, .201f, metal: .19f, roughness: .52f, coating: Coating.Grown);
+                        if (marine) Plate = new Alloy(.398f, .256f, .231f, metal: .21f, roughness: .57f, coating: Coating.Grown);
+                        if (air) Plate = new Alloy(.481f, .267f, .211f, metal: .18f, roughness: .53f, coating: Coating.Grown);
+                        Edge = new Alloy(.615f, .38f, .246f, metal: .41f, roughness: .46f);
+                        Carbon = new Alloy(.139f, .108f, .106f, metal: .37f, roughness: .54f);
+                        Badge = new Alloy(.737f, .604f, .465f);
+                        Stripe = new Alloy(.132f, .347f, .325f, .32f);
+                        Core = new Alloy(.102f, .455f, .399f, emissive: mobile ? .18f : 1.78f, roughness: .165f);
+                        Conduit = new Alloy(.122f, .266f, .235f, metal: .32f, roughness: .35f);
                         break;
                     default:
+                        Core = new Alloy(.197f, .516f, .615f, emissive: mobile ? 1.67f : 1.81f, roughness: .185f);
+                        Conduit = new Alloy(.176f, .317f, .38f, metal: .26f, roughness: .45f);
                         Plate = new Alloy(.403f, .443f, .353f, .012f, 0, .17f, .616f, Coating.Field);
                         Edge = new Alloy(.605f, .593f, .489f, 0, 0, .31f, .556f);
-                        Stripe = new Alloy(.315f, .454f, .385f, mobile ? .45f : .9f);
+                        Stripe = new Alloy(.315f, .454f, .385f, .42f);
                         Badge = new Alloy(.91f, .89f, .75f);
-                        if (mobile && layer is (Layer.Air or Layer.Naval or Layer.Sub))
+                        if (air || marine || submerged)
                         {
                             // Low-visibility aircraft paint, haze grey topsides and a dark submarine coating.
                             Plate = layer switch
@@ -117,7 +110,14 @@ namespace Tide
                             Stripe = new Alloy(.32f, .356f, .393f, .35f);
                             Badge = new Alloy(.74f, .759f, .766f);
                         }
-                        break;
+                        return;
+                }
+                // Anechoic tiles cover the pressure hull. Keep the faction's
+                // exposed trim on the sail, sensors and control planes.
+                if (submerged)
+                {
+                    Plate = new Alloy(.154f, .181f, .199f, metal: .08f, roughness: .74f);
+                    Edge = Edge.Shade(.74f);
                 }
             }
         }

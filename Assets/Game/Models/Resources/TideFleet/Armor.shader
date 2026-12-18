@@ -152,14 +152,14 @@ Shader "Tide/Fleet Armor"
                 o.coating = saturate(1 - abs(kind - float4(1,2,3,4)));
                 half marking = v.texcoord1.x - 2 * kind;
                 half accent = saturate(marking);
-                half plate = step(.01, accent) * step(.31, v.texcoord1.w);
-                half tint = lerp(.405, .105, saturate(kind));
-                accent = saturate(accent * lerp(.72, 1, tactical) + tactical * plate * tint);
-                half3 enamel = lerp(team * half3(.643,.524,.555) + half3(.093,.059,.045), team, tactical);
+                // Reserve the crew colour for painted markings. Increasing
+                // coverage on the whole hull at distance hides the substrate.
+                accent *= lerp(.8, 1, tactical);
+                half3 enamel = lerp(team * half3(.643,.524,.555) + half3(.093,.059,.045), team, tactical * .66);
                 o.coat = half4(lerp(v.color.rgb, enamel, accent), v.color.a);
                 if (o.state.z > 1.5) o.coat.rgb = lerp(team, v.color.rgb, .25);
                 o.finish = v.texcoord1;
-                o.finish.x = marking + tactical * plate * tint;
+                o.finish.x = marking;
                 o.uv = v.texcoord;
                 o.response = UNITY_ACCESS_INSTANCED_PROP(Fleet, _FleetPulse);
                 if (o.state.z < 0) o.response = 0;
@@ -335,7 +335,8 @@ Shader "Tide/Fleet Armor"
                 bool mechanism = coat < .25 && i.finish.z >= .55;
                 float4 surface = i.identity;
                 if (mechanism) surface.w = 5;
-                half cover = mechanism ? lerp(.95, .34, tooling * tooling) : lerp(.6, 1, coat);
+                // Uncoated frames retain their own finish under the armour.
+                half cover = mechanism ? lerp(.95, .34, tooling * tooling) : lerp(.26, 1, coat);
                 half hull = unitSkin && i.finish.y >= 0 ? casing * (1 - smoothstep(.18,.67,mark)) * cover : 0;
                 half mask = hull * farMask;
                 half4 plate = half4(.5,.5,.5,0);

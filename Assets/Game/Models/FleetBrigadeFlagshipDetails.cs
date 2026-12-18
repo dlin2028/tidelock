@@ -55,7 +55,7 @@ namespace Tide
 
         static void BrigadeBelowTheWakeDetails(Spec d, Forge b, Finish f)
         {
-            Alloy shell = f.Plate.Shade(1.43f);
+            Alloy shell = f.Plate.Shade(1.14f);
             Alloy bronze = f.Edge.Shade(1.13f);
 
             // Seven flood shutters per pontoon. Low saddle beams transfer the load
@@ -70,10 +70,10 @@ namespace Tide
                     (-1.873f, .073f, .072f, .093f), (-1.663f, .092f, .153f, .168f),
                     (-1.232f, .095f, .174f, .18f), (-.916f, .083f, .158f, .167f),
                     (-.551f, .088f, .129f, .129f), (-.184f, .123f, .036f, .052f));
-                b.Shell(x, f.Plate, shell, .72f,
-                    (.141f, -1.123f, .153f, .706f), (.212f, -1.141f, .176f, .721f),
-                    (.29f, -1.219f, .161f, .608f), (.344f, -1.273f, .128f, .481f));
-                b.Hull(Wedge, x, -1.238f, .121f, .422f, .333f, .356f, bronze, f.Stripe, .054f);
+                b.Shell(x, f.Plate, shell, .395f,
+                    (.141f, -1.123f, .153f, .706f), (.212f, -1.141f, .164f, .681f),
+                    (.29f, -1.219f, .15f, .571f), (.344f, -1.273f, .128f, .481f));
+                b.Hull(Wedge, x, -1.238f, .121f, .422f, .333f, .356f, bronze, f.Plate, .054f);
                 b.Hull(Chamfer, x, -1.341f, .092f, .259f, .352f, .367f, Joint, f.Carbon);
                 for (int i = 0; i < 7; ++i)
                 {
@@ -81,7 +81,8 @@ namespace Tide
                     b.Box(x, z, .076f, .018f, .365f, .382f, i == 6 ? bronze : Steel);
                     b.Box(x, z - .016f, .073f, .003f, .379f, .385f, i == 6 ? f.Badge : shell);
                 }
-                b.Chevrons(x, -.987f, .358f, .051f, f.Badge);
+                b.Box(x, -.984f, .056f, .018f, .356f, .36f, f.Stripe);
+                BrigadeRail(b, d, x - s * .107f, .344f, -1.657f, -1.03f);
                 float rudder = x + s * .123f;
                 b.Shell(rudder, f.Plate, shell, .53f,
                     (.199f, -1.402f, .044f, .314f), (.35f, -1.425f, .033f, .247f),
@@ -119,24 +120,27 @@ namespace Tide
         // Veil Marshal
         static void BrigadeVeilMarshalDetails(Forge b, Finish f)
         {
-            // A stayed radio mast on the left shoulder, a short optical post on the right.
+            // The two pressure bottles sit in low saddles clear of the rear scanner.
             for (int s = -1; s <= 1; s += 2)
             {
-                float x = s * .587f;
-                EquipmentRack(b, f, x, -.078f, 2.181f, .127f, .161f);
-                b.Hull(Chamfer, x, -.279f, .101f, .073f, 2.107f, 2.246f, f.Plate, Steel);
-                if (s > 0)
+                float x = s * .123f;
+                Vector3 At(float z) => V(x, 2.313f, z);
+                b.Tube(At(-.043f), At(.32f), .087f, .087f, Joint, 12);
+                b.Tube(At(.32f), At(.383f), .087f, .064f, f.Plate, 12);
+                b.Tube(At(.382f), At(.407f), .047f, .041f, Steel, 10, Dark);
+                for (int i = 0; i < 2; ++i)
                 {
-                    SightHead(b, f, V(x, 2.237f, -.279f), .212f);
-                    continue;
+                    float z = .041f + i * .223f;
+                    b.Hull(Chamfer, x, z, .099f, .035f, 2.209f, 2.287f, Dark, Steel);
+                    b.Tube(At(z - .019f), At(z + .019f), .093f, .093f, f.Edge, 12);
+                    b.Box(x + s * .09f, z, .011f, .024f, 2.285f, 2.317f, Steel);
                 }
-                b.Post(x, -.279f, 2.221f, 2.567f, .024f, Joint);
-                for (int k = -1; k <= 1; k += 2)
-                    b.Tube(V(x + k * .079f, 2.209f, -.245f), V(x, 2.512f, -.279f), .009f, .006f, Steel, 6);
-                b.Box(x, -.279f, .145f, .018f, 2.542f, 2.581f, f.Plate);
-                RadioWhip(b, V(x, 2.561f, -.279f), .402f);
+                b.Tube(At(-.043f), V(x, 2.13f, -.104f), .045f, .032f, Steel);
+                b.Hull(Chamfer, s * .352f, .032f, .103f, .194f, 2.041f, 2.159f, f.Plate, Joint);
+                GeuCatwalk(b, s * .386f, -.144f, .175f, 2.159f, .038f);
             }
-            VisionBlocks(b, f, V(0, 2.198f, .246f), .146f);
+            RadioWhip(b, V(-.345f, 2.156f, -.093f), .493f);
+            SightHead(b, f, V(.345f, 2.155f, .065f), .134f);
         }
 
         // Cross Current
@@ -164,8 +168,9 @@ namespace Tide
                 // to either side of the hinge, leaving the tower lattice open.
                 Vector3 axle = V(s * .644f, 2.126f, 0);
                 b.Tube(V(s * .224f, 2.206f, 0), axle, .098f, .076f, Steel, 8);
-                b.Tube(V(s * .503f, 2.153f, 0), V(s * .854f, 2.094f, 0), .107f, .071f, f.Plate.Shade(1.55f), 8);
+                b.Tube(V(s * .503f, 2.153f, 0), V(s * .854f, 2.094f, 0), .107f, .071f, f.Plate, 8);
                 b.Tube(axle, axle + Vector3.right * (s * .058f), .118f, .117f, f.Edge, 10);
+                b.Tube(V(s * .794f, 1.858f, 0), axle, .091f, .081f, Joint, 8);
                 for (int k = -1; k <= 1; k += 2)
                 {
                     Vector3 heel = V(.272f * s, 1.591f, k * .118f);
@@ -187,7 +192,7 @@ namespace Tide
                         + Vector3.up * (st.height + p.rise * (.36f + 1.36f * st.span));
                 }
 
-                // A bronze inner lip, a dark receiving surface, then a high chitin ridge.
+                // A bronze inner lip, a dark receiving surface, then a raised cable tray.
                 for (int i = 0; i < stations.Length - 1; i++)
                 {
                     Vector3 outward = (Radial(i) + Radial(i + 1)).normalized;
@@ -195,24 +200,22 @@ namespace Tide
                     Vector3 Along(int k, float t) => Vector3.Lerp(Rim(i, k), Rim(i + 1, k), t);
                     void Skin(int a, int c, Alloy coat, Vector3 normal) =>
                         b.Quad(Rim(i, a), Rim(i + 1, a), Rim(i + 1, c), Rim(i, c), coat, normal);
-                    Alloy shell = i == 3 ? f.Stripe : f.Plate.Shade(i == 0 ? 1.43f : 1.77f);
+                    Alloy shell = i == 3 ? f.Stripe : f.Plate;
                     Skin(0, 1, f.Edge, -outward);
-                    Skin(1, 2, f.Badge, up);
+                    Skin(1, 2, Steel, up);
                     Skin(2, 3, Glass.Shade(1.62f), up);
                     Skin(3, 4, Steel, up - outward);
                     Skin(4, 5, shell.Shade(1.24f), up);
                     Skin(5, 6, i == 4 ? f.Edge : shell, up + outward);
-                    Skin(6, 7, i == 3 ? f.Stripe : f.Plate.Shade(1.41f), outward);
+                    Skin(6, 7, f.Plate, outward);
                     Skin(7, 0, f.Carbon, -up);
 
-                    // Paired pickup bars span the recessed glass between the rails.
-                    for (int j = 0; j < 2; j++)
+                    // Parallel pickup bars span the recessed glass between the rails.
+                    for (int j = 0; j < 4; j++)
                     {
-                        float t = .325f + .35f * j;
+                        float t = .125f + .25f * j;
                         Vector3 a = Along(2, t), c = Along(3, t);
-                        b.Tube(a, c, .014f, .017f, j == 0 ? f.Edge : Steel, 5);
-                        if (j == 0 && i % 2 == 0)
-                            b.Tube(Vector3.Lerp(a, c, .31f), Vector3.Lerp(a, c, .70f), .02f, .02f, f.Core, 6);
+                        b.Tube(a, c, .009f, .009f, j == 0 ? f.Edge : Steel, 5);
                     }
                     if (i == 2)
                         for (int j = 0; j < 2; j++)
@@ -243,20 +246,11 @@ namespace Tide
             {
                 Vector3 outboard = Vector3.right * side;
                 Vector3 axis = (outboard + Vector3.up * .39f).normalized;
-                Vector3 vertical = Vector3.up * axis.x * side - outboard * axis.y;
                 Vector3 pivot = V(side * 1.13f, 1.635f, 0);
                 Vector3 Hub(float t) => pivot + t * axis;
-                b.Tube(Hub(0), Hub(.364f), .164f, .237f, f.Plate.Shade(1.4f), 16, f.Edge);
-                b.Tube(Hub(.347f), Hub(.413f), .245f, .219f, f.Edge, 16, f.Badge);
-                b.Tube(Hub(.412f), Hub(.435f), .184f, .177f, f.Carbon, 16, Glass);
-                for (int i = 0; i < 3; ++i)
-                {
-                    Vector3 eye = Hub(.432f) + vertical * (i == 1 ? .078f : -.049f)
-                        + Vector3.forward * ((i - 1) * .078f);
-                    b.Tube(eye, eye + axis * .025f, .071f, .064f, Steel, 8, Joint);
-                    b.Tube(eye + axis * .024f, eye + axis * .049f, .051f, .037f,
-                        f.Conduit, 8, i == 1 ? Hot : f.Core);
-                }
+                b.Tube(Hub(0), Hub(.318f), .147f, .152f, f.Plate, 12, Steel);
+                b.Tube(Hub(.273f), Hub(.348f), .169f, .148f, Joint, 12, f.Edge);
+                BrigadeArrayPanel(b, f, Hub(.439f), axis, .232f);
 
                 for (int end = -1; end <= 1; end += 2)
                 {
@@ -267,7 +261,7 @@ namespace Tide
                     b.Tube(knee, Vector3.Lerp(knee, socket, .63f), .102f, .083f, f.Plate.Shade(1.5f), 8, f.Edge);
                     b.Tube(Vector3.Lerp(knee, socket, .83f), socket, .076f, .106f, f.Edge, 8);
 
-                    // A folded brass lip, chitin face and dark keel share each station.
+                    // A folded lip, panel face and dark keel share each station.
                     (Vector3 keel, Vector3 lip, Vector3 ridge, Vector3 crown, Vector3 edge)
                         Rib(float x, float y, float z, float dx, float dz, float height)
                     {
@@ -279,7 +273,7 @@ namespace Tide
                     var elbow = Rib(1.193f, 1.735f, .342f, .321f, .105f, .132f);
                     var hinge = Rib(1.097f, 1.942f, .687f, .27f, .171f, .124f);
                     var bend = Rib(.861f, 2.133f, .969f, .146f, .194f, .097f);
-                    var tip = Rib(.537f, 2.277f, 1.157f, .051f, .098f, .057f);
+                    var tip = Rib(.631f, 2.191f, 1.118f, .101f, .163f, .075f);
                     var ribs = new[] { root, elbow, hinge, bend, tip };
                     for (int j = 0; j < ribs.Length - 1; ++j)
                     {
@@ -287,10 +281,10 @@ namespace Tide
                         var q = ribs[j + 1];
                         Vector3 outward = (p.edge - p.lip + q.edge - q.lip).normalized;
                         b.Quad(p.keel, q.keel, q.lip, p.lip, Joint, -outward);
-                        b.Quad(p.lip, q.lip, q.ridge, p.ridge, j == 3 ? f.Badge : f.Edge, Vector3.up - outward);
-                        b.Quad(p.crown, q.crown, q.edge, p.edge, j == 1 ? f.Stripe : f.Edge, outward);
+                        b.Quad(p.lip, q.lip, q.ridge, p.ridge, j == 3 ? f.Edge : Steel, Vector3.up - outward);
+                        b.Quad(p.crown, q.crown, q.edge, p.edge, j == 1 ? f.Stripe : f.Plate, outward);
                         b.Quad(p.edge, q.edge, q.keel, p.keel, f.Carbon, Vector3.down);
-                        Alloy shell = f.Plate.Shade(1.59f);
+                        Alloy shell = f.Plate.Shade(1.15f);
                         if (j != 2)
                         {
                             b.Quad(p.ridge, q.ridge, q.crown, p.crown, shell, Vector3.up);
@@ -313,7 +307,7 @@ namespace Tide
                         Band(1, 0, shell);
                     }
                     Vector3 facing = At(-.89f, .36f, .4f);
-                    b.Quad(tip.keel, tip.lip, tip.ridge, tip.crown, f.Core, facing);
+                    b.Quad(tip.keel, tip.lip, tip.ridge, tip.crown, Steel, facing);
                     b.Face(tip.keel, tip.crown, tip.edge, f.Edge, facing);
                 }
             }

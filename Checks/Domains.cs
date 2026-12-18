@@ -24,7 +24,7 @@ namespace Tide
             Duel("12.11", "0.aa1", "1.bomber1", 35, 35, 22);
             Duel("13.11", "0.torpedo1", "1.submarine1", 130, 130, 24);
             Duel("13.23", "0.frigate1", "1.submarine1", 110, 110, 20, false);
-            Duel("12.07", "2.supergun4", "1.gen1", 24, 215, 75);
+            Duel("12.07", "2.supergun4", "1.gen1", 24, 415, 75);
             Missile();
             SiegeVictory();
             Sensors();
@@ -37,13 +37,13 @@ namespace Tide
             Expedition();
         }
 
-        static World Channel(bool fog = false)
+        static World Channel(bool fog = false, int scale = 1)
         {
             float[] bed = { 3, 3, 3, 2, -4, -10, -10, -10, -4, 2, 3, 3, 3 };
             var map = new CustomMap
             {
-                Size = 240, Resolution = bed.Length, Heights = new float[bed.Length * bed.Length],
-                Starts = new[] { new Vector2(25, 20), new Vector2(210, 220) },
+                Size = 240 * scale, Resolution = bed.Length, Heights = new float[bed.Length * bed.Length],
+                Starts = new[] { new Vector2(25, 20) * scale, new Vector2(210, 220) * scale },
                 Rocks = Array.Empty<Vector2>(), Trees = Array.Empty<Vector2>(),
                 Ruins = Array.Empty<Vector2>(), Deposits = Array.Empty<Deposit>()
             };
@@ -73,22 +73,24 @@ namespace Tide
 
         static void Duel(string ids, string attacker, string target, float x, float enemyX, float ahead, bool expectHit = true)
         {
-            using var w = Channel();
+            using var w = Channel(scale: attacker == "2.supergun4" ? 2 : 1);
             var a = Add(w, attacker, 0, x, 60);
             var b = Add(w, target, 1, enemyX, 60 + ahead);
             b.Stance = 2;
             float range = Vector2.Distance(a.Pos, b.Pos);
             Order(w, a, ActionKind.Attack, b.Pos, b.Id);
-            for (int i = 0; i < 120 && b.HP == b.MaxHP; i++, w.Tick++) w.Combat();
+            // Release gates for bombs and torpedoes use the approach vector from movement.
+            if (a.Role is Role.Bomber or Role.TorpedoBomber) Until(w, 200, () => b.HP < b.MaxHP);
+            else for (int i = 0; i < 180 && b.HP == b.MaxHP; i++, w.Tick++) w.Combat();
             Test.Check(ids, (b.HP < b.MaxHP) == expectHit,
                 $"{a.Def.Name} versus {b.Def.Name} at {range:F0} range dealt {b.MaxHP-b.HP:F1} of {b.MaxHP:F1} hull");
         }
 
         static void Missile()
         {
-            using var w = Channel();
-            var sub = Add(w, "0.missilesub3", 0, 119, 25);
-            var baseUnit = Add(w, "1.gen1", 1, 213, 211);
+            using var w = Channel(scale: 2);
+            var sub = Add(w, "0.missilesub3", 0, 238, 25);
+            var baseUnit = Add(w, "1.gen1", 1, 426, 311);
             sub.Ammo = 1;
             Order(w, sub, ActionKind.Missile, baseUnit.Pos);
             bool launched = w.Shots.Any(s=>s.Gun.Kind == ShotKind.Nuke);
@@ -99,22 +101,22 @@ namespace Tide
 
         static void Sensors()
         {
-            using var w = Channel(true);
-            var enemy = Add(w, "0.submarine1", 1, 120, 138);
-            var buoy = Add(w, "0.sonar1", 0, 120, 84);
+            using var w = Channel(true, scale: 2);
+            var enemy = Add(w, "0.submarine1", 1, 240, 315);
+            var buoy = Add(w, "0.sonar1", 0, 240, 135);
             w.UpdateIntel();
             var buoyReturn = w.Seen(0, enemy);
             w.Remove(buoy);
             w.UpdateIntel();
             var silent = w.Seen(0, enemy);
-            var ship = Add(w, "0.mobilesonar2", 0, 120, 22);
-            Order(w, ship, ActionKind.Move, new Vector2(120, 91));
+            var ship = Add(w, "0.mobilesonar2", 0, 240, 22);
+            Order(w, ship, ActionKind.Move, new Vector2(240, 91));
             Until(w, 250, ()=>w.Seen(0,enemy) != Visibility.Hidden);
             Test.Check("12.04 13.13", buoyReturn == Visibility.Unknown && silent == Visibility.Hidden,
-                $"Stationary sonar tracked a submarine 54 units away as {buoyReturn}; removing the buoy gave {silent}");
+                $"Stationary sonar tracked a submarine 180 units away as {buoyReturn}; removing the buoy gave {silent}");
             Test.Check("13.14", w.Seen(0, enemy) == Visibility.Unknown && ship.Pos.y > 35,
                 $"Mobile sonar moved {ship.Pos.y-22:F1} units before acquiring a submerged contact");
-            var stealth = Add(w, "1.submarine1", 1, 127, 125);
+            var stealth = Add(w, "1.submarine1", 1, 247, 300);
             w.UpdateIntel();
             var hidden = w.Seen(0,stealth);
             stealth.Off = true;
@@ -137,13 +139,13 @@ namespace Tide
 
         static void SiegeVictory()
         {
-            using var w = Channel();
+            using var w = Channel(scale: 2);
             w.Config.Mode = Rule.Assassination;
             w.Add(w.Find(0,Role.Commander),0,new Vector2(22,21));
-            var enemy = w.Add(w.Find(1,Role.Commander),1,new Vector2(215,188));
+            var enemy = w.Add(w.Find(1,Role.Commander),1,new Vector2(415,188));
             var siege = Add(w,"2.supergun4",0,26,100);
             Order(w,siege,ActionKind.Attack,enemy.Pos,enemy.Id);
-            Until(w,150,()=>w.Winner>=0);
+            Until(w,220,()=>w.Winner>=0);
             Test.Check("12.07",enemy.Dead && w.Winner==0,
                 $"The experimental artillery destroyed the opposing commander at {Vector2.Distance(enemy.Pos,siege.Pos):F0} range and team {w.Winner} won");
         }
@@ -158,7 +160,7 @@ namespace Tide
                 Unit tower = null, industry = null;
                 if (entry == "0.tank2")
                 {
-                    tower = Add(w,"1.turret1",1,190,158);
+                    tower = Add(w,"1.turret1",1,190,190);
                     industry = Add(w,"1.gen1",1,212,100);
                     u.Stance = 2;
                 }
@@ -199,12 +201,12 @@ namespace Tide
 
         static void Reposition()
         {
-            using var w = Channel();
-            var battleship = Add(w,"0.battleship3",0,119,29);
-            var outpost = Add(w,"1.gen1",1,195,175);
+            using var w = Channel(scale: 2);
+            var battleship = Add(w,"0.battleship3",0,238,29);
+            var outpost = Add(w,"1.gen1",1,416,440);
             float startRange = Vector2.Distance(battleship.Pos,outpost.Pos);
-            Order(w,battleship,ActionKind.Move,new Vector2(119,134));
-            Until(w,500,()=>outpost.Dead);
+            Order(w,battleship,ActionKind.Move,new Vector2(238,300));
+            Until(w,720,()=>outpost.Dead);
             Test.Check("12.03",startRange>battleship.Def.Guns[0].Range && outpost.Dead && battleship.Pos.y>90,
                 $"The battleship started {startRange:F0} units offshore from the outpost, advanced {battleship.Pos.y-29:F0} along the coast and destroyed it");
 
@@ -259,8 +261,8 @@ namespace Tide
             var ship = w.Units.FirstOrDefault(u=>u.Ready && u.Role==Role.Frigate);
             Test.Check("13.15", ship!=null && w.Map.Height(ship.Pos)<0,
                 $"Naval yard completed {w.Units.Count(u=>u.Ready && u.Role==Role.Frigate)} frigate in open water by tick {w.Tick}");
-            var carrier=Add(w,"0.carrier3",0,128,155);
-            Order(w,carrier,ActionKind.Train,text:"0.fighter1");
+            var carrier=Add(w,"2.carrier3",0,128,155);
+            Order(w,carrier,ActionKind.Train,text:"2.fighter1");
             Until(w,250,()=>w.Units.Any(u=>u.Ready && u.Role==Role.Fighter));
             var fighter=w.Units.FirstOrDefault(u=>u.Ready && u.Role==Role.Fighter);
             Test.Check("13.08",fighter!=null, $"Carrier produced {w.Units.Count(u=>u.Ready && u.Role==Role.Fighter)} fighter by tick {w.Tick}");

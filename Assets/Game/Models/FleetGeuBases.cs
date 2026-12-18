@@ -61,7 +61,6 @@ namespace Tide
             }
         }
 
-        // A production branch is recognisable by its roof line even before it gains a command deck.
         private static void GeuWorks(Forge b, Spec d, int tier, Finish f)
         {
             float roof = d.FactoryRoof;
@@ -102,13 +101,25 @@ namespace Tide
                         }
                         break;
                     case Branch.Air:
-                        // Low swept canopy panels flare away from the active apron.
-                        float lift = roof + .113f;
-                        Airfoil(b, V(s * .638f, lift, -.026f), V(s * 1.19f, lift + .096f, -.464f),
-                            V(s * 1.123f, lift + .087f, -.829f), V(s * .646f, lift, -.745f), .067f, .035f, f, true);
-                        b.Tube(V(s * .917f, .254f, -.321f), V(s * 1.093f, lift + .052f, -.552f),
-                            .064f, .043f, Steel);
-                        if (tier == 1) b.Post(s * .871f, .831f, .169f, .616f, .034f, f.Edge);
+                        // The covered service walk runs outboard of the exhaust stacks.
+                        float deck = roof - .045f, canopy = deck + 3 * glazing;
+                        b.Box(s * .887f, -.575f, .084f, .245f, deck - .013f, deck, Steel);
+                        GeuCatwalk(b, s * .963f, -.81f, -.34f, deck, glazing);
+                        b.Box(s * .932f, -.575f, .045f, .249f, canopy, canopy + .009f, f.Plate);
+                        b.Box(s * .976f, -.575f, .004f, .249f, canopy - .009f, canopy + .01f, f.Edge);
+                        for (int bay = -1; bay <= 1; bay++)
+                        {
+                            float station = -.575f + .223f * bay;
+                            b.Tube(V(s * .82f, deck - .086f, station), V(s * .952f, deck - .009f, station),
+                                .009f, .009f, Joint, 4);
+                            b.Box(s * .899f, station, .005f, .006f, deck, canopy, Steel);
+                            b.Box(s * .931f, station, .04f, .006f, canopy - .008f, canopy + .002f, Steel);
+                        }
+                        if (tier == 1)
+                        {
+                            b.Post(s * .871f, .831f, .169f, .349f, .011f, Steel);
+                            b.Post(s * .871f, .831f, .347f, .368f, .014f, Hot);
+                        }
                         if (tier == 2 && d.Support)
                         {
                             // Folded outriggers for servicing the wings of parked aircraft.
@@ -119,7 +130,12 @@ namespace Tide
                         if (tier == 3)
                         {
                             b.Tube(V(s * .81f, .218f, .811f), V(s * .936f, .775f, .533f), .071f, .08f, Steel);
-                            b.Hull(Chamfer, s * .93f, .552f, .11f, .221f, .719f, .858f, f.Plate, f.Stripe);
+                            b.Hull(Chamfer, s * .93f, .552f, .11f, .221f, .719f, .858f, f.Plate, f.Edge);
+                            if (d.HQ)
+                            {
+                                b.Panel(s * .93f, .518f, .076f, .119f, .864f, f);
+                                b.Box(s * .93f, .692f, .079f, .017f, .857f, .862f, f.Stripe);
+                            }
                         }
                         break;
                     case Branch.Naval:
@@ -150,24 +166,9 @@ namespace Tide
                     float offset = tier == 3 ? .576f : .472f;
                     b.Hull(Chamfer, s * offset, zCab, .132f, .133f, roof - .194f, baseY + .073f, Joint, f.Edge);
                     GeuCab(b, f, s * offset, zCab, baseY, .164f, .138f, tier == 3 ? .257f : .178f, glazing);
-                    if (d.Factory == Branch.Air)
-                    {
-                        // A single offset control tower leaves the runway approach open.
-                        if (s != (tier == 2 ? -1 : 1)) continue;
-                        float xTower = s * .889f;
-                        float zTower = tier == 2 ? .176f : -.459f;
-                        float yTower = roof + (tier == 2 ? .661f : .986f);
-                        b.Shell(xTower, Joint, f.Plate, .34f,
-                            (.172f, zTower, .141f, .156f), (.753f, zTower, .117f, .123f),
-                            (yTower, zTower, .074f, .091f));
-                        b.Hull(Chamfer, xTower, zTower, .194f, .176f, yTower - .052f, yTower, f.Plate, f.Stripe);
-                        GeuCab(b, f, xTower, zTower, yTower, .162f, .136f, .128f, glazing);
-                        GeuCatwalk(b, xTower + s * .18f, zTower - .124f, zTower + .124f, yTower, glazing);
-                        b.Post(xTower, zTower, yTower + .124f, yTower + .45f, .009f, Steel);
-                        b.Post(xTower, zTower, yTower + .444f, yTower + .468f, .013f, Hot);
-                        if (tier == 3) b.Box(xTower, zTower, .111f, .017f, yTower + .295f, yTower + .314f, f.Plate);
-                    }
-                    else if (tier == 3)
+                    // The airfield already has a control tower on the rear hall.
+                    if (d.Factory == Branch.Air) continue;
+                    if (tier == 3)
                     {
                         // A pair of raised observation towers flank the spinning central dish.
                         float north = d.Factory == Branch.Naval ? -.107f : .036f;

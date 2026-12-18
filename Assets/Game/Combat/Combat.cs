@@ -58,10 +58,16 @@ namespace Tide
                 bool special = u.Role == Role.Commander && u.Has(Enhancement.Special);
                 float regen = u.Def.Regen + u.Level * 1.25f + (u.Has(Enhancement.Regen) ? 13 : 0);
                 if (u.Powered && special && u.Def.Faction == 1) regen += 24;
+                if (FieldSupport && regen > 0)
+                {
+                    if (Tick - u.LastHit < 50 || u.Velocity.sqrMagnitude > .01f) regen = 0;
+                    else if (u.HP < u.MaxHP && Tick % 8 == u.Id % 8)
+                        Fx("build", CombatCenter(u), u.Def.Radius * .45f, u.Owner);
+                }
                 u.HP = Mathf.Min(u.MaxHP, u.HP + Dt * regen);
                 float cap = CombatShieldCapacity(u);
                 u.Shield = Mathf.Min(cap, u.Shield);
-                if (cap > 0 && u.Powered && Tick - u.LastHit >= (u.Shield > 0 ? 24 : 55))
+                if (cap > 0 && u.Powered && Tick >= u.SaturatedUntil && Tick - u.LastHit >= (u.Shield > 0 ? 24 : 55))
                 {
                     float rate = u.Def.Recharge + (u.Has(Enhancement.Shield) ? 29 : 0) + (special && u.Def.Faction == 0 ? 24 : 0);
                     u.Shield = Mathf.Min(cap, u.Shield + Dt * Mathf.Max(5, rate));
@@ -81,6 +87,11 @@ namespace Tide
             {
                 Unit u = Units[i];
                 if (u.Dead || u.Carrier != 0) continue;
+                if (u.NextCorrosion > 0 && Tick >= u.NextCorrosion)
+                {
+                    CorrosionStep(u);
+                    if (u.Dead) continue;
+                }
                 combatLargestRadius = Mathf.Max(combatLargestRadius, u.Def.Radius);
                 if (freeProjectiles) combatLargestStep = Mathf.Max(combatLargestStep, (u.Pos - u.Prev).sqrMagnitude);
                 if (u.Powered && u.Shield > 0 && u.Def.Bubble > 0) combatBubbles.Add(u);
@@ -88,7 +99,14 @@ namespace Tide
 
             combatLargestStep = Mathf.Sqrt(combatLargestStep);
             CombatResolveExplosions();
+            if (SiegeRules)
+            {
+                foreach (var shot in Shots) ReserveSalvo(shot);
+                assigningSalvos = true;
+            }
             for (int i = 0; i < count; i++) CombatArmament(Units[i], i);
+            assigningSalvos = false;
+            salvos.Clear();
             combatAim = null;
             CombatAdvanceShots();
             CombatResolveExplosions();
@@ -201,7 +219,8 @@ namespace Tide
             }
         }
 
-        private static float CombatRange(Unit u, Gun gun) => gun.Range * (u.Has(Enhancement.Range) ? 1.25f : 1f);
+        internal static float CombatRange(Unit u, Gun gun) => !u.Has(Enhancement.Range) ? gun.Range :
+            gun.UpgradedRange > 0 ? gun.UpgradedRange : gun.Range * 1.25f;
 
         private static Vector3 CombatCenter(Unit u) => CombatCenter(u, u.Pos, u.Y);
 
@@ -228,6 +247,12 @@ namespace Tide
             if (!shield.Powered || shield.Shield <= 0f) return damage;
             float absorbed = Mathf.Min(shield.Shield, damage * multiplier);
             shield.Shield -= absorbed;
+            if (SiegeRules && absorbed > 0)
+            {
+                if (Tick - shield.LastAbsorbed <= 10) shield.SaturatedUntil = Tick + 80;
+                shield.LastAbsorbed = Tick;
+            }
+            if (FieldSupport && shield.Shield <= 0) shield.ShieldBreakTick = Tick;
             shield.LastHit = Tick;
             Fx("shield", point, shield.Def.Bubble > 0f ? shield.Def.Bubble : shield.Def.Radius * 1.25f, shield.Owner);
             return Mathf.Max(0f, damage - absorbed / multiplier);
@@ -243,6 +268,12 @@ namespace Tide
         {
             if (u == null || u.Dead || !(damage > 0f)) return;
             bool hostile = owner >= 0 && u.Owner >= 0 && !Allies(owner, u.Owner);
+            if (hostile && Tick < u.ExposedUntil) damage *= 1.10f;
+            if (Doctrines && !FieldSupport && hostile)
+            {
+                damage = BrigadeProtection(u, damage, attacker, owner);
+                damage = XebyllProtect(u, damage, attacker, owner);
+            }
             float actual = Mathf.Min(u.HP, damage);
             u.HP -= damage;
             u.LastHit = Tick;
@@ -300,7 +331,7 @@ namespace Tide
                     Unit source = Get(attacker);
                     if (source != null && source.Owner == owner) source.Kills++;
                 }
-                CombatAwardExperience(u);
+                if (u.BroodExpiry == 0) CombatAwardExperience(u);
             }
 
             for (int i = u.Cargo.Count - 1; i >= 0; i--)
@@ -312,6 +343,11 @@ namespace Tide
             if (debris || wasCarried) return;
 
             var ruin = new Ruin(u, Tick, Map, AircraftGrounded(u));
+            if (u.BroodExpiry != 0)
+            {
+                Fx("shatter", ruin.Start, ruin.Radius, u.Owner, ruin: ruin);
+                return;
+            }
             Fx(aircraft ? "crash" : "blast", position, u.Def.Radius * 1.5f, u.Owner, ruin.Impact, ruin: ruin);
 
             Unit wreckage = null;

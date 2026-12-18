@@ -128,7 +128,12 @@ namespace Tide
             Camera camera = world != null && game.Views.Count > 0 ? game.Views[0] : null;
             UpdateMotors(game, camera, now);
             UpdateBeams(game, camera, now);
-            if (world != null) ReadFlashes(camera, now, World.Dt * game.Alpha, game.Speed);
+            if (world != null)
+            {
+                if (camera != null && !game.Paused && worldTick != world.Tick && Volume > 0)
+                    Incoming(camera, now, game.Speed);
+                ReadFlashes(camera, now, World.Dt * game.Alpha, game.Speed);
+            }
 
             float master = Mathf.Clamp01(Volume);
             float level = game.Menu ? .39f : .51f;
@@ -163,6 +168,27 @@ namespace Tide
             scene.Clear();
         }
 
+        // Schedule from the free-flight clock. Listen on the ground under the
+        // descent, even when a close camera clips the shell overhead.
+        void Incoming(Camera camera, double now, float speed)
+        {
+            Cue whistle = field["incoming"];
+            if (now < whistle.NextPlay || worldTick < 0) return;
+            float step = (world.Tick - worldTick) * World.Dt;
+            foreach (Shot shot in world.Shots)
+            {
+                if (!shot.Gun.Battery || !shot.Launch.HasValue || shot.Velocity.y >= 0) continue;
+                float left = shot.Launch.Value.AimTime - shot.Age;
+                float length = Mathf.Min(1.25f, shot.Launch.Value.AimTime * .42f);
+                if (left <= 0 || left > length || left + step <= length) continue;
+                Vector3 point = shot.Pos + shot.Velocity * left;
+                point.y = Mathf.Max(0, world.Map.Height(new Vector2(point.x, point.z)));
+                if (!Listen(camera, point, out var heard)) continue;
+                PlayVoice(whistle, heard.Gain, heard.Pan, Mathf.Clamp(1.2f * speed / length, .7f, 2), now, heard.Cutoff);
+                return;
+            }
+        }
+
         private void ReadFlashes(Camera camera, double now, float elapsed = 0, float speed = 1)
         {
             List<Flash> flashes = world.Flashes;
@@ -190,6 +216,18 @@ namespace Tide
                         Flash flash = flashes[j];
                         float delay = flash.Flight != null && tick == world.Tick - 1
                             ? Mathf.Max(0, Signals.ContactDelay(flash.Flight) - elapsed) / speed : 0;
+                        if (flash.Kind is "blast" or "nuke" or "crash" or "splash")
+                        {
+                            // Measure from the camera's ground focus, so strategic
+                            // zoom doesn't push every sound into the same long delay.
+                            Ray ray = camera.ViewportPointToRay(new Vector3(.5f,.5f,0));
+                            if (ray.direction.y < -.001f)
+                            {
+                                Vector3 focus = ray.GetPoint((flash.Pos.y - ray.origin.y) / ray.direction.y);
+                                float distance = (focus - flash.Pos).magnitude;
+                                delay += Mathf.Clamp((distance - 6) / 34.3f, 0, 3.5f) / speed;
+                            }
+                        }
                         Consider(flash, camera, now, j, delay);
                     }
                 i = first - 1;
@@ -353,7 +391,7 @@ namespace Tide
             foreach (Voice voice in voices)
             {
                 if (voice.Battlefield != battlefield) continue;
-                if (voice.End <= now || !voice.Source.isPlaying)
+                if (voice.End <= now || voice.Start <= now && !voice.Source.isPlaying)
                 {
                     chosen = voice;
                     break;
@@ -556,6 +594,12 @@ namespace Tide
             Combat("eruption", .57f, 2.45f, .21f);
             Combat("collapse", .55f, 2.65f, .33f);
             Combat("fall", .52f, 2.25f, .25f, CrashImpactTime);
+            Define(field, "incoming", 1.24f, .43f, 2.65f, .4f, b =>
+            {
+                b.Tone(0, 1.21, 1730, 371, .59, .38, .07, .12);
+                b.Tone(.16, 1.03, 2090, 512, .29, .35, .09);
+                b.Noise(.24, .96, 260, 3100, .8, .55, .1);
+            });
         }
     }
 }

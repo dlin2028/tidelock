@@ -80,9 +80,10 @@ namespace Tide
         }
 
         // Kingspan
-        static void GeuKingspanDetails(Spec d, Forge b, Finish f)
+        static void GeuKingspanDetails(Design design, Spec d, Forge b, Finish f)
         {
-            // Split guards wrap the outside of each duct. Keep the inner chord clear of the blade tips.
+            // Match LiftFan's circular shroud after the cargo spine is stretched.
+            float chord = design.Profile.x / design.Profile.z;
             for (int s = -1; s <= 1; s += 2)
             {
                 for (int end = -1; end <= 1; end += 2)
@@ -92,10 +93,10 @@ namespace Tide
                     for (int j = -1; j <= 1; j++)
                     {
                         float x = s * (j == 0 ? 1.127f : .905f), z = j * .791f;
-                        b.Hull(cheek, x + s * .30f, z + end * .14f, .115f, .153f, -.066f, .142f,
+                        b.Hull(cheek, x + s * .30f, z + end * .14f * chord, .115f, .153f * chord, -.066f, .142f,
                             f.Plate, f.Plate.Shade(1.21f), .24f);
-                        b.Box(x + s * .316f, z + end * .144f, .043f, .032f, .144f, .144f, f.Stripe, s * end * 25);
-                        b.Box(x + s * .287f, z + end * .208f, .038f, .009f, .144f, .144f, f.Badge, s * end * 30);
+                        b.Box(x + s * .316f, z + end * .144f * chord, .043f, .032f * chord, .144f, .144f, f.Stripe, s * end * 25);
+                        b.Box(x + s * .287f, z + end * .208f * chord, .038f, .009f * chord, .144f, .144f, f.Badge, s * end * 30);
                     }
                 }
                 for (int j = -1; j <= 1; j++)
@@ -111,7 +112,8 @@ namespace Tide
                     b.Hull(Chamfer, s * (.328f + half), z, half, .159f, .027f, .135f, Joint, f.Plate, .09f);
                     float axle = s * (span - .359f);
                     b.Tube(V(axle, .12f, z), V(axle, .157f, z), .083f, .078f, Steel, 12, Dark);
-                    b.Tube(V(axle, .156f, z), V(axle, .178f, z), .054f, .044f, f.Edge, 8, Warning);
+                    b.Tube(V(axle, .156f, z), V(axle, .178f, z), .054f, .044f, f.Edge, 12, Joint);
+                    b.Box(axle, z, .024f, .005f, .177f, .18f, Warning);
                     float root = s * .415f;
                     float width = j == 0 ? .084f : .066f;
                     b.Loft(root, Joint, f.Plate, .39f, (z - .219f, .079f, .051f, .037f),
@@ -122,12 +124,14 @@ namespace Tide
                         b.Box(root, z + vane * .059f, .046f, .014f, .233f, .244f, f.Edge);
                 }
 
-                // Paired over-centre locks just inside the ten hatch edges.
+                // Two flush latches along each hatch. Only the release tab is painted.
                 for (int i = 0; i < 5; i++)
+                for (int end = -1; end <= 1; end += 2)
                 {
-                    float z = .447f - i * .334f;
-                    b.Box(s * .085f, z, .044f, .062f, .231f, .245f, Joint);
-                    b.Box(s * .074f, z, .038f, .024f, .242f, .258f, Warning);
+                    float z = .447f - i * .334f + end * .087f;
+                    b.Box(s * .065f, z, .024f, .013f, .233f, .237f, Joint);
+                    b.Box(s * .061f, z, .016f, .008f, .236f, .24f, Steel);
+                    b.Box(s * .049f, z, .005f, .008f, .239f, .241f, Warning);
                 }
             }
 

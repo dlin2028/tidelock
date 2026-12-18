@@ -113,14 +113,22 @@ namespace Tide
             var commander = Lead;
             if (commander == null) throw new Exception("Missing commander");
             yield return Capture(directory, "opening");
-            if (Ranges) throw new Exception("Range overlay obscures first lesson");
+            if (!Ranges || !Sensors) throw new Exception("Range and intel overlays should start enabled");
             ServicePanel(3);
             yield return Capture(directory, "shortcuts");
             ResumeMatch();
             OpenGuide(commander.Def);
+            yield return null; // Let the studio render the requested portraits.
             yield return Capture(directory, "guide");
+            guideQuery = "recon buggy";
+            guideDirty = true;
+            yield return null;
+            yield return Capture(directory, "scout-guide");
+            if (guideSelected?.Spec != W.Specs["0.scout1"] || guideSelected.Role != "Land scout")
+                throw new Exception("The scout's class name did not find its new role");
             guideQuery = "tank";
             guideDirty = true;
+            yield return null;
             yield return Capture(directory, "search");
             if (guideSelected?.Spec.Role != Role.Tank) throw new Exception("Searching the guide for tank returned the wrong type");
             if (GuideProducer(guideSelected.Spec, out _)?.Def.Factory != Branch.Land) throw new Exception("No route from tank to its factory");
@@ -132,20 +140,49 @@ namespace Tide
             Press(Binding("Build catalog", KeyCode.B));
             if (hudTab != HudTab.Equipment) throw new Exception("Catalog key ignored");
             yield return Capture(directory, "catalog");
-            Press(Binding("Main actions", KeyCode.Z));
+            if (hudSpecs[0].Role != Role.Factory || hudSpecs[0].Factory != Branch.Land)
+                throw new Exception("Construction should begin with land production");
+            Rect orders = HudOrderBounds(true);
+            Rect body = DeckBody(HudWorkbenchBounds(orders));
+            Vector2 PlanPoint(int i) => PlanCell(StripInterior(PlanLane(body)), i).center;
+            Vector2 OrderPoint(int x, int y) => OrderCell(orders, new OrderOptions(hudSelected, Local), x, y).center;
+            yield return Capture(directory, "orders-hover", OrderPoint(2, 1));
+            if (hoveredOrder?.Kind != ActionKind.Attack || Tool.HasValue || hudTab != HudTab.Equipment || Lead != commander)
+                throw new Exception("Order hover changed the selection, tool or Build panel");
+            HudToggleDrawer(HudDrawer.Map);
+            yield return Capture(directory, "orders-map", new Vector2(orders.xMax - 34, orders.y + 12));
+            if (hudDrawer != HudDrawer.Map || hudTab != HudTab.Equipment || HudDrawerRect.Overlaps(HudToolRect))
+                throw new Exception("Map displaced the orders or build controls");
+            DismissHudDrawer();
+            Debug.Log("TIDE PASS Orders beside Build, attack preview and map");
+            SelectCategory(BuildCategory.Eco);
+            yield return Capture(directory, "catalog-eco");
+            if (hudSpecs.Count == 0 || hudSpecs.Exists(d => HudCategory(d) != BuildCategory.Eco))
+                throw new Exception("Eco filter returned unrelated plans");
+            Press(Hot ? KeyCode.B : Binding("Main actions", KeyCode.Z));
             if (hudTab != HudTab.Equipment) throw new Exception("Main action key ignored");
             var site = LessonDeposit(commander);
             var extractor = W.Find(0, Role.Extractor);
             KeyCode firstSlot = Binding(deckSlots[0].Name, deckSlots[0].Key);
-            CollectDeckSpecs(commander, true);
+            CollectDeckSpecs(commander);
             int extractorSlot = hudSpecs.IndexOf(extractor);
             if (extractorSlot < 0 || extractorSlot >= DeckSize) throw new Exception("Extractor missing from opening grid");
-            Press(Binding(deckSlots[extractorSlot].Name, deckSlots[extractorSlot].Key), alt: !DirectKeys);
+            if (Hot) Press(chords["Extraction"].key);
+            else Press(Binding(deckSlots[extractorSlot].Name, deckSlots[extractorSlot].Key), alt: !DirectKeys);
             if (Blueprint != extractor || Tool != ActionKind.Build) throw new Exception("Grid did not arm the extractor");
+            Press(Binding("Toggle weapon ranges", KeyCode.F10));
+            if (Ranges || !Sensors) throw new Exception("Range shortcut should hide only weapon ranges");
+            Press(Binding("Toggle intelligence ranges", KeyCode.F11));
+            if (Ranges || Sensors) throw new Exception("Intel shortcut did not hide sensors");
             yield return Capture(directory, "placement");
-            Ranges = Sensors = true;
+            ToggleHudLayer(HudLayer.Ranges);
+            if (!Ranges || Sensors) throw new Exception("Ranges toggle should restore only weapon ranges");
+            ToggleHudLayer(HudLayer.Intel);
+            Press(Binding("Map layers", KeyCode.M), alt: true);
+            if (!Sensors || hudDrawer != HudDrawer.Layers) throw new Exception("Missing intel or Layers panel");
+            Debug.Log("TIDE PASS Range defaults, shortcuts and independent layer toggles");
             yield return Capture(directory, "layers");
-            Ranges = Sensors = false;
+            DismissHudDrawer();
             Send(new Command { Kind = ActionKind.Build, Ids = new[] { commander.Id }, Text = extractor.Id, Pos = site.Pos });
             CancelTool();
             yield return new WaitForSecondsRealtime(.35f);
@@ -153,10 +190,30 @@ namespace Tide
             var yard = W.Units.Find(u => u.Owner == 0 && u.Def.Factory == Branch.Land);
             Selected.Clear();
             Selected.Add(yard.Id);
+            yield return null;
             yield return Capture(directory, "factory");
-            if (lessonStep != 2) throw new Exception("Factory selection did not advance the lesson");
-            Press(firstSlot, alt: !DirectKeys, shift: true);
-            if (DirectKeys) Press(firstSlot, control: true);
+            if (lessonStep != 2 || hudTab != HudTab.Equipment || hudSpecs[0] != W.Specs["0.tank1"])
+                throw new Exception("The factory did not open Build on its first available unit");
+            int scoutSlot = hudSpecs.IndexOf(W.Specs["0.scout1"]);
+            yield return Capture(directory, "scout-hover", PlanPoint(scoutSlot));
+            if (previewSpec != W.Specs["0.scout1"] || RoleTitle(previewSpec) != "Land scout" || Lead != yard || yard.Queue.Count != 0)
+                throw new Exception("Land scout hover changed the selection or production");
+            if (Hot) SelectBuildTier(2); else Press(KeyCode.Alpha2);
+            SelectCategory(BuildCategory.Intel);
+            hudDrawer = HudDrawer.Layers;
+            yield return null;
+            yield return Capture(directory, "locked-hover", PlanPoint(0));
+            if (previewSpec != W.Specs["0.mobileradar2"] || !lockedPlans.Contains(previewSpec)) throw new Exception("Missing locked unit preview");
+            DismissHudDrawer();
+            Press(Binding("Build catalog", KeyCode.B));
+            if (hudTab != HudTab.Equipment || hudTier != 0 || hudCategory != BuildCategory.All)
+                throw new Exception("Build shortcut did not restore the full factory grid");
+            HudToggleDrawer(HudDrawer.Dossier);
+            yield return Capture(directory, "unit-hover", new Vector2(HudDrawerRect.x + 60, HudDrawerRect.y + 44));
+            DismissHudDrawer();
+            if (previewSpec != yard.Def || Lead != yard) throw new Exception("Selected factory preview missing");
+            Press(Hot ? chords["Frontline"].key : firstSlot, alt: !DirectKeys, shift: true);
+            if (DirectKeys && !Hot) Press(firstSlot, control: true);
             else HudSend(ActionKind.RemoveProduction, text: W.Find(0, Role.Tank).Id);
             yield return new WaitForSecondsRealtime(.3f);
             if (lessonStep != 3) throw new Exception("Training did not advance the lesson");
@@ -164,10 +221,23 @@ namespace Tide
             KeyCode groupKey = Binding(fieldGroupNames[0], KeyCode.Alpha1);
             Press(groupKey, control: true);
             Selected.Clear();
-            Press(groupKey);
+            Press(groupKey, alt: Hot);
             if (Lead != yard) throw new Exception("Control group did not recall the factory");
             toast = "";
-            yield return Capture(directory, "production");
+            yield return Capture(directory, "production", new Vector2(Width * .5f, Height - DeckHeight + 4));
+            if (previewSpec != null)
+                throw new Exception("The unit preview persisted after the pointer left its tile");
+            hudTab = HudTab.Queue;
+            yield return Capture(directory, "queue-hover", new Vector2(body.x + 41, body.y + 120));
+            if (previewSpec != W.Specs["0.tank1"] || yard.Queue.Count != 4) throw new Exception("Queue preview changed production");
+            Press(Hot ? KeyCode.B : Binding("Main actions", KeyCode.Z));
+            if (hudTab != HudTab.Equipment) throw new Exception("The main shortcut did not return to Build");
+            yield return Capture(directory, "factory-catalog");
+            SelectCategory(BuildCategory.Intel);
+            yield return Capture(directory, "factory-intel", PlanPoint(0));
+            if (previewSpec != W.Specs["0.scout1"] || yard.Queue.Count != 4)
+                throw new Exception("Filtered factory tile did not preview the scout");
+            OpenDeckTab(HudTab.Basics);
             Debug.Log("TIDE PASS Grid placement, factory batch and undo");
             var units = W.Units.FindAll(u => u.Owner == 0 && u.Role == Role.Tank);
             var ids = units.ConvertAll(u => u.Id).ToArray();
@@ -178,7 +248,10 @@ namespace Tide
             Send(new Command { Ids = ids, Kind = ActionKind.Patrol, Pos = commander.Pos + new Vector2(-20, 35), Append = true });
             yield return new WaitForSecondsRealtime(1.6f);
             if (units[0].Pos == before || units[0].Orders.Count == 0) throw new Exception("Native order did not move the formation");
-            yield return Capture(directory, "formation");
+            yield return Capture(directory, "formation", new Vector2(Width * .5f, Height - DeckHeight + 4));
+            yield return Capture(directory, "orders-patrol", OrderPoint(1, 0));
+            if (hoveredOrder?.Kind != ActionKind.Patrol || Tool.HasValue || !OrdersFocused(Lead))
+                throw new Exception("Patrol preview did not preserve field orders");
             if (lessonStep != 4) throw new Exception("Movement did not advance the lesson");
             StartBattle();
             yield return new WaitForSecondsRealtime(.3f);
@@ -218,6 +291,78 @@ namespace Tide
             yield return Capture(directory, "online");
             ServicePanel(2);
             yield return Capture(directory, "community");
+            Begin(new Setup { Mode = Rule.Sandbox, Army = 0, Seats = new[] { new Seat { Name = "Commander" } } });
+            Vector2 home = Lead.Pos;
+            Selected.Clear();
+            Press(Binding("Build catalog", KeyCode.B));
+            if (hudSpawnOwner != Local || hudTab != HudTab.Equipment) throw new Exception("Sandbox spawn defaults");
+            CollectDeckSpecs(null);
+            int tank = hudSpecs.IndexOf(W.Specs["0.tank1"]);
+            hudPage = tank / DeckSize;
+            ActivateSlot(null, tank % DeckSize, false);
+            hudSpawnOwner = NextSpawnEnemy(-1);
+            if (Tool != ActionKind.Spawn || hudSpawnOwner < 0) throw new Exception("Sandbox enemy unavailable");
+            Cursor = home + Vector2.up * 15;
+            IssueArmedOrder(Tool.Value);
+            yield return new WaitForSecondsRealtime(.3f);
+            var hostile = W.Units.Find(u => u.Owner == hudSpawnOwner && u.Role == Role.Tank);
+            if (hostile == null || FieldSelectable(hostile) || W.Allies(Local, hostile.Owner))
+                throw new Exception("Sandbox enemy ownership");
+            ActivateSlot(null, tank % DeckSize, false);
+            yield return Capture(directory, "sandbox-enemy");
+            Debug.Log("TIDE PASS Sandbox enemy placement");
+            CancelTool();
+            Selected.Clear();
+            // The estuary puts sea, land and sensor coverage in the same view.
+            Selected.Add(W.Add(W.Specs["0.frigate1"], 0, new Vector2(250, 250)).Id);
+            Selected.Add(W.Add(W.Specs["0.submarine1"], 0, new Vector2(295, 310)).Id);
+            Selected.Add(W.Add(W.Specs["0.arty1"], 0, new Vector2(320, 230)).Id);
+            Selected.Add(W.Add(W.Specs["0.omni3"], 0, new Vector2(174, 277)).Id);
+            chartPrimary.Center = chartPrimary.Destination = new Vector2(246, 259);
+            chartPrimary.Zoom = chartPrimary.DesiredZoom = 120;
+            yield return new WaitForSecondsRealtime(.25f);
+            yield return Capture(directory, "ranges");
+            Selected.Clear();
+            chartPrimary.Center = chartPrimary.Destination = home + Vector2.up * 10;
+            chartPrimary.Zoom = chartPrimary.DesiredZoom = 36;
+            Unit engineer = W.Add(W.Find(0, Role.Engineer, 3, Branch.Land), Local, home + Vector2.left * 6);
+            Selected.Add(engineer.Id);
+            SyncDeckSelection();
+            OpenDeckTab(HudTab.Equipment);
+            yield return null;
+            yield return Capture(directory, "build-categories");
+            SelectCategory(BuildCategory.Offense);
+            yield return null;
+            yield return Capture(directory, "build-offense");
+            Selected.Clear();
+            Unit plant = W.Add(W.Find(0, Role.Factory, 3, Branch.Land), Local, home + Vector2.right * 15);
+            Selected.Add(plant.Id);
+            SyncDeckSelection();
+            OpenDeckTab(HudTab.Equipment);
+            yield return null;
+            yield return Capture(directory, "units-categories");
+            string[] batch = { "0.scout1", "0.tank1", "0.engineer1", "0.aa1", "0.arty1" };
+            plant.Queue.AddRange(batch);
+            OpenDeckTab(HudTab.Queue);
+            if (!queueByCategory) throw new Exception("Build queues should open grouped by category");
+            yield return Capture(directory, "queue-categories", new Vector2(body.x + 41, body.y + 120));
+            if (previewSpec != W.Specs["0.tank1"] || !System.Linq.Enumerable.SequenceEqual(plant.Queue, batch))
+                throw new Exception("Grouping changed the real production sequence or previewed the wrong slot");
+            queueByCategory = false;
+            yield return Capture(directory, "queue-sequence", new Vector2(body.x + 41, body.y + 106));
+            if (previewSpec != W.Specs["0.scout1"]) throw new Exception("Sequence did not restore the first job");
+            Debug.Log("TIDE PASS Build categories and original queue positions");
+            Selected.Clear();
+            Selected.Add(engineer.Id);
+            Selected.Add(W.Add(W.Find(0, Role.Transport), Local, home + Vector2.up * 8).Id);
+            SyncDeckSelection();
+            yield return Capture(directory, "orders-transport", OrderPoint(8, 1));
+            if (hoveredOrder?.Kind != ActionKind.Ferry)
+                throw new Exception("Mixed engineer and transport selection hid the last transport order");
+            HudToggleDrawer(HudDrawer.Map);
+            Selected.Clear();
+            yield return Capture(directory, "orders-deselected", new Vector2(205, Height - DeckHeight + 6));
+            if (hudDrawer != HudDrawer.None) throw new Exception("Map remained open twice after deselection");
             Begin(new Setup { Mode = Rule.Sandbox, Fog = false }, -1);
             var basePos = W.Get(W.Players[0].Commander).Pos;
             for (int i = 0; i < 14; i++)
@@ -235,9 +380,14 @@ namespace Tide
             Application.Quit();
         }
 
-        IEnumerator Capture(string directory, string name)
+        IEnumerator Capture(string directory, string name, Vector2? pointer = null)
         {
             yield return null;
+            if (pointer.HasValue)
+            {
+                windowInput = true;
+                windowPoint = new Vector2(pointer.Value.x * UiScale, Screen.height - pointer.Value.y * UiScale);
+            }
             yield return new WaitForEndOfFrame();
             Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(directory, name + ".png"), tex.EncodeToPNG());

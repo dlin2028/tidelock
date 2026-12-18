@@ -36,79 +36,72 @@ namespace Tide
             b.Box(0, .699f, .066f, .015f, .596f, .606f, f.Core);
         }
 
+        // Fixed arrays use replaceable tiles in a sealed box. Keep the bezel narrow
+        // so even the largest antenna reads as an assembly of individual panels.
+        static void BrigadeArrayPanel(Forge b, Finish f, Vector3 center, Vector3 axis, float width)
+        {
+            Vector3 across = Vector3.Cross(Vector3.up, axis).normalized;
+            Vector3 rise = Vector3.Cross(axis, across);
+            Vector3 At(float x, float y, float z) => center + width * (across * x + rise * y + axis * z);
+            b.Quad(At(-1, -.61f, 0), At(1, -.61f, 0), At(1, .61f, 0), At(-1, .61f, 0), f.Carbon, axis);
+            b.Quad(At(-.82f, -.49f, -.47f), At(.82f, -.49f, -.47f), At(.82f, .49f, -.47f),
+                At(-.82f, .49f, -.47f), Joint, -axis);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Quad(At(s, -.61f, 0), At(s, .61f, 0), At(.82f * s, .49f, -.47f),
+                    At(.82f * s, -.49f, -.47f), Steel, across * s);
+                b.Quad(At(-1, .61f * s, 0), At(1, .61f * s, 0), At(.82f, .49f * s, -.47f),
+                    At(-.82f, .49f * s, -.47f), f.Plate, rise * s);
+                b.Tube(At(-1, .58f * s, 0), At(1, .58f * s, 0), width * .049f, width * .049f,
+                    s > 0 ? f.Edge : Steel, 5);
+                for (int i = -2; i <= 2; i++)
+                {
+                    float x = .37f * i;
+                    b.Quad(At(x - .169f, s * .028f, .014f), At(x + .169f, s * .028f, .014f),
+                        At(x + .169f, s * .455f, .014f), At(x - .169f, s * .455f, .014f),
+                        i == -2 && s == 1 ? f.Stripe : f.Plate, axis);
+                }
+            }
+        }
+
         // Bright Needle
         static void BrigadeBrightNeedleDetails(Forge b, Finish f)
         {
-            // A skyward optical triad nests between the forward buttresses.
-            b.Hull(Wedge, 0, .705f, .278f, .184f, .378f, .688f, f.Plate, f.Edge, .16f);
-            Vector3 axis = V(0, .42f, .908f), eye = V(0, .543f, .926f);
-            b.Tube(eye - axis * .225f, eye - axis * .05f, .185f, .159f, Joint, 10);
-            b.Tube(eye - axis * .056f, eye, .167f, .143f, f.Edge, 10, f.Badge);
-            b.Tube(eye - axis * .006f, eye + axis * .018f, .121f, .112f, f.Carbon, 10, Glass);
-            b.Tube(eye + axis * .016f, eye + axis * .03f, .048f, .037f, Steel, 8, f.Core);
-            for (int s = -1; s <= 1; s += 2)
-            {
-                Vector3 cheek = V(s * .206f, .557f, .836f), look = V(s * .38f, .45f, .808f);
-                b.Tube(cheek - look * .143f, cheek, .078f, .065f, f.Edge, 6, f.Carbon);
-                b.Tube(cheek - look * .005f, cheek + look * .013f, .053f, .046f, Joint, 6, Glass);
-                Vector3 brow = V(s * .071f, .687f, .848f), tip = V(s * .343f, .785f, .656f);
-                StriderVane(b, brow, V(s * .047f, .677f, .594f), tip, .024f, f.Plate, Joint);
-                b.Tube(brow, tip, .025f, .009f, f.Badge, 6);
-            }
+            b.Hull(Chamfer, 0, .705f, .249f, .162f, .378f, .641f, f.Plate, Steel, .16f);
+            BrigadeArrayPanel(b, f, V(0, .541f, .935f), V(0, .42f, .908f), .231f);
         }
 
         // Aerie I
         static void BrigadeAerieIDetails(Spec d, Forge b, Finish f)
         {
-            // Two banks of hexagonal launch lights wrap the Aerie's swept brow.
-            float sill = d.FactoryRoof + .073f;
-            b.Hull(Wedge, 0, -.215f, .441f, .151f, sill - .119f, sill, f.Plate, f.Edge, .055f);
-            b.Hull(Wedge, 0, -.215f, .422f, .143f, sill - .005f, sill + .096f, Glass, f.Carbon, .024f);
-            b.Hull(Wedge, 0, -.215f, .459f, .164f, sill + .091f, sill + .109f, f.Edge, Joint, .044f);
-            b.Hull(Wedge, 0, -.215f, .451f, .157f, sill + .106f, sill + .158f, f.Plate, f.Plate, .153f);
+            // A low gallery overlooks the flight line from under a folded visor.
+            float sill = d.FactoryRoof + .043f;
+            float glazing = ServiceHeight(d);
+            float lintel = sill + glazing * 1.34f;
+            b.Hull(Chamfer, 0, -.215f, .412f, .151f, d.FactoryRoof - .102f, sill, f.Plate, Steel);
+            b.Hull(Chamfer, 0, -.215f, .398f, .143f, sill, lintel, f.Plate, f.Carbon);
+            FactoryWindows(b, 0, -.071f, (lintel + sill) * .5f, .319f, glazing);
+            b.Hull(Chamfer, 0, -.215f, .436f, .171f, lintel, lintel + .034f, f.Edge, f.Plate);
             for (int s = -1; s <= 1; s += 2)
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    float x = .054f + i * .085f;
-                    float z = -.072f - Mathf.Max(0, x - .101f) * .293f - Mathf.Max(0, x - .257f) * .627f;
-                    float radius = .041f - i * .003f;
-                    Vector3 lens = V(s * x, sill + .044f, z);
-                    Vector3 axis = V(s * (i == 0 ? 0 : i == 3 ? .92f : .293f), 0, 1).normalized;
-                    b.Tube(lens - axis * .017f, lens + axis * .012f, radius, radius, Joint, 6, f.Edge);
-                    b.Tube(lens + axis * .011f, lens + axis * .017f, radius * .79f, radius * .68f,
-                        f.Carbon, 6, i == 0 ? f.Core : i == 1 ? Lamp : Glass);
-                }
-                b.Quad(V(s * .012f, sill + .16f, -.114f), V(s * .303f, sill + .16f, -.261f),
-                    V(s * .249f, sill + .16f, -.281f), V(s * .012f, sill + .16f, -.18f), f.Badge, Vector3.up);
+                b.Box(s * .344f, -.078f, .017f, .018f, sill, lintel, Joint);
+                b.Box(s * .344f, -.061f, .01f, .005f, sill + .006f, sill + .019f, Lamp);
+                b.Panel(s * .251f, -.221f, .085f, .078f, lintel + .04f, f);
             }
         }
 
         // Aerie HQ II
         static void BrigadeAerieHQIIDetails(Forge b, Finish f)
         {
-            // A winged launch beacon straddles the two cable runs atop the truss.
-            b.Hull(Chamfer, 0, .139f, .098f, .081f, .775f, .965f, Joint, f.Edge);
-            b.Hull(Wedge, 0, .096f, .156f, .165f, .938f, 1.118f, f.Plate, f.Edge, .19f);
-            Vector3 eye = V(0, 1.038f, .276f), axis = V(0, .24f, .97f);
-            b.Tube(eye - axis * .127f, eye, .088f, .089f, f.Edge, 6, f.Badge);
-            b.Tube(eye - axis * .004f, eye + axis * .017f, .076f, .067f, f.Carbon, 6, Glass);
-            b.Tube(eye + axis * .015f, eye + axis * .029f, .035f, .026f, Steel, 6, f.Core);
+            // The alignment radar sits in a cradle on the gantry upper chord.
+            b.Hull(Chamfer, 0, .141f, .17f, .081f, .769f, .956f, Joint, f.Plate);
+            BrigadeArrayPanel(b, f, V(0, .946f, .224f), V(0, .28f, .96f), .162f);
             for (int s = -1; s <= 1; s += 2)
             {
-                Vector3 brace = V(s * .358f, .858f, .141f);
-                b.Hull(Chamfer, brace.x, brace.z, .043f, .061f, .829f, .891f, Joint, f.Edge);
-                b.Tube(brace, V(s * .079f, .989f, .111f), .03f, .042f, Joint, 6, f.Edge);
-                for (int i = 0; i < 2; i++)
-                {
-                    Vector3 lip = V(s * .063f, .979f + .073f * i, .198f - .126f * i);
-                    Vector3 heel = lip + V(0, .062f, -.106f);
-                    Vector3 tip = V(s * (.469f + .181f * i), 1.046f + .177f * i, .128f - .33f * i);
-                    Vector3 band = Vector3.Lerp(lip, tip, .67f);
-                    StriderVane(b, lip, heel, tip, .029f, i == 0 ? f.Edge : f.Plate, Joint);
-                    b.Tube(lip, band, .026f, .018f, i == 0 ? f.Plate : f.Edge, 6);
-                    b.Tube(band, tip, .019f, .006f, f.Badge, 6);
-                }
+                Vector3 brace = V(s * .391f, .793f, .141f);
+                b.Hull(Chamfer, brace.x, brace.z, .043f, .061f, .779f, .821f, Joint, f.Edge);
+                b.Tube(brace, V(s * .144f, .948f, .14f), .027f, .032f, Steel, 6);
+                b.Tube(V(s * .136f, .944f, .14f), V(s * .202f, .944f, .14f), .045f, .045f, Joint, 8, f.Edge);
             }
         }
 
@@ -142,24 +135,22 @@ namespace Tide
         // Aerie HQ III
         static void BrigadeAerieHQIIIDetails(Forge b, Finish f)
         {
-            // Twin compound eyes on the Aerie lintel sight down the launch deck.
+            // Caged floodlights illuminate the launch deck from the overhead truss.
             for (int s = -1; s <= 1; s += 2)
             {
-                float x = s * .207f;
-                Vector3 eye = V(x, 1.168f, .187f);
-                b.Tube(V(s * .308f, .916f, .14f), eye, .063f, .082f, Joint, 6);
-                b.Tube(V(s * .82f, .979f, .144f), eye, .057f, .032f, f.Edge, 6);
-                b.Hull(Wedge, x, .129f, .161f, .194f, 1.069f, 1.241f, f.Plate, Steel, .13f, 180);
-                b.Hull(Wedge, x, .129f, .175f, .217f, 1.231f, 1.291f, f.Edge, f.Plate, .22f, 180);
-                b.Box(x, .213f, .055f, .078f, 1.286f, 1.296f, f.Stripe);
-                b.Box(x, .269f, .055f, .011f, 1.296f, 1.301f, f.Badge);
-                b.Tube(eye, V(x, eye.y, .348f), .118f, .12f, Joint, 6, f.Edge);
-                b.Tube(V(x, eye.y, .347f), V(x, eye.y, .36f), .101f, .094f, Steel, 6, Glass);
-                for (int i = -1; i <= 1; i++)
+                float x = s * .367f;
+                b.Hull(Chamfer, x, .141f, .068f, .053f, .935f, 1.046f, Joint, Steel);
+                b.Tube(V(s * .787f, .979f, .144f), V(x, 1.076f, .141f), .022f, .019f, Steel, 6);
+                b.Hull(Chamfer, x, .146f, .141f, .092f, 1.013f, 1.129f, f.Plate, Steel, .08f);
+                b.Box(x, .239f, .112f, .011f, 1.027f, 1.108f, Joint);
+                b.Box(x, .25f, .094f, .007f, 1.038f, 1.097f, Glass);
+                b.Hull(Chamfer, x, .151f, .155f, .113f, 1.112f, 1.141f, f.Edge, f.Plate);
+                b.Panel(x, .147f, .089f, .067f, 1.142f, f);
+                for (int i = -2; i <= 2; i++)
                 {
-                    Vector3 lens = V(x + i * .052f, eye.y + (i == 0 ? .021f : -.018f), .357f);
-                    float r = i == 0 ? .042f : .022f;
-                    b.Tube(lens, lens + Vector3.forward * .017f, r, .82f * r, f.Carbon, 8, i == 0 ? f.Core : Lamp);
+                    float u = x + i * .039f;
+                    b.Box(u, .257f, .013f, .002f, 1.052f, 1.083f, Lamp);
+                    b.Box(u + .019f, .258f, .003f, .003f, 1.026f, 1.115f, Steel);
                 }
             }
         }
@@ -167,27 +158,17 @@ namespace Tide
         // Aerie Annex III
         static void BrigadeAerieAnnexIIIDetails(Forge b, Finish f)
         {
-            // Three pairs of swept blast shutters fold back from the gantry spine.
-            b.Hull(Chamfer, 0, .141f, .146f, .07f, .914f, 1.086f, Joint, Steel);
-            b.Loft(0, f.Plate, f.Edge, .53f,
-                (-.214f, 1.193f, .048f, .026f), (-.104f, 1.158f, .137f, .078f),
-                (.143f, 1.095f, .171f, .087f), (.281f, 1.061f, .058f, .037f));
-            b.Tube(V(0, 1.232f, -.118f), V(0, 1.18f, .141f), .017f, .029f, f.Edge, 6);
-            b.Tube(V(0, 1.183f, .139f), V(0, 1.097f, .28f), .029f, .012f, f.Badge, 6);
+            // The annex vents hot air through a pair of hinged, louvred hoods.
+            b.Hull(Chamfer, 0, .141f, .626f, .099f, .933f, .992f, Joint, Steel);
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Tube(V(s * .506f, 1.026f, .14f), V(s * .423f, 1.15f, .099f), .026f, .019f, Steel, 6);
-                for (int i = 0; i < 3; i++)
-                {
-                    Vector3 hinge = V(s * .128f, 1.094f + .033f * i, .162f - .129f * i);
-                    Vector3 tip = V(s * (.653f - .086f * i), 1.198f + .082f * i, .053f - .177f * i);
-                    Vector3 lip = hinge + V(0, -.014f, .059f);
-                    StriderVane(b, lip, hinge + V(0, .014f, -.059f), tip, .032f, f.Plate, f.Edge);
-                    Vector3 band = Vector3.Lerp(lip, tip, .71f);
-                    b.Tube(lip, band, .022f, .016f, f.Edge, 6);
-                    b.Tube(band, tip, .017f, .006f, f.Stripe, 6);
-                    b.Tube(hinge - V(s * .05f, 0, 0), hinge + V(s * .054f, 0, 0), .052f, .048f, Joint, 8, f.Badge);
-                }
+                Vector3 hinge = V(s * .097f, 1.014f, .141f);
+                Vector3 tip = V(s * .578f, 1.109f, .092f);
+                b.Tube(V(s * .524f, .984f, .141f), tip, .033f, .022f, Steel, 6);
+                b.Tube(hinge - .127f * Vector3.forward, hinge + .127f * Vector3.forward, .046f, .046f, Joint, 8, f.Edge);
+                SiteBus(b, f, hinge, tip, Vector3.up, .154f, .86f);
+                CoolingSlots(b, hinge + .057f * Vector3.up, tip + .05f * Vector3.up, Vector3.forward * .066f,
+                    Vector3.forward * .054f, Vector3.up * .016f);
             }
         }
 
@@ -416,19 +397,11 @@ namespace Tide
         // Break Needle
         static void BrigadeBreakNeedleDetails(Forge b, Finish f)
         {
-            // A compound eye looks skyward between the forward claws.
-            Vector3 eye = V(0, .405f, .772f), normal = V(0, .8f, .6f), slope = V(0, -.6f, .8f);
-            b.Tube(eye - normal * .228f, eye, .221f, .202f, f.Plate, 18, f.Edge);
-            b.Tube(eye - normal * .004f, eye + normal * .013f, .179f, .169f, Joint, 18, f.Carbon);
-            b.Tube(eye, eye + normal * .037f, .073f, .062f, f.Badge, 12, Glass);
-            b.Tube(eye + normal * .035f, eye + normal * .049f, .039f, .027f, Glass, 12, f.Core);
-            for (int i = 0; i < 6; i++)
-            {
-                float angle = i * Mathf.PI / 3;
-                Vector3 cell = eye + .118f * (Vector3.right * Mathf.Cos(angle) + slope * Mathf.Sin(angle));
-                b.Tube(cell, cell + normal * .022f, .046f, .043f, Steel, 6, f.Edge);
-                b.Tube(cell + normal * .02f, cell + normal * .031f, .035f, .031f, Joint, 6, Glass);
-            }
+            // A fixed, inclined tracking panel scans the approach under the rotating rack.
+            Vector3 axis = V(0, .8f, .6f);
+            Vector3 panel = V(0, .405f, .772f);
+            b.Tube(panel - axis * .239f, panel - axis * .058f, .174f, .127f, Joint, 10, f.Edge);
+            BrigadeArrayPanel(b, f, panel, axis, .204f);
         }
 
         // Dead Air
@@ -477,7 +450,7 @@ namespace Tide
         // Assembly Den HQ II
         static void BrigadeAssemblyDenHQIIDetails(Spec d, Forge b, Finish f)
         {
-            // Three overlapping chitin shutters shield the weld gantry, rising to a tier II crest.
+            // Three overlapping shutters and a vented heat shield above the weld gantry.
             for (int i = 0; i < 3; i++)
             {
                 float z = .146f - .152f * i, y = .985f - .046f * i, span = .624f - .033f * i;
@@ -485,11 +458,11 @@ namespace Tide
                 b.Hull(Wedge, 0, z, span, .16f, y - .061f, y - .038f, f.Edge, f.Edge, .052f);
                 b.Hull(Wedge, 0, z, span * .97f, .155f, y - .042f, y, f.Plate, f.Plate, .145f);
             }
-            b.Hull(Circle6, 0, .134f, .183f, .141f, .976f, 1.012f, f.Edge, f.Badge, .05f);
-            b.Hull(Circle6, 0, .134f, .151f, .116f, 1.008f, 1.021f, Joint, f.Carbon, .039f);
+            b.Hull(Chamfer, 0, .134f, .149f, .108f, .976f, .999f, Joint, f.Plate);
+            b.Panel(0, .134f, .092f, .083f, 1.008f, f);
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Box(s * .037f, .134f, .018f, .067f, 1.019f, 1.029f, f.Badge);
+                b.Box(s * .12f, .134f, .012f, .074f, .994f, 1.002f, f.Edge);
                 Vector3 knee = V(s * .593f, .912f, .086f), foot = V(s * .821f, .779f, .141f);
                 b.Tube(foot, knee, .051f, .041f, Steel, 6);
                 b.Tube(foot, Vector3.Lerp(foot, knee, .53f), .067f, .062f, f.Plate, 6, f.Edge);
@@ -549,10 +522,9 @@ namespace Tide
                 for (int j = -1; j <= 1; j++)
                     b.Box(s * .338f, .15f + .041f * j, .081f, .009f, 1.229f, 1.24f, f.Edge);
             }
-            b.Hull(Circle6, 0, .153f, .19f, .173f, 1.214f, 1.247f, f.Edge, f.Edge, .06f);
-            b.Hull(Circle6, 0, .153f, .163f, .148f, 1.244f, 1.252f, Joint, f.Carbon, .04f);
+            b.Hull(Chamfer, 0, .153f, .136f, .109f, 1.214f, 1.236f, Steel, f.Plate);
             for (int i = -1; i <= 1; i++)
-                b.Box(i * .064f, .153f, .017f, .077f, 1.251f, 1.26f, f.Badge);
+                b.Box(i * .052f, .153f, .012f, .071f, 1.235f, 1.238f, f.Stripe);
         }
 
         // Assembly Den Annex III
@@ -831,27 +803,14 @@ namespace Tide
         // Counterveil
         static void BrigadeCounterveilDetails(Forge b, Finish f)
         {
-            // Each leg hinge carries a fixed compound eye below the sweeping petals.
+            // A fixed receiving panel covers each arc below the scanning head.
             for (int side = -1; side <= 1; side += 2)
             for (int end = -1; end <= 1; end += 2)
             {
                 Vector3 hinge = V(.697f * side, .995f, .49f * end);
-                Vector3 aim = V(.72f * side, .73f, .69f * end).normalized;
-                Vector3 across = Vector3.Cross(Vector3.up, aim).normalized;
-                Vector3 rise = Vector3.Cross(aim, across);
-                Vector3 At(float depth) => hinge + aim * depth;
-                b.Tube(At(.05f), At(.173f), .082f, .115f, Steel);
-                b.Tube(At(.151f), At(.289f), .112f, .183f, f.Plate.Shade(1.52f));
-                b.Tube(At(.271f), At(.296f), .182f, .186f, f.Stripe);
-                b.Tube(At(.293f), At(.332f), .188f, .162f, f.Edge, 14, f.Badge);
-                b.Tube(At(.329f), At(.344f), .144f, .14f, f.Carbon, 14, Glass);
-                for (int i = -1; i <= 1; i++)
-                {
-                    float r = i == 0 ? .077f : .044f;
-                    Vector3 eye = At(.341f) + across * (i * .061f) + rise * (i == 0 ? .049f : -.065f);
-                    b.Tube(eye, eye + .024f * aim, r, r * .91f, Joint, 8, f.Edge);
-                    b.Tube(eye + .021f * aim, eye + .042f * aim, r * .78f, r * .58f, f.Conduit, 8, f.Core);
-                }
+                Vector3 aim = V(.72f * side, .37f, .69f * end).normalized;
+                b.Tube(hinge, hinge + aim * .144f, .071f, .087f, Steel, 8, f.Edge);
+                BrigadeArrayPanel(b, f, hinge + aim * .207f, aim, .192f);
             }
         }
 
@@ -911,29 +870,21 @@ namespace Tide
         // Silence Vault
         static void BrigadeSilenceVaultDetails(Forge b, Finish f)
         {
-            // Three compound eyes sit in the open bays beneath the spinning crown.
+            // Fixed emitter banks sit in the three open bays below the shield rotor.
             for (int i = -1; i <= 1; i++)
             {
                 float angle = i == 0 ? 180f : i * 39f;
                 Vector3 radial = V(Mathf.Sin(angle * Mathf.Deg2Rad), 0, Mathf.Cos(angle * Mathf.Deg2Rad));
                 Vector3 across = V(radial.z, 0, -radial.x);
                 Vector3 normal = radial * .8f + Vector3.up * .6f;
-                Vector3 rise = Vector3.Cross(normal, across);
-                Vector3 eye = radial * .738f + Vector3.up * .708f;
+                Vector3 panel = radial * .826f + Vector3.up * .708f;
                 Vector3 shoe = radial * .698f;
-                b.Hull(Wedge, shoe.x, shoe.z, .174f, .148f, .102f, .294f, Joint, f.Plate, .19f, angle);
+                b.Hull(Chamfer, shoe.x, shoe.z, .174f, .148f, .102f, .294f, Joint, f.Plate, .19f, angle);
                 for (int s = -1; s <= 1; s += 2)
                     b.Tube(shoe + across * (.082f * s) + Vector3.up * .261f,
-                        eye + across * (.169f * s) - rise * .122f - normal * .062f, .049f, .033f, f.Edge, 6);
-                b.Tube(eye - normal * .44f, eye - normal * .071f, .183f, .256f, f.Plate, 14);
-                b.Tube(eye - normal * .074f, eye, .259f, .223f, f.Edge, 14, f.Badge);
-                b.Tube(eye - normal * .002f, eye + normal * .018f, .196f, .178f, f.Carbon, 14, Glass);
-                for (int j = -1; j <= 1; j++)
-                {
-                    Vector3 lens = eye + across * (.081f * j) + rise * (j == 0 ? .093f : -.047f);
-                    b.Tube(lens, lens + normal * .037f, .077f, .068f, Joint, 6, f.Edge);
-                    b.Tube(lens + normal * .035f, lens + normal * .051f, .053f, .041f, f.Carbon, 6, f.Core);
-                }
+                        panel + across * (.148f * s) - normal * .108f, .046f, .031f, Steel, 6);
+                b.Tube(panel - normal * .443f, panel - normal * .091f, .166f, .136f, f.Plate, 12);
+                BrigadeArrayPanel(b, f, panel, normal, .246f);
             }
         }
 
@@ -966,12 +917,12 @@ namespace Tide
         // Echo Node
         static void BrigadeEchoNodeDetails(Forge b, Finish f)
         {
-            // A pair of dipping probes hangs beneath the swept horns on bronze pivots.
+            // Dipping probes pivot from a bracket bolted to the side casing.
             for (int s = -1; s <= 1; s += 2)
             {
-                Vector3 pivot = V(s * 1.051f, .175f, .612f);
+                Vector3 pivot = V(s * .982f, .149f, .612f);
                 Vector3 axis = V(s * .64f, .24f, .73f);
-                b.Tube(V(s * .991f, .349f, .388f), pivot, .076f, .062f, Joint);
+                b.Tube(V(s * .817f, .203f, .388f), pivot, .076f, .062f, Joint);
                 b.Tube(pivot, V(s * 1.094f, -.145f, .686f), .092f, .039f, f.Carbon);
                 b.Tube(pivot - axis * .083f, pivot + axis * .079f, .108f, .121f, f.Plate, 12, f.Edge);
                 b.Tube(pivot + axis * .075f, pivot + axis * .097f, .097f, .084f, Joint, 12, Glass);

@@ -225,10 +225,10 @@ namespace Tide
                 if (d.Faction == 0)
                 {
                     // Heat sinks on the rear face of Crosswire's tracking bar.
-                    float x = s * .552f;
-                    b.Box(x, .242f, .192f, .022f, .692f, .814f, Joint);
+                    float x = s * .24f;
+                    b.Box(x, .292f, .142f, .014f, .678f, .749f, Joint);
                     for (int i = -3; i <= 3; i++)
-                        b.Box(x + i * .054f, .194f, .009f, .041f, .701f, .805f, Steel);
+                        b.Box(x + i * .039f, .253f, .006f, .028f, .686f, .741f, Steel);
                 }
                 else if (d.Faction == 1)
                 {

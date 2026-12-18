@@ -9,6 +9,7 @@ namespace Tide
         {
             StreamingConstruction();
             ProductionAndTech();
+            NavalLaunches();
             LayoutAndPower();
             SalvageAndCapture();
             EnhancementsAndOrdnance();
@@ -95,6 +96,33 @@ namespace Tide
                 && support.Project == paid && support.Queue.Count == 1, "HQ destruction stalls high-tier queue and preserves work");
         }
 
+        static void NavalLaunches()
+        {
+            foreach (var (tier, id, length) in new[]
+                     { (1, "frigate1", 2.6f), (2, "destroyer2", 7.8f), (3, "battleship3", 26f) })
+            {
+                using var w = TestWorld(-20);
+                for (int faction = 0; faction < 4; faction++)
+                    Check(Mathf.Abs(w.Specs[$"{faction}.{id}"].HullLength - length) < .001f,
+                        $"faction {faction} tier {tier} has the intended waterline length");
+
+                var yard = w.Add(w.Find(0, Role.Factory, tier, Branch.Naval), 0, new Vector2(112, 90));
+                var ship = w.Specs["0." + id];
+                w.Players[0].Mass = 1000;
+                w.Players[0].Energy = 6000;
+                Issue(w, yard, ActionKind.Train, text: ship.Id);
+                yard.Project = .99999f;
+                Step(w, 2);
+                Unit departing = null;
+                foreach (var unit in w.Units)
+                    if (unit.Def == ship) departing = unit;
+                Check(departing?.Launch != null, $"tier {tier} ship leaves its slipway");
+                Step(w, departing.Launch.Ticks + 1);
+                Check(departing.Launch == null && Vector2.Distance(yard.Pos, departing.Pos) >=
+                    yard.Def.Radius + length * .5f, $"tier {tier} stern clears the shipyard");
+            }
+        }
+
         static void LayoutAndPower()
         {
             using var w = TestWorld();
@@ -175,7 +203,7 @@ namespace Tide
             Check(commander.Ammo == 1 && commander.Queue.Count == 0, "ammunition takes work and enters ordnance inventory");
         }
 
-        static World TestWorld()
+        static World TestWorld(float elevation = 2)
         {
             const int resolution = 21;
             var map = new CustomMap
@@ -186,7 +214,7 @@ namespace Tide
                 Rocks = Array.Empty<Vector2>(), Trees = Array.Empty<Vector2>(), Ruins = Array.Empty<Vector2>()
             };
             for (int i = 0; i < map.Heights.Length; i++)
-                map.Heights[i] = 2;
+                map.Heights[i] = elevation;
             var w = new World(new Setup
             {
                 Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Army = 0, Mode = Rule.Sandbox,

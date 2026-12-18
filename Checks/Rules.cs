@@ -10,6 +10,7 @@ namespace Tide
         public static void Run()
         {
             BaseVictory();
+            SandboxSpawning();
             SeatAssignments();
             CooperativeAndSurvival();
             AiOperations();
@@ -108,6 +109,68 @@ namespace Tide
                 Tick(world, 6);
                 Test.Check("28.04", world.Winner == -1 && world.Tick == 6 && world.Players[0].Count == 2,
                     $"Sandbox spawned a tank and continued for {world.Tick} ticks with {world.Players[0].Count} local units after the rival commander fell.");
+            }
+        }
+
+        static void SandboxSpawning()
+        {
+            Setup solo = Fixture(Rule.Sandbox, 1);
+            solo.Cap = 2;
+            var friendly = new Command { Kind = ActionKind.Spawn, Text = "0.tank1", Pos = new Vector2(100, 100) };
+            var enemy = new Command { Kind = ActionKind.Spawn, Text = friendly.Text, Value = 2, Pos = new Vector2(100, 116) };
+            using (var world = new World(solo))
+            {
+                var tape = new Tape { Setup = solo };
+                var commands = new[] { friendly, enemy };
+                world.Step(commands);
+                tape.Record(world, commands);
+                Unit own = world.Units.Single(u => u.Owner == 0 && u.Role == Role.Tank);
+                Unit rival = world.Units.Single(u => u.Owner == 1);
+                for (int i = 0; i < 30; i++)
+                {
+                    world.Step(null);
+                    tape.Record(world, Array.Empty<Command>());
+                }
+                Test.Check("28.04", world.Players[0].Count == solo.Cap && world.Players[1].Commander == 0 &&
+                    rival.Def == own.Def && !world.Allies(own.Owner, rival.Owner) && own.HP < own.MaxHP && rival.HP < rival.MaxHP,
+                    $"A solo sandbox spawned opposing copies of the same unit. Health after combat was {own.HP} and {rival.HP}.");
+
+                var saved = Records.Load(Records.Save(tape, world, System.IO.Path.GetFullPath(".audit/sandbox.tide")));
+                using var replay = new World(saved.Setup, saved.Version);
+                int cursor = 0;
+                while (replay.Tick < saved.Duration) replay.Step(saved.At(replay.Tick, ref cursor));
+                Test.Check("29.04", saved.Matches(replay), "Solo sandbox replay reconstructed both armies and their combat.");
+            }
+            using (var legacy = new World(solo, 26))
+            {
+                legacy.Issue(enemy);
+                Test.Check("28.04", legacy.Players.Length == 1 && legacy.Players[0].Count == 2,
+                    "Pre-v27 solo recordings keep the original roster and local spawn behavior.");
+            }
+
+            Setup teams = Fixture(Rule.Sandbox, 4);
+            teams.Seats[2].Team = teams.Seats[1].Team;
+            teams.Cap = 2;
+            teams.Banned = new[] { "0.scout1" };
+            using (var world = new World(teams))
+            {
+                world.Players[3].Out = true;
+                void Place(int value, string id = "0.tank1") =>
+                    world.Issue(new Command { Player = 2, Kind = ActionKind.Spawn, Value = value, Text = id, Pos = friendly.Pos });
+                Place(1, "0.scout1");
+                Place(1, "wreck");
+                foreach (int value in new[] { -1, 2, 3, 4, 5 }) Place(value);
+                bool rejected = world.Players.All(p => p.Count == 1);
+                Place(1);
+                Place(1);
+                Place(0);
+                Test.Check("28.04", rejected && world.Players[0].Count == 2 && world.Players[2].Count == 2,
+                    "Spawn respected restrictions, active enemies, seat zero and separate unit caps.");
+            }
+            using (var match = new World(Fixture()))
+            {
+                match.Issue(enemy);
+                Test.Check("28.04", match.Players.All(p => p.Count == 1), "Enemy spawn was blocked outside sandbox.");
             }
         }
 

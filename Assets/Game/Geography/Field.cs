@@ -34,13 +34,14 @@ namespace Tide
         readonly MapKind kind;
         readonly int seed;
         readonly bool symmetric;
-        readonly bool groundAircraftConstruction;
+        readonly bool groundAircraftConstruction, strategicEstuary;
+        internal bool StrategicFords { get; }
         readonly bool[] occupiedStarts;
         readonly float highest;
 
         internal bool GridPlacement { get; }
 
-        public Field(Setup config, bool groundAircraftConstruction = true,
+        public Field(Setup config, bool groundAircraftConstruction = true, bool strategic = true,
             bool gridPlacement = true)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -56,6 +57,9 @@ namespace Tide
                 kind = ProceduralKinds[(int)(Hash(seed, 314, 87) % ProceduralKinds.Length)];
             if (kind == MapKind.RandomPlanet)
                 kind = Planets[Hash(seed, 773, 89) % Planets.Length];
+            StrategicFords = strategic && custom == null && Size >= 1000 &&
+                !config.Guided && config.Mode is not (Rule.Scenario or Rule.Survival);
+            strategicEstuary = StrategicFords && kind == MapKind.Estuary;
             Alpine = custom != null && custom.Alpine || kind == MapKind.Viridia;
             symmetric = !authored && (config.Ranked || kind == MapKind.Team || Planet);
             rotatePlanet = Planet && (Hash(seed, 316, 72) & 1) != 0;

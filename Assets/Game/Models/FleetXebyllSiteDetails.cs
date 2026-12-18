@@ -16,7 +16,7 @@ namespace Tide
                 Vector3 eye = ray * .636f + Vector3.up * .629f;
                 b.Tube(eye - axis * .108f, eye - axis * .023f, .098f, .089f, f.Carbon);
                 b.Tube(eye - axis * .028f, eye, .091f, .072f, f.Edge, 12, Glass);
-                b.Tube(eye - axis * .004f, eye + axis * .011f, .034f, .024f, Glass, 10, f.Core);
+                b.Tube(eye - axis * .004f, eye + axis * .011f, .034f, .024f, Glass, 10, BroodTeal);
             }
         }
 
@@ -31,19 +31,19 @@ namespace Tide
                 Vector3 Eye(float t) => radial * (.744f + .8f * t) + Vector3.up * (.646f + .6f * t);
                 b.Tube(Eye(-.116f), Eye(.039f), .129f, .114f, BroodBronze, 12, f.Carbon);
                 b.Tube(Eye(.034f), Eye(.077f), .091f, .064f, BroodTeal, 12, BroodVein);
-                b.Tube(Eye(.073f), Eye(.087f), .038f, .024f, Glass, 10, f.Core);
+                b.Tube(Eye(.073f), Eye(.087f), .038f, .024f, Glass, 10, BroodTeal);
             }
         }
 
         // Burning Halo
         static void XebyllBurningHaloDetails(Forge b, Finish f)
         {
-            // A skyward eye between the forward fins, under a split chitin brow.
+            // An upward-looking aperture seats below the turntable.
             Vector3 eye = V(0, .495f, .821f), sight = V(0, .6f, .8f);
             b.Tube(eye - sight * .231f, eye, .216f, .172f, f.Carbon, 16);
             b.Tube(eye - sight * .028f, eye + sight * .033f, .184f, .163f, f.Edge, 16, f.Badge);
             b.Tube(eye + sight * .029f, eye + sight * .073f, .136f, .108f, Dark, 16, Glass);
-            b.Tube(eye + sight * .071f, eye + sight * .085f, .044f, .032f, f.Conduit, 10, f.Core);
+            b.Tube(eye + sight * .071f, eye + sight * .085f, .044f, .032f, f.Conduit, 10, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
             {
                 b.Rib(V(s * .361f, .601f, .614f), V(s * .172f, .786f, .803f), V(s * .008f, .653f, .752f),
@@ -56,30 +56,21 @@ namespace Tide
         // Afar Hatch I
         static void XebyllAfarHatchIDetails(Spec d, Forge b, Finish f)
         {
-            // Swept flight-control windows set between the hatch's two shoulder ribs.
-            float roof = d.FactoryRoof;
-            (Vector3 foot, Vector3 sill, Vector3 brow, Vector3 ridge) Frame(int i)
+            // A low observation deck projects past the hall. Keep the panels
+            // at the same physical height as the windows along the launch bay.
+            float roof = d.FactoryRoof, glass = ServiceHeight(d);
+            b.Loft(0, Joint, f.Plate, .49f,
+                (-.417f, roof + .024f, .476f, .046f), (-.214f, roof + .071f, .557f, .069f),
+                (-.037f, roof + .081f, .451f, .057f), (.014f, roof + .071f, .397f, .033f));
+            FactoryWindows(b, 0, .016f, roof + .074f, .366f, glass);
+            for (int s = -1; s <= 1; s += 2)
             {
-                float x = i * .201f, sweep = i * i / 9f;
-                return (V(x, roof - .045f, -.373f), V(x, roof + .033f - .049f * sweep, -.029f - .188f * sweep),
-                    V(x, roof + .193f - .092f * sweep, -.115f - .145f * sweep),
-                    V(x, roof + .218f - .116f * sweep, -.256f - .078f * sweep));
+                XebyllJacket(b, f, V(s * .473f, roof + .063f, -.345f), V(s * .618f, roof + .207f, -.196f),
+                    V(s * .398f, roof + .075f, .006f), .059f, .049f, Vector3.up);
+                b.Tube(V(s * .355f, roof + .125f, -.162f), V(s * .355f, roof + .149f, -.162f),
+                    .022f, .021f, Joint, 8, BroodBronze);
             }
-            for (int i = -3; i <= 3; i++)
-            {
-                var a = Frame(i);
-                b.Tube(a.sill, a.brow, .009f, .015f, f.Edge);
-                if (Mathf.Abs(i) == 2) b.Tube(a.sill, a.sill + Vector3.forward * .034f, .028f, .017f, f.Carbon, 8, f.Core);
-                if (Mathf.Abs(i) == 3) b.Quad(a.foot, a.sill, a.brow, a.ridge, f.Plate, Vector3.right * i);
-                if (i == 3) break;
-                var c = Frame(i + 1);
-                b.Quad(a.foot, c.foot, c.sill, a.sill, f.Carbon, Vector3.down);
-                b.Quad(a.sill, c.sill, c.brow, a.brow, Glass, Vector3.forward);
-                b.Quad(a.brow, c.brow, c.ridge, a.ridge, f.Plate, Vector3.up);
-                b.Quad(a.ridge, c.ridge, c.foot, a.foot, f.Carbon, Vector3.back);
-                b.Tube(a.brow, c.brow, .017f, .017f, f.Edge);
-            }
-            b.Rib(V(0, roof + .062f, -.442f), V(0, roof + .45f, -.155f), V(0, roof + .029f, -.011f), .089f, .058f, f, f.Stripe);
+            BroodCell(b, V(0, roof + .153f, -.159f), .112f, .118f, .045f, f);
         }
 
         // Afar Hatch HQ II
@@ -109,7 +100,7 @@ namespace Tide
                     rim = next;
                 }
                 b.Tube(rim - Vector3.forward * .039f, rim + Vector3.forward * .021f, .059f, .045f, f.Edge, 10, f.Carbon);
-                b.Tube(rim, rim + Vector3.forward * .032f, .033f, .026f, Glass, 10, f.Core);
+                b.Tube(rim, rim + Vector3.forward * .032f, .033f, .026f, Glass, 10, BroodTeal);
             }
         }
 
@@ -133,7 +124,7 @@ namespace Tide
                 Arch(.09f, .888f, .376f);
                 float x = s * .135f;
                 b.Tube(V(x, .881f, .19f), V(x, .881f, .231f), .072f, .064f, f.Edge, 12, f.Carbon);
-                b.Tube(V(x, .881f, .23f), V(x, .881f, .245f), .046f, .034f, Glass, 10, f.Core);
+                b.Tube(V(x, .881f, .23f), V(x, .881f, .245f), .046f, .034f, Glass, 10, BroodTeal);
             }
         }
 
@@ -148,21 +139,14 @@ namespace Tide
             b.Tube(Lens(.023f), Lens(.046f), .105f, .098f, Joint, 16, f.Badge);
             b.Tube(Lens(.043f), Lens(.066f), .083f, .076f, Glass, 16, Glass);
             b.Tube(Lens(.064f), Lens(.079f), .039f, .033f, f.Conduit, 12, Dark);
-            b.Tube(Lens(.077f), Lens(.087f), .019f, .013f, Glass, 10, f.Core);
+            b.Tube(Lens(.077f), Lens(.087f), .019f, .013f, Glass, 10, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
             {
-                Vector3 Wing(float x, float y, float z) => V(s * x, y, z);
-                for (int i = 0; i < 3; i++)
-                    b.Rib(Wing(.1f, 1.06f + .043f * i, .193f - .067f * i),
-                        Wing(.38f + .084f * i, 1.105f + .08f * i, .206f - .078f * i),
-                        Wing(.596f + .167f * i, 1.037f + .108f * i, .197f - .212f * i),
-                        .087f, .043f, f, i == 1 ? f.Stripe : f.Edge);
-                b.Rib(Wing(.829f, .982f, .12f), Wing(.682f, 1.132f, .032f), Wing(.614f, 1.242f, -.048f),
-                    .047f, .038f, f, f.Edge, Vector3.forward, .43f);
-                b.Tube(Wing(.314f, 1.078f, .2f), Wing(.381f, 1.149f, .104f), .018f, .015f, f.Edge);
-                b.Tube(Wing(.381f, 1.149f, .104f), Wing(.448f, 1.22f, .009f), .015f, .009f, f.Edge);
-                b.Rib(Wing(.132f, 1.079f, .219f), Wing(.137f, 1.206f, .207f), Wing(.002f, 1.207f, .185f),
-                    .04f, .032f, f, f.Badge, Vector3.forward, .32f);
+                Vector3 socket = V(.831f * s, .982f, .142f);
+                Vector3 brace = V(.135f * s, 1.087f, .114f);
+                XebyllJacket(b, f, socket, V(.446f * s, 1.228f, .133f), brace,
+                    .086f, .068f, Vector3.up, true);
+                b.Tube(socket, brace - Vector3.up * .074f, .023f, .018f, BroodMuscle, 6);
             }
         }
 
@@ -191,7 +175,7 @@ namespace Tide
                     q = c;
                 }
                 b.Tube(tip - Vector3.forward * .019f, tip + Vector3.forward * .045f, .067f, .049f, f.Edge, 10, f.Carbon);
-                b.Tube(tip + Vector3.forward * .043f, tip + Vector3.forward * .059f, .031f, .025f, Glass, 10, f.Core);
+                b.Tube(tip + Vector3.forward * .043f, tip + Vector3.forward * .059f, .031f, .025f, Glass, 10, BroodTeal);
             }
         }
 
@@ -205,7 +189,7 @@ namespace Tide
             b.Tube(eye, Lens(.152f), .217f, .184f, f.Plate, 16, f.Carbon);
             b.Tube(Lens(.126f), Lens(.179f), .194f, .172f, f.Edge, 16, f.Badge);
             b.Tube(Lens(.174f), Lens(.198f), .149f, .141f, f.Carbon, 16, Glass);
-            b.Tube(Lens(.196f), Lens(.211f), .073f, .054f, f.Edge, 12, f.Core);
+            b.Tube(Lens(.196f), Lens(.211f), .073f, .054f, f.Edge, 12, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
             {
                 for (int i = 0; i < 3; i++)
@@ -224,7 +208,7 @@ namespace Tide
         // Coal Cell
         static void XebyllCoalCellDetails(Forge b, Finish f)
         {
-            // The three claws carry an arched collector around the cooling fan.
+            // Three pressure lines share a collector around the cooling fan.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 60 + i * 120, 0);
@@ -233,7 +217,7 @@ namespace Tide
                 b.Rib(tip, turn * V(.585f, 1.454f, .214f), next, .063f, .054f, f, BroodVein, Vector3.up, .76f);
                 b.Tube(turn * V(0, .81f, .533f), tip, .084f, .042f, BroodTeal, 10);
                 b.Tube(tip - Vector3.up * .065f, tip + Vector3.up * .068f, .105f, .081f, f.Carbon, 10, f.Edge);
-                b.Tube(tip + Vector3.up * .064f, tip + Vector3.up * .101f, .066f, .042f, BroodBronze, 10, f.Core);
+                b.Tube(tip + Vector3.up * .064f, tip + Vector3.up * .101f, .066f, .042f, BroodBronze, 10, BroodTeal);
             }
         }
 
@@ -273,7 +257,7 @@ namespace Tide
                     V(0, 1.76f, -.538f) + ray * .082f, .061f, .039f, f, f.Badge, ray, .32f);
             }
             b.Tube(V(0, 1.75f, -.538f), V(0, 1.787f, -.538f), .107f, .083f, BroodBronze, 12, f.Edge);
-            b.Tube(V(0, 1.783f, -.538f), V(0, 1.812f, -.538f), .061f, .036f, BroodVein, 10, f.Core);
+            b.Tube(V(0, 1.783f, -.538f), V(0, 1.812f, -.538f), .061f, .036f, BroodVein, 10, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 elbow = V(s * .254f, 1.268f, -.447f);
@@ -297,7 +281,7 @@ namespace Tide
                     .124f, .096f, f, f.Badge, turn * Vector3.forward, .71f);
                 b.Tube(neck - up * .034f, neck + up * .054f, .081f, .117f, f.Carbon, 14, f.Edge);
                 b.Tube(neck + up * .05f, neck + up * .06f, .092f, .086f, f.Badge, 12, Dark);
-                b.Tube(neck + up * .057f, neck + up * .065f, .048f, .042f, f.Carbon, 10, f.Core);
+                b.Tube(neck + up * .057f, neck + up * .065f, .048f, .042f, f.Carbon, 10, BroodTeal);
             }
         }
 
@@ -343,7 +327,7 @@ namespace Tide
         // Ash Mortar
         static void XebyllAshMortarDetails(Forge b, Finish f)
         {
-            // A bank of cooling gills fills the gap between the Ash Mortar's foreclaws.
+            // The forward cooling grilles sit between the two outrigger pads.
             b.Shell(0, f.Carbon, Dark, .68f,
                 (.186f, .741f, .268f, .151f), (.294f, .758f, .378f, .210f),
                 (.430f, .694f, .378f, .210f), (.546f, .618f, .318f, .161f));
@@ -373,7 +357,7 @@ namespace Tide
         // Hot Spring
         static void XebyllHotSpringDetails(Forge b, Finish f)
         {
-            // Curved gill guards span the cooling fans between the spine and the sloping outer horns.
+            // Guard rails span the cooling fans between the central plenum and outer pipework.
             for (int s = -1; s <= 1; s += 2)
                 for (int i = -1; i <= 1; i++)
                 {
@@ -399,20 +383,20 @@ namespace Tide
                     .074f, .062f, f, f.Badge, Vector3.forward, .68f);
                 b.Tube(eye - gaze * .087f, eye + gaze * .049f, .082f, .113f, f.Plate, 14, f.Edge);
                 b.Tube(eye + gaze * .045f, eye + gaze * .08f, .091f, .075f, f.Carbon, 14, Glass);
-                b.Tube(eye + gaze * .078f, eye + gaze * .091f, .035f, .026f, Glass, 10, f.Core);
+                b.Tube(eye + gaze * .078f, eye + gaze * .091f, .035f, .026f, Glass, 10, BroodTeal);
             }
         }
 
         // Crow Caller
         static void XebyllCrowCallerDetails(Forge b, Finish f)
         {
-            // A flared calling horn cradled between the first pair of chitin spines.
+            // A flared antenna sits on the first pair of braces.
             Vector3 throat = V(0, .615f, .805f), axis = V(0, .6f, .8f);
             for (int s = -1; s <= 1; s += 2)
                 b.Rib(V(s * .967f, .539f, .429f), V(s * .438f, .263f, .941f), throat - axis * .061f,
                     .137f, .119f, f, f.Badge, Vector3.up, .84f);
             b.Tube(throat - axis * .164f, throat, .137f, .125f, f.Carbon, 10, Glass);
-            b.Tube(throat - axis * .01f, throat + axis * .068f, .064f, .029f, BroodVein, 8, f.Core);
+            b.Tube(throat - axis * .01f, throat + axis * .068f, .064f, .029f, BroodVein, 8, BroodTeal);
             Vector3 Ray(float a) => Vector3.right * Mathf.Cos(a) + V(0, .8f, -.6f) * Mathf.Sin(a);
             Vector3 lip = throat + axis * .261f;
             for (int i = 0; i < 10; i++)
@@ -427,57 +411,36 @@ namespace Tide
         // Scoriary I
         static void XebyllScoriaryIDetails(Spec d, Forge b, Finish f)
         {
-            // A bank of kiln vents under overlapping scales above the assembly gate.
+            // Exchanger slats follow the convex plenum above the loading door.
             float y = d.FactoryRoof;
-            b.Loft(0, f.Carbon, f.Carbon, .81f,
-                (-.261f, y + .036f, .306f, .041f), (-.109f, y + .082f, .455f, .102f),
-                (.035f, y + .073f, .404f, .099f), (.129f, y + .066f, .318f, .079f));
-            for (int i = -3; i <= 3; i++)
-            {
-                float x = i * .076f, inset = i * i * .002f;
-                Vector3 foot = V(x, y + .016f + inset, .127f);
-                Vector3 lip = V(.90f * x, y + .118f - inset, .127f);
-                b.Tube(foot, lip, .024f, .031f, Dark);
-                Vector3 face = Vector3.forward * .023f;
-                b.Tube(foot + face + Vector3.up * .01f, lip + face, .008f, .013f, f.Conduit);
-            }
+            b.Loft(0, Joint, f.Plate, .61f,
+                (-.291f, y - .006f, .409f, .077f), (-.095f, y + .051f, .471f, .11f),
+                (.042f, y + .073f, .416f, .082f), (.122f, y + .053f, .371f, .056f));
+            b.Box(0, .123f, .317f, .007f, y + .013f, y + .091f, Dark);
+            for (int i = 0; i < 5; i++)
+                b.Box(0, .131f, .312f, .008f, y + .02f + .016f * i, y + .026f + .016f * i, BroodBronze);
+            for (int i = -2; i <= 2; i++)
+                b.Box(i * .154f, .137f, .005f, .006f, y + .011f, y + .094f, Joint);
             for (int s = -1; s <= 1; s += 2)
-                for (int i = 0; i < 3; i++)
-                {
-                    float x = s * (.085f + i * .165f);
-                    b.Rib(V(x, y + .026f, -.238f), V(x * 1.17f, y + .374f - .061f * i, -.014f),
-                        V(s * (.042f + .15f * i), y + .139f - .024f * i * i, .188f - .016f * i),
-                        .126f, .065f, f, i == 1 ? f.Stripe : f.Edge, Vector3.up, .27f);
-                }
+                XebyllJacket(b, f, V(s * .534f, y + .063f, -.281f), V(s * .412f, y + .252f, -.034f),
+                    V(s * .327f, y + .073f, .116f), .082f, .059f, Vector3.up, true);
         }
 
         // Scoriary HQ II
         static void XebyllScoriaryHQIIDetails(Spec d, Forge b, Finish f)
         {
-            // A spiral iris watches the assembly lane from a socket on the lintel.
             float y = d.FactoryRoof;
-            Vector3 eye = V(0, y + .294f, .254f), face = V(0, .6f, .8f), brow = V(0, .8f, -.6f);
-            b.Loft(0, f.Carbon, f.Plate, .72f,
-                (-.283f, y + .037f, .156f, .055f), (-.122f, y + .119f, .247f, .146f),
-                (.061f, y + .204f, .23f, .158f), (.185f, y + .226f, .161f, .112f));
-            b.Tube(eye - face * .163f, eye, .196f, .171f, f.Edge, 24, f.Carbon);
-            b.Tube(eye - face * .004f, eye + face * .019f, .092f, .077f, f.Badge, 16, Glass);
-            b.Tube(eye + face * .016f - brow * .058f, eye + face * .016f, .004f, .016f, f.Conduit);
-            b.Tube(eye + face * .016f, eye + face * .016f + brow * .058f, .016f, .004f, f.Conduit);
-            for (int i = 0; i < 12; i++)
-            {
-                float a = i * Mathf.PI / 6;
-                Vector3 ray = Vector3.right * Mathf.Cos(a) + brow * Mathf.Sin(a);
-                Vector3 curl = Vector3.Cross(face, ray);
-                b.Rib(eye + ray * .151f, eye + ray * .139f + curl * .026f + face * .056f,
-                    eye + ray * .079f + curl * .047f + face * .013f, .045f, .022f, f, i % 3 == 0 ? f.Badge : f.Edge, face, .29f);
-            }
+            b.Loft(0, Joint, f.Plate, .54f,
+                (-.29f, y + .03f, .148f, .074f), (-.101f, y + .106f, .306f, .126f),
+                (.118f, y + .197f, .313f, .083f), (.246f, y + .182f, .237f, .055f));
+            FactoryWindows(b, 0, .247f, y + .184f, .212f, ServiceHeight(d));
+            BroodCell(b, V(0, y + .263f, .044f), .108f, .132f, .064f, f);
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Rib(V(s * .665f, y, -.172f), V(s * .536f, y + .471f, -.087f),
-                    V(s * .102f, y + .32f, .102f), .156f, .098f, f, f.Stripe, Vector3.up, .44f);
-                b.Rib(V(s * .825f, .778f, .141f), V(s * .482f, .998f, .348f),
-                    V(s * .1f, .863f, .261f), .093f, .069f, f, f.Edge, Vector3.up, .39f);
+                XebyllJacket(b, f, V(s * .665f, y, -.172f), V(s * .536f, y + .362f, -.087f),
+                    V(s * .201f, y + .204f, .102f), .115f, .073f, Vector3.up);
+                b.Tube(V(s * .825f, .778f, .141f), V(s * .207f, y + .157f, .21f),
+                    .027f, .019f, BroodMuscle, 8);
             }
         }
 
@@ -503,7 +466,7 @@ namespace Tide
             {
                 Vector3 seat = V(.081f * i, y + .234f, .193f);
                 b.Tube(seat, seat + Vector3.forward * .035f, .041f, .035f, f.Edge, 10, Dark);
-                b.Tube(seat + Vector3.forward * .034f, seat + Vector3.forward * .048f, .026f, .018f, Glass, 10, f.Core);
+                b.Tube(seat + Vector3.forward * .034f, seat + Vector3.forward * .048f, .026f, .018f, Glass, 10, BroodTeal);
             }
         }
 
@@ -534,7 +497,7 @@ namespace Tide
                 float x = .092f * i;
                 b.Tube(V(x, .986f, .262f), V(x, 1.106f, .262f), .026f, .035f, f.Edge);
                 b.Tube(V(x, .992f, .284f), V(x, 1.099f, .291f), .017f, .023f, Joint);
-                b.Tube(V(x, .999f, .299f), V(x, 1.092f, .309f), .009f, .012f, f.Conduit, 6, f.Core);
+                b.Tube(V(x, .999f, .299f), V(x, 1.092f, .309f), .009f, .012f, f.Conduit, 6, BroodTeal);
             }
         }
 
@@ -545,15 +508,16 @@ namespace Tide
             b.Shell(0, f.Carbon, f.Plate, .72f,
                 (.772f, -.162f, .277f, .136f), (.918f, -.104f, .278f, .145f),
                 (1.052f, .006f, .376f, .219f), (1.094f, .012f, .409f, .244f));
-            b.Shell(0, Glass, Glass, 1f, (1.088f, .012f, .372f, .226f), (1.184f, .022f, .418f, .254f));
+            b.Shell(0, Joint, f.Plate, 1, (1.088f, .012f, .372f, .226f), (1.145f, .019f, .396f, .242f));
+            b.Shell(0, Glass, Glass, 1, (1.144f, .019f, .396f, .242f), (1.184f, .022f, .418f, .254f));
             b.Shell(0, f.Edge, f.Plate, .78f,
                 (1.178f, .022f, .449f, .283f), (1.204f, .019f, .443f, .276f),
                 (1.249f, -.026f, .305f, .179f), (1.263f, -.049f, .187f, .113f));
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 32; i++)
             {
-                float a = i * Mathf.PI / 8, x = Mathf.Sin(a), z = Mathf.Cos(a);
-                b.Tube(V(.372f * x, 1.091f, .012f + .226f * z), V(.418f * x, 1.182f, .022f + .254f * z),
-                    .011f, .014f, i % 4 == 0 ? f.Edge : Joint, 6);
+                float a = i * Mathf.PI / 16, x = Mathf.Sin(a), z = Mathf.Cos(a);
+                b.Tube(V(.396f * x, 1.143f, .019f + .242f * z), V(.418f * x, 1.182f, .022f + .254f * z),
+                    .004f, .005f, i % 4 == 0 ? f.Edge : Joint, 5);
             }
             for (int s = -1; s <= 1; s += 2)
             {
@@ -620,7 +584,7 @@ namespace Tide
         // Ore Maw III
         static void XebyllOreMawIIIDetails(Forge b, Finish f)
         {
-            // Five flared dust vents follow the shorter teeth around the drill collar.
+            // Five flared dust vents follow the return lines around the drill collar.
             for (int i = 0; i < 5; i++)
             {
                 float angle = (47.5f + 72f * i) * Mathf.Deg2Rad;
@@ -649,7 +613,7 @@ namespace Tide
                 Vector3 Cell(float t) => V(i * (.207f + .19f * t), .414f - .037f * i * i + .62f * t, .89f - .026f * i * i + .76f * t);
                 b.Tube(Cell(-.154f), Cell(0), .094f, .107f, f.Carbon, 12, f.Edge);
                 b.Tube(Cell(-.006f), Cell(.048f), .085f, .071f, Glass, 12, BroodTeal);
-                b.Tube(Cell(.046f), Cell(.071f), .063f, .023f, BroodVein, 10, f.Core);
+                b.Tube(Cell(.046f), Cell(.071f), .063f, .023f, BroodVein, 10, BroodTeal);
             }
             for (int i = -3; i <= 3; i += 2)
                 b.Rib(V(.095f * i, .37f, .608f), V(.125f * i, .72f - .014f * i * i, .846f),
@@ -664,22 +628,25 @@ namespace Tide
             b.Shell(0, f.Carbon, f.Edge, .86f,
                 (y - .061f, -.327f, .208f, .101f), (y + .072f, -.271f, .218f, .113f),
                 (y + .112f, -.258f, .268f, .151f), (y + .122f, -.258f, .261f, .148f));
-            b.Shell(0, Glass.Shade(1.68f), Glass.Shade(2.4f), 1,
-                (y + .119f, -.258f, .246f, .133f), (y + .216f, -.249f, .297f, .154f));
+            float sill = y + .21f - ServiceHeight(d);
+            b.Shell(0, f.Plate, Joint, 1,
+                (y + .119f, -.258f, .246f, .133f), (sill, -.254f, .283f, .149f));
+            b.Shell(0, Glass, FieldGlass, 1,
+                (sill - .002f, -.254f, .283f, .149f), (y + .216f, -.249f, .297f, .154f));
             b.Shell(0, f.Carbon, f.Plate, .91f,
                 (y + .209f, -.249f, .321f, .173f), (y + .232f, -.249f, .322f, .175f),
                 (y + .267f, -.277f, .228f, .117f), (y + .278f, -.294f, .111f, .074f));
-            for (int i = -4; i <= 4; i++)
+            for (int i = -8; i <= 8; i++)
             {
-                float a = i * Mathf.PI / 8, x = Mathf.Sin(a), z = Mathf.Cos(a);
-                b.Tube(V(.246f * x, y + .113f, -.258f + .133f * z),
-                    V(.297f * x, y + .218f, -.249f + .154f * z), .009f, .014f, f.Edge, 6);
+                float a = i * Mathf.PI / 16, x = Mathf.Sin(a), z = Mathf.Cos(a);
+                b.Tube(V(.283f * x, sill - .003f, -.254f + .149f * z),
+                    V(.297f * x, y + .218f, -.249f + .154f * z), .004f, .005f, f.Edge, 5);
             }
             for (int s = -1; s <= 1; s += 2)
             {
                 b.Rib(V(.253f * s, y + .222f, -.291f), V(.41f * s, y + .262f, -.351f),
                     V(.499f * s, y + .148f, -.487f), .076f, .051f, f, f.Badge, Vector3.up, .42f);
-                b.Tube(V(.238f * s, y + .226f, -.147f), V(.249f * s, y + .226f, -.121f), .024f, .015f, f.Carbon, 8, f.Core);
+                b.Tube(V(.238f * s, y + .226f, -.147f), V(.249f * s, y + .226f, -.121f), .024f, .015f, f.Carbon, 8, BroodTeal);
             }
             b.Rib(V(0, y + .229f, -.105f), V(0, y + .371f, -.247f), V(0, y + .221f, -.417f),
                 .082f, .039f, f, f.Stripe, Vector3.up, .29f);
@@ -709,13 +676,13 @@ namespace Tide
             b.Tube(Lens(.095f), Lens(.124f), .118f, .112f, f.Edge, 12, f.Badge);
             b.Tube(Lens(.123f), Lens(.14f), .091f, .085f, Joint, 12, Glass);
             b.Tube(Lens(.139f), Lens(.162f), .075f, .049f, Glass, 12, f.Conduit);
-            b.Tube(Lens(.161f), Lens(.17f), .037f, .022f, f.Conduit, 8, f.Core);
+            b.Tube(Lens(.161f), Lens(.17f), .037f, .022f, f.Conduit, 8, BroodTeal);
         }
 
         // Brine Forge Annex II
         static void XebyllBrineForgeAnnexIIDetails(Spec d, Forge b, Finish f)
         {
-            // A transverse brine tank feeds both horns from saddles behind the launch marks.
+            // A transverse brine tank feeds both returns behind the launch marks.
             float y = d.FactoryRoof + .292f;
             const float z = -.969f;
             Vector3 Tank(float x) => V(x, y, z);
@@ -731,11 +698,11 @@ namespace Tide
                 b.Tube(Tank(s * .229f), Tank(s * .292f), .151f, .086f, f.Plate, 16, f.Edge);
                 for (int i = -1; i <= 1; i += 2)
                     b.Rib(Tank(s * .27f) + Vector3.forward * (.045f * i),
-                        V(s * .382f, y + .116f, z + .103f * i), V(s * .545f, y - .052f, z + .078f * i),
+                        V(s * .382f, y + .116f, z + .103f * i), V(s * .539f, y - .081f, -.91f + .042f * i),
                         .048f, .044f, f, i > 0 ? f.Edge : f.Stripe, Vector3.up, .61f);
             }
             b.Box(0, z, .047f, .029f, y + .118f, y + .142f, Joint);
-            b.Box(0, z, .032f, .012f, y + .141f, y + .146f, f.Core);
+            b.Box(0, z, .032f, .012f, y + .141f, y + .146f, BroodTeal);
         }
 
         // Brine Forge HQ III
@@ -748,7 +715,7 @@ namespace Tide
             b.Tube(eye, eye + Vector3.forward * .032f, .126f, .115f, f.Badge, 16, f.Carbon);
             b.Tube(eye, eye + Vector3.forward * .043f, .094f, .092f, Joint, 16, f.Edge);
             b.Tube(eye + Vector3.forward * .04f, eye + Vector3.forward * .069f, .08f, .056f, Glass, 16, Warning);
-            b.Tube(eye + Vector3.forward * .067f, eye + Vector3.forward * .079f, .041f, .033f, f.Carbon, 12, f.Core);
+            b.Tube(eye + Vector3.forward * .067f, eye + Vector3.forward * .079f, .041f, .033f, f.Carbon, 12, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 root = V(s * .813f, 1.004f, .136f);
@@ -772,7 +739,7 @@ namespace Tide
         {
             // A ribbed brine reservoir sits behind the three launch chevrons.
             float roof = d.FactoryRoof;
-            const float z = -1.008f;
+            const float z = -.928f;
             b.Shell(0, f.Carbon, f.Plate, .82f,
                 (roof - .135f, z + .069f, .165f, .126f), (roof + .012f, z, .209f, .145f),
                 (roof + .128f, z, .13f, .109f), (roof + .19f, z, .151f, .134f));
@@ -789,7 +756,7 @@ namespace Tide
                     V(0, roof + .68f, z) + radial * .076f, .032f, .026f, f, f.Badge, radial, .46f);
             }
             b.Tube(V(0, roof + .66f, z), V(0, roof + .713f, z), .115f, .089f, f.Edge, 16, f.Carbon);
-            b.Tube(V(0, roof + .708f, z), V(0, roof + .731f, z), .051f, .032f, f.Stripe, 10, f.Core);
+            b.Tube(V(0, roof + .708f, z), V(0, roof + .731f, z), .051f, .032f, f.Stripe, 10, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
                 b.Rib(V(.39f * s, roof, -.928f), V(.217f * s, roof + .063f, -1.202f),
                     V(.116f * s, roof + .184f, z), .06f, .038f, f, f.Edge, Vector3.back, .51f);
@@ -798,7 +765,7 @@ namespace Tide
         // Ternary Eye
         static void XebyllTernaryEyeDetails(Forge b, Finish f)
         {
-            // Each outer spine carries a horizon eye between two swept chitin lids.
+            // Two ceramic rails shield the horizon receiver on each outer column.
             for (int i = 0; i < 3; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 120f * i, 0);
@@ -810,7 +777,7 @@ namespace Tide
                 b.Tube(Lens(-.014f), Lens(.023f), .179f, .152f, f.Edge, 12, Glass);
                 b.Tube(Lens(.021f), Lens(.057f), .13f, .096f, BroodTeal, 12, BroodVein);
                 b.Tube(Lens(.055f), Lens(.069f), .066f, .054f, Glass, 10);
-                b.Tube(Lens(.068f), Lens(.076f), .031f, .025f, f.Conduit, 8, f.Core);
+                b.Tube(Lens(.068f), Lens(.076f), .031f, .025f, f.Conduit, 8, BroodTeal);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     Vector3 bow = At(.066f + s * .423f, 1.168f, 1.242f);
@@ -823,7 +790,7 @@ namespace Tide
         // Spore Eye
         static void XebyllSporeEyeDetails(Forge b, Finish f)
         {
-            // Each arch cups a fixed amber eye below the rotating antlers.
+            // Each arch carries a fixed receiver below the rotating array.
             for (int i = 0; i < 3; i++)
             {
                 float angle = 2 * Mathf.PI * i / 3;
@@ -834,14 +801,14 @@ namespace Tide
                 Vector3 Eye(float t) => Arch(.8145f + .87f * t, .8745f + .49f * t, .0315f);
                 b.Tube(Eye(.02f), Eye(.126f), .14f, .122f, f.Carbon, 12, f.Edge);
                 b.Tube(Eye(.123f), Eye(.157f), .101f, .079f, f.Badge, 12, Glass);
-                b.Tube(Eye(.153f), Eye(.169f), .04f, .032f, f.Stripe, 8, f.Core);
+                b.Tube(Eye(.153f), Eye(.169f), .04f, .032f, f.Stripe, 8, BroodTeal);
             }
         }
 
         // Brittle Eye
         static void XebyllBrittleEyeDetails(Forge b, Finish f)
         {
-            // The four horizon receivers share a ring of eyelids anchored to the twisting outer ribs.
+            // The four horizon receivers share a braced ring anchored to the outer supports.
             for (int i = 0; i < 4; i++)
             {
                 Quaternion turn = Quaternion.Euler(0, 90f * i + 4.76f, 0);
@@ -851,7 +818,7 @@ namespace Tide
                 b.Rib(left, At(0, 1.591f, .883f), right, .076f, .069f, f, f.Badge, gaze, .61f);
                 b.Rib(right, At(0, 1.025f, 1.039f), left, .058f, .057f, f, f.Stripe, gaze, .61f);
                 b.Tube(eye - gaze * .133f, eye, .096f, .151f, f.Edge, 14, Glass);
-                b.Tube(eye - gaze * .008f, eye + gaze * .036f, .075f, .039f, f.Badge, 10, f.Core);
+                b.Tube(eye - gaze * .008f, eye + gaze * .036f, .075f, .039f, f.Badge, 10, BroodTeal);
             }
         }
 
@@ -867,7 +834,7 @@ namespace Tide
                 Vector3 axis = ray * .775f + sweep * .105f + Vector3.up * .623f;
                 b.Tube(seat - axis * .071f, seat + axis * .021f, .137f, .114f, f.Edge, 12, f.Carbon);
                 b.Tube(seat + axis * .018f, seat + axis * .056f, .093f, .068f, BroodTeal, 12, Glass);
-                b.Tube(seat + axis * .053f, seat + axis * .068f, .037f, .026f, BroodVein, 10, f.Core);
+                b.Tube(seat + axis * .053f, seat + axis * .068f, .037f, .026f, BroodVein, 10, BroodTeal);
             }
         }
 
@@ -894,7 +861,7 @@ namespace Tide
                 b.Rib(next, mid * .914f + Vector3.up * 1.54f, seat, .042f, .036f, f, f.Badge, mid, .61f);
                 Vector3 axis = ray * .6f + Vector3.up * .8f;
                 b.Tube(seat - axis * .057f, seat + axis * .069f, .086f, .073f, f.Edge, 10, f.Carbon);
-                b.Tube(seat + axis * .064f, seat + axis * .096f, .055f, .04f, Glass, 10, f.Core);
+                b.Tube(seat + axis * .064f, seat + axis * .096f, .055f, .04f, Glass, 10, BroodTeal);
             }
         }
 
@@ -915,7 +882,7 @@ namespace Tide
                 b.Tube(elbow, Rim(a + 60, .8f, .884f), .016f, .022f, f.Badge);
                 b.Hull(Carapace, seat.x, seat.z, .108f, .122f, .808f, .938f, f.Carbon, f.Edge, .17f, a);
                 b.Tube(Rim(a, .779f, .931f), Rim(a, .779f, .955f), .066f, .052f, Joint, 10, Glass);
-                b.Tube(Rim(a, .779f, .953f), Rim(a, .779f, .963f), .029f, .023f, f.Carbon, 8, f.Core);
+                b.Tube(Rim(a, .779f, .953f), Rim(a, .779f, .963f), .029f, .023f, f.Carbon, 8, BroodTeal);
             }
         }
 
@@ -947,14 +914,14 @@ namespace Tide
                 Vector3 axis = ray * .6f + Vector3.up * .8f;
                 b.Tube(seat, seat + axis * .211f, .088f, .149f, f.Plate, 16, f.Badge);
                 b.Tube(seat + axis * .207f, seat + axis * .231f, .119f, .101f, f.Carbon, 16, Glass);
-                b.Tube(seat + axis * .228f, seat + axis * .251f, .038f, .025f, f.Edge, 8, f.Core);
+                b.Tube(seat + axis * .228f, seat + axis * .251f, .038f, .025f, f.Edge, 8, BroodTeal);
             }
         }
 
         // Nectar Pool I
         static void XebyllNectarPoolIDetails(Forge b, Finish f)
         {
-            // Each feed line branches into three nectar bladders along the landing ledge.
+            // Flush supply cartridges stay below the approach to each berth.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .694f;
@@ -963,8 +930,8 @@ namespace Tide
                 {
                     float z = -.213f + i * .179f, r = .094f - i * .013f;
                     b.Hull(Circle12, x, z, r, r, .381f, .439f, BroodBronze, f.Edge, .06f);
-                    b.Shell(x, BroodTeal, BroodVein, 1f, (.431f, z, .71f * r, .71f * r),
-                        (.461f, z, .77f * r, .77f * r), (.438f + r, z + .015f, .31f * r, .34f * r));
+                    b.Tube(V(x, .43f, z), V(x, .454f, z), .81f * r, .77f * r, Joint, 12, BroodTeal);
+                    b.Box(x, z, .086f * r, .82f * r, .453f, .461f, BroodBronze);
                 }
             }
         }
@@ -972,7 +939,7 @@ namespace Tide
         // Nectar Pool II
         static void XebyllNectarPoolIIDetails(Forge b, Finish f)
         {
-            // Chitin hoops hold a tapered nectar sac on the outer ledge of each berth.
+            // Retaining hoops hold the supply tank on the outboard ledge of each berth.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = .731f * s;
@@ -986,7 +953,7 @@ namespace Tide
                         V(.817f * s, .379f, z), .029f, .021f, f, i == 0 ? f.Stripe : f.Badge, Vector3.up, .72f);
                 }
                 b.Tube(V(x, .444f, .167f), V(x, .444f, .209f), .061f, .047f, f.Edge, 10, Joint);
-                b.Tube(V(x, .444f, .208f), V(x, .444f, .218f), .029f, .022f, BroodVein, 8, f.Core);
+                b.Tube(V(x, .444f, .208f), V(x, .444f, .218f), .029f, .022f, BroodVein, 8, BroodTeal);
             }
         }
 
@@ -999,7 +966,7 @@ namespace Tide
             b.Tube(Eye(-.025f), Eye(.031f), .17f, .153f, f.Edge, 16, f.Badge);
             b.Tube(Eye(.028f), Eye(.047f), .131f, .122f, Joint, 16, Dark);
             b.Tube(Eye(.044f), Eye(.08f), .108f, .083f, Glass, 16, Glass);
-            b.Tube(Eye(.078f), Eye(.093f), .044f, .032f, f.Edge, 12, f.Core);
+            b.Tube(Eye(.078f), Eye(.093f), .044f, .032f, f.Edge, 12, BroodTeal);
             for (int s = -1; s <= 1; s += 2)
                 b.Rib(V(s * .327f, .561f, .236f), V(s * .265f, .633f, .561f),
                     V(s * .144f, .529f, .596f), .074f, .056f, f, f.Badge, Vector3.up, .58f);
@@ -1021,7 +988,7 @@ namespace Tide
                 b.Tube(Vector3.Lerp(foot, neck, .19f), shoulder, .068f, .075f, f.Edge, 12);
                 b.Tube(shoulder, neck, .075f, .042f, f.Badge, 12);
                 b.Tube(neck, V(x, neck.y, .448f), .043f, .044f, f.Stripe);
-                b.Tube(shoulder, shoulder + V(0, .05f, .073f), .051f, .045f, f.Carbon, 10, f.Core);
+                b.Tube(shoulder, shoulder + V(0, .05f, .073f), .051f, .045f, f.Carbon, 10, BroodTeal);
             }
         }
 
@@ -1042,7 +1009,7 @@ namespace Tide
                 b.Tube(foot, heel, .025f, .014f, f.Edge, 6);
                 Vector3 axis = ray * .8f + Vector3.up * .6f;
                 b.Tube(tip - axis * .039f, tip + axis * .052f, .074f, .063f, f.Edge, 10, f.Carbon);
-                b.Tube(tip + axis * .045f, tip + axis * .071f, .043f, .032f, Glass, 10, f.Core);
+                b.Tube(tip + axis * .045f, tip + axis * .071f, .043f, .032f, Glass, 10, BroodTeal);
             }
         }
 
@@ -1060,13 +1027,13 @@ namespace Tide
             }
             b.Shell(0, f.Carbon, f.Edge, 1, (.905f, 0, .063f, .063f), (.953f, 0, .126f, .126f),
                 (.991f, 0, .118f, .118f), (1.013f, 0, .088f, .088f));
-            b.Tube(V(0, 1.008f, 0), V(0, 1.039f, 0), .077f, .042f, Glass, 12, f.Core);
+            b.Tube(V(0, 1.008f, 0), V(0, 1.039f, 0), .077f, .042f, Glass, 12, BroodTeal);
         }
 
         // Brine Hook
         static void XebyllBrineHookDetails(Forge b, Finish f)
         {
-            // Arched gill covers bridge the two buoyancy chambers beneath the hooks.
+            // Arched covers bridge the two buoyancy chambers beneath the launchers.
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .746f;
@@ -1077,7 +1044,7 @@ namespace Tide
                     b.Rib(V(s * .65f, .265f, z), V(s * .729f, .461f - i * i * .034f, z - .062f),
                         V(s * .85f, .264f, z + .029f), .052f, .037f, f, i == 0 ? f.Stripe : f.Badge, Vector3.up, .56f);
                 }
-                b.Tube(V(x, .284f, .188f), V(x, .311f, .206f), .036f, .019f, Glass, 8, f.Core);
+                b.Tube(V(x, .284f, .188f), V(x, .311f, .206f), .036f, .019f, Glass, 8, BroodTeal);
             }
         }
 
@@ -1138,7 +1105,7 @@ namespace Tide
         // Cinderwall
         static void XebyllCinderwallDetails(Forge b, Finish f)
         {
-            // Three bowed scutes guard each end grille, leaving the beacon rail open.
+            // Three crossbars guard each end grille, leaving the beacon rail open.
             for (int s = -1; s <= 1; s += 2)
                 for (int i = -1; i <= 1; i++)
                 {

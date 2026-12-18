@@ -1,0 +1,331 @@
+1
+00:00:00,500 --> 00:00:02,717
+Contact across the channel.
+
+2
+00:00:02,990 --> 00:00:05,224
+There. By the generators.
+
+3
+00:00:06,180 --> 00:00:09,296
+In Assassination, one kill can end a war.
+
+4
+00:00:12,020 --> 00:00:14,591
+The trouble is, they're hunting you, too.
+
+5
+00:00:16,330 --> 00:00:19,416
+Your commander carries
+the tools to build an army.
+
+6
+00:00:20,100 --> 00:00:23,263
+See the gold diamond?
+That's a mass deposit.
+
+7
+00:00:23,780 --> 00:00:26,300
+Build an extractor right on top.
+
+8
+00:00:27,330 --> 00:00:31,369
+Generators supply the energy
+to turn that mass into machines.
+
+9
+00:00:31,550 --> 00:00:34,906
+Run short of either resource,
+and construction slows.
+
+10
+00:00:35,530 --> 00:00:38,566
+Build edge to edge for an adjacency bonus.
+
+11
+00:00:39,090 --> 00:00:42,133
+Got a surplus? Send engineers to assist.
+
+12
+00:00:42,260 --> 00:00:45,485
+Upgrade to a headquarters
+to unlock the next tier.
+
+13
+00:00:45,770 --> 00:00:48,525
+Queue a scout, some armor, and anti-air.
+
+14
+00:00:49,210 --> 00:00:51,850
+Set a rally point. Repeat the queue.
+
+15
+00:00:52,250 --> 00:00:55,198
+Now reinforcements roll out on their own.
+
+16
+00:00:55,600 --> 00:00:57,935
+Engineers can capture enemy buildings.
+
+17
+00:00:57,980 --> 00:01:00,337
+Reclaim the wrecks to pay for more.
+
+18
+00:01:02,120 --> 00:01:07,031
+Pull back from a single factory to see
+the whole ten-kilometer battlefield.
+
+19
+00:01:08,010 --> 00:01:11,868
+Save a control group.
+Hold Shift to plot its waypoints.
+
+20
+00:01:12,970 --> 00:01:15,641
+Send the column forward in formation.
+
+21
+00:01:16,030 --> 00:01:19,105
+Set target priorities.
+Order an attack-move.
+
+22
+00:01:19,150 --> 00:01:22,180
+Split the view to keep
+watch on a second front.
+
+23
+00:01:23,240 --> 00:01:25,558
+Scout flight, sweep the channel.
+
+24
+00:01:26,250 --> 00:01:28,912
+A patrol cuts through the fog of war.
+
+25
+00:01:30,070 --> 00:01:35,066
+Radar gives your guns targets beyond sight.
+A ridge can still stop the shot.
+
+26
+00:01:36,220 --> 00:01:38,646
+G.E.U. here. We've got a hit.
+
+27
+00:01:39,150 --> 00:01:41,972
+Pull that Lockplate back
+to the Quartermaster.
+
+28
+00:01:43,020 --> 00:01:46,771
+Three seconds clear of fire,
+and our crews start repairs.
+
+29
+00:01:48,200 --> 00:01:50,186
+Brigade moving on the flank.
+
+30
+00:01:51,350 --> 00:01:54,990
+Keep the Night Braids overhead.
+They mask us from radar.
+
+31
+00:01:55,060 --> 00:01:57,885
+Ghost Rams screen the
+pack against missiles.
+
+32
+00:02:00,230 --> 00:02:03,210
+Iskur scouts can skim across water.
+
+33
+00:02:03,270 --> 00:02:06,280
+Get that Prism close
+enough to identify them.
+
+34
+00:02:06,440 --> 00:02:11,058
+With a clear sighting, our Lancers
+can reach twelve percent farther.
+
+35
+00:02:12,190 --> 00:02:15,193
+We are Xebyll. Our acid lingers.
+
+36
+00:02:15,580 --> 00:02:18,810
+It keeps eating through armor after impact.
+
+37
+00:02:18,980 --> 00:02:22,227
+We feed on the wreckage
+to heal our wounded.
+
+38
+00:02:24,170 --> 00:02:27,320
+Fighters, guard the bombers.
+Stay with them.
+
+39
+00:02:27,430 --> 00:02:30,301
+Bombers, make one pass over the line.
+
+40
+00:02:33,050 --> 00:02:37,372
+Load troops into a transport,
+or set up a ferry to keep them coming.
+
+41
+00:02:39,160 --> 00:02:44,511
+When fuel runs low, fighters can land on
+a carrier and launch again from the moving deck.
+
+42
+00:02:46,100 --> 00:02:48,965
+Give a battleship room to turn broadside.
+
+43
+00:02:49,980 --> 00:02:53,369
+Now all three main turrets
+can bear on the target.
+
+44
+00:02:54,100 --> 00:02:57,000
+Submarine contact. Bring up the escorts.
+
+45
+00:02:57,050 --> 00:03:00,160
+Sonar guides torpedo
+attacks below the surface.
+
+46
+00:03:00,270 --> 00:03:03,418
+On shore, a powered shield
+covers the gun line.
+
+47
+00:03:04,600 --> 00:03:07,698
+Time your volleys together
+to stall its recharge.
+
+48
+00:03:08,030 --> 00:03:10,631
+Or go straight for the generators.
+
+49
+00:03:12,080 --> 00:03:15,327
+Your commander can fit
+a personal shield of its own.
+
+50
+00:03:16,140 --> 00:03:19,749
+Save enough energy,
+and you can fire an overcharge.
+
+51
+00:03:21,060 --> 00:03:23,935
+That little tank is a Hearth. Next to it?
+
+52
+00:03:24,620 --> 00:03:26,554
+The Marching Foundry.
+
+53
+00:03:27,800 --> 00:03:30,879
+An experimental that
+builds tanks in the field.
+
+54
+00:03:30,980 --> 00:03:34,363
+Check its firing arcs.
+Give it a patch of ground.
+
+55
+00:03:35,000 --> 00:03:37,128
+Main battery. Fire.
+
+56
+00:03:40,130 --> 00:03:43,249
+Long-range artillery can
+reach across the map.
+
+57
+00:03:43,830 --> 00:03:46,484
+But those shells take time to get there.
+
+58
+00:03:47,240 --> 00:03:49,108
+Incoming! Move now!
+
+59
+00:03:50,050 --> 00:03:52,409
+Strategic launch detected.
+
+60
+00:03:52,710 --> 00:03:54,518
+Interceptor away.
+
+61
+00:03:55,400 --> 00:03:57,428
+That was our last round.
+
+62
+00:03:58,000 --> 00:04:00,550
+Second launch. Brace for impact.
+
+63
+00:04:04,340 --> 00:04:07,124
+Change the planet,
+and you change the fight.
+
+64
+00:04:08,810 --> 00:04:12,826
+Contest a narrow crossing,
+or fight from island to island.
+
+65
+00:04:12,970 --> 00:04:16,700
+Try a new army in the sandbox.
+Hold out in Survival.
+
+66
+00:04:16,860 --> 00:04:20,251
+Play a solo skirmish or
+take on a co-op mission.
+
+67
+00:04:21,030 --> 00:04:25,570
+Host a team match on your network.
+Share resources and mark targets.
+
+68
+00:04:25,660 --> 00:04:28,448
+Then replay the battle from either side.
+
+69
+00:04:30,180 --> 00:04:33,004
+Command, we've got eyes on their commander.
+
+70
+00:04:33,720 --> 00:04:35,916
+All units, focus fire.
+
+71
+00:04:37,080 --> 00:04:40,405
+Supremacy? Destroy their
+factories and builders.
+
+72
+00:04:40,540 --> 00:04:43,242
+In Annihilation, every last unit.
+
+73
+00:04:44,270 --> 00:04:46,591
+But this is Assassination.
+
+74
+00:04:50,060 --> 00:04:51,585
+Target down.
+

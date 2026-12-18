@@ -62,7 +62,11 @@ namespace Tide
                     continue;
                 }
                 float r = relay ? .073f : maritime ? .101f : .104f;
-                FlightPod(b, s * engine, .031f, -.962f, r, 1.126f, 1, f);
+                // Keep the compressor face ahead of the local leading edge.
+                // Cricket and Seamripper have their own dorsal inlet trunks.
+                float intake = d.Role == Role.Bomber && !maritime ? .164f
+                    : Mathf.Lerp(root, elbow, Mathf.InverseLerp(beam * .38f, joint, engine)) + r * .7f;
+                FlightPod(b, s * engine, .031f, -.962f, r, .962f + intake, 1, f);
                 if (array || maritime)
                 {
                     // Receiver housings travel on the tips of the forward swept
@@ -84,7 +88,7 @@ namespace Tide
             }
             if (spotter)
             {
-                FlightPod(b, 0, .014f, -1.164f, .072f, .947f, 1, f);
+                FlightPod(b, 0, .082f, -1.164f, .066f, .947f, 1, f);
                 // Keep the optical pod aft of the forward-folding nose gear.
                 b.Shell(0, Glass, Steel, .89f, (-.161f, .354f, .049f, .052f),
                     (-.108f, .354f, .079f, .076f), (-.035f, .354f, .071f, .084f));
@@ -123,6 +127,17 @@ namespace Tide
                         V(rim, .026f, z - .119f), V(0, .026f, z * .81f - chord), .061f, .046f, f, false);
                     b.Hull(Chamfer, rim, z, .098f * r, .081f, -.047f, .091f, Joint, f.Edge);
                     LiftFan(design, x, z, r, 1, f);
+                    // Outboard motor controller with an angled, vented cover
+                    // set on the hoop, clear of both the disc and its stators.
+                    float edge = x + side * r;
+                    b.Loft(edge, Joint, f.Plate, .39f,
+                        (z - r * .51f, .025f, r * .032f, .041f),
+                        (z - r * .23f, .044f, r * .125f, .075f),
+                        (z + r * .26f, .044f, r * .117f, .075f),
+                        (z + r * .39f, .011f, r * .038f, .034f));
+                    for (int j = -2; j <= 2; j++)
+                        b.Box(edge, z + r * j * .088f, r * .08f, r * .023f, .109f, .122f,
+                            j == 2 ? f.Badge : f.Carbon, -side * 16);
                 }
                 if (freight)
                 {
@@ -173,9 +188,16 @@ namespace Tide
             float glazing = Mathf.Min(beam, .167f / d.Radius);
             FlightCabin(b, d.Role, tier, glazing, h, nose, f);
             b.Chevrons(0, .309f, h + .003f, beam * .268f, f.Edge, tier);
-            // A carry-through beam links the two retractable wheel pivots,
-            // including on the narrow scout whose wing sits ahead of them.
-            if (!freight)
+            // On the scout the main wheels fold into slim pods under the
+            // wing. The larger aircraft can house the pivots in the wing box.
+            if (spotter)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                    b.Loft(s * .32f, Joint, f.Plate, .53f,
+                        (-.414f, -.02f, .021f, .016f), (-.283f, -.022f, .064f, .044f),
+                        (-.094f, -.016f, .063f, .061f), (.046f, -.013f, .047f, .052f));
+            }
+            else if (!freight)
                 b.Hull(Chamfer, 0, -.34f, .341f, .091f, -.052f, .015f, Joint, f.Plate);
             if (d.FixedWing) BrigadePlane(design, d, beam, f);
             else BrigadeVerticalLift(design, d, beam, f);
@@ -203,6 +225,16 @@ namespace Tide
                         // the long dorsal arm passes over it on a reverse turn.
                         const float reach = 1.19f;
                         float height = d.Id == "1.fighter2" ? .686f : .546f;
+                        // A tapered pylon takes the bending load at the base
+                        // of the bearing. Leave the rotating boom above its lip.
+                        float collar = height - .118f;
+                        b.Shell(0, Joint, f.Plate, .41f,
+                            (.079f, -.021f, .147f, .271f),
+                            (.155f, -.013f, .136f, .228f),
+                            (collar - .079f, 0, .082f, .108f),
+                            (collar, 0, .08f, .092f));
+                        b.Post(0, 0, collar - .024f, collar + .009f, .094f, Steel);
+                        b.Post(0, 0, collar + .009f, collar + .023f, .081f, f.Badge);
                         BrigadeRack(design, d, i, V(0, height, reach), .059f, f, .115f, reach: reach);
                     }
                     else
