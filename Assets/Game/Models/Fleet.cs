@@ -467,9 +467,10 @@ namespace Tide
             return design;
         }
 
-        internal bool HitModel(Unit unit, float alpha, Ray ray, out float distance)
+        internal bool HitModel(Unit unit, float alpha, Ray ray, float padding, out float distance, out bool nearModel)
         {
             distance = 0;
+            nearModel = false;
             if (!designs.TryGetValue((unit.Def, 0), out Design design)) return false;
             Vector2 p = Vector2.Lerp(unit.Prev, unit.Pos, alpha);
             float y = Mathf.Lerp(unit.PrevHeight, unit.Y, alpha);
@@ -487,7 +488,11 @@ namespace Tide
             float scale = ScaleOf(unit);
             bounds.center *= scale;
             bounds.size *= scale;
-            return bounds.IntersectRay(local, out distance);
+            // Only check the original hull for depth ordering if the padded box was hit.
+            Bounds padded = bounds;
+            padded.Expand(2 * padding);
+            nearModel = padded.IntersectRay(local);
+            return nearModel && bounds.IntersectRay(local, out distance);
         }
 
         private Batch Register(Forge geometry, string name, Vector4 surface = default, int component = 0)

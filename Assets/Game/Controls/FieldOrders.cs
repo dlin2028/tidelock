@@ -631,6 +631,8 @@ namespace Tide
             Unit modelHit = null;
             float modelDistance = float.PositiveInfinity;
             float pixelScale = FieldPixelScale(camera);
+            // Give selection a five-pixel margin without snapping ground orders to nearby units.
+            float padding = selecting ? 5 * pixelScale : 0;
             bool perspective = !camera.orthographic;
             float worldScale = camera.pixelRect.height * .5f * camera.projectionMatrix.m11;
             float wreckAspect = Mathf.Clamp(Mathf.Abs(camera.transform.forward.y) + .14f, .55f, 1);
@@ -649,7 +651,10 @@ namespace Tide
                     : FieldPixel(camera, FieldWaypointWorld(unit.Pos) + Vector3.up * .2f);
                 Vector2 point = projected;
                 if (projected.z < camera.nearClipPlane || (selecting && projected.z > camera.farClipPlane)) continue;
-                if (pickModels && fleet.HitModel(unit, Alpha, ray, out float distance) && distance < modelDistance)
+                float pixelsPerUnit = worldScale / (perspective ? projected.z : 1);
+                bool nearModel = false;
+                if (pickModels && fleet.HitModel(unit, Alpha, ray, padding / pixelsPerUnit, out float distance, out nearModel)
+                    && distance < modelDistance)
                 {
                     modelDistance = distance;
                     modelHit = unit;
@@ -661,11 +666,13 @@ namespace Tide
                 {
                     float reach = unit.Ruin?.Reach ?? unit.Def.Radius;
                     float min = (unit.Def.Debris ? 7 : 11) * pixelScale;
-                    radius = Mathf.Max(min, reach * worldScale / (perspective ? projected.z : 1));
+                    radius = Mathf.Max(min, reach * pixelsPerUnit);
                     if (unit.Ruin != null) offset.y *= radius / Mathf.Max(min, radius * wreckAspect);
                 }
-                float score = offset.sqrMagnitude / (radius * radius);
-                if (score >= 1) continue;
+                // Rank by the original radius so a near miss cannot steal an existing hit.
+                float distanceSquared = offset.sqrMagnitude;
+                if (!nearModel && distanceSquared >= (radius + padding) * (radius + padding)) continue;
+                float score = distanceSquared / (radius * radius);
                 if (unit.Def.Debris && Tool != ActionKind.Reclaim) score += 1;
                 if (score >= bestScore) continue;
                 nearest = unit;
