@@ -158,6 +158,57 @@ namespace Tide
             }
         }
 
+        private void SextantSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // A broad pilothouse with outward-sloping glazing and wing stations.
+            const float sill = .438f, brow = .492f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .031f, .19f, .346f),
+                (sill, .024f, .154f, .286f));
+            b.Hull(Chamfer, 0, .14f, .219f, .181f, sill - .023f, sill, f.Edge, Steel);
+            Deckhouse(b, Glass, Joint, (sill, .14f, .158f, .142f), (brow, .149f, .171f, .151f));
+            b.Hull(Chamfer, 0, .149f, .183f, .166f, brow - .001f, .511f, Steel, f.Plate);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .041f, sill, .282f), V(i * .045f, brow, .3f), .004f, .004f, Steel, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .158f, sill, .14f + i * .08f),
+                        V(side * .171f, brow, .149f + i * .085f), .004f, .004f, Steel, 4);
+                b.Box(side * .204f, .14f, .009f, .132f, sill, sill + .024f, f.Plate);
+                RadioWhip(b, V(side * .139f, .51f, .061f), .166f);
+            }
+            SightHead(b, f, V(0, .511f, .209f), .066f);
+
+            // The paired tracking galleries rig to the masthead below the sweeping bar.
+            const float mast = -.177f;
+            Deckhouse(b, f.Plate, Steel, (sill - .008f, -.139f, .134f, .122f),
+                (.626f, mast, .087f, .081f));
+            b.Hull(Chamfer, 0, mast, .091f, .084f, .622f, .729f, Joint, f.Edge, 0);
+            for (int side = -1; side <= 1; side += 2)
+                b.Box(0, mast + side * .084f, .069f, .004f, .633f, .716f, Steel);
+            Deckhouse(b, f.Plate, Steel, (.729f, mast, .083f, .078f), (.766f, mast, .054f, .05f));
+            b.Post(0, mast, .765f, .802f, .028f, Joint);
+            var scanner = new Forge();
+            scanner.Hull(Chamfer, 0, 0, .145f, .032f, -.002f, .063f, f.Plate, f.Edge);
+            scanner.Box(0, .032f, .118f, .004f, .008f, .052f, Joint);
+            for (int i = -2; i <= 2; i++)
+                scanner.Box(i * .046f, .036f, .021f, .002f, .012f, .048f, Steel);
+            Articulate(design, scanner, V(0, .801f, mast), Motion.Sweep);
+
+            // Low, raked exhaust trunk between the two outboard radar platforms.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.535f, .163f, .207f),
+                (.464f, -.594f, .127f, .141f));
+            b.Hull(Chamfer, 0, -.594f, .132f, .146f, .463f, .493f, Joint, Steel);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * .056f;
+                b.Box(x, -.594f, .046f, .113f, .492f, .499f, Dark);
+                for (int i = -3; i <= 3; i++)
+                    b.Box(x, -.594f + i * .031f, .044f, .005f, .498f, .508f, Steel);
+            }
+        }
+
         // Sextant
         static void IskurSextantDetails(Forge b, Finish f)
         {
