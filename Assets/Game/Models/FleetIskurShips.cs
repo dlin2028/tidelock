@@ -231,10 +231,13 @@ namespace Tide
             switch (d.Role)
             {
                 case Role.Frigate:
-                    Bridge(-.074f, .204f, deckHeight, .312f, .142f);
+                    // A low forecastle and a separate aft barbette leave both banks free to train.
+                    Deckhouse(b, f.Edge, f.Plate, (deckHeight - .02f, .126f, .203f, .391f),
+                        (.241f, .112f, .186f, .333f));
+                    b.Hull(Chamfer, -.074f, .204f, .12f, .146f, .236f, .312f, Steel, f.Plate);
                     Bank(0, -.074f, .312f, .204f, .154f, .51f);
                     IskurPort(b, f, 0, .774f, deckHeight, .061f);
-                    IskurCover(b, f, .097f, -.576f, .128f, .196f, .123f, .282f);
+                    b.Hull(Chamfer, .097f, -.576f, .112f, .165f, .123f, .282f, f.Edge, f.Plate);
                     Bank(1, .097f, .282f, -.576f, .114f, .226f);
                     break;
                 case Role.Destroyer:

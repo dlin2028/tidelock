@@ -271,48 +271,39 @@ namespace Tide
         // Rill Knife
         static void IskurRillKnifeDetails(Forge b, Finish f)
         {
-            // The swept stern yoke lifts the targeting eye above both weapon banks.
-            b.Hull(Chamfer, 0, -1.011f, .133f, .181f, .138f, .183f, f.Edge, f.Carbon, .05f);
-            b.Shell(0, f.Edge, f.Plate, .46f, (.18f, -1.011f, .128f, .176f),
-                (.204f, -1.011f, .126f, .17f), (.233f, -1.025f, .112f, .143f));
-            b.Hull(Pierced, 0, -1.014f, .048f, .117f, .231f, .242f, Steel, f.Badge);
-            for (int i = 0; i < 4; i++)
-                b.Box(0, -1.089f + i * .036f, .027f, .009f, .24f, .25f, i == 3 ? f.Stripe : Steel);
+            // Keep the wheelhouse abaft the short gun. Its flared windows
+            // sit under a projecting visor with a clear view along both rails.
+            Deckhouse(b, f.Edge, f.Plate, (.13f, -1.038f, .152f, .209f),
+                (.343f, -1.059f, .126f, .155f));
+            Deckhouse(b, Glass, f.Carbon, (.342f, -1.059f, .126f, .155f),
+                (.409f, -1.05f, .139f, .164f));
+            b.Hull(Chamfer, 0, -1.05f, .153f, .178f, .408f, .435f, Steel, f.Plate);
+            for (int i = -2; i <= 2; i++)
+                b.Tube(V(i * .051f, .341f, -.904f), V(i * .056f, .41f, -.886f), .005f, .005f, Steel, 4);
 
-            const float mast = -1.194f;
-            b.Shell(0, f.Edge, f.Plate, .49f, (.442f, mast, .117f, .078f),
-                (.481f, mast, .193f, .111f), (.498f, mast, .196f, .118f));
-            b.Hull(Chamfer, 0, mast, .184f, .11f, .496f, .606f, Glass, f.Carbon, .046f);
-            b.Shell(0, f.Plate, f.Plate, .46f, (.603f, mast, .199f, .125f),
-                (.621f, mast, .203f, .127f), (.65f, mast, .147f, .089f));
-            var iris = Glass;
-            Vector3 Eye(float reach) => V(0, .551f + .16f * reach, -1.091f + reach);
-            b.Tube(Eye(-.041f), Eye(.025f), .086f, .083f, f.Edge, 16, Piston);
-            b.Tube(Eye(.022f), Eye(.04f), .075f, .07f, f.Plate, 16, f.Carbon);
-            b.Tube(Eye(.039f), Eye(.048f), .058f, .053f, Steel, 16, Glass);
-            b.Tube(Eye(.047f), Eye(.055f), .045f, .033f, iris, 16, f.Badge);
-            b.Tube(Eye(.054f), Eye(.058f), .019f, .015f, iris, 12, f.Core);
+            // Swept mast and a thin transverse search array above the sight.
+            Deckhouse(b, f.Plate, Steel, (.432f, -1.121f, .064f, .071f),
+                (.592f, -1.173f, .028f, .031f));
+            b.Box(0, -1.173f, .166f, .023f, .589f, .638f, f.Edge);
+            b.Box(0, -1.149f, .147f, .003f, .599f, .628f, Glass);
+            b.Box(0, -1.173f, .039f, .024f, .637f, .643f, f.Stripe);
+            b.Box(0, -.943f, .033f, .036f, .431f, .468f, Steel);
+            IskurOptics(b, f, V(0, .479f, -.979f), Vector3.forward, .036f);
+            RadioWhip(b, V(-.094f, .433f, -1.153f), .242f);
 
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 At(float x, float y, float z) => V(side * x, y, z);
-                Vector3 bearing = At(.161f, .477f, mast);
-                IskurSpar(b, f, At(.081f, .207f, -.949f), bearing, .083f, .047f, .037f, Vector3.right * side);
-                Vector3 heel = At(.087f, .227f, -1.129f);
-                b.Tube(heel, Vector3.Lerp(heel, bearing, .52f), .027f, .021f, Joint, 8, Steel);
-                b.Tube(Vector3.Lerp(heel, bearing, .5f), bearing, .014f, .014f, Piston);
-                b.Tube(At(.14f, .477f, mast), At(.208f, .477f, mast), .053f, .047f, f.Edge, 12, f.Plate);
-                b.Tube(At(.205f, .477f, mast), At(.214f, .477f, mast), .032f, .027f, Steel, 12, f.Badge);
-                b.Tube(At(.213f, .477f, mast), At(.217f, .477f, mast), .015f, .012f, f.Stripe, 8, Lamp);
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .126f, .341f, -1.059f + i * .09f),
+                        V(side * .139f, .41f, -1.05f + i * .096f), .005f, .005f, Steel, 4);
+                b.Box(side * .147f, -1.018f, .008f, .047f, .414f, .429f, f.Stripe);
+                b.Box(side * .151f, -.953f, .005f, .009f, .414f, .425f, Lamp);
 
-                b.Box(side * .127f, -1.086f, .029f, .007f, .537f, .57f, f.Badge);
-                b.Box(side * .127f, -1.078f, .02f, .004f, .549f, .56f, Lamp);
-                b.Quad(At(0, .651f, -1.126f), At(.129f, .651f, -1.183f),
-                    At(.129f, .651f, -1.228f), At(0, .651f, -1.171f), f.Stripe, Vector3.up);
-                b.Quad(At(0, .651f, -1.188f), At(.119f, .651f, -1.24f),
-                    At(.119f, .651f, -1.252f), At(0, .651f, -1.2f), f.Badge, Vector3.up);
-                b.Box(side * .095f, -1.305f, .049f, .007f, .523f, .571f, f.Edge);
-                b.Box(side * .095f, -1.313f, .036f, .004f, .542f, .551f, iris);
+                // Paired louvres in the machinery deck between the two banks.
+                float x = side * .088f;
+                b.Box(x, -.306f, .058f, .088f, .14f, .17f, f.Carbon);
+                for (int i = 0; i < 5; i++)
+                    b.Box(x, -.37f + .032f * i, .053f, .007f, .169f, .183f, Steel);
 
                 float cheek = side * .103f;
                 b.Loft(cheek, f.Edge, f.Plate, .52f, (.522f, .151f, .019f, .017f),
