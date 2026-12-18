@@ -684,17 +684,24 @@ namespace Tide
             }
         }
 
-        // Blind Angle
-        static readonly Vector2[] BlindAngleFoil = Outline(
+        // Blind Angle and Ghost Foil
+        static readonly Vector2[] IskurSailPlan = Outline(
             -.08f, -1, .08f, -1, 1, .05f, 1, .76f, .43f, 1, -.43f, 1, -1, .76f, -1, .05f);
 
-        void IskurBlindAngleSail(Design design, Finish f, float h, float sail)
+        void IskurFoilSail(Design design, Finish f, float h, float sail, bool pursuit)
         {
             Forge b = design.Hull;
-            float roof = h + .129f;
-            // The long tapered root blends the sail into the pressure hull.
-            b.Hull(BlindAngleFoil, 0, sail - .058f, .069f, .256f, h - .032f, h + .032f, f.Edge, f.Plate, .31f);
-            b.Hull(BlindAngleFoil, 0, sail - .032f, .044f, .152f, h + .01f, roof, f.Plate, f.Carbon, .09f);
+            // Ghost Foil carries a lower sail with a longer run aft into the pressure hull.
+            float roof = h + (pursuit ? .108f : .129f);
+            float root = pursuit ? .322f : .256f;
+            float chord = pursuit ? .194f : .152f;
+            b.Hull(IskurSailPlan, 0, sail + .198f - root, .069f, root, h - .032f, h + .032f, f.Edge, f.Plate, .31f);
+            b.Hull(IskurSailPlan, 0, sail + .12f - chord, .044f, chord, h + .01f, roof, f.Plate, f.Carbon, .09f);
+            if (pursuit)
+            {
+                b.Post(0, sail - .157f, roof - .004f, roof + .038f, .009f, Joint);
+                b.Post(0, sail - .157f, roof + .037f, roof + .043f, .01f, Steel);
+            }
             b.Hull(Chamfer, 0, sail + .043f, .025f, .035f, roof - .002f, roof + .005f, Steel, Joint);
             b.Post(0, sail - .095f, roof - .003f, roof + .055f, .005f, Joint);
             b.Post(0, sail - .034f, roof - .004f, roof + .016f, .016f, f.Edge);
