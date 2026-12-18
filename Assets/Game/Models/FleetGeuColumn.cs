@@ -82,7 +82,7 @@ namespace Tide
                 HinterlandFoundation(design.Hull, f, root, rise, size, gun.Deck.Main);
                 root.y += rise;
             }
-            else if (rise > 0 && (d.Id == "1.battlecruiser3" || d.Id == "2.battlecruiser3") && gun.Deck.Active)
+            else if (rise > 0 && (d.Id == "1.battlecruiser3" || d.Id == "2.battlecruiser3" || d.Id == "3.battlecruiser3") && gun.Deck.Active)
             {
                 if (gun.Deck.Main) HinterlandFoundation(design.Hull, f, root, rise, size, true);
                 else BreakPulseLauncher(design.Hull, f, root, rise, size);

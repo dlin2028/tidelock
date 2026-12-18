@@ -65,6 +65,7 @@ namespace Tide
                         .052f, deck - .018f, f.Plate, f.Edge, .208f);
                 }
             }
+            bool smeltstorm = d.Id == "3.battlecruiser3";
             bool blackCaldera = d.Id == "3.battleship3";
             bool prizeAngle = d.Id == "2.battleship3";
             bool paleCurrent = d.Id == "2.battlecruiser3";
@@ -95,6 +96,7 @@ namespace Tide
             else if (flickerwake) FlickerwakeSuperstructure(design, f, roof);
             else if (coilback) CoilbackSuperstructure(design, f, roof);
             else if (sextant) SextantSuperstructure(design, f, roof);
+            else if (smeltstorm) SmeltstormSuperstructure(design, f, roof);
             else if (blackCaldera) BlackCalderaSuperstructure(design, f, roof);
             else if (prizeAngle) PrizeAngleSuperstructure(design, f, roof);
             else if (paleCurrent) PaleCurrentSuperstructure(design, f, roof);
@@ -149,7 +151,7 @@ namespace Tide
                 b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
                     (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
-            else if (!blackCaldera && !prizeAngle && !paleCurrent && !breakPulse && !quietThunder && !flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
+            else if (!smeltstorm && !blackCaldera && !prizeAngle && !paleCurrent && !breakPulse && !quietThunder && !flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
             {
                 // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;
@@ -166,8 +168,8 @@ namespace Tide
                 }
             }
             ShipBatteries(design, d, f, deck, roof, water, beam);
-            // Black Caldera integrates the aft control station into the main deckhouse.
-            if (!blackCaldera) FitEquipment(design, d, b, f);
+            // Smeltstorm and Black Caldera integrate the aft control station into the main deckhouse.
+            if (!smeltstorm && !blackCaldera) FitEquipment(design, d, b, f);
             b.BeginCloseUp();
             DeckFittings(b, f, beam, deck, d);
         }

@@ -4,6 +4,50 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        private void SmeltstormSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Carry the launcher on the same armored deck as the bridge.
+            const float gallery = BreakPulseGallery, sill = gallery + .084f, roof = sill + .039f;
+            Deckhouse(b, f.Plate, Steel, (deck - .009f, -.086f, .167f, .764f),
+                (gallery, -.051f, .145f, .671f));
+            b.Hull(Chamfer, 0, -.051f, .165f, .686f, gallery - .016f, gallery, Joint, f.Edge);
+
+            // Swept bridge wings and a bronze visor over the angled glazing.
+            Deckhouse(b, f.Plate, Steel, (gallery, .014f, .141f, .224f),
+                (sill, .033f, .166f, .174f));
+            Deckhouse(b, FieldGlass, Joint, (sill, .033f, .166f, .174f),
+                (roof, .042f, .171f, .183f));
+            b.Hull(Chamfer, 0, .042f, .184f, .193f, roof - .001f, roof + .013f, FieldBronze, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .04f, sill, .207f), V(i * .041f, roof, .225f), .004f, .004f, Steel, 4);
+
+            Deckhouse(b, f.Plate, Steel, (gallery, -.247f, .115f, .139f),
+                (roof + .025f, -.29f, .069f, .071f));
+            GeuForemast(design, f, V(0, roof + .025f, -.29f), .129f);
+
+            // Raked exhaust casing with separate port and starboard grilles.
+            float lip = gallery + .069f;
+            Deckhouse(b, f.Plate, Steel, (gallery, -.535f, .131f, .161f),
+                (lip, -.598f, .114f, .121f));
+            b.Hull(Chamfer, 0, -.598f, .119f, .125f, lip - .014f, lip, FieldBronze, Joint);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GeuCatwalk(b, s * .157f, -.604f, -.17f, gallery, .035f);
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(s * .166f, sill, .033f + i * .061f),
+                        V(s * .171f, roof, .042f + i * .065f), .004f, .004f, Steel, 4);
+                b.Box(s * .051f, -.598f, .043f, .095f, lip, lip + .005f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .051f, -.598f + i * .036f, .044f, .005f, lip + .005f, lip + .012f, Steel);
+            }
+
+            Deckhouse(b, f.Plate, Steel, (deck - .007f, -.902f, .146f, .179f),
+                (deck + .079f, -.911f, .119f, .124f));
+            b.Hull(Chamfer, 0, -.911f, .119f, .124f, deck + .079f, deck + .108f, FieldGlass, Joint);
+            b.Hull(Chamfer, 0, -.911f, .134f, .134f, deck + .108f, deck + .12f, FieldBronze, f.Edge);
+        }
+
         // Smeltstorm
         static void XebyllSmeltstormDetails(Forge b, Finish f)
         {
