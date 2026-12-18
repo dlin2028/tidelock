@@ -268,6 +268,46 @@ namespace Tide
             }
         }
 
+        private void RillKnifeSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // A continuous sloping deckhouse carries both the bridge and the mast.
+            Deckhouse(b, f.Plate, Steel, (deck - .008f, .155f, .207f, .409f),
+                (.508f, .143f, .159f, .324f));
+            b.Hull(Chamfer, 0, .318f, .21f, .186f, .493f, .521f, f.Edge, Steel);
+            Deckhouse(b, Glass, Joint, (.52f, .318f, .17f, .146f),
+                (.583f, .323f, .189f, .158f));
+            b.Hull(Chamfer, 0, .323f, .203f, .173f, .582f, .604f, Steel, f.Plate, .055f);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .046f, .519f, .464f), V(i * .052f, .584f, .481f), .005f, .005f, Steel, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .17f, .519f, .318f + i * .088f),
+                        V(side * .189f, .584f, .323f + i * .096f), .005f, .005f, Steel, 4);
+                b.Box(side * .209f, .325f, .005f, .06f, .496f, .513f, f.Stripe);
+                RadioWhip(b, V(side * .141f, .603f, .234f), .18f);
+            }
+            SightHead(b, f, V(0, .604f, .38f), .077f);
+
+            // The swept blade carries a rotating flat array above the roof aerials.
+            Deckhouse(b, f.Plate, f.Edge, (.505f, .001f, .109f, .137f),
+                (.806f, -.11f, .052f, .059f));
+            b.Post(0, -.11f, .804f, .851f, .029f, Steel);
+            var array = new Forge();
+            array.Box(0, 0, .176f, .027f, -.004f, .057f, f.Edge);
+            array.Box(0, .027f, .156f, .004f, .005f, .048f, Glass);
+            array.Box(0, 0, .045f, .028f, .056f, .064f, f.Stripe);
+            Articulate(design, array, V(0, .849f, -.11f), Motion.Sweep);
+
+            // A low, aft-raked uptake with a recessed grille behind the mast.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.498f, .165f, .212f),
+                (.49f, -.604f, .123f, .15f));
+            b.Hull(Chamfer, 0, -.604f, .128f, .155f, .488f, .516f, Joint, Dark, .04f);
+            for (int i = -3; i <= 3; i++)
+                b.Box(0, -.604f + .039f * i, .106f, .006f, .515f, .527f, Steel);
+        }
+
         // Rill Knife
         static void IskurRillKnifeDetails(Forge b, Finish f)
         {
