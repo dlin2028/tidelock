@@ -404,8 +404,10 @@ namespace Tide
                 if (dock)
                 {
                     b.Hull(Chamfer, 0, .572f, .542f, .903f, .089f, .316f, Joint, f.Plate);
-                    GeuTender(b, f, ServiceHeight(d, design.Profile.y));
-                    GeuForemast(design, f, V(-.049f, .774f, 1.099f), .223f);
+                    bool fleetTender = d.Id == "0.carrier3";
+                    GeuTender(b, f, ServiceHeight(d, design.Profile.y), fleetTender);
+                    if (fleetTender) GeuForemast(design, f, V(0, .698f, .746f), .162f);
+                    else GeuForemast(design, f, V(-.049f, .774f, 1.099f), .223f);
                     // Fleet repairs originate at the head of the aft crane.
                     b.Post(.417f, -.821f, .807f, .831f, .047f, Steel);
                     b.Post(.417f, -.821f, .829f, .844f, .036f, f.Core);

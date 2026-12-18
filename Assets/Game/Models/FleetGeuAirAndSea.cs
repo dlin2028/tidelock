@@ -237,12 +237,41 @@ namespace Tide
                 GeuCase(b, f, 0, -.603f, .133f, .28f, .555f, .191f);
         }
 
-        private static void GeuTender(Forge b, Finish f, float rail)
+        private static void FleetTenderBridge(Forge b, Finish f)
+        {
+            // Set the wheelhouse abaft the launcher, with wide wings overlooking both hulls.
+            Deckhouse(b, f.Plate, Steel, (.312f, .963f, .313f, .392f),
+                (.476f, .935f, .268f, .367f));
+            Deckhouse(b, f.Plate, f.Edge, (.473f, 1.116f, .196f, .221f),
+                (.616f, 1.133f, .167f, .192f));
+            b.Hull(Chamfer, 0, .772f, .365f, .201f, .465f, .491f, Joint, f.Edge);
+            Deckhouse(b, f.Plate, Steel, (.489f, .766f, .263f, .179f),
+                (.575f, .766f, .253f, .169f));
+            Deckhouse(b, Glass, Joint, (.575f, .766f, .253f, .169f),
+                (.651f, .766f, .272f, .182f));
+            b.Hull(Chamfer, 0, .766f, .291f, .201f, .65f, .673f, f.Plate, f.Edge);
+            b.Hull(Chamfer, 0, .746f, .083f, .095f, .67f, .702f, Steel, Joint);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int i = -3; i <= 3; i++)
+                    b.Tube(V(i * .064f, .574f, .766f + s * .169f),
+                        V(i * .069f, .652f, .766f + s * .182f), .005f, .005f, f.Edge, 4);
+                b.Box(s * .354f, .772f, .009f, .155f, .489f, .54f, f.Plate);
+                b.Box(s * .354f, .898f, .01f, .021f, .54f, .553f, Lamp);
+                RadioWhip(b, V(s * .215f, .671f, .865f), .168f, 0);
+            }
+        }
+
+        private static void GeuTender(Forge b, Finish f, float rail, bool fleetTender = false)
         {
             // The aft slip stays open between the two service catwalks.
             b.Hull(Chamfer, -.063f, .573f, .194f, .805f, .302f, .342f, Steel, f.Plate);
-            GeuCab(b, f, -.058f, 1.125f, .337f, .169f, .197f, .283f, glazing: .032f);
-            b.Post(-.049f, 1.099f, .595f, .838f, .018f, Steel);
+            if (fleetTender) FleetTenderBridge(b, f);
+            else
+            {
+                GeuCab(b, f, -.058f, 1.125f, .337f, .169f, .197f, .283f, glazing: .032f);
+                b.Post(-.049f, 1.099f, .595f, .838f, .018f, Steel);
+            }
             for (int i = 0; i < 2; i++)
                 GeuCase(b, f, -.075f, -.005f + i * .392f, .339f, .156f, .18f, .181f);
             for (int s = -1; s <= 1; s += 2)
@@ -253,8 +282,20 @@ namespace Tide
                 GeuCatwalk(b, x + s * .145f, -1.419f, .405f, .321f, rail);
                 for (int j = 0; j < 3; j++)
                     b.Box(s * .228f, -.493f - j * .457f, .031f, .146f, .057f, .259f, Dark);
-                b.Hull(Circle8, x, z, .143f, .143f, .297f, .425f, Joint, f.Edge);
-                b.Post(x, z, .412f, .795f, .054f, f.Plate);
+                if (fleetTender)
+                {
+                    b.Hull(Chamfer, x, z, .121f, .114f, .317f, .39f, Joint, f.Edge);
+                    for (int leg = -1; leg <= 1; leg += 2)
+                        b.Tube(V(x + leg * .084f, .384f, z), V(x + leg * .029f, .73f, z),
+                            .033f, .024f, f.Plate, 4);
+                    b.Box(x, z, .064f, .043f, .543f, .563f, Steel);
+                    b.Post(x, z, .699f, .764f, .063f, Joint);
+                }
+                else
+                {
+                    b.Hull(Circle8, x, z, .143f, .143f, .297f, .425f, Joint, f.Edge);
+                    b.Post(x, z, .412f, .795f, .054f, f.Plate);
+                }
                 b.Box(x, z, .078f, .062f, .754f, .811f, Warning);
                 ServiceTruss(b, V(s * .179f, .735f, z), V(s * .868f, .732f, z), .061f, 7, f);
                 b.Tube(V(x, .47f, z), V(s * .688f, .734f, z), .027f, .016f, Steel, 6);
