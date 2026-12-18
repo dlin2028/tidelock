@@ -388,7 +388,18 @@ namespace Tide
                 b.Hull(Chamfer, 0, .655f, .265f, .143f, -.054f, .102f, Joint, f.Plate);
             }
             var scope = new Forge();
-            if (sounder || d.Id == "0.submarine2")
+            if (d.Id == "0.missilesub3")
+            {
+                // Telescoping optic, induction head and radio aerial along the sail spine.
+                b.Post(0, -.599f, .468f, .498f, .019f, Joint);
+                b.Post(0, -.599f, .496f, w + .281f, .009f, Steel);
+                scope.Post(0, 0, -.014f, .024f, .016f, Joint);
+                scope.Tube(V(0, .006f, .008f), V(0, .006f, .026f), .012f, .011f, Steel, 8, Glass);
+                b.Post(0, -.507f, .468f, .538f, .012f, Steel);
+                b.Post(0, -.507f, .536f, .554f, .016f, Joint);
+                RadioWhip(b, V(0, .472f, -.451f), .151f, .024f);
+            }
+            else if (sounder || d.Id == "0.submarine2")
             {
                 // Keep the rotating optic clear of the adjacent induction mast.
                 float baseHeight = sounder ? .346f : .375f;

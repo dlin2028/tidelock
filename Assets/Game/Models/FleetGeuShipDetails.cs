@@ -583,19 +583,16 @@ namespace Tide
                 b.Box(cover, .196f, .031f, .008f, .264f, .269f, f.Badge);
             }
 
-            // A low, glazed observation band sits below the rotating periscope.
-            b.Shell(0, f.Plate, f.Stripe, .37f, (.27f, -.431f, .096f, .216f),
-                (.381f, -.49f, .082f, .18f), (.411f, -.509f, .083f, .168f));
-            b.Shell(0, Glass, Glass, .37f, (.41f, -.509f, .08f, .164f), (.443f, -.526f, .078f, .156f));
-            b.Shell(0, Joint, f.Edge, .37f, (.441f, -.526f, .084f, .162f),
-                (.452f, -.53f, .085f, .16f), (.477f, -.54f, .066f, .138f));
+            // Fair the sail into the casing just aft of the missile deck.
+            GeuAttackSail(b, f, f.Plate.Shade(1.14f), .278f, .332f, .473f);
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Box(s * .079f, -.571f, .006f, .018f, .403f, .451f, f.Edge);
-                b.Box(s * .08f, -.454f, .005f, .026f, .423f, .431f, f.Core);
+                for (int slot = 0; slot < 3; slot++)
+                    b.Box(s * .055f, -.474f + slot * .026f, .002f, .009f, .425f, .441f, Glass);
+                b.Box(s * .06f, -.458f, .002f, .04f, .352f, .368f, f.Stripe);
             }
-            b.Post(0, -.599f, .473f, .498f, .027f, Steel);
-            b.Hull(Circle8, 0, -.45f, .024f, .02f, .474f, .484f, Joint, f.Plate);
+            b.Post(0, -.396f, .471f, .479f, .024f, Steel);
+            b.Post(0, -.396f, .478f, .482f, .019f, Joint);
             b.Hull(Chamfer, 0, .033f, .114f, .096f, .294f, .31f, Steel, f.Plate);
             b.Hull(Circle12, 0, .033f, .071f, .057f, .309f, .319f, Joint, f.Edge);
             b.Box(0, .033f, .04f, .009f, .318f, .322f, f.Stripe);
