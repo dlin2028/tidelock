@@ -388,16 +388,17 @@ namespace Tide
                 b.Hull(Chamfer, 0, .655f, .265f, .143f, -.054f, .102f, Joint, f.Plate);
             }
             var scope = new Forge();
-            if (sounder)
+            if (sounder || d.Id == "0.submarine2")
             {
                 // Keep the rotating optic clear of the adjacent induction mast.
-                b.Post(0, -.599f, .346f, .387f, .019f, Joint);
+                float baseHeight = sounder ? .346f : .375f;
+                b.Post(0, -.599f, baseHeight, .387f, .019f, Joint);
                 b.Post(0, -.599f, .385f, w + .281f, .009f, Steel);
                 scope.Post(0, 0, -.014f, .024f, .016f, Joint);
                 scope.Tube(V(0, .006f, .008f), V(0, .006f, .026f), .012f, .011f, Steel, 8, Glass);
-                b.Post(0, -.507f, .346f, .432f, .014f, Steel);
+                b.Post(0, -.507f, baseHeight, .432f, .014f, Steel);
                 b.Post(0, -.507f, .428f, .452f, .018f, Joint);
-                RadioWhip(b, V(0, .35f, -.437f), .187f, .024f);
+                RadioWhip(b, V(0, baseHeight + .004f, -.437f), sounder ? .187f : .137f, .024f);
             }
             else
             {

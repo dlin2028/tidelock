@@ -728,29 +728,34 @@ namespace Tide
                 b.Box(side * .055f, .995f, .009f, .016f, .215f, .232f, f.Edge);
             }
 
-            // A broad root fairs into flat sides with a fine trailing edge aft.
-            var foil = Outline(-.12f,-1, .12f,-1, .78f,-.32f, 1,.08f, 1,.65f,
-                .72f,.91f, .32f,1, -.32f,1, -.72f,.91f, -1,.65f, -1,.08f, -.78f,-.32f);
-            Vector3 Rib(int i, float y, float width, float aft, float bow)
-                => V(foil[i].x * width, y, Mathf.Lerp(aft, bow, .5f + .5f * foil[i].y));
-            Vector3 Root(int i) => Rib(i, .174f, .096f, -.81f, -.176f);
-            Vector3 Foot(int i) => Rib(i, .215f, .062f, -.733f, -.304f);
-            Vector3 Rail(int i) => Rib(i, .337f, .053f, -.696f, -.342f);
-            Vector3 Cap(int i) => Rib(i, .353f, .046f, -.686f, -.354f);
-            for (int i = 0; i < foil.Length; i++)
-            {
-                int j = (i + 1) % foil.Length;
-                var normal = Rail(i) + Rail(j) - 2 * V(0, .337f, -.52f);
-                b.Quad(Root(i), Root(j), Foot(j), Foot(i), f.Plate, normal);
-                b.Quad(Foot(i), Foot(j), Rail(j), Rail(i), casing, normal);
-                b.Quad(Rail(i), Rail(j), Cap(j), Cap(i), f.Edge, normal);
-                b.Face(Cap(i), Cap(j), V(0, .353f, -.52f), Joint, Vector3.up);
-            }
+            GeuAttackSail(b, f, casing, .174f, .215f, .353f);
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int slot = 0; slot < 3; slot++)
                     b.Box(side * .055f, -.474f + slot * .026f, .002f, .009f, .304f, .319f, Glass);
                 b.Box(side * .06f, -.463f, .002f, .031f, .231f, .246f, f.Stripe);
+            }
+        }
+
+        static void GeuAttackSail(Forge b, Finish f, Alloy casing, float root, float foot, float roof)
+        {
+            // A broad root fairs into flat sides with a fine trailing edge aft.
+            var foil = Outline(-.12f,-1, .12f,-1, .78f,-.32f, 1,.08f, 1,.65f,
+                .72f,.91f, .32f,1, -.32f,1, -.72f,.91f, -1,.65f, -1,.08f, -.78f,-.32f);
+            Vector3 Rib(int i, float y, float width, float aft, float bow)
+                => V(foil[i].x * width, y, Mathf.Lerp(aft, bow, .5f + .5f * foil[i].y));
+            Vector3 Root(int i) => Rib(i, root, .096f, -.81f, -.176f);
+            Vector3 Foot(int i) => Rib(i, foot, .062f, -.733f, -.304f);
+            Vector3 Rail(int i) => Rib(i, roof - .016f, .053f, -.696f, -.342f);
+            Vector3 Cap(int i) => Rib(i, roof, .046f, -.686f, -.354f);
+            for (int i = 0; i < foil.Length; i++)
+            {
+                int j = (i + 1) % foil.Length;
+                var normal = Rail(i) + Rail(j) - 2 * V(0, roof - .016f, -.52f);
+                b.Quad(Root(i), Root(j), Foot(j), Foot(i), f.Plate, normal);
+                b.Quad(Foot(i), Foot(j), Rail(j), Rail(i), casing, normal);
+                b.Quad(Rail(i), Rail(j), Cap(j), Cap(i), f.Edge, normal);
+                b.Face(Cap(i), Cap(j), V(0, roof, -.52f), Joint, Vector3.up);
             }
         }
 
@@ -760,17 +765,12 @@ namespace Tide
             // A swept listening wing spaces the flank receivers clear of both pressure hulls.
             var casing = f.Plate.Shade(1.19f);
             var rubber = new Alloy(.129f, .176f, .18f, metal: .045f, roughness: .52f);
-            b.Shell(0, f.Plate, casing, .47f, (.157f, -.373f, .119f, .286f),
-                (.243f, -.427f, .103f, .253f), (.325f, -.499f, .081f, .196f));
-            b.Shell(0, Glass, Glass, .33f, (.323f, -.499f, .077f, .192f), (.36f, -.514f, .074f, .18f));
-            b.Hull(Chamfer, 0, -.514f, .085f, .19f, .357f, .381f, Joint, f.Edge, .12f);
-            b.Post(0, -.599f, .379f, .4f, .028f, Steel);
-            b.Hull(Circle12, 0, -.419f, .032f, .026f, .38f, .39f, Joint, casing);
-            b.Box(0, -.419f, .018f, .004f, .389f, .396f, Warning);
+            GeuAttackSail(b, f, casing, .157f, .278f, .381f);
             for (int s = -1; s <= 1; s += 2)
             {
-                b.Box(s * .076f, -.546f, .005f, .012f, .319f, .362f, f.Edge);
-                b.Box(s * .076f, -.431f, .004f, .037f, .337f, .345f, Lamp);
+                for (int slot = 0; slot < 3; slot++)
+                    b.Box(s * .055f, -.474f + slot * .026f, .002f, .009f, .334f, .349f, Glass);
+                b.Box(s * .06f, -.463f, .002f, .031f, .291f, .306f, f.Stripe);
                 var foil = Outline(-s,-.34f, s * .88f,-1, s,-.93f, s,-.24f, s * .64f,.06f, -s,1);
                 b.Hull(foil, s * .244f, -.47f, .217f, .23f, .219f, .274f, Joint, casing, .11f);
                 b.Shell(s * .263f, Steel, f.Plate, .44f, (.15f, -.426f, .073f, .125f),
