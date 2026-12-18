@@ -36,6 +36,16 @@ namespace Tide
                 BrigadeDrowseSail(design, h, sail, f);
             else if (d.Id == "1.submarine2")
                 BrigadeKeeningKnifeSail(design, h, sail, f);
+            else if (d.Id == "1.missilesub3")
+            {
+                // Black Telegram's longer sail encloses both fairwater plane roots.
+                // Keep the scope on its original axis aft of the missile deck.
+                float center = sail - .092f;
+                b.Hull(BrigadeSailFoil, 0, center, .098f, .354f, h - .044f, h + .038f, f.Plate, f.Plate, .32f);
+                b.Hull(BrigadeSailFoil, 0, center, .066f, .247f, h, h + .134f, f.Plate, f.Carbon, .09f);
+                b.Hull(BrigadeSailFoil, 0, center, .06f, .225f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
+                BrigadeSailFittings(design, h, center, f);
+            }
             else
             {
                 b.Shell(0, f.Plate, f.Stripe, .54f,
