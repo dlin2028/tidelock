@@ -10,7 +10,7 @@ namespace Tide
                 || !recipient.Def.Building || !donor.Def.Building || recipient.Owner < 0 || donor.Owner < 0
                 || !Allies(recipient.Owner, donor.Owner))
                 return 0;
-            float radius = recipient.Def.Radius, other = donor.Def.Radius;
+            float radius = SiteRadius(recipient.Def), other = SiteRadius(donor.Def);
             float sum = radius + other;
             Vector2 delta = donor.Pos - recipient.Pos;
             float x = Mathf.Abs(delta.x), z = Mathf.Abs(delta.y);
@@ -53,7 +53,7 @@ namespace Tide
                 && u.Role != Role.Artillery && u.Role != Role.Supergun && u.Def.Power <= 0
                 && u.Def.Drain <= 0 && u.Def.EnergyIn >= 0 && AmmoCapacity(u) <= 0)
                 return;
-            float radius = (u.Def.Radius + largest) * 1.42f + .25f;
+            float radius = (SiteRadius(u.Def) + largest) * 1.42f + .25f;
             foreach (var donor in Near(u.Pos, radius))
             {
                 if (!IndustryAdjacency(u, donor))
@@ -94,7 +94,7 @@ namespace Tide
             float largest = 0;
             foreach (var u in Units)
                 if (u.Ready && u.Def.Building)
-                    largest = Mathf.Max(largest, u.Def.Radius);
+                    largest = Mathf.Max(largest, SiteRadius(u.Def));
 
             foreach (var u in Units)
             {

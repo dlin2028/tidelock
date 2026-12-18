@@ -31,7 +31,7 @@ namespace Tide
             foreach (Unit unit in W.Units)
             {
                 if (!unit.Def.Building || unit.Def.Debris || W.Seen(Viewer, unit) != Visibility.Visible) continue;
-                float radius = unit.Def.Radius;
+                float radius = W.SiteRadius(unit.Def);
                 Vector3 surface = ConstructionSurface(unit.Pos);
                 if (!canvas.InView(surface, 2 * radius)) continue;
                 float pixels = radius / Mathf.Max(.0001f, canvas.UnitsPerPixel(surface));
@@ -46,7 +46,7 @@ namespace Tide
 
         bool DrawPlannedSite(Camera camera, SignalCanvas canvas, ConstructionSite site, bool queued, bool showAll = false)
         {
-            float radius = site.Spec.Radius;
+            float radius = W.SiteRadius(site.Spec);
             Vector3 surface = ConstructionSurface(site.Position);
             if (!canvas.InView(surface, 2 * radius)) return false;
             Vector2 center = canvas.Project(surface);
@@ -64,7 +64,8 @@ namespace Tide
                 return true;
             }
 
-            ProjectConstructionGrid(canvas, site.Position, radius);
+            // Terrain hatching marks the physical foundation inside the reserved lane.
+            ProjectConstructionGrid(canvas, site.Position, site.Spec.Radius);
             Color fill = Ink.Fade(color, queued ? .07f : site.Valid ? .12f : .08f);
             for (int y = 0; y < 3; y++)
             for (int x = 0; x < 3; x++)
@@ -78,6 +79,7 @@ namespace Tide
                     canvas.Quad(a, b, c, d, fill);
             }
 
+            if (radius != site.Spec.Radius) ProjectConstructionGrid(canvas, site.Position, radius);
             if (site.Spec.Building && W.Map.GridPlacement)
                 DrawBorderCells(canvas, radius, pixels, color);
             DrawSiteBorder(canvas, color, pixels);

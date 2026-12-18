@@ -364,7 +364,7 @@ namespace Tide
             Unit left = W.Add(W.Find(0, Role.Engineer), 0, new Vector2(114, 113));
             Unit right = W.Add(W.Find(0, Role.Engineer), 0, new Vector2(142, 113));
             Unit existingPower = W.Add(power, 0, new Vector2(112, 153));
-            Unit existingStorage = W.Add(storage, 0, existingPower.Pos + Vector2.right * (power.Radius + storage.Radius));
+            Unit existingStorage = W.Add(storage, 0, existingPower.Pos + Vector2.right * W.SiteSpacing(power, storage));
             W.RebuildForCameraCheck();
 
             Selected.Clear();
@@ -391,21 +391,22 @@ namespace Tide
 
             ChooseTemplate(0);
             RotateTemplate();
-            Vector2 templatePoint = new Vector2(133, 146);
+            Vector2 templatePoint = new Vector2(140, 146);
             PlaceConstruction(templatePoint, templatePoint, false, false, false);
             int templateJobs = FlushCameraCommands().Length;
             Vector2 offset = left.Orders.Count > 1 ? left.Orders[1].Pos - left.Orders[0].Pos : Vector2.zero;
-            Test.Check("22.03", templateJobs == 2 && offset == Vector2.down * (power.Radius + storage.Radius),
+            Vector2 original = existingStorage.Pos - existingPower.Pos;
+            Test.Check("22.03", templateJobs == 2 && offset == new Vector2(original.y, -original.x),
                 $"quarter-turn template emitted {templateJobs} build commands and rotated the second footprint offset to {offset}");
 
-            Vector2 lineStart = new Vector2(116, 127);
-            Vector2 lineEnd = new Vector2(148, 127);
+            Vector2 lineStart = new Vector2(116, 128);
+            Vector2 lineEnd = new Vector2(152, 128);
             Arm(ActionKind.Build, power);
             PlaceConstruction(lineStart, lineEnd, true, true, false);
             Command[] buildings = FlushCameraCommands();
             Test.Check("22.04", buildings.Length >= 4 && buildings.All(c => c.Text == power.Id && c.Ids.Length == 2)
                 && buildings.FirstOrDefault()?.Pos == lineStart && buildings.LastOrDefault()?.Pos.x > 141,
-                $"dragging a 32-unit row dispatched {buildings.Length} ordered generator footprints to both engineers");
+                $"dragging a 36-unit row dispatched {buildings.Length} ordered generator footprints to both engineers");
             Test.Check("22.12", buildings.Length > 0 && buildings.All(c => c.Append)
                 && left.Orders.Count == templateJobs + buildings.Length && left.Orders[0].Pos == templatePoint,
                 $"holding append kept {templateJobs} template orders ahead of the {buildings.Length} new placements");
@@ -451,7 +452,7 @@ namespace Tide
             Test.Check("22.08", queued.Count == 3 && queued.Select(job => job.Position).SequenceEqual(deposits),
                 $"the queued ghost renderer receives {queued.Count} distinct deposit footprints from two engineers' duplicate orders");
 
-            constructionDonorProbe.Pos = existingPower.Pos + Vector2.up * (power.Radius + storage.Radius);
+            constructionDonorProbe.Pos = existingPower.Pos + Vector2.up * W.SiteSpacing(power, storage);
             constructionDonorProbe.Def = storage;
             constructionDonorProbe.Owner = 0;
             float edge = W.AdjacencyEdge(constructionDonorProbe, existingPower);

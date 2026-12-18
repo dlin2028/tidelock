@@ -110,15 +110,20 @@ namespace Tide
         {
             float radius = MotionRadius(d);
             float reach = MotionRadius(factory) + radius + Mathf.Min(radius + 1, 3);
+            // A vehicle may fit the lane even when the usual rollout would carry
+            // it into the next structure. Try the shared edge before turning back.
+            bool shortExit = factory.Def.Building && d.Layer != Layer.Air &&
+                SiteRadius(factory.Def) > MotionRadius(factory) + radius;
             // Keep the mouth clear for the next unit. Fan out around parked units,
             // trying the far side only if the forward apron is completely blocked.
             for (int side = 0; side < 2; side++)
-            for (int ring = 0; ring < 2; ring++)
+            for (int ring = 0; ring < (shortExit ? 3 : 2); ring++)
             for (int i = side == 0 ? 0 : 5; i < (side == 0 ? 5 : 12); i++)
             {
                 int offset = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
                 Vector2 direction = MotionDirection(bay.Facing + offset * 30);
-                end = factory.Pos + direction * (reach + ring * (2 * radius + .5f));
+                float distance = ring == 2 ? SiteRadius(factory.Def) : reach + ring * (2 * radius + .5f);
+                end = factory.Pos + direction * distance;
                 if (!Map.Pass(end, d.Layer, d.Radius)) continue;
                 gate = side == 0 ? bay.Position + bay.Forward * (factory.Def.Radius * .58f)
                     : Vector2.Lerp(bay.Position, end, .5f);

@@ -299,7 +299,7 @@ namespace Tide
             }
 
             float longestAxis = Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y));
-            float spacing = Mathf.Max(1, Mathf.Ceil(spec.Radius * 2));
+            float spacing = Mathf.Max(1, Mathf.Ceil(W.SiteRadius(spec) * 2));
             int count = Mathf.FloorToInt(longestAxis / spacing);
             AddConstructionSite(spec, start);
             if (longestAxis < .01f) return;
@@ -347,7 +347,7 @@ namespace Tide
             {
                 if (!existing.Valid) continue;
                 Vector2 delta = existing.Position - point;
-                float width = existing.Spec.Radius + spec.Radius - .08f;
+                float width = W.SiteSpacing(existing.Spec, spec) - .08f;
                 if (Mathf.Abs(delta.x) >= width || Mathf.Abs(delta.y) >= width) continue;
                 if (!spec.Building && !existing.Spec.Building && delta.sqrMagnitude >= width * width) continue;
                 return PlacementIssue.OverlappingPlan;
@@ -636,7 +636,7 @@ namespace Tide
                 title += " · " + HudFit(focus.Spec.Name, 160, 14);
             if (W.Map.GridPlacement && focus.Spec.Building && !HasTemplate(constructionSlot))
             {
-                int cells = BuildingGrid.Cells(focus.Spec.Radius);
+                int cells = BuildingGrid.Cells(W.SiteRadius(focus.Spec));
                 title += $" · {cells}×{cells}";
             }
             if (constructionSites.Count > 1) title += " · " + valid + "/" + constructionSites.Count + " buildable";
@@ -651,7 +651,7 @@ namespace Tide
             if (constructionSites.Count == 1)
             {
                 float center = FieldProject(camera, focus.Position, clip).x;
-                float gap = FootprintRadius(camera, focus.Spec) * 1.42f + 12;
+                float gap = W.SiteRadius(focus.Spec) * camera.pixelHeight / (2 * camera.orthographicSize * UiScale) * 1.42f + 12;
                 left = Mathf.Min(left, center - gap);
                 right = Mathf.Max(right, center + gap);
             }
@@ -671,7 +671,7 @@ namespace Tide
             constructionDonorProbe.Def = site.Spec;
             constructionDonorProbe.Owner = Local;
             bool adjacent = false;
-            foreach (Unit unit in W.Near(site.Position, site.Spec.Radius + 24))
+            foreach (Unit unit in W.Near(site.Position, W.SiteRadius(site.Spec) + 24))
             {
                 if (!PreviewLinksTo(unit)) continue;
                 Vector2 to = canvas.Project(ConstructionSurface(unit.Pos));

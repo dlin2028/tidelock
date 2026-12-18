@@ -274,7 +274,7 @@ namespace Tide
                 for (int i=0;i<4;i++)
                 {
                     if (adaptiveStrategy && Mathf.Abs(Mathf.DeltaAngle(180+i*90,factory.Facing))<45) continue;
-                    Vector2 p=Snap(generator,factory.Pos+StrategyPolar(180+i*90,generator.Radius+factory.Def.Radius));
+                    Vector2 p=Snap(generator,factory.Pos+StrategyPolar(180+i*90,SiteSpacing(generator,factory.Def)));
                     if (StrategyOrderBuild(worker,brain,generator,p)) return true;
                 }
             }
@@ -339,12 +339,12 @@ namespace Tide
         {
             if (adaptiveStrategy)
             {
-                if (!StrategySiteFree(worker.Owner,spec,p) || brain.Economy.Overlaps(p,spec.Radius)) return false;
+                if (!StrategySiteFree(worker.Owner,spec,p) || brain.Economy.Overlaps(this,p,spec)) return false;
                 if (spec.Role is not (Role.Extractor or Role.Hydro or Role.Sonar) && spec.Factory!=Branch.Naval &&
                     !StrategyReachable(worker,brain,p,spec.Radius)) return false;
                 brain.Economy.Reserve(spec,IndustryBuildPower(worker));
                 brain.Economy.Pending(spec,Config.Income);
-                brain.Economy.Sites.Add((p,spec.Radius));
+                brain.Economy.Sites.Add((p,spec));
             }
             else if (StrategyClaimed(brain,p,spec.Radius+4) || !CanPlace(spec,p)) return false;
             if (worker.Def.Building && (worker.Pos-p).sqrMagnitude>Mathf.Pow(worker.Def.Reach+spec.Radius,2)) return false;

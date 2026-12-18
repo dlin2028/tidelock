@@ -307,22 +307,25 @@ namespace Tide
             using var w = Arena();
             var p = w.Players[0];
             p.Mass = 1100; p.Energy = 5500;
+            w.Map.Deposits[0].Pos = BuildingGrid.Center(Home, BuildingGrid.DepositRadius(DepositKind.Mass));
             var extractor = w.Add(Spec(w, Role.Extractor), 0, Home);
             var yard = Spec(w, Role.Factory, branch: Branch.Land);
-            var compact = w.Add(yard, 0, w.Snap(yard, Home + Vector2.right * 7));
+            var compact = w.Add(yard, 0, extractor.Pos + Vector2.right * w.SiteSpacing(extractor.Def, yard));
             var plain = w.Add(yard, 0, new Vector2(140, 58));
             var gen = Spec(w, Role.Generator);
-            Vector2 attached = compact.Pos + Vector2.right * 7;
+            float spacing = w.SiteSpacing(yard, gen);
+            Vector2 attached = compact.Pos + Vector2.right * spacing;
             Vector2 snapped = w.Snap(gen, attached + new Vector2(.02f, .02f));
             var east = w.Add(gen, 0, snapped);
-            var north = w.Add(gen, 0, w.Snap(gen, compact.Pos + Vector2.up * 7));
+            var north = w.Add(gen, 0, w.Snap(gen, compact.Pos + Vector2.up * spacing));
             var vault = Spec(w, Role.EnergyStorage);
-            w.Add(vault, 0, w.Snap(vault, east.Pos + Vector2.right * 3));
+            w.Add(vault, 0, w.Snap(vault, east.Pos + Vector2.right * w.SiteSpacing(gen, vault)));
             var mass = Spec(w, Role.MassStorage);
-            var m1 = w.Add(mass, 0, w.Snap(mass, Home + Vector2.left * 3));
-            var m2 = w.Add(mass, 0, w.Snap(mass, Home + Vector2.down * 3));
-            var gap = w.Add(gen, 0, plain.Pos + Vector2.right * 8);
-            var corner = w.Add(gen, 0, plain.Pos + new Vector2(7, 7));
+            float offset = w.SiteSpacing(extractor.Def, mass);
+            var m1 = w.Add(mass, 0, w.Snap(mass, extractor.Pos + Vector2.left * offset));
+            var m2 = w.Add(mass, 0, w.Snap(mass, extractor.Pos + Vector2.down * offset));
+            var gap = w.Add(gen, 0, plain.Pos + Vector2.right * (spacing + BuildingGrid.Cell));
+            var corner = w.Add(gen, 0, plain.Pos + new Vector2(spacing, spacing));
             var tank = Spec(w, Role.Tank, branch: Branch.Land);
             Send(w, plain, ActionKind.Train, tank);
             w.Step(null);
@@ -349,8 +352,8 @@ namespace Tide
                 && upMass > extractor.MassBonus && w.AdjacencyEdge(extractor, m1) > 0,
                 $"The extraction block added {N(upMass)} mass/s and the power bank added {N(upEnergy)} energy/s to its adjacent plant");
             Test.Check("07.05 07.06 07.13", noEdge && Near(snapped.x, attached.x) && Near(snapped.y, attached.y)
-                && Near(wide, 1) && Near(narrow, .4f),
-                $"A full narrow plant edge covered {N(narrow * 100)}% of a factory edge; a corner and a one-unit gap gave no bonus");
+                && Near(wide, 1) && Near(narrow, .75f),
+                $"A full narrow plant edge covered {N(narrow * 100)}% of a factory edge; a corner and a one-cell gap gave no bonus");
             Test.Check("07.07", single > 0 && oneStore > extractor.Def.MassIn && Near(stacked, 2 * single)
                 && Near(twoStores - extractor.Def.MassIn, 2 * (oneStore - extractor.Def.MassIn)),
                 $"Two powered edges saved {N(stacked * 100)}% energy versus {N(single * 100)}% with one, and two vaults gave double the extraction boost");
@@ -362,7 +365,8 @@ namespace Tide
             var gun = Spec(w, Role.Artillery, 3, building: true);
             var a = w.Add(gun, 0, new Vector2(65, 64));
             var b = w.Add(gun, 0, new Vector2(120, 64));
-            w.Add(Spec(w, Role.Generator), 0, a.Pos + Vector2.right * 5);
+            var generator = Spec(w, Role.Generator);
+            w.Add(generator, 0, a.Pos + Vector2.right * w.SiteSpacing(gun, generator));
             Send(w, a, ActionKind.Ground, point: a.Pos + Vector2.up * 53);
             Send(w, b, ActionKind.Ground, point: b.Pos + Vector2.up * 53);
             w.Step(null);
@@ -380,7 +384,8 @@ namespace Tide
             var b = w.Add(gen, 0, new Vector2(49, 140));
             var c = w.Add(gen, 0, new Vector2(53, 140));
             var isolated = w.Add(gen, 0, new Vector2(65, 140));
-            var factory = w.Add(Spec(w, Role.Factory, branch: Branch.Land), 0, new Vector2(49, 147));
+            var yard = Spec(w, Role.Factory, branch: Branch.Land);
+            var factory = w.Add(yard, 0, b.Pos + Vector2.up * w.SiteSpacing(gen, yard));
             w.Step(null);
             float atRisk = factory.DiscountEnergy, before = w.Players[0].EnergyRate;
             w.Hit(b, b.HP - 20);

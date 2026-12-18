@@ -58,6 +58,7 @@ namespace Tide
             scaledProjectiles = replayVersion >= 19;
             freeProjectiles = replayVersion >= 20;
             FactoryLaunches = replayVersion >= 21;
+            reserveLanes = replayVersion >= 45;
             adaptiveStrategy = replayVersion >= 23;
             Config = config;
             Coaching = config.Guided;

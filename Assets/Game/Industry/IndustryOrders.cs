@@ -50,7 +50,7 @@ namespace Tide
 
         bool IndustryUpgradeRoom(Unit u, Spec d)
         {
-            return !d.Building || d.Radius <= u.Def.Radius + .01f || PlacementIssueAt(d, u.Pos, u) == PlacementIssue.None;
+            return !d.Building || SiteRadius(d) <= SiteRadius(u.Def) + .01f || PlacementIssueAt(d, u.Pos, u) == PlacementIssue.None;
         }
 
         bool IndustryUpgradeSpec(Unit u, string id, out Spec d)
@@ -167,7 +167,9 @@ namespace Tide
                 {
                     // Reserve the whole resource site, allowing edge-to-edge storage.
                     float gap = Mathf.Max(Mathf.Abs(deposit.Pos.x - p.x), Mathf.Abs(deposit.Pos.y - p.y));
-                    if (Map.GridPlacement ? gap < d.Radius + BuildingGrid.DepositRadius(deposit.Kind) : gap <= d.Radius)
+                    float spacing = BuildingGrid.DepositRadius(deposit.Kind) +
+                        (reserveLanes && !kind.HasValue ? SiteRadius(d) + BuildingGrid.Cell : d.Radius);
+                    if (Map.GridPlacement ? gap < spacing : gap <= d.Radius)
                         return deposit.Kind == DepositKind.Mass ? PlacementIssue.CoversMass : PlacementIssue.CoversHydro;
                 }
             }
@@ -184,7 +186,7 @@ namespace Tide
                 return false;
             Vector2 delta = other.Pos - p;
             float x = Mathf.Abs(delta.x), z = Mathf.Abs(delta.y);
-            float radius = Mathf.Max(0, d.Radius + other.Def.Radius - .08f);
+            float radius = Mathf.Max(0, SiteSpacing(d, other.Def) - .08f);
             if (x >= radius || z >= radius)
                 return false;
             if (d.Building && other.Def.Building)

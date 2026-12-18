@@ -167,7 +167,7 @@ namespace Tide
             this.fleet = fleet;
             world = w;
             foreach (Spec spec in world.Specs.Values)
-                if (spec.Building) largestBuilding = Mathf.Max(largestBuilding, spec.Radius);
+                if (spec.Building) largestBuilding = Mathf.Max(largestBuilding, world.SiteRadius(spec));
             Shader shader = Resources.Load<Shader>("Tidelock/SignalInk");
             if (shader == null) shader = Shader.Find("Tidelock/SignalInk");
             if (shader == null) return;

@@ -37,6 +37,7 @@ namespace Tide
         {
             Config = source.Config;
             Map = source.Map;
+            reserveLanes = source.reserveLanes;
             Specs = source.Specs;
             Players = source.Players;
             across = source.across;

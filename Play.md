@@ -53,9 +53,9 @@ Select a **T2 or T3 engineer** and choose **T2** in **Build**. Pick a mass extra
 
 In either layout, **Option+X** selects a T1 extractor. With no tool active, **Ctrl+right-click** a free mass deposit to order one directly.
 
-Buildings snap to the grid shown around the pointer. The preview shows the footprint in cells. Walls and storage take **1×1**, mass extractors and generators **2×2**, hydro plants **3×3**, and factories **4×4**. The largest experimental buildings take **5×5**. Line up the edges with the thin gray squares around existing buildings and construction sites.
+Buildings snap to the grid shown around the pointer. The preview includes lanes for moving units. Line up the edges with the gray squares around existing buildings to keep those lanes open and earn adjacency bonuses. A factory reserves **8×8** cells around its **4×4** foundation. Extractors and hydro plants reserve a narrower lane around fixed deposits. Walls still join edge to edge.
 
-A cyan border shows the space a building will use. Gold marks an adjacency bonus. A red border means placement is blocked. Red stripes show where terrain or the map edge gets in the way. When you drag a row or place a template, your builders skip blocked sites.
+Green marks a valid site, cyan a queued building, and gold an adjacency bonus. A red border means placement is blocked. Red stripes show where terrain or the map edge gets in the way. When you drag a row or place a template, your builders skip blocked sites.
 
 New buildings cost the full listed price. Upgrading an existing T1 factory or extractor credits its mass and energy cost.
 

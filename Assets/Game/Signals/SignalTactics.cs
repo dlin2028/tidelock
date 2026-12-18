@@ -575,7 +575,7 @@ namespace Tide
                 Vector2 p = frame.Canvas.Project(Surface(unit.Pos, .55f));
                 if (!frame.Canvas.Contains(p, 50)) continue;
 
-                foreach (Unit other in world.Near(unit.Pos, (unit.Def.Radius + largestBuilding) * 1.42f + .25f))
+                foreach (Unit other in world.Near(unit.Pos, (world.SiteRadius(unit.Def) + largestBuilding) * 1.42f + .25f))
                 {
                     if (other.Id <= unit.Id || !other.Def.Building || world.AdjacencyEdge(unit, other) <= 0) continue;
                     bool donor = world.IndustryAdjacency(other, unit);

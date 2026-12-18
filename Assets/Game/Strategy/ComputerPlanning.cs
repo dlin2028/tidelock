@@ -11,7 +11,7 @@ namespace Tide
         {
             public readonly List<Unit> Buildings=new List<Unit>();
             public readonly HashSet<int> Claimed=new HashSet<int>();
-            public readonly List<(Vector2 point,float radius)> Sites=new List<(Vector2,float)>();
+            public readonly List<(Vector2 point,Spec spec)> Sites=new List<(Vector2,Spec)>();
             public float Mass, Energy, Drain, PendingPower, MassRoom, EnergyRoom, Production;
             public int Extracting, PowerProjects, Paths, BusyFactories, NextShore;
             public bool LandRoute, Surveyed, UpgradingMass;
@@ -41,12 +41,12 @@ namespace Tide
                 Drain+=product.Drain+Mathf.Max(0,-product.EnergyIn);
             }
 
-            public bool Overlaps(Vector2 point,float radius)
+            public bool Overlaps(World world,Vector2 point,Spec spec)
             {
                 foreach (var site in Sites)
                 {
                     var delta=point-site.point;
-                    float width=site.radius+radius-.08f;
+                    float width=world.SiteSpacing(site.spec,spec)-.08f;
                     if (Mathf.Abs(delta.x)<width && Mathf.Abs(delta.y)<width) return true;
                 }
                 return false;
@@ -98,7 +98,7 @@ namespace Tide
             {
                 if (order.Target!=0) plan.Claimed.Add(order.Target);
                 if (order.Kind!=ActionKind.Build || order.Target!=0 || !Specs.TryGetValue(order.Text,out var spec)) continue;
-                plan.Sites.Add((order.Pos,spec.Radius));
+                plan.Sites.Add((order.Pos,spec));
                 plan.Reserve(spec,IndustryBuildPower(unit));
             }
         }
@@ -109,8 +109,8 @@ namespace Tide
         {
             if (IndustrySiteIssue(spec,point)!=PlacementIssue.None) return false;
             if (strategyLargestRadius==0)
-                foreach (var d in Specs.Values) strategyLargestRadius=Mathf.Max(strategyLargestRadius,d.Radius);
-            foreach (var u in Nearby(point,(spec.Radius+strategyLargestRadius)*1.42f))
+                foreach (var d in Specs.Values) strategyLargestRadius=Mathf.Max(strategyLargestRadius,SiteRadius(d));
+            foreach (var u in Nearby(point,(SiteRadius(spec)+strategyLargestRadius)*1.42f))
                 if (u.Role is not (Role.Tree or Role.Wreck) && Seen(owner,u)==Visibility.Visible && IndustryOverlap(spec,point,u))
                     return false;
             return true;
@@ -348,8 +348,8 @@ namespace Tide
                 if (value<=best) continue;
                 for (int i=0;i<4;i++)
                 {
-                    Vector2 edge=Snap(storage,source.Pos+StrategyPolar(i*90,source.Def.Radius+storage.Radius));
-                    if (brain.Economy.Overlaps(edge,storage.Radius) || !StrategySiteFree(worker.Owner,storage,edge)) continue;
+                    Vector2 edge=Snap(storage,source.Pos+StrategyPolar(i*90,SiteSpacing(source.Def,storage)));
+                    if (brain.Economy.Overlaps(this,edge,storage) || !StrategySiteFree(worker.Owner,storage,edge)) continue;
                     point=edge;
                     best=value;
                     break;

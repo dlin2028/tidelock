@@ -22,14 +22,14 @@ namespace Tide
             static readonly int[] Steps = { 1, Width, -1, -Width, Width + 1, Width - 1, -Width - 1, 1 - Width };
             readonly int[] costs = new int[Width * Width];
             readonly int[] parents = new int[Width * Width];
-            readonly List<MotionBody> obstacles = new List<MotionBody>(32);
+            readonly List<(MotionBody Body, float Margin)> obstacles = new List<(MotionBody, float)>(32);
             readonly List<Entry> queue = new List<Entry>(96);
             readonly List<Vector2> trace = new List<Vector2>(48);
             Field terrain;
             Layer layer;
             MotionBody body;
-            Vector2 start;
-            float radius, stride, margin;
+            Vector2 start, gridOrigin;
+            float radius, stride;
 
             public static float Horizon(float radius) => (Half - 4) * Mathf.Clamp(radius, 1.5f, 3.5f);
 
@@ -39,9 +39,8 @@ namespace Tide
                 terrain = world.Map;
                 layer = u.Layer;
                 radius = u.Def.Radius;
-                start = u.Pos;
+                gridOrigin = start = u.Pos;
                 stride = Mathf.Clamp(radius, 1.5f, 3.5f);
-                margin = Mathf.Clamp(radius * .37f, .45f, 1.3f);
                 Gather(world, u, includeParked);
             }
 
@@ -53,7 +52,7 @@ namespace Tide
                 Vector2 goal = start + Vector2.ClampMagnitude(next - start, Horizon(radius));
                 if (Clear(start, goal)) return false;
                 float boundary = 0;
-                foreach (var obstacle in obstacles)
+                foreach (var (obstacle, margin) in obstacles)
                 {
                     var delta = goal - new Vector2(obstacle.Position.x, obstacle.Position.y);
                     boundary = Mathf.Max(boundary, MotionClearance(body, obstacle, MotionXY(delta)) + margin - delta.magnitude);
@@ -166,6 +165,8 @@ namespace Tide
             void Gather(World world, Unit u, bool includeParked)
             {
                 obstacles.Clear();
+                float margin = Mathf.Clamp(radius * .37f, .45f, 1.3f);
+                bool nearBuildings = false;
                 float range = Half * stride + body.Radius + 18;
                 int lowX = world.Bin(start.x - range), highX = world.Bin(start.x + range);
                 int lowY = world.Bin(start.y - range), highY = world.Bin(start.y + range);
@@ -183,8 +184,18 @@ namespace Tide
                                 (other.Pos - start).sqrMagnitude > 9 * body.Radius * body.Radius)) continue;
                         if ((layer == Layer.Sub || other.Layer == Layer.Sub) &&
                             Mathf.Abs(other.Y - u.Y) > Mathf.Max(1.6f, Mathf.Min(radius, other.Def.Radius))) continue;
-                        obstacles.Add(MotionReadBody(other));
+                        bool lane = world.reserveLanes && other.Def.Building && other.Role != Role.Wall;
+                        nearBuildings |= lane;
+                        obstacles.Add((MotionReadBody(other), lane ? .1f : margin));
                     }
+                }
+                // The shared edge of adjacent sites is the lane center. A detour grid
+                // offset from that edge can miss the only clear line for a heavy tank.
+                if (nearBuildings && radius >= BuildingGrid.Cell && body.Radius <= 2 * BuildingGrid.Cell &&
+                    layer is Layer.Land or Layer.Amphibious or Layer.Hover)
+                {
+                    stride = BuildingGrid.Cell;
+                    gridOrigin = BuildingGrid.Center(start, 0);
                 }
             }
 
@@ -194,7 +205,7 @@ namespace Tide
                 float lengthSquared = step.sqrMagnitude;
                 if (lengthSquared < .00001f) return true;
                 float inverse = 1 / lengthSquared;
-                foreach (var obstacle in obstacles)
+                foreach (var (obstacle, margin) in obstacles)
                 {
                     var offset = new Vector2(obstacle.Position.x, obstacle.Position.y) - a;
                     float t = Vector2.Dot(offset, step) * inverse;
@@ -214,7 +225,8 @@ namespace Tide
                 return true;
             }
 
-            Vector2 Point(int node) => start + new Vector2(node % Width - Half, node / Width - Half) * stride;
+            Vector2 Point(int node) => node == Center ? start :
+                gridOrigin + new Vector2(node % Width - Half, node / Width - Half) * stride;
 
             readonly struct Entry
             {

@@ -105,13 +105,13 @@ namespace Tide
                 "mass construction snaps to and requires a fixed deposit");
             var mex = w.Add(extractor, 0, deposit);
             var stockpile = w.Find(0, Role.MassStorage);
-            var storePosition = w.Snap(stockpile, deposit + new Vector2(extractor.Radius + stockpile.Radius + .16f, .11f));
+            var storePosition = w.Snap(stockpile, deposit + new Vector2(w.SiteSpacing(extractor, stockpile) + .16f, .11f));
             Check(w.CanPlace(stockpile, storePosition), "a storage building snaps to an off-grid deposit's edge");
             var store = w.Add(stockpile, 1, storePosition);
             var generator = w.Find(0, Role.Generator);
             var plant = w.Add(generator, 0, new Vector2(70, 65));
-            var yard = w.Add(w.Find(0, Role.Factory, 1, Branch.Land), 0,
-                plant.Pos + Vector2.up * (plant.Def.Radius + 5));
+            var factory = w.Find(0, Role.Factory, 1, Branch.Land);
+            var yard = w.Add(factory, 0, plant.Pos + Vector2.up * w.SiteSpacing(generator, factory));
             var radar = w.Add(w.Find(0, Role.Radar), 2, new Vector2(202, 201));
             var p = w.Players[0];
             p.Mass = 9000;

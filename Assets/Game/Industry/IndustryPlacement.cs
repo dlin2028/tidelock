@@ -11,7 +11,7 @@ namespace Tide
 
         internal static float DepositRadius(DepositKind kind) => kind == DepositKind.Mass ? Cell : 1.5f * Cell;
 
-        // Radius is also the half-width used by foundations, models, adjacency and collision.
+        // Physical half-width used by foundations, models and collision.
         internal static void SizeBuildings(System.Collections.Generic.IEnumerable<Spec> specs)
         {
             foreach (var spec in specs)
@@ -43,6 +43,25 @@ namespace Tide
 
     public partial class World
     {
+        readonly bool reserveLanes;
+
+        // Each site contributes two cells to the lane, leaving room for a heavy tank.
+        // Fixed deposits contribute one cell. Walls still form a continuous barrier.
+        internal float SiteRadius(Spec spec)
+        {
+            if (!reserveLanes || !spec.Building || spec.Role == Role.Wall) return spec.Radius;
+            return spec.Radius + (IndustryDeposit(spec).HasValue ? 1 : 2) * BuildingGrid.Cell;
+        }
+
+        internal float SiteSpacing(Spec a, Spec b)
+        {
+            // A passing unit only needs to clear the physical foundation. Two resource
+            // sites may also be closer than usual on a map with fixed deposits.
+            if (!a.Building || !b.Building || IndustryDeposit(a).HasValue && IndustryDeposit(b).HasValue)
+                return a.Radius + b.Radius;
+            return SiteRadius(a) + SiteRadius(b);
+        }
+
         bool TrySnapIndustryEdge(Spec spec, Vector2 point, out Vector2 edge)
         {
             edge = new Vector2(Mathf.Round(point.x), Mathf.Round(point.y));
