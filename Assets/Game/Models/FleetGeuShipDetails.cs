@@ -5,6 +5,73 @@ namespace Tide
     public sealed partial class Fleet
     {
         // Forty Fathoms
+        static void FortyFathomsFoundation(Forge b, Finish f, Vector3 root, float rise, float size, bool main)
+        {
+            float z = root.z, top = root.y + rise;
+            float shoulder = top - .32f * size;
+            if (main)
+            {
+                // The inner bow gun sits one deck above the end barbettes.
+                float step = Mathf.Min(shoulder, .37f);
+                Deckhouse(b, f.Plate, Steel, (root.y - .012f, z, .205f, .208f),
+                    (step, z, .174f, .181f));
+                b.Hull(Chamfer, 0, z, .182f, .186f, step - .022f, step, Joint, f.Edge);
+                if (shoulder > step)
+                    Deckhouse(b, f.Plate, Steel, (step, z, .171f, .174f),
+                        (shoulder, z, .148f, .136f));
+            }
+            else
+            {
+                // The launcher is carried on the forward end of the bridge roof.
+                Deckhouse(b, f.Plate, Steel, (.682f, z - .121f, .169f, .235f),
+                    (shoulder, z - .046f, .119f, .141f));
+                b.Hull(Chamfer, 0, z - .046f, .134f, .155f, shoulder - .024f, shoulder, Joint, f.Edge);
+            }
+            b.Hull(Circle12, 0, z, .79f * size, .79f * size, shoulder, top, Steel, Joint);
+        }
+
+        private void FortyFathomsBridge(Design design, Finish f)
+        {
+            var b = design.Hull;
+            Deckhouse(b, f.Plate, Steel, (.15f, .066f, .191f, .464f),
+                (.401f, .079f, .178f, .431f));
+            b.Hull(Chamfer, 0, .079f, .195f, .439f, .399f, .425f, Joint, f.Edge);
+            Deckhouse(b, f.Plate, Steel, (.424f, .147f, .176f, .352f),
+                (.575f, .181f, .152f, .298f));
+            Deckhouse(b, Glass, Joint, (.575f, .181f, .152f, .298f),
+                (.657f, .185f, .17f, .306f));
+            b.Hull(Chamfer, 0, .185f, .19f, .318f, .656f, .684f, f.Plate, f.Edge);
+            for (int i = -2; i <= 2; i++)
+                b.Tube(V(i * .054f, .574f, .479f), V(i * .061f, .658f, .491f), .005f, .005f, f.Edge, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -3; i <= 3; i++)
+                    b.Tube(V(side * .152f, .574f, .181f + i * .074f),
+                        V(side * .17f, .658f, .185f + i * .076f), .005f, .005f, f.Edge, 4);
+                GeuCatwalk(b, side * .184f, -.264f, .238f, .425f, .058f);
+                b.Box(side * .182f, .11f, .009f, .099f, .284f, .376f, Dark);
+                for (int i = 0; i < 4; i++)
+                    b.Box(side * .19f, .11f, .005f, .095f, .29f + i * .021f, .298f + i * .021f, Steel);
+            }
+            Deckhouse(b, Joint, f.Plate, (.421f, -.237f, .088f, .105f),
+                (.487f, -.284f, .061f, .061f));
+            GeuForemast(design, f, V(0, .487f, -.284f), .178f);
+
+            // Twin exhaust slots and a low aft optical rangefinder between the intake hoods.
+            Deckhouse(b, f.Plate, Steel, (.145f, -.611f, .139f, .284f),
+                (.339f, -.634f, .12f, .25f));
+            Deckhouse(b, Steel, Joint, (.338f, -.493f, .111f, .11f),
+                (.466f, -.529f, .097f, .079f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(s * .046f, -.529f, .036f, .062f, .466f, .474f, Dark);
+                b.Box(s * .124f, -.779f, .024f, .032f, .389f, .442f, f.Edge);
+                b.Box(s * .124f, -.813f, .017f, .004f, .399f, .43f, Glass);
+            }
+            b.Hull(Chamfer, 0, -.779f, .084f, .079f, .337f, .441f, f.Plate, f.Edge);
+            b.Box(0, -.779f, .124f, .017f, .405f, .426f, Steel);
+        }
+
         static void GeuFortyFathomsDetails(Forge b, Finish f)
         {
             // Swept shoulders carry the outer foil bearings clear of the waterline.

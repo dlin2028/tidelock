@@ -271,6 +271,7 @@ namespace Tide
 
         static void BattlecruiserOutfit(Design design, Spec d, Forge b, Finish f)
         {
+            if (d.Id == "0.battlecruiser3" && d.MainBattery != null) return;
             bool foil = f.Faction == 0;
             float aft = -.928f / design.Profile.z;
             float forward = .465f / design.Profile.z;

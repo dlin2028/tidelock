@@ -82,6 +82,11 @@ namespace Tide
                 HinterlandFoundation(design.Hull, f, root, rise, size, gun.Deck.Main);
                 root.y += rise;
             }
+            else if (rise > 0 && d.Id == "0.battlecruiser3" && gun.Deck.Active)
+            {
+                FortyFathomsFoundation(design.Hull, f, root, rise, size, gun.Deck.Main);
+                root.y += rise;
+            }
             else if (rise > 0)
             {
                 design.Hull.Tube(root - Vector3.up * .015f, root + Vector3.up * (rise * .78f),

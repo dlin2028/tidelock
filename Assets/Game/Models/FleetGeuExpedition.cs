@@ -446,6 +446,8 @@ namespace Tide
             bool cutter = d.Id == "0.frigate1";
             if (cutter) CrossingGuardBridge(design, f);
             else if (d.Id == "0.destroyer2") StonewakeBridge(design, f);
+            else if (d.Id == "0.battlecruiser3" && d.MainBattery != null)
+                FortyFathomsBridge(design, f);
             else if (d.Id == "0.cruiser2") ChannelBastionBridge(design, f);
             else if (d.Id == "0.battleship3" && d.MainBattery != null && d.HullLength > 0)
                 HinterlandBridge(design, f);
