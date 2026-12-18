@@ -427,7 +427,7 @@ namespace Tide
             else
             {
                 GeuKeel(b, f, 0, -l, l, fast ? .236f : patrol ? .332f : .309f);
-                GeuShip(b, d.Role, tier, f);
+                if (d.Id != "0.cruiser2") GeuShip(b, d.Role, tier, f);
             }
             if (fast)
             {
@@ -446,6 +446,7 @@ namespace Tide
             bool cutter = d.Id == "0.frigate1";
             if (cutter) CrossingGuardBridge(design, f);
             else if (d.Id == "0.destroyer2") StonewakeBridge(design, f);
+            else if (d.Id == "0.cruiser2") ChannelBastionBridge(design, f);
             else GeuWheelhouse(design, d, f, zBridge, barge ? .261f : .178f, barge ? .414f : patrol ? .188f : .254f, barge ? .19f : .164f);
             float rail = ServiceHeight(d, design.Profile.y);
             for (int s = -1; s <= 1; s += 2)
@@ -487,7 +488,7 @@ namespace Tide
                 GeuMount(design, d, f, 1, V(0, .171f, -.562f), .139f, .232f);
                 GeuTubes(design, d, 2, l + .021f, .18f);
                 // The independent close-defense head needs an unobstructed
-                // forward line above the bridge and the paired radomes.
+                // forward line above the bridge wings.
                 GeuMount(design, d, f, 3, V(0, .409f, .012f), .139f, .367f, rise: .224f);
                 return;
             }

@@ -176,6 +176,37 @@ namespace Tide
         }
 
         // Channel Bastion
+        private void ChannelBastionBridge(Design design, Finish f)
+        {
+            var b = design.Hull;
+            // A continuous signal deck carries the chaff mortars on its outer wings.
+            Deckhouse(b, f.Plate, Steel, (.151f, -.018f, .245f, .382f),
+                (.256f, -.014f, .216f, .344f));
+            b.Hull(Chamfer, 0, .137f, .366f, .253f, .249f, .271f, Joint, f.Edge);
+            Deckhouse(b, f.Plate, Steel, (.269f, .066f, .219f, .252f),
+                (.338f, .064f, .193f, .229f));
+            Deckhouse(b, Glass, Joint, (.338f, .064f, .193f, .229f),
+                (.391f, .07f, .204f, .235f));
+            // The roof doubles as the close-defense turntable foundation.
+            b.Hull(Chamfer, 0, .067f, .219f, .249f, .389f, .409f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .051f, .337f, .294f), V(i * .054f, .392f, .306f), .004f, .004f, f.Edge, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(side * .194f, .337f, .064f + i * .081f),
+                        V(side * .205f, .392f, .07f + i * .081f), .004f, .004f, f.Edge, 4);
+                b.Hull(Chamfer, side * .285f, .089f, .066f, .147f, .27f, .308f, f.Plate, Steel);
+                b.Box(side * .285f, .177f, .051f, .022f, .307f, .312f, f.Stripe);
+                b.Box(side * .285f, .14f, .051f, .006f, .307f, .312f, f.Badge);
+                for (int i = 0; i < 4; i++)
+                    b.Box(side * .285f, -.006f + i * .036f, .046f, .009f, .307f, .313f, Dark);
+            }
+            Deckhouse(b, Joint, f.Plate, (.253f, -.263f, .104f, .095f),
+                (.46f, -.295f, .053f, .051f));
+            GeuForemast(design, f, V(0, .46f, -.295f), .149f);
+        }
+
         static void GeuChannelBastionDetails(Design design, Forge b, Finish f)
         {
             // A four-face search radar spans an open A-frame aft of the interceptor.
@@ -194,9 +225,6 @@ namespace Tide
                 b.Box(x, mast, .046f, .071f, .223f, .23f, Dark);
                 for (int i = -1; i <= 1; i++)
                     b.Box(x, mast + i * .044f, .039f, .01f, .229f, .237f, Steel);
-                float dome = side * .264f;
-                b.Tube(V(dome, .398f, .148f), V(dome, .414f, .148f), .121f, .118f, f.Stripe, 16);
-                b.Tube(V(dome, .417f, .148f), V(dome, .423f, .148f), .117f, .116f, f.Badge, 16);
             }
             b.Hull(Chamfer, 0, mast, .232f, .172f, .419f, .466f, Joint, Steel, .05f);
             b.Hull(Chamfer, 0, mast, .238f, .177f, .453f, .481f, f.Stripe, f.Edge, .04f);
