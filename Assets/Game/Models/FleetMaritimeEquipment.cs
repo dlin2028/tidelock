@@ -141,7 +141,7 @@ namespace Tide
             float yard = roof + (sealedMast ? .137f : .209f);
 
             bool angularTrunk = d.Id is "1.destroyer2" or "2.destroyer2";
-            if (angularTrunk)
+            if (angularTrunk || d.Id == "3.destroyer2")
                 Deckhouse(b, f.Plate, Steel, (floor - .012f, z, .153f, .114f),
                     (roof - .021f, z, .125f, .099f));
             else

@@ -236,6 +236,43 @@ namespace Tide
             }
         }
 
+        private void BlackSpumeSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Armored command deck with a reverse-raked wheelhouse above the gun deck.
+            float sill = deck + .151f, top = sill + .051f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .316f, .179f, .346f),
+                (sill - .009f, .304f, .148f, .271f));
+            b.Hull(Chamfer, 0, .436f, .193f, .163f, sill - .025f, sill, f.Edge, Steel);
+            Deckhouse(b, FieldGlass, Joint, (sill, .436f, .158f, .129f),
+                (top, .448f, .167f, .136f));
+            b.Hull(Chamfer, 0, .448f, .18f, .15f, top - .002f, top + .017f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .041f, sill, .565f), V(i * .043f, top, .584f), .005f, .005f, FieldBronze, 4);
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .158f, sill, .436f + i * .08f),
+                        V(side * .167f, top, .448f + i * .08f), .005f, .005f, FieldBronze, 4);
+            SightHead(b, f, V(.072f, top + .017f, .49f), .071f);
+            RadioWhip(b, V(-.072f, top + .017f, .46f), .221f, .031f);
+
+            Deckhouse(b, f.Plate, Steel, (sill - .02f, .172f, .129f, .121f),
+                (top + .082f, .137f, .067f, .069f));
+            GeuForemast(design, f, V(0, top + .082f, .137f), .181f);
+
+            // Two separately ducted uptakes step down aft of the radio room.
+            for (int i = 0; i < 2; i++)
+            {
+                float z = -.49f - i * .347f, cap = deck + .21f - i * .043f;
+                Deckhouse(b, f.Plate, Steel, (deck - .005f, z, .151f, .16f),
+                    (cap, z - .073f, .103f, .098f));
+                b.Hull(Chamfer, 0, z - .073f, .108f, .103f, cap - .012f, cap + .009f, f.Stripe, Steel);
+                b.Hull(Chamfer, 0, z - .073f, .106f, .101f, cap + .008f, cap + .037f, Joint, Dark);
+                for (int j = -2; j <= 2; j++)
+                    b.Box(0, z - .073f + j * .032f, .09f, .005f, cap + .036f, cap + .043f, Steel);
+            }
+        }
+
         // Black Spume
         static void XebyllBlackSpumeDetails(Design design, Forge b, Finish f)
         {
