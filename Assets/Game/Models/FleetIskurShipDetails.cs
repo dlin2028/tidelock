@@ -143,6 +143,40 @@ namespace Tide
             }
         }
 
+        private void LongBeamIsland(Design design, Finish f, float x, float z, float floor)
+        {
+            var b = design.Hull;
+            // The inboard bridge wing overlooks the runway. Leave the aft end for flight control.
+            float bridge = z + .127f, sill = floor + .134f, brow = sill + .043f;
+            b.Hull(Chamfer, x, z + .015f, .101f, .284f, floor - .021f, floor + .079f, f.Plate, Steel);
+            b.Hull(Chamfer, x, bridge, .083f, .146f, floor + .077f, sill - .016f, f.Plate, f.Edge);
+            b.Hull(Chamfer, x, bridge, .122f, .158f, sill - .016f, sill, Steel, f.Edge);
+            b.Hull(Chamfer, x, bridge, .108f, .141f, sill, brow, Glass, Joint, 0);
+            b.Hull(Chamfer, x, bridge, .119f, .155f, brow, brow + .014f, Steel, f.Plate);
+            for (int i = -2; i <= 2; i++)
+                b.Box(x + i * .035f, bridge + .141f, .003f, .004f, sill, brow, f.Edge);
+
+            // The aft control room's stays terminate at the foot of the radar arrays.
+            float mast = z - .137f, platform = floor + .207f;
+            b.Hull(Chamfer, x, mast, .079f, .103f, floor + .075f, platform, f.Plate, Steel, .23f);
+            b.Hull(Chamfer, x, mast, .076f, .087f, platform - .009f, platform, Steel, f.Edge);
+            b.Hull(Chamfer, x, mast, .059f, .062f, platform, platform + .089f, Joint, Steel, 0);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Box(x + side * .108f, bridge + i * .063f, .004f, .003f, sill, brow, f.Edge);
+                RadioWhip(b, V(x + side * .087f, brow + .014f, bridge - .061f), .121f);
+                b.Box(x + side * .059f, mast, .003f, .047f, platform + .012f, platform + .077f, Steel);
+                b.Box(x, mast + side * .062f, .045f, .003f, platform + .012f, platform + .077f, Steel);
+            }
+            b.Hull(Chamfer, x, mast, .062f, .066f, platform + .089f, platform + .116f, f.Plate, f.Edge, .4f);
+            b.Post(x, mast, platform + .116f, platform + .151f, .018f, Steel);
+            var scanner = new Forge();
+            scanner.Box(0, 0, .115f, .018f, 0, .039f, f.Edge);
+            scanner.Box(0, .018f, .104f, .003f, .005f, .034f, Joint);
+            Articulate(design, scanner, V(x, platform + .151f, mast), Motion.Sweep);
+        }
+
         // Long Beam
         static void IskurLongBeamDetails(Spec d, Forge b, Finish f)
         {

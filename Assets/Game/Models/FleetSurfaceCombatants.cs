@@ -314,6 +314,7 @@ namespace Tide
             Runway(b, lane, -.044f, .319f, 1.914f, floor, f);
             float tower = f.Faction == 1 ? -.801f : f.Faction == 2 ? -.243f : .072f;
             if (d.Id == "1.carrier3") SilentTenderIsland(design, f, width - .092f, tower, floor);
+            else if (d.Id == "2.carrier3") LongBeamIsland(design, f, width - .106f, tower, floor);
             else ShipBridge(design, f, width - .106f, tower, floor - .017f, .101f, .168f);
             b.Hull(Chamfer, width, 1.192f, .079f, .218f, deck - .029f, floor + .017f, f.Edge, f.Plate);
             GeuMount(design, d, f, 0, V(width, floor + .019f, 1.192f), .132f, .268f);
