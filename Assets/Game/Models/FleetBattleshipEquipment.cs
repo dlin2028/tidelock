@@ -33,7 +33,7 @@ namespace Tide
 
             // Yardarm coordinates on the existing GeuForemast. Keep the
             // signal halyards and aerials below the rotating search antenna.
-            const float mast = -.232f - .261f * .822f - .041f;
+            const float mast = HinterlandMast;
             for (int s = -1; s <= 1; s += 2)
             {
                 float wing = s * .328f;
@@ -55,21 +55,21 @@ namespace Tide
                 b.Post(lead.x, lead.z, .679f, lead.y, .011f, f.Badge);
                 b.Tube(yard, lead, .003f, .003f, Dark, 5);
 
-                // Separate outboard satellite terminals on braced sponsons.
+                // Flat antenna panels on braced outboard sponsons.
                 // The centerline stays clear for the after gun director.
                 float x = s * .47f;
                 const float z = -.583f;
                 b.Hull(Chamfer, x, z, .104f, .088f, .179f, .336f, Joint, f.Plate);
-                b.Shell(x, f.Plate, f.Edge, .31f, (.334f, z, .089f, .077f),
-                    (.518f, z, .068f, .053f), (.607f, z, .058f, .049f));
+                b.Hull(Chamfer, x, z, .081f, .068f, .334f, .607f, f.Plate, Steel);
                 b.Box(x, z, .094f, .072f, .601f, .622f, Steel);
-                b.Post(x, z, .62f, .663f, .062f, Joint);
-                b.Shell(x, f.Badge, f.Badge, .91f, (.658f, z, .063f, .041f),
-                    (.711f, z, .084f, .048f), (.763f, z, .069f, .041f),
-                    (.792f, z, .031f, .018f));
+                b.Box(x, z, .023f, .036f, .62f, .713f, Joint);
+                b.Hull(Chamfer, x, z, .043f, .102f, .647f, .762f, f.Edge, f.Badge);
+                b.Box(x + s * .043f, z, .005f, .089f, .656f, .746f, Dark);
+                for (int tile = -1; tile <= 1; tile++)
+                    b.Box(x + s * .049f, z + tile * .056f, .003f, .025f, .663f, .739f, Steel);
                 b.Tube(V(s * .38f, .329f, z), V(x, .609f, z), .017f, .011f, Steel, 6);
                 for (int i = 0; i < 4; i++)
-                    b.Box(x + s * (.083f - .004f * i), z, .008f, .042f,
+                    b.Box(x + s * .081f, z, .008f, .042f,
                         .391f + .029f * i, .404f + .029f * i, Joint);
 
                 // Suspended wire with an end insulator and a separate VHF whip.

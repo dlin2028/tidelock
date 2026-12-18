@@ -59,6 +59,61 @@ namespace Tide
         }
 
         // Hinterland
+        // The directors stand on the ends of the deckhouse. Leave only a
+        // shallow steel bearing exposed below each rotating assembly.
+        static void HinterlandFoundation(Forge b, Finish f, Vector3 root, float rise, float size, bool main)
+        {
+            float z = root.z, top = root.y + rise;
+            float shoulder = top - .29f * size;
+            if (main)
+            {
+                Deckhouse(b, f.Plate, Steel, (root.y - .012f, z, size * 1.23f, size * .96f),
+                    (shoulder, z, size * .96f, size * .81f));
+            }
+            else
+            {
+                float inward = z > 0 ? -1 : 1;
+                float step = root.y + rise * .46f;
+                Deckhouse(b, f.Plate, Steel,
+                    (root.y - .012f, z + inward * .174f, .26f, .315f),
+                    (step, z + inward * .145f, .213f, .218f));
+                b.Hull(Chamfer, 0, z + inward * .145f, .229f, .23f, step - .009f, step + .018f, Joint, f.Edge);
+                Deckhouse(b, f.Plate, Steel, (step + .016f, z + inward * .089f, .178f, .165f),
+                    (shoulder, z, .124f, .092f));
+                b.Hull(Chamfer, 0, z, .143f, .101f, shoulder - .019f, shoulder + .004f, Joint, f.Edge);
+            }
+            b.Hull(Circle12, 0, z, size * .79f, size * .79f, shoulder, top, Steel, Joint);
+        }
+
+        private void HinterlandBridge(Design design, Finish f)
+        {
+            var b = design.Hull;
+            Deckhouse(b, f.Plate, Steel, (.178f, -.225f, .34f, .471f),
+                (.392f, -.225f, .285f, .425f));
+            b.Hull(Chamfer, 0, -.222f, .302f, .437f, .387f, .415f, Joint, f.Edge);
+
+            // Forward-canted windows below the flag deck and optical rangefinder.
+            Deckhouse(b, f.Plate, Steel, (.413f, -.146f, .244f, .225f),
+                (.533f, -.146f, .211f, .188f));
+            Deckhouse(b, Glass, Joint, (.533f, -.146f, .211f, .188f),
+                (.588f, -.139f, .222f, .195f));
+            b.Hull(Chamfer, 0, -.139f, .24f, .21f, .586f, .606f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .051f, .532f, .042f), V(i * .054f, .589f, .056f), .005f, .005f, f.Edge, 4);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GeuCatwalk(b, s * .272f, -.497f, .104f, .414f, .056f);
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(s * .211f, .532f, -.146f + i * .064f),
+                        V(s * .222f, .589f, -.139f + i * .067f), .005f, .005f, f.Edge, 4);
+            }
+            Deckhouse(b, Joint, f.Plate, (.413f, -.47f, .117f, .122f),
+                (.673f, HinterlandMast, .064f, .062f));
+            GeuForemast(design, f, V(0, .673f, HinterlandMast), .261f);
+        }
+
+        const float HinterlandMast = -.232f - .261f * .822f - .041f;
+
         static void GeuHinterlandDetails(Design design, Forge b, Finish f)
         {
             for (int side = -1; side <= 1; side += 2)
