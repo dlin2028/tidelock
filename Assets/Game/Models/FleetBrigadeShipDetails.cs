@@ -278,6 +278,48 @@ namespace Tide
             }
         }
 
+        private void WakehookSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Carry the lookout wings at the same level as the wheelhouse sill.
+            const float sill = .562f, z = .108f, mast = -.121f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .012f, .237f, .339f),
+                (sill - .019f, -.018f, .184f, .261f));
+            b.Hull(Chamfer, 0, z, .241f, .187f, sill - .032f, sill, f.Edge, Steel, .04f);
+            Deckhouse(b, Glass, Joint, (sill, z, .188f, .145f), (.617f, z, .2f, .157f));
+            b.Hull(Chamfer, 0, z, .219f, .174f, .615f, .637f, f.Plate, f.Edge, .07f);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .05f, sill, .253f), V(i * .053f, .619f, .265f), .005f, .005f, Steel, 4);
+
+            SightHead(b, f, V(.1f, .637f, .167f), .071f);
+            RadioWhip(b, V(-.1f, .637f, .127f), .221f, .031f);
+
+            // Open tripod behind the pilothouse, with the stays meeting the radar post.
+            b.Hull(Chamfer, 0, mast, .115f, .105f, .536f, .583f, Joint, f.Plate);
+            b.Post(0, mast, .58f, .679f, .023f, Steel);
+            GeuForemast(design, f, V(0, .674f, mast), .144f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Tube(V(side * .099f, .578f, mast - .059f), V(0, .727f, mast), .013f, .008f, f.Edge, 6);
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(side * .188f, sill, z + .056f * i), V(side * .2f, .619f, z + .06f * i),
+                        .005f, .005f, f.Plate, 4);
+            }
+
+            // Low raked funnel with two separate grilled outlets and a Brigade band.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.544f, .177f, .178f),
+                (.485f, -.637f, .141f, .123f));
+            b.Hull(Chamfer, 0, -.637f, .144f, .125f, .482f, .51f, f.Stripe, f.Edge, 0);
+            b.Hull(Chamfer, 0, -.637f, .145f, .126f, .509f, .535f, Joint, Steel, .05f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * .065f;
+                b.Box(x, -.637f, .055f, .096f, .534f, .54f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(x, -.637f + .036f * i, .057f, .005f, .538f, .548f, Joint);
+            }
+        }
+
         // Wakehook
         static void BrigadeWakehookDetails(Forge b, Finish f)
         {

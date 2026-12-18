@@ -71,8 +71,10 @@ namespace Tide
             float width = beam * (f.Faction == 2 ? .716f : .794f);
             float height = d.Tier == 1 ? .307f : capital ? .199f : .255f;
             b.Hull(Chamfer, 0, -.185f, width * .987f, .911f, deck - .022f, deck + height * .369f, f.Plate, f.Edge);
-            ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
+            bool wakehook = d.Id == "1.frigate1";
             float roof = deck + height * .369f;
+            if (wakehook) WakehookSuperstructure(design, f, roof);
+            else ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
             if (picket)
             {
                 // Separate the two tracking faces from the bridge mast.
@@ -121,7 +123,7 @@ namespace Tide
                 b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
                     (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
-            else
+            else if (!wakehook)
             {
                 // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;
@@ -187,6 +189,25 @@ namespace Tide
                 Vector3 P(int s, int j) => Point(s, end < 0 ? 0 : 5, j);
                 b.Quad(P(-1, level), P(1, level), P(1, level + 1), P(-1, level + 1),
                     level == 0 ? bottom : level == 1 ? Dark : f.Plate, Vector3.forward * end);
+            }
+        }
+
+        // Flat welded plates between two clipped rectangles. Shifting the top
+        // station fore or aft gives the walls a rake without rounding the corners.
+        static void Deckhouse(Forge b, Alloy walls, Alloy roof,
+            (float y, float z, float w, float length) lower,
+            (float y, float z, float w, float length) upper)
+        {
+            Vector3 Corner(int i, (float y, float z, float w, float length) r)
+                => V(Chamfer[i].x * r.w, r.y, r.z + Chamfer[i].y * r.length);
+            Vector3 center = V(0, upper.y, upper.z);
+            for (int i = 0; i < Chamfer.Length; i++)
+            {
+                int j = (i + 1) % Chamfer.Length;
+                Vector3 a = Corner(i, upper), c = Corner(j, upper);
+                b.Quad(Corner(i, lower), Corner(j, lower), c, a, walls, (a + c) * .5f - center);
+                b.Face(center, a, c, roof, Vector3.up);
+                b.Face(V(0, lower.y, lower.z), Corner(i, lower), Corner(j, lower), walls, Vector3.down);
             }
         }
 
