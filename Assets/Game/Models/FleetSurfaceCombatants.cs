@@ -304,6 +304,35 @@ namespace Tide
             GeuForemast(design, f, V(x, floor + .211f, mast), .102f);
         }
 
+        private void SootBroodIsland(Design design, Finish f, float x, float z, float floor)
+        {
+            var b = design.Hull;
+            // The bridge projects over the forward end of a narrow armored casing.
+            float bridge = z + .158f;
+            b.Hull(Chamfer, x, z, .101f, .327f, floor - .018f, floor + .091f, f.Plate, Steel, .09f);
+            b.Hull(Chamfer, x, bridge, .083f, .127f, floor + .089f, floor + .147f, f.Plate, f.Edge);
+            b.Hull(Chamfer, x, bridge, .106f, .143f, floor + .141f, floor + .156f, FieldBronze, Steel);
+            GeuCab(b, f, x, bridge, floor + .156f, .101f, .128f, .074f);
+            SightHead(b, f, V(x + .043f, floor + .235f, bridge + .049f), .054f);
+            RadioWhip(b, V(x - .054f, floor + .235f, bridge), .147f, .025f);
+
+            // Separate the radar pedestal from the hot uptakes aft.
+            float mast = z - .056f, stack = z - .217f;
+            b.Hull(Chamfer, x, mast, .066f, .069f, floor + .089f, floor + .254f, f.Plate, Steel, .31f);
+            GeuForemast(design, f, V(x, floor + .254f, mast), .105f);
+            b.Hull(Chamfer, x, stack, .077f, .082f, floor + .089f, floor + .179f, f.Carbon, f.Edge);
+            b.Hull(Chamfer, x, stack, .073f, .079f, floor + .176f, floor + .19f, FieldBronze, Steel);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(x + side * .033f, stack, .024f, .059f, floor + .19f, floor + .194f, Dark);
+                for (int row = 0; row < 3; row++)
+                {
+                    float y = floor + .106f + row * .019f;
+                    b.Box(x + side * .077f, stack, .006f, .054f, y, y + .009f, FieldBronze);
+                }
+            }
+        }
+
         private void FlightIsland(Design design, Spec d, Finish f, float deck)
         {
             var b = design.Hull;
@@ -315,6 +344,7 @@ namespace Tide
             float tower = f.Faction == 1 ? -.801f : f.Faction == 2 ? -.243f : .072f;
             if (d.Id == "1.carrier3") SilentTenderIsland(design, f, width - .092f, tower, floor);
             else if (d.Id == "2.carrier3") LongBeamIsland(design, f, width - .106f, tower, floor);
+            else if (d.Id == "3.carrier3") SootBroodIsland(design, f, width - .106f, tower, floor);
             else ShipBridge(design, f, width - .106f, tower, floor - .017f, .101f, .168f);
             b.Hull(Chamfer, width, 1.192f, .079f, .218f, deck - .029f, floor + .017f, f.Edge, f.Plate);
             GeuMount(design, d, f, 0, V(width, floor + .019f, 1.192f), .132f, .268f);
