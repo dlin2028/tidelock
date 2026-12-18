@@ -7,6 +7,73 @@ namespace Tide
         static readonly Color Ember = new Color(1f, .43f, .18f);
         static readonly Color Smoke = new Color(.16f, .18f, .21f);
 
+        void DrawNavalImpact(CameraFrame frame, Vector3 pos, in Flash hit, in Impact impact, float age)
+        {
+            var kind = hit.Gun.Kind;
+            bool torpedo = kind is ShotKind.Torpedo or ShotKind.AntiTorpedo;
+            bool surface = hit.TerrainImpact is Vector3 point &&
+                (hit.Kind == "hit" || (point - hit.Pos).sqrMagnitude < .001f);
+            bool water = (torpedo || hit.Pos.y <= .15f || surface && hit.Pos.y < .4f)
+                && world.Map.Height(Xz(pos)) < -.05f;
+            bool deep = water && torpedo && hit.Pos.y < -.65f;
+            var fx = deep ? frame.Submerged : frame.Flight;
+            if (fx.Count >= 2048) return;
+            if (water) pos.y = deep ? hit.Pos.y : .08f;
+
+            float t = age / impact.Duration;
+            float size = impact.Size;
+            int seed = (hit.Tick * 31 + hit.Slot * 71 + hit.Flight.Source * 43 + Mathf.RoundToInt(pos.x * 12 + pos.z * 7)) & 65535;
+            float angle = Hash01(seed, 19) * Mathf.PI * 2;
+            Color hot = Color.Lerp(impact.Tint, Ivory, .62f);
+            Color edge = water ? Spindrift : kind == ShotKind.Bolt ? impact.Tint : Ember;
+            float pulse = 1 - Mathf.Clamp01(age / Mathf.Min(.16f, impact.Duration * .48f));
+            if (pulse > 0)
+            {
+                fx.Glow(pos, size * (2.4f - pulse), Opacity(water ? Spindrift : hot, pulse));
+                Vector3 flare = Radial(angle) * (size * (2 - pulse));
+                fx.Streak(pos - flare, pos + flare, size * .13f, size * .13f, Opacity(hot, pulse), Opacity(hot, pulse));
+            }
+
+            // The pressure wave runs ahead of the falling spray. Keep deep charges below the surface.
+            if (water && !deep)
+            {
+                float radius = size * (.28f + 2.2f * Mathf.Sqrt(t));
+                float width = size * (.08f + .14f * t);
+                Color foam = Opacity(Spindrift, .86f * (1 - t));
+                Vector3 last = pos + Radial(angle) * radius;
+                for (int i = 1; i <= 16; i++)
+                {
+                    Vector3 next = pos + Radial(angle + i * Mathf.PI / 8) * radius;
+                    fx.Wake(last, next, width, width, foam, foam);
+                    last = next;
+                }
+            }
+
+            // Stagger the jets so the crown breaks up as the fragments cool.
+            int count = kind == ShotKind.Shell || torpedo ? 8 : 5;
+            for (int i = 0; i < count; i++)
+            {
+                float u = t * (1 + .45f * Hash01(seed, i));
+                if (u >= 1) continue;
+                float spread = water ? 1.38f : kind == ShotKind.Bolt ? 2.8f : 2.1f;
+                Vector3 path = Radial(angle + i * 2.4f) * (spread * (.67f + .55f * Hash01(seed + 7, i)));
+                float rise = (water ? 7 : 4) * (.65f + .65f * Hash01(seed + 23, i));
+                Vector3 head = pos + size * u * (path + Vector3.up * (rise * (1 - u)));
+                if (deep)
+                {
+                    head.y = Mathf.Min(-.1f, pos.y + size * u * rise * .46f);
+                    fx.Puff(head, size * (.1f + .22f * u), Opacity(Spindrift, .8f * (1 - u)), seed + i, u);
+                    continue;
+                }
+                float v = Mathf.Max(0, u - (water ? .23f : .16f));
+                Vector3 tail = pos + size * v * (path + Vector3.up * (rise * (1 - v)));
+                float width = size * (water ? .14f : .064f);
+                fx.Streak(tail, head, 0, width, Opacity(edge, 0), Opacity(Color.Lerp(hot, edge, u * 2), 1 - u));
+                if (water || kind == ShotKind.Rocket)
+                    fx.Puff(head, size * (.13f + .23f * u), Opacity(water ? Spindrift : Smoke, .7f * (1 - u)), seed + i, u);
+            }
+        }
+
         void DrawEffects(Game game, Camera camera, float detail, CameraFrame frame)
         {
             int viewer = game.Viewer;
@@ -15,6 +82,7 @@ namespace Tide
             int lingeringBlasts = 0;
             int largeBursts = 0;
             int heavyBursts = 0;
+            int navalBursts = 0;
             int projectiles = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
@@ -142,6 +210,12 @@ namespace Tide
                     bool heavy = (impact.Size > Impact.HeavySize || flash.ArcTargets != null)
                         && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
                     DrawImpact(frame, camera, origin, flash, impact, age, detail, heavy);
+                    if (flash.Emitter is { Tier: 3, MadeAt: Branch.Naval } && flash.Flight != null && flash.Gun != null &&
+                        detail > .24f && navalBursts < 16 && impact.Size * camera.pixelHeight > camera.orthographicSize * 6)
+                    {
+                        DrawNavalImpact(frame, origin, flash, impact, age);
+                        navalBursts++;
+                    }
                     if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age, impact.Tint);
                 }
                 else DrawFlash(game, camera, frame, flash, age, age / duration, detail);
