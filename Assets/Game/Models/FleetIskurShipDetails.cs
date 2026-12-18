@@ -685,6 +685,27 @@ namespace Tide
         }
 
         // Blind Angle
+        static readonly Vector2[] BlindAngleFoil = Outline(
+            -.08f, -1, .08f, -1, 1, .05f, 1, .76f, .43f, 1, -.43f, 1, -1, .76f, -1, .05f);
+
+        void IskurBlindAngleSail(Design design, Finish f, float h, float sail)
+        {
+            Forge b = design.Hull;
+            float roof = h + .129f;
+            // The long tapered root blends the sail into the pressure hull.
+            b.Hull(BlindAngleFoil, 0, sail - .058f, .069f, .256f, h - .032f, h + .032f, f.Edge, f.Plate, .31f);
+            b.Hull(BlindAngleFoil, 0, sail - .032f, .044f, .152f, h + .01f, roof, f.Plate, f.Carbon, .09f);
+            b.Hull(Chamfer, 0, sail + .043f, .025f, .035f, roof - .002f, roof + .005f, Steel, Joint);
+            b.Post(0, sail - .095f, roof - .003f, roof + .055f, .005f, Joint);
+            b.Post(0, sail - .034f, roof - .004f, roof + .016f, .016f, f.Edge);
+
+            var scope = new Forge();
+            scope.Post(0, 0, .012f, .091f, .008f, Steel);
+            scope.Hull(Chamfer, 0, .004f, .015f, .018f, .084f, .111f, Joint, f.Plate);
+            scope.Box(0, .022f, .01f, .002f, .089f, .104f, Glass);
+            Articulate(design, scope, V(0, roof, sail - .034f), Motion.Sweep);
+        }
+
         static void IskurBlindAngleDetails(Forge b, Finish f)
         {
             // Open channels separate the passive hydrophones from the pressure hull.

@@ -88,17 +88,22 @@ namespace Tide
                     }
                 }
                 Articulate(design, planes, hinge, Motion.Flap);
-                b.Shell(0, f.Plate, f.Edge, .56f,
-                    (h * .79f, sail, .087f, .273f), (h + .038f, sail, .069f, .198f),
-                    (h + .131f, sail - .034f, .042f, .094f));
                 IskurHatch(b, f, 0, .484f * length, h, .071f / d.Radius);
-                var mast = new Forge();
-                mast.Post(0, 0, -.015f, .156f, .014f, Steel);
-                mast.Box(0, 0, .138f, .028f, .13f, .188f, f.Plate);
-                mast.Box(0, .027f, .116f, .007f, .142f, .174f, Glass);
-                IskurOptics(mast, f, V(.062f, .156f, .014f), Vector3.forward, .037f);
-                RadioWhip(b, V(0, h + .096f, sail + .052f), .247f, .033f);
-                Articulate(design, mast, V(0, h + .129f, sail - .034f), Motion.Sweep);
+                if (d.Id == "2.submarine1")
+                    IskurBlindAngleSail(design, f, h, sail);
+                else
+                {
+                    b.Shell(0, f.Plate, f.Edge, .56f,
+                        (h * .79f, sail, .087f, .273f), (h + .038f, sail, .069f, .198f),
+                        (h + .131f, sail - .034f, .042f, .094f));
+                    var mast = new Forge();
+                    mast.Post(0, 0, -.015f, .156f, .014f, Steel);
+                    mast.Box(0, 0, .138f, .028f, .13f, .188f, f.Plate);
+                    mast.Box(0, .027f, .116f, .007f, .142f, .174f, Glass);
+                    IskurOptics(mast, f, V(.062f, .156f, .014f), Vector3.forward, .037f);
+                    RadioWhip(b, V(0, h + .096f, sail + .052f), .247f, .033f);
+                    Articulate(design, mast, V(0, h + .129f, sail - .034f), Motion.Sweep);
+                }
                 if (silo)
                 {
                     IskurCover(b, f, 0, -.316f, .189f, .616f, .14f, h + .057f);
