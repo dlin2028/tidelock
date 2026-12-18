@@ -602,6 +602,39 @@ namespace Tide
         }
 
         // Hydroline
+        private void HydrolineSuperstructure(Design design, Finish f, float floor, float deck)
+        {
+            var b = design.Hull;
+            // Wide bridge wings overlook the transducer well and both side passages.
+            float gallery = floor + .119f;
+            Deckhouse(b, f.Plate, Steel, (floor - .006f, .117f, .237f, .597f),
+                (gallery, .132f, .195f, .531f));
+            b.Hull(Chamfer, 0, .456f, .294f, .215f, gallery - .019f, gallery, Joint, f.Edge);
+            GeuCab(b, f, 0, .456f, gallery, .218f, .171f, .101f, .043f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GeuCatwalk(b, side * .282f, .327f, .585f, gallery, .046f);
+                RadioWhip(b, V(side * .174f, gallery + .1f, .382f), .16f);
+                b.Hull(Chamfer, side * .089f, 1.129f, .085f, .188f, deck, deck + .026f, Joint, f.Edge);
+                b.Box(side * .089f, 1.129f, .066f, .146f, deck + .026f, deck + .032f, f.Plate);
+            }
+
+            // A raked mast carries the scanning bar above the fixed receiver panels.
+            float yard = gallery + .178f;
+            Deckhouse(b, f.Plate, Steel, (gallery, .1f, .117f, .144f),
+                (yard, .04f, .072f, .074f));
+            b.Hull(Chamfer, 0, .04f, .084f, .084f, yard, yard + .078f, Joint, f.Edge);
+            for (int side = -1; side <= 1; side += 2)
+                b.Box(side * .084f, .04f, .004f, .055f, yard + .011f, yard + .065f, Steel);
+            GeuForemast(design, f, V(0, yard + .078f, .04f), .121f);
+
+            // The machinery exhaust ends forward of the array winch.
+            Deckhouse(b, f.Plate, Joint, (floor, -.608f, .145f, .134f),
+                (gallery + .054f, -.684f, .112f, .105f));
+            for (int i = -2; i <= 2; i++)
+                b.Box(0, -.684f + i * .033f, .084f, .012f, gallery + .054f, gallery + .061f, Dark);
+        }
+
         static void IskurHydrolineDetails(Forge b, Finish f)
         {
             // A three-point spider suspends the fleet relay lens inside the aft optical frame.
