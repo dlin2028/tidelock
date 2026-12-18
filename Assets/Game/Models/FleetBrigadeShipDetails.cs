@@ -162,6 +162,49 @@ namespace Tide
             }
         }
 
+        private void FlickerwakeSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Wing stations flank a forward-raked wheelhouse under a projecting brow.
+            const float sill = .447f, bridge = .151f, mast = -.167f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .031f, .209f, .364f),
+                (sill - .012f, .019f, .17f, .301f));
+            b.Hull(Chamfer, 0, bridge, .228f, .169f, sill - .027f, sill, f.Edge, Steel);
+            Deckhouse(b, Glass, Joint, (sill, bridge, .169f, .129f), (.498f, bridge, .181f, .143f));
+            b.Hull(Chamfer, 0, bridge, .194f, .157f, .497f, .516f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .043f, sill, .28f), V(i * .046f, .499f, .294f), .005f, .005f, Steel, 4);
+            SightHead(b, f, V(.093f, .516f, .188f), .071f);
+            RadioWhip(b, V(-.093f, .516f, .144f), .221f, .031f);
+
+            // Mount the tracking arrays on the sloping mast faces below the rotating scanner.
+            Deckhouse(b, f.Plate, Steel, (.421f, mast, .158f, .133f), (.612f, mast, .098f, .098f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector3 Panel(float y, float z, float offset) =>
+                    V(s * (.158f - (y - .421f) * .06f / .191f + offset), y, mast + z);
+                void Face(float bottom, float top, float span, float offset, Alloy material) =>
+                    b.Quad(Panel(bottom, -span, offset), Panel(bottom, span, offset),
+                        Panel(top, span, offset), Panel(top, -span, offset), material, Vector3.right * s);
+                Face(.458f, .589f, .079f, .002f, Joint);
+                Face(.47f, .577f, .068f, .004f, Steel);
+                b.Box(s * .211f, bridge, .01f, .122f, sill, .471f, f.Plate);
+            }
+            GeuForemast(design, f, V(0, .612f, mast), .134f);
+
+            // Split exhaust grilles on a swept funnel abaft the radar.
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.552f, .164f, .199f),
+                (.457f, -.641f, .128f, .126f));
+            b.Hull(Chamfer, 0, -.641f, .129f, .127f, .456f, .481f, f.Stripe, Steel, 0);
+            b.Hull(Chamfer, 0, -.641f, .132f, .129f, .48f, .507f, Joint, Steel);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(s * .057f, -.641f, .047f, .095f, .506f, .511f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .057f, -.641f + i * .034f, .048f, .005f, .51f, .519f, Joint);
+            }
+        }
+
         // Flickerwake
         static void BrigadeFlickerwakeDetails(Forge b, Finish f)
         {
