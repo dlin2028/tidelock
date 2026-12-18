@@ -182,6 +182,46 @@ namespace Tide
                     .438f + row * .021f, .45f + row * .021f, row == 0 ? f.Core : FieldTrim);
         }
 
+        private void CoilbackSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            // Broad bridge wings overlook the forward battery. The tracking
+            // faces have their own outboard mounts aft of the mast.
+            float sill = deck + .157f, roof = sill + .058f;
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, .037f, .201f, .349f),
+                (sill, .016f, .164f, .293f));
+            b.Hull(Chamfer, 0, .159f, .232f, .162f, sill - .023f, sill, f.Edge, Steel);
+            Deckhouse(b, FieldGlass, Joint, (sill, .159f, .196f, .135f),
+                (roof, .172f, .206f, .145f));
+            b.Hull(Chamfer, 0, .172f, .219f, .158f, roof - .002f, roof + .018f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .049f, sill, .294f), V(i * .051f, roof, .317f), .005f, .005f, FieldBronze, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                    b.Tube(V(side * .196f, sill, .159f + i * .085f),
+                        V(side * .206f, roof, .172f + i * .085f), .005f, .005f, FieldBronze, 4);
+                RadioWhip(b, V(side * .174f, roof + .018f, .095f), .144f);
+            }
+            SightHead(b, f, V(0, roof + .018f, .231f), .065f);
+            Deckhouse(b, f.Plate, Steel, (sill - .005f, -.119f, .132f, .138f),
+                (roof + .098f, -.162f, .075f, .078f));
+            GeuForemast(design, f, V(0, roof + .098f, -.162f), .181f);
+
+            // Twin exhaust trunks share a low intake casing between the arrays.
+            b.Hull(Chamfer, 0, -.671f, .171f, .329f, deck - .006f, deck + .074f, f.Plate, Steel);
+            for (int i = 0; i < 2; i++)
+            {
+                float z = -.503f - i * .305f, lip = deck + .214f - i * .036f;
+                Deckhouse(b, f.Plate, Steel, (deck + .07f, z, .147f, .135f),
+                    (lip, z - .066f, .116f, .091f));
+                b.Hull(Chamfer, 0, z - .066f, .121f, .096f, lip - .011f, lip + .006f, f.Stripe, Steel);
+                b.Hull(Chamfer, 0, z - .066f, .119f, .094f, lip + .005f, lip + .036f, Joint, Dark);
+                for (int j = -2; j <= 2; j++)
+                    b.Box(0, z - .066f + j * .031f, .099f, .005f, lip + .035f, lip + .042f, Steel);
+            }
+        }
+
         // Coilback
         static void XebyllCoilbackDetails(Forge b, Finish f)
         {

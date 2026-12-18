@@ -67,6 +67,7 @@ namespace Tide
             }
             bool flickerwake = d.Id == "1.cruiser2";
             bool sextant = d.Id == "2.cruiser2";
+            bool coilback = d.Id == "3.cruiser2";
             bool picket = d.Role == Role.Cruiser;
             float bridgeZ = sonar ? .47f : picket ? -.009f : f.Faction == 2 ? .249f : f.Faction == 1 ? .016f : .356f;
             if (d.MainBattery != null && capital) bridgeZ = -.015f;
@@ -87,6 +88,7 @@ namespace Tide
             else if (blackSpume) BlackSpumeSuperstructure(design, f, roof);
             else if (shelfWalker) ShelfWalkerSuperstructure(design, f, roof);
             else if (flickerwake) FlickerwakeSuperstructure(design, f, roof);
+            else if (coilback) CoilbackSuperstructure(design, f, roof);
             else if (sextant) SextantSuperstructure(design, f, roof);
             else ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
             if (picket && !flickerwake)
@@ -137,7 +139,7 @@ namespace Tide
                 b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
                     (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
-            else if (!flickerwake && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
+            else if (!flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
             {
                 // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;
