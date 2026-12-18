@@ -23,6 +23,7 @@ namespace Tide
         readonly bool scaledProjectiles;
         readonly bool freeProjectiles;
         readonly bool adaptiveStrategy;
+        readonly bool tutorialOpponent;
         internal bool FactoryLaunches { get; }
         public float Size => Map.Size;
         public readonly Setup Config;
@@ -60,6 +61,7 @@ namespace Tide
             FactoryLaunches = replayVersion >= 21;
             reserveLanes = replayVersion >= 45;
             adaptiveStrategy = replayVersion >= 23;
+            tutorialOpponent = replayVersion >= 46 && config.Guided;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);

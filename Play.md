@@ -11,7 +11,7 @@ These shortcuts use the default **Direct** layout. Press **F1** for controls and
 3. Press **Q** or click **Tank** once. Look in **Queue** to follow production. You already have tanks nearby, so you can try the next step right away.
 4. Click **Select tanks** and right-click open ground. Hold **Shift** and right-click another point to add a second stop.
 
-Click **Start battle** when you're ready. Keep your commander alive and defeat the other commander. To practice again, open **Menu → Start a new guided match**.
+Click **Start battle** when you're ready. The tutorial opponent keeps a small base and sends up to two ground units every three minutes. Keep your commander alive and defeat the other commander. To practice again, open **Menu → Start a new guided match**.
 
 ## Reading the battlefield
 

@@ -71,6 +71,11 @@ namespace Tide
                 if (player.Out || !player.Seat.AI || Tick<player.Id*2) continue;
                 var brain=strategyBrains[player.Id];
                 if (Tick<brain.NextThink) continue;
+                if (tutorialOpponent)
+                {
+                    StrategyTutorial(player,brain);
+                    continue;
+                }
                 brain.NextThink=Tick+Mathf.Max(7,12-StrategyLevel);
                 if (!brain.Tuned)
                 {
@@ -99,6 +104,41 @@ namespace Tide
                 }
                 if (adaptiveStrategy) StrategyTactics(player,brain,home,enemy);
                 else StrategyManeuver(player,brain,home,enemy);
+            }
+        }
+
+        void StrategyTutorial(Player player,StrategyBrain brain)
+        {
+            // Think first runs after Start battle, however long the opening lessons took.
+            const int minute=600;
+            if (brain.NextThink==0)
+            {
+                brain.NextThink=Tick+minute;
+                brain.NextStrike=Tick+3*minute;
+                return;
+            }
+            brain.NextThink=Tick+minute;
+            StrategySurvey(player,brain);
+            if (brain.Count(Role.Tank)<4 && player.Count<Config.Cap)
+            {
+                Spec tank=StrategyFactionSpec(player.Id,Role.Tank,1,Branch.Land);
+                foreach (var factory in brain.Factories)
+                {
+                    if (factory.Queue.Count>0 || !CanMake(factory,tank)) continue;
+                    StrategySend(factory,ActionKind.Train,id:tank.Id);
+                    break;
+                }
+            }
+
+            if (Tick<brain.NextStrike) return;
+            brain.NextStrike=Tick+3*minute;
+            Vector2 enemy=StrategyEnemyHome(player.Id);
+            int sent=0;
+            foreach (var unit in brain.Army)
+            {
+                if (unit.Role!=Role.Tank || unit.First!=null) continue;
+                StrategySend(unit,ActionKind.Advance,enemy);
+                if (++sent==2) break;
             }
         }
 

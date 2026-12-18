@@ -96,6 +96,12 @@ namespace Tide
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Generator),home+new Vector2(-11,-13),12);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Generator),home+new Vector2(-17,-13),12);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Radar),home+new Vector2(11,-11),12);
+            if (tutorialOpponent && player.Seat.AI)
+            {
+                for (int j=0;j<2;j++)
+                    StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Tank,1,Branch.Land),home+new Vector2(-2+j*4,8),8);
+                return;
+            }
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Turret),home+new Vector2(-11,15),12);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Turret),home+new Vector2(11,15),12);
             StrategyPlaceStarter(owner,StrategyFactionSpec(owner,Role.Engineer),home+new Vector2(-4,-4),8);

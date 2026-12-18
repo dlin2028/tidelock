@@ -47,7 +47,7 @@ namespace Tide
         public string Custom="", Mods="", Scenario="";
 
         // First Orders teaches production at a prebuilt land factory.
-        public static Setup GuidedMatch() => new Setup { Guided = true, Km = 15, Army = 1 };
+        public static Setup GuidedMatch() => new Setup { Guided = true, Km = 15, Army = 1, Difficulty = 0 };
     }
     [Serializable] public class Gun
     {
