@@ -4,6 +4,62 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        // The missile magazine shares the forward end of the bridge gallery.
+        const float BreakPulseGallery = .393f;
+
+        static void BreakPulseLauncher(Forge b, Finish f, Vector3 root, float rise, float size)
+        {
+            float z = root.z, top = root.y + rise, shoulder = top - .3f * size;
+            Deckhouse(b, f.Plate, Steel, (BreakPulseGallery, z - .039f, .134f, .174f),
+                (shoulder, z, .103f, .106f));
+            b.Hull(Chamfer, 0, z, .116f, .119f, shoulder - .018f, shoulder, Joint, f.Edge);
+            b.Hull(Circle12, 0, z, .79f * size, .79f * size, shoulder, top, Steel, Joint);
+        }
+
+        private void BreakPulseSuperstructure(Design design, Finish f, float deck)
+        {
+            var b = design.Hull;
+            float gallery = BreakPulseGallery, sill = gallery + .098f, roof = sill + .044f;
+            Deckhouse(b, f.Plate, Steel, (deck - .009f, .047f, .166f, .617f),
+                (gallery, .061f, .144f, .538f));
+            b.Hull(Chamfer, 0, .061f, .171f, .555f, gallery - .019f, gallery, Joint, f.Edge);
+
+            // Flared bridge wings give a view down both sides of the launcher.
+            Deckhouse(b, f.Plate, Steel, (gallery, .082f, .134f, .167f),
+                (sill, .087f, .165f, .139f));
+            Deckhouse(b, Glass, Joint, (sill, .087f, .165f, .139f),
+                (roof, .094f, .177f, .148f));
+            b.Hull(Chamfer, 0, .094f, .189f, .16f, roof - .002f, roof + .013f, f.Plate, f.Edge);
+            for (int i = -3; i <= 3; i++)
+                b.Tube(V(i * .042f, sill, .226f), V(i * .045f, roof, .242f), .004f, .004f, Steel, 4);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GeuCatwalk(b, s * .163f, -.375f, .189f, gallery, .042f);
+                for (int i = -2; i <= 2; i++)
+                    b.Tube(V(s * .165f, sill, .087f + i * .051f),
+                        V(s * .177f, roof, .094f + i * .054f), .004f, .004f, Steel, 4);
+            }
+
+            Deckhouse(b, f.Plate, Steel, (gallery, -.166f, .113f, .099f),
+                (roof + .042f, -.197f, .071f, .066f));
+            GeuForemast(design, f, V(0, roof + .042f, -.197f), .138f);
+
+            // Swept twin exhaust ducts and a low aft steering station.
+            Deckhouse(b, f.Plate, Steel, (deck - .007f, -.712f, .151f, .172f),
+                (.443f, -.786f, .106f, .113f));
+            b.Hull(Chamfer, 0, -.786f, .113f, .119f, .429f, .446f, f.Stripe, Steel);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.Box(s * .048f, -.786f, .041f, .09f, .446f, .458f, Dark);
+                for (int i = -2; i <= 2; i++)
+                    b.Box(s * .048f, -.786f + i * .034f, .043f, .004f, .457f, .463f, Steel);
+            }
+            Deckhouse(b, f.Plate, Steel, (deck - .006f, -.983f, .129f, .107f),
+                (.287f, -.983f, .111f, .091f));
+            b.Hull(Chamfer, 0, -.983f, .11f, .09f, .287f, .319f, Glass, Joint);
+            b.Hull(Chamfer, 0, -.983f, .122f, .098f, .319f, .331f, Steel, f.Edge);
+        }
+
         // Break Pulse
         static void BrigadeBreakPulseDetails(Forge b, Finish f)
         {

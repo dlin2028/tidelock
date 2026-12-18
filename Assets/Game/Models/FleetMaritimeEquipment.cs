@@ -272,6 +272,11 @@ namespace Tide
         static void BattlecruiserOutfit(Design design, Spec d, Forge b, Finish f)
         {
             if (d.Id == "0.battlecruiser3" && d.MainBattery != null) return;
+            if (d.Id == "1.battlecruiser3")
+            {
+                OutriggerBoats(b, f);
+                return;
+            }
             bool foil = f.Faction == 0;
             float aft = -.928f / design.Profile.z;
             float forward = .465f / design.Profile.z;
@@ -337,8 +342,14 @@ namespace Tide
                 b.Post(lamp, forward, .298f, .34f, .01f, Joint);
                 b.Tube(V(lamp, .342f, forward - .019f), V(lamp, .342f, forward + .022f),
                     .016f, .023f, Steel, 8, Lamp);
+            }
+            if (!foil && f.Faction != 3) OutriggerBoats(b, f);
+        }
 
-                if (foil || f.Faction == 3) continue;
+        static void OutriggerBoats(Forge b, Finish f)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
                 // The outriggers carry rescue boats on cradles with two lifting falls.
                 float boat = s * (f.Faction == 1 ? .341f : .38f);
                 b.Loft(boat, Joint, f.Edge, .55f, (-1.131f, .251f, .038f, .046f),
