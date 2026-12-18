@@ -282,6 +282,45 @@ namespace Tide
         }
 
         // Crossing Guard
+        private void CrossingGuardBridge(Design design, Finish f)
+        {
+            var b = design.Hull;
+            // A narrow wheelhouse leaves room for the lookout wings and the aft vehicle lane.
+            b.Hull(Chamfer, 0, .035f, .187f, .324f, .151f, .256f, f.Plate, f.Edge);
+            b.Hull(Chamfer, 0, .086f, .159f, .233f, .251f, .278f, Joint, f.Plate);
+            b.Hull(Chamfer, 0, .086f, .148f, .224f, .276f, .335f, Glass, Glass, 0);
+            b.Hull(Chamfer, 0, .086f, .167f, .241f, .333f, .354f, f.Plate, f.Edge, .06f);
+            for (int i = -2; i <= 2; i++)
+                b.Box(i * .05f, .31f, .004f, .006f, .276f, .335f, f.Plate);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = -2; i <= 2; i++)
+                    b.Box(side * .148f, .086f + i * .071f, .005f, .005f, .276f, .335f, f.Plate);
+                b.Box(side * .085f, -.171f, .041f, .048f, .253f, .267f, Joint);
+                for (int i = 0; i < 4; i++)
+                    b.Box(side * .085f, -.204f + i * .022f, .036f, .005f, .266f, .274f, Steel);
+            }
+            b.Hull(Chamfer, 0, -.108f, .048f, .058f, .348f, .426f, Joint, f.Plate);
+            GeuForemast(design, f, V(0, .421f, -.108f), .178f);
+            b.Hull(Chamfer, 0, .187f, .103f, .103f, .352f, .395f, f.Plate, Steel);
+            b.Box(0, .187f, .069f, .069f, .394f, .403f, Joint);
+
+            // The forecastle narrows with the bow. Flat armour plates support the gun
+            // above the missile rack while leaving a walkway along each side.
+            var deck = Outline(-.76f,-1, .76f,-1, 1,-.72f, .94f,.28f,
+                .56f,1, -.56f,1, -.94f,.28f, -1,-.72f);
+            b.Hull(deck, 0, .706f, .246f, .386f, .149f, .321f, f.Plate, f.Edge, .11f);
+            b.Hull(Chamfer, 0, .719f, .184f, .285f, .319f, .463f, f.Plate, f.Edge, .16f);
+            b.Hull(Chamfer, 0, .764f, .139f, .159f, .462f, .558f, f.Plate, Steel);
+            b.Hull(Chamfer, 0, .764f, .105f, .105f, .557f, .583f, Joint, Steel);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(side * .184f, .689f, .006f, .061f, .328f, .431f, f.Stripe);
+                b.Box(side * .184f, .775f, .006f, .014f, .328f, .431f, f.Badge);
+                b.Box(side * .209f, .557f, .012f, .121f, .32f, .327f, Steel);
+            }
+        }
+
         static void GeuCrossingGuardDetails(Design design, Forge b, Finish f)
         {
             // Raked hoists flank the engineer's ramp. The falls run down to the two outer toe pins.
@@ -323,18 +362,6 @@ namespace Tide
                     b.Box(track, -1.173f - i * .043f, .053f, .009f, .204f, .211f, Steel);
                 b.Box(side * .161f, -.879f, .007f, .235f, .176f, .181f, Warning);
                 b.Box(side * .16f, -1.134f, .011f, .014f, .201f, .207f, f.Core);
-
-                Vector3 Low(float dz) => V(side * (.2744f - .019f * Mathf.Abs(.15f - dz)), .204f, .565f + dz);
-                Vector3 Fold(float dz) => V(side * (.2198f - .017f * Mathf.Abs(.048f - dz)), .336f, .671f + dz);
-                Vector3 High(float dz) => V(side * (.181f - .022f * dz), .442f, .756f + dz);
-                void BowBand(float rear, float front, Alloy paint)
-                {
-                    Vector3 outward = Vector3.right * side;
-                    b.Quad(Low(rear), Low(front), Fold(front), Fold(rear), paint, outward);
-                    b.Quad(Fold(rear), Fold(front), High(front), High(rear), paint, outward);
-                }
-                BowBand(0, .112f, f.Stripe);
-                BowBand(.134f, .16f, f.Badge);
             }
         }
 

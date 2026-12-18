@@ -443,7 +443,9 @@ namespace Tide
                 }
             }
             float zBridge = barge ? (d.MainBattery == null ? -1.025f : -.232f) : patrol ? .079f : -.097f;
-            GeuWheelhouse(design, d, f, zBridge, barge ? .261f : .178f, barge ? .414f : patrol ? .188f : .254f, barge ? .19f : .164f);
+            bool cutter = d.Id == "0.frigate1";
+            if (cutter) CrossingGuardBridge(design, f);
+            else GeuWheelhouse(design, d, f, zBridge, barge ? .261f : .178f, barge ? .414f : patrol ? .188f : .254f, barge ? .19f : .164f);
             float rail = ServiceHeight(d, design.Profile.y);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -486,6 +488,13 @@ namespace Tide
                 // The independent close-defense head needs an unobstructed
                 // forward line above the bridge and the paired radomes.
                 GeuMount(design, d, f, 3, V(0, .409f, .012f), .139f, .367f, rise: .224f);
+                return;
+            }
+            if (cutter)
+            {
+                // The folded gun deck carries both turntables at their original pivot heights.
+                GeuMount(design, d, f, 0, V(0, .455f + .128f, .764f), .147f, .372f);
+                GeuMount(design, d, f, 1, V(0, .347f + .056f, .187f), .109f, .253f);
                 return;
             }
             if (patrol)
