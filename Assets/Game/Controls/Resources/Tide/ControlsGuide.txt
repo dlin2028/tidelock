@@ -104,8 +104,10 @@ P                   Pause local match           + or -          Change game spee
 Return              Chat
 
 BOTH LAYOUTS
-Click or drag to select. Shift+click toggles a unit. Shift+drag adds a box.
-Alt+drag includes structures. Double-click selects matching units in view.
+Drag a box to select mobile combat units and commanders. If there are none,
+the box selects other mobile units before structures. Alt+drag includes all.
+Shift+drag adds a box. Click to select one unit. Shift+click toggles it.
+Double-click selects matching units in view.
 Ctrl+0 to 9 saves a group. Tap its number to recall. Double-tap to center.
 Shift+number adds the group to your selection. The group bar also accepts
 Ctrl-click or Cmd-click to save and Shift-click to add.

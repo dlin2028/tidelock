@@ -738,16 +738,30 @@ namespace Tide
         {
             var rect = FieldDragRect(gesture.StartPixel, fieldPointerPixel);
             fieldIds.Clear();
-            bool mobile = false;
+            bool includeAll = ChartAlt;
+            int bestPriority = 0;
             foreach (Unit unit in W.Units)
             {
                 if (!FieldSelectable(unit) || !rect.Contains(FieldUnitPixel(unit, gesture.Camera))) continue;
-                mobile |= !unit.Def.Building;
+                int priority = includeAll ? 0 : BoxPriority(unit);
+                if (priority < bestPriority) continue;
+                if (priority > bestPriority)
+                {
+                    fieldIds.Clear();
+                    bestPriority = priority;
+                }
                 fieldIds.Add(unit.Id);
             }
 
-            if (mobile && !ChartAlt) fieldIds.RemoveAll(id => W.Get(id).Def.Building);
             SelectFieldIds(fieldIds, ChartShift);
+        }
+
+        static int BoxPriority(Unit unit)
+        {
+            if (unit.Def.Building) return 0;
+            if (unit.Role == Role.Commander) return 2;
+            if (unit.Role is Role.Engineer or Role.Transport) return 1;
+            return unit.Def.Guns.Length > 0 ? 2 : 1;
         }
 
         void IssueArmedOrder(ActionKind action)
