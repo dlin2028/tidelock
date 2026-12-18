@@ -475,7 +475,6 @@ namespace Tide
         {
             if (W == null || chartPrimary == null || Menu || Event.current.type != EventType.Repaint) return;
             DrawChartChrome();
-            bool showAll = ShowAllOrders;
             foreach (Camera camera in Views)
             {
                 if (camera.targetDisplay != 0) continue;
@@ -483,7 +482,6 @@ namespace Tide
                 Rect clip = Rect.MinMaxRect(r.xMin, Mathf.Max(r.yMin, FieldTop), r.xMax, Mathf.Min(r.yMax, FieldBottom));
                 if (clip.height <= 0 || clip.width <= 0) continue;
                 GUI.BeginClip(clip);
-                if (Paths || showAll) DrawQueuedConstruction(camera, clip, showAll);
                 if (fieldPointerInWorld && fieldPointerCamera == camera && !OrdersBlocked)
                     DrawFieldGesture(camera, clip);
                 GUI.EndClip();
@@ -620,7 +618,7 @@ namespace Tide
             if (!PreviewingConstruction(camera)) return;
             foreach (ConstructionSite site in constructionSites)
                 if (ShowConstructionModel(camera, site.Spec))
-                    renderer.QueueConstructionModel(camera, site.Spec, site.Position, site.Valid ? Ink.Cyan : Ink.Red);
+                    renderer.QueueConstructionModel(camera, site.Spec, site.Position, site.Valid ? PlacementGreen : Ink.Red);
         }
 
         void DrawConstructionPreview(Camera camera, Rect clip, Vector2 pointer)
@@ -645,7 +643,7 @@ namespace Tide
             string status = !focus.Valid ? PlacementMessage(focus.Issue) :
                 constructionPreviewDragging ? "Release to build" : "Click to build";
             if (constructionAssignments) status += " · Spread";
-            Color accent = focus.Valid ? Ink.Cyan : Ink.Red;
+            Color accent = focus.Valid ? PlacementGreen : Ink.Red;
 
             const float height = 51, inset = 56;
             float width = Mathf.Min(clip.width - 10, inset + 12 + Mathf.Max(Ink.ButtonTextWidth(title, 14), Ink.ButtonTextWidth(status, 13)));
@@ -694,19 +692,6 @@ namespace Tide
                 && (W.IndustryAdjacency(constructionDonorProbe, unit) || W.IndustryAdjacency(unit, constructionDonorProbe));
         }
 
-        void DrawQueuedConstruction(Camera camera, Rect clip, bool showAll)
-        {
-            int count = 0;
-            foreach (ConstructionSite site in QueuedConstruction(showAll))
-            {
-                Vector2 point = FieldProject(camera, site.Position, clip);
-                if (point.x < -18 || point.y < -18 || point.x > clip.width + 18 || point.y > clip.height + 18)
-                    continue;
-                DrawFootprint(camera, clip, site, Ink.Fade(Ink.Cyan, showAll ? .74f : .49f), showAll);
-                if (++count >= ConstructionLimit) return;
-            }
-        }
-
         IEnumerable<ConstructionSite> QueuedConstruction(bool showAll = false)
         {
             constructionTileSet.Clear();
@@ -723,61 +708,6 @@ namespace Tide
                     yield return new ConstructionSite(spec, order.Pos);
                 }
             }
-        }
-
-        void DrawFootprint(Camera camera, Rect clip, ConstructionSite site, Color color, bool detailed)
-        {
-            float radius = site.Spec.Radius;
-            Vector2 p = site.Position;
-            Vector2 center = FieldProject(camera, p, clip);
-            if (center.x < -80 || center.y < -80 || center.x > clip.width + 80 || center.y > clip.height + 80) return;
-            bool symbolOnly = camera.orthographicSize > 100 || FootprintRadius(camera, site.Spec) < 2.8f;
-            if (symbolOnly)
-            {
-                if (!detailed)
-                {
-                    Ink.Border(new Rect(center.x - 4, center.y - 4, 8, 8), color);
-                    return;
-                }
-
-                var symbol = new Rect(center.x - 11, center.y - 11, 22, 22);
-                Ink.Box(symbol, Ink.Fade(Ink.Navy, .85f));
-                Ink.Border(symbol, color);
-                Ink.Glyph(new Rect(center.x - 8, center.y - 8, 16, 16), site.Spec.Role, color);
-                return;
-            }
-
-            Vector2 a = FieldProject(camera, p + new Vector2(-radius, -radius), clip);
-            Vector2 b = FieldProject(camera, p + new Vector2(-radius, radius), clip);
-            Vector2 c = FieldProject(camera, p + new Vector2(radius, radius), clip);
-            Vector2 d = FieldProject(camera, p + new Vector2(radius, -radius), clip);
-            float line = detailed ? 2f : 1f;
-            Ink.LineTo(a, b, color, line);
-            Ink.LineTo(b, c, color, line);
-            Ink.LineTo(c, d, color, line);
-            Ink.LineTo(d, a, color, line);
-            if (!detailed) return;
-
-            float ghostHeight = Mathf.Max(1, radius * .45f);
-            float roof = Mathf.Max(0, W.Map.Height(p)) + ghostHeight;
-            Vector2 roofA = ScreenPoint(camera, p + new Vector2(-radius, -radius), roof) - clip.position;
-            Vector2 roofB = ScreenPoint(camera, p + new Vector2(-radius, radius), roof) - clip.position;
-            Vector2 roofC = ScreenPoint(camera, p + new Vector2(radius, radius), roof) - clip.position;
-            Vector2 roofD = ScreenPoint(camera, p + new Vector2(radius, -radius), roof) - clip.position;
-            Color wire = Ink.Fade(color, .58f);
-            Ink.LineTo(a, roofA, wire);
-            Ink.LineTo(b, roofB, wire);
-            Ink.LineTo(c, roofC, wire);
-            Ink.LineTo(d, roofD, wire);
-            Ink.LineTo(roofA, roofB, wire);
-            Ink.LineTo(roofB, roofC, wire);
-            Ink.LineTo(roofC, roofD, wire);
-            Ink.LineTo(roofD, roofA, wire);
-            Ink.LineTo(Vector2.Lerp(a, c, .23f), Vector2.Lerp(a, c, .77f), Ink.Fade(color, .48f), 1);
-            Ink.LineTo(Vector2.Lerp(b, d, .23f), Vector2.Lerp(b, d, .77f), Ink.Fade(color, .48f), 1);
-            var icon = new Rect(center.x - 9, center.y - 9, 18, 18);
-            Ink.Box(icon, Ink.Fade(Ink.Navy, .8f));
-            Ink.Glyph(icon, site.Spec.Role, color);
         }
 
         Vector2 FieldProject(Camera camera, Vector2 p, Rect clip)

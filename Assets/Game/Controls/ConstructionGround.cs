@@ -11,6 +11,17 @@ namespace Tide
 
         internal void DrawConstructionGround(Camera camera, SignalCanvas canvas)
         {
+            if (Menu) return;
+            bool showAll = ShowAllOrders;
+            if (Paths || showAll)
+            {
+                int count = 0;
+                foreach (ConstructionSite site in QueuedConstruction(showAll))
+                {
+                    if (!DrawPlannedSite(camera, canvas, site, queued: true, showAll: showAll)) continue;
+                    if (++count >= ConstructionLimit) break;
+                }
+            }
             if (!PreviewingConstruction(camera)) return;
 
             if (W.Map.GridPlacement && constructionSites.Count > 0 && constructionSites[0].Spec.Building)
@@ -30,40 +41,97 @@ namespace Tide
             }
 
             foreach (ConstructionSite site in constructionSites)
+                DrawPlannedSite(camera, canvas, site, queued: false);
+        }
+
+        bool DrawPlannedSite(Camera camera, SignalCanvas canvas, ConstructionSite site, bool queued, bool showAll = false)
+        {
+            float radius = site.Spec.Radius;
+            Vector3 surface = ConstructionSurface(site.Position);
+            if (!canvas.InView(surface, 2 * radius)) return false;
+            Vector2 center = canvas.Project(surface);
+            bool adjacent = !queued && site.Valid && constructionSites.Count <= 6 && DrawPreviewAdjacency(canvas, site, center);
+            Color color = queued ? Ink.Fade(Ink.Cyan, showAll ? .9f : .7f) :
+                !site.Valid ? Ink.Red : adjacent ? Ink.Gold : PlacementGreen;
+            float pixels = radius / Mathf.Max(.0001f, canvas.UnitsPerPixel(surface));
+            if (pixels < 7)
             {
-                float radius = site.Spec.Radius;
-                Vector3 surface = ConstructionSurface(site.Position);
-                if (!canvas.InView(surface, 2 * radius)) continue;
-                Vector2 center = canvas.Project(surface);
-                bool adjacent = site.Valid && constructionSites.Count <= 6 && DrawPreviewAdjacency(canvas, site, center);
-                Color color = !site.Valid ? Ink.Red : adjacent ? Ink.Gold : Ink.Cyan;
-                float pixels = radius / Mathf.Max(.0001f, canvas.UnitsPerPixel(surface));
-                if (pixels < 7)
-                {
+                if (queued && !showAll)
+                    canvas.Polygon(center, 5.6f, 5.6f, 4, Mathf.PI * .25f, Ink.Navy, color);
+                else
                     SignalGlyph.Unit(canvas, center, site.Spec, 10, color, Ink.Navy);
-                    if (!site.Valid) DrawBlockedMark(canvas, center + new Vector2(9, 9));
-                    continue;
-                }
+                if (!site.Valid) DrawBlockedMark(canvas, center + new Vector2(9, 9));
+                return true;
+            }
 
-                ProjectConstructionGrid(canvas, site.Position, radius);
-                Color fill = Ink.Fade(color, site.Valid ? .12f : .08f);
-                for (int y = 0; y < 3; y++)
-                for (int x = 0; x < 3; x++)
+            ProjectConstructionGrid(canvas, site.Position, radius);
+            Color fill = Ink.Fade(color, queued ? .07f : site.Valid ? .12f : .08f);
+            for (int y = 0; y < 3; y++)
+            for (int x = 0; x < 3; x++)
+            {
+                int i = x + 4 * y;
+                Vector2 a = constructionGrid[i], b = constructionGrid[i + 1];
+                Vector2 c = constructionGrid[i + 5], d = constructionGrid[i + 4];
+                if ((site.BlockedCells & (1 << (x + 3 * y))) != 0)
+                    DrawTerrainHatching(canvas, a, b, c, d);
+                else
+                    canvas.Quad(a, b, c, d, fill);
+            }
+
+            if (site.Spec.Building && W.Map.GridPlacement)
+                DrawBorderCells(canvas, radius, pixels, color);
+            DrawSiteBorder(canvas, color, pixels);
+            if (!site.Valid)
+                DrawBlockedMark(canvas, (constructionGrid[1] + constructionGrid[2]) * .5f);
+            else if (pixels >= 16 && (queued ? showAll : !ShowConstructionModel(camera, site.Spec)))
+                SignalGlyph.Unit(canvas, center, site.Spec, 9, color, Ink.Navy);
+            return true;
+        }
+
+        static readonly Color PlacementGreen = new Color32(137, 255, 93, 255);
+
+        void DrawBorderCells(SignalCanvas canvas, float radius, float pixels, Color color)
+        {
+            // One light per grid cell, plus dimmer corners. Inset the strip so
+            // neighboring plans meet at their shared edge without overlapping.
+            int count = BuildingGrid.Cells(radius) + 2;
+            float pitch = 2 * pixels / count;
+            if (pitch < 8) return;
+            float dot = Mathf.Min(5, pitch * .2f);
+            Color line = Ink.Fade(color, color.a * .8f);
+            Color shade = Ink.Fade(Ink.Navy, .42f);
+            Edge(0, 1, 4);
+            Edge(3, 4, -1);
+            Edge(15, -1, -4);
+            Edge(12, -4, 1);
+
+            void Edge(int start, int along, int inward)
+            {
+                // Interpolate the same projected grid as the outside stroke.
+                Vector2 Point(int cell, bool inner)
                 {
-                    int i = x + 4 * y;
-                    Vector2 a = constructionGrid[i], b = constructionGrid[i + 1];
-                    Vector2 c = constructionGrid[i + 5], d = constructionGrid[i + 4];
-                    if ((site.BlockedCells & (1 << (x + 3 * y))) != 0)
-                        DrawTerrainHatching(canvas, a, b, c, d);
-                    else
-                        canvas.Quad(a, b, c, d, fill);
+                    float u = 3f * cell / count;
+                    int segment = Mathf.Min(2, (int)u);
+                    int i = start + along * segment;
+                    Vector2 edge = Vector2.Lerp(constructionGrid[i], constructionGrid[i + along], u - segment);
+                    if (!inner) return edge;
+                    Vector2 row = Vector2.Lerp(constructionGrid[i + inward], constructionGrid[i + along + inward], u - segment);
+                    return Vector2.Lerp(edge, row, 3f / count);
                 }
 
-                DrawSiteBorder(canvas, color, pixels);
-                if (!site.Valid)
-                    DrawBlockedMark(canvas, (constructionGrid[1] + constructionGrid[2]) * .5f);
-                else if (!ShowConstructionModel(camera, site.Spec) && pixels >= 16)
-                    SignalGlyph.Unit(canvas, center, site.Spec, 9, color, Ink.Navy);
+                Vector2 a = Point(0, false), b = Point(0, true);
+                for (int i = 1; i < count; i++)
+                {
+                    Vector2 c = Point(i, true), d = Point(i, false);
+                    canvas.Quad(a, b, c, d, shade);
+                    canvas.Line(b, c, line, 1.4f);
+                    canvas.Line(c, d, line, 1.4f);
+                    Vector2 center = (a + b + c + d) * .25f;
+                    Color light = i == 1 ? Ink.Fade(color, color.a * .48f) : color;
+                    canvas.Polygon(center, dot, dot, 8, 0, light, Color.clear);
+                    a = d;
+                    b = c;
+                }
             }
         }
 
@@ -124,10 +192,6 @@ namespace Tide
                         int index = start + j * step;
                         Vector2 a = constructionGrid[index], b = constructionGrid[index + step];
                         canvas.Line(a, b, pass == 0 ? Ink.Navy : color, pass == 0 ? backing : width);
-                        if (pass == 0 || occupied || j == 1 || pixels < 15) continue;
-                        Vector2 corner = j == 0 ? a : b;
-                        Vector2 arm = (j == 0 ? b : a) - corner;
-                        canvas.Line(corner, corner + Vector2.ClampMagnitude(arm * .65f, 18), Ink.White, width + 1);
                     }
                 }
             }
