@@ -31,7 +31,8 @@ namespace Tide
             {
                 fx.Glow(pos, size * (2.4f - pulse), Opacity(water ? Spindrift : hot, pulse));
                 Vector3 flare = Radial(angle) * (size * (2 - pulse));
-                fx.Streak(pos - flare, pos + flare, size * .13f, size * .13f, Opacity(hot, pulse), Opacity(hot, pulse));
+                fx.Streak(pos, pos + flare, size * .11f, 0, Opacity(hot, pulse), Opacity(hot, 0));
+                fx.Streak(pos, pos - flare, size * .11f, 0, Opacity(hot, pulse), Opacity(hot, 0));
             }
 
             // The pressure wave runs ahead of the falling spray. Keep deep charges below the surface.
@@ -68,7 +69,10 @@ namespace Tide
                 float v = Mathf.Max(0, u - (water ? .23f : .16f));
                 Vector3 tail = pos + size * v * (path + Vector3.up * (rise * (1 - v)));
                 float width = size * (water ? .14f : .064f);
-                fx.Streak(tail, head, 0, width, Opacity(edge, 0), Opacity(Color.Lerp(hot, edge, u * 2), 1 - u));
+                Vector3 crest = Vector3.Lerp(tail, head, .78f);
+                Color glint = Opacity(Color.Lerp(hot, edge, u * 2), 1 - u);
+                fx.Streak(tail, crest, 0, width, Opacity(edge, 0), glint);
+                fx.Streak(crest, head, width, 0, glint, Opacity(edge, 0));
                 if (water || kind == ShotKind.Rocket)
                     fx.Puff(head, size * (.13f + .23f * u), Opacity(water ? Spindrift : Smoke, .7f * (1 - u)), seed + i, u);
             }
