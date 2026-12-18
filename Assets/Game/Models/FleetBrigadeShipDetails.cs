@@ -686,17 +686,13 @@ namespace Tide
         }
 
         // A fine trailing edge runs aft into the hull between the listening cases.
-        static readonly Vector2[] DrowseFoil = Outline(
+        static readonly Vector2[] BrigadeSailFoil = Outline(
             -.09f, -1, .09f, -1, .85f, -.2f, 1, .48f, .83f, .81f, .44f, 1,
             -.44f, 1, -.83f, .81f, -1, .48f, -.85f, -.2f);
 
-        void BrigadeDrowseSail(Design design, float h, float sail, Finish f)
+        void BrigadeSailFittings(Design design, float h, float sail, Finish f)
         {
             Forge b = design.Hull;
-            b.Hull(DrowseFoil, 0, sail, .078f, .256f, h - .036f, h + .041f, f.Plate, f.Plate, .36f);
-            b.Hull(DrowseFoil, 0, sail, .049f, .171f, h, h + .134f, f.Plate, f.Carbon, .08f);
-            b.Hull(DrowseFoil, 0, sail, .045f, .157f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
-
             // Flush access hatch ahead of the periscope and a shorter radio mast aft.
             b.Post(0, sail + .088f, h + .138f, h + .144f, .026f, Steel);
             b.Post(0, sail + .088f, h + .143f, h + .146f, .021f, Joint);
@@ -707,6 +703,15 @@ namespace Tide
             scope.Hull(Chamfer, 0, .006f, .014f, .021f, -.008f, .016f, Joint, f.Edge);
             scope.Box(0, .027f, .01f, .002f, -.004f, .01f, Glass);
             Articulate(design, scope, V(0, h + .226f, sail + .012f), Motion.Sweep);
+        }
+
+        void BrigadeDrowseSail(Design design, float h, float sail, Finish f)
+        {
+            Forge b = design.Hull;
+            b.Hull(BrigadeSailFoil, 0, sail, .078f, .256f, h - .036f, h + .041f, f.Plate, f.Plate, .36f);
+            b.Hull(BrigadeSailFoil, 0, sail, .049f, .171f, h, h + .134f, f.Plate, f.Carbon, .08f);
+            b.Hull(BrigadeSailFoil, 0, sail, .045f, .157f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
+            BrigadeSailFittings(design, h, sail, f);
 
             // Fair the forward sonar array into the deck above the plane hinges.
             b.Loft(0, Joint, f.Plate, .56f,
@@ -753,6 +758,17 @@ namespace Tide
                     b.Tube(ear + normal * .012f, ear + normal * .016f, .016f, .014f, f.Carbon, 8, i == 3 ? f.Core : Steel);
                 }
             }
+        }
+
+        void BrigadeKeeningKnifeSail(Design design, float h, float sail, Finish f)
+        {
+            Forge b = design.Hull;
+            // A broader foil carries the plane roots. Keep the scope on its original axis.
+            float center = sail - .092f;
+            b.Hull(BrigadeSailFoil, 0, center, .091f, .295f, h - .042f, h + .043f, f.Plate, f.Plate, .34f);
+            b.Hull(BrigadeSailFoil, 0, center, .063f, .205f, h, h + .134f, f.Plate, f.Carbon, .07f);
+            b.Hull(BrigadeSailFoil, 0, center, .059f, .191f, h + .132f, h + .14f, f.Stripe, f.Carbon, .04f);
+            BrigadeSailFittings(design, h, center, f);
         }
 
         // Keening Knife

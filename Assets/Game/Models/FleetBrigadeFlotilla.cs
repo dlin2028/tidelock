@@ -34,6 +34,8 @@ namespace Tide
             float sail = strategic ? -.574f : tier == 1 ? -.19f : .364f;
             if (d.Id == "1.submarine1")
                 BrigadeDrowseSail(design, h, sail, f);
+            else if (d.Id == "1.submarine2")
+                BrigadeKeeningKnifeSail(design, h, sail, f);
             else
             {
                 b.Shell(0, f.Plate, f.Stripe, .54f,
