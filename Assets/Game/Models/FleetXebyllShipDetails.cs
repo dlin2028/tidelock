@@ -612,6 +612,45 @@ namespace Tide
         }
 
         // Tide Ear
+        private void TideEarSuperstructure(Design design, Finish f, float floor, float deck)
+        {
+            var b = design.Hull;
+            float gallery = floor + .126f;
+            Deckhouse(b, f.Plate, Steel, (floor - .007f, .207f, .244f, .498f),
+                (gallery, .19f, .196f, .449f));
+            b.Hull(Chamfer, 0, .444f, .261f, .215f, gallery - .021f, gallery, Joint, f.Edge);
+            GeuCab(b, f, 0, .456f, gallery, .232f, .176f, .098f, .042f);
+            SightHead(b, f, V(.118f, gallery + .098f, .51f), .071f);
+            RadioWhip(b, V(-.118f, gallery + .098f, .51f), .19f);
+
+            // An open tripod carries the scanner above the bridge and its receiver panels.
+            float platform = gallery + .188f;
+            b.Tube(V(0, gallery, -.172f), V(0, platform, .023f), .034f, .021f, Steel, 6);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Tube(V(side * .152f, gallery, .188f), V(side * .055f, platform, .074f),
+                    .029f, .019f, f.Plate, 6);
+                b.Box(side * .104f, .05f, .009f, .057f, platform - .017f, platform + .04f, Joint);
+                b.Box(side * .114f, .05f, .003f, .047f, platform - .008f, platform + .031f, Steel);
+            }
+            b.Hull(Chamfer, 0, .05f, .104f, .086f, platform - .012f, platform + .012f, f.Plate, f.Edge);
+            GeuForemast(design, f, V(0, platform + .012f, .05f), .181f);
+
+            // A short exhaust trunk leaves the sonobuoy rack accessible from aft.
+            Deckhouse(b, f.Plate, Joint, (floor, -.419f, .164f, .121f),
+                (gallery + .041f, -.454f, .126f, .092f));
+            for (int i = -2; i <= 2; i++)
+                b.Box(0, -.454f + i * .029f, .096f, .01f, gallery + .041f, gallery + .048f, Dark);
+
+            // Recessed transducer well with a split service hatch.
+            b.Hull(Chamfer, 0, 1.129f, .157f, .225f, deck, deck + .031f, Joint, Steel);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(side * .064f, 1.129f, .061f, .173f, deck + .031f, deck + .042f, f.Plate);
+                b.Box(side * .028f, 1.129f, .009f, .043f, deck + .042f, deck + .048f, Joint);
+            }
+        }
+
         static void XebyllTideEarDetails(Forge b, Finish f)
         {
             // Coiled resonators on the floats feed a line of waterline hydrophones.

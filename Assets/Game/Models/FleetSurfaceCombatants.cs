@@ -14,8 +14,6 @@ namespace Tide
             bool capital = d.Tier == 3;
             bool heavy = capital && d.Role != Role.Battlecruiser;
             bool sonar = d.Role == Role.Sonar;
-            bool hydroline = d.Id == "2.mobilesonar2";
-            bool echoKnot = d.Id == "1.mobilesonar2";
             float beam = d.Role switch
             {
                 Role.Carrier => .373f,
@@ -67,47 +65,40 @@ namespace Tide
                         .052f, deck - .018f, f.Plate, f.Edge, .208f);
                 }
             }
-            bool smeltstorm = d.Id == "3.battlecruiser3";
-            bool blackCaldera = d.Id == "3.battleship3";
-            bool prizeAngle = d.Id == "2.battleship3";
-            bool paleCurrent = d.Id == "2.battlecruiser3";
-            bool breakPulse = d.Id == "1.battlecruiser3";
-            bool quietThunder = d.Id == "1.battleship3";
-            bool flickerwake = d.Id == "1.cruiser2";
-            bool sextant = d.Id == "2.cruiser2";
-            bool coilback = d.Id == "3.cruiser2";
             bool picket = d.Role == Role.Cruiser;
             float bridgeZ = sonar ? .47f : picket ? -.009f : f.Faction == 2 ? .249f : f.Faction == 1 ? .016f : .356f;
             if (d.MainBattery != null && capital) bridgeZ = -.015f;
             float width = beam * (f.Faction == 2 ? .716f : .794f);
             float height = d.Tier == 1 ? .307f : capital ? .199f : .255f;
             b.Hull(Chamfer, 0, -.185f, width * .987f, .911f, deck - .022f, deck + height * .369f, f.Plate, f.Edge);
-            bool cutwater = d.Id == "1.destroyer2";
-            bool blackSpume = d.Id == "3.destroyer2";
-            bool shelfWalker = d.Id == "2.destroyer2";
-            bool wakehook = d.Id == "1.frigate1";
-            bool rillKnife = d.Id == "2.frigate1";
-            bool siltfin = d.Id == "3.frigate1";
             float roof = deck + height * .369f;
-            if (wakehook) WakehookSuperstructure(design, f, roof);
-            else if (rillKnife) RillKnifeSuperstructure(design, f, roof);
-            else if (siltfin) SiltfinSuperstructure(design, f, roof);
-            else if (cutwater) CutwaterSuperstructure(design, f, roof);
-            else if (blackSpume) BlackSpumeSuperstructure(design, f, roof);
-            else if (shelfWalker) ShelfWalkerSuperstructure(design, f, roof);
-            else if (flickerwake) FlickerwakeSuperstructure(design, f, roof);
-            else if (coilback) CoilbackSuperstructure(design, f, roof);
-            else if (sextant) SextantSuperstructure(design, f, roof);
-            else if (smeltstorm) SmeltstormSuperstructure(design, f, roof);
-            else if (blackCaldera) BlackCalderaSuperstructure(design, f, roof);
-            else if (prizeAngle) PrizeAngleSuperstructure(design, f, roof);
-            else if (paleCurrent) PaleCurrentSuperstructure(design, f, roof);
-            else if (breakPulse) BreakPulseSuperstructure(design, f, roof);
-            else if (quietThunder) QuietThunderSuperstructure(design, f, roof);
-            else if (hydroline) HydrolineSuperstructure(design, f, roof, deck);
-            else if (echoKnot) EchoKnotSuperstructure(design, f, roof, deck);
-            else ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
-            if (picket && !flickerwake)
+            bool standardBridge = false;
+            switch (d.Id)
+            {
+                case "1.frigate1": WakehookSuperstructure(design, f, roof); break;
+                case "2.frigate1": RillKnifeSuperstructure(design, f, roof); break;
+                case "3.frigate1": SiltfinSuperstructure(design, f, roof); break;
+                case "1.destroyer2": CutwaterSuperstructure(design, f, roof); break;
+                case "3.destroyer2": BlackSpumeSuperstructure(design, f, roof); break;
+                case "2.destroyer2": ShelfWalkerSuperstructure(design, f, roof); break;
+                case "1.cruiser2": FlickerwakeSuperstructure(design, f, roof); break;
+                case "3.cruiser2": CoilbackSuperstructure(design, f, roof); break;
+                case "2.cruiser2": SextantSuperstructure(design, f, roof); break;
+                case "3.battlecruiser3": SmeltstormSuperstructure(design, f, roof); break;
+                case "3.battleship3": BlackCalderaSuperstructure(design, f, roof); break;
+                case "2.battleship3": PrizeAngleSuperstructure(design, f, roof); break;
+                case "2.battlecruiser3": PaleCurrentSuperstructure(design, f, roof); break;
+                case "1.battlecruiser3": BreakPulseSuperstructure(design, f, roof); break;
+                case "1.battleship3": QuietThunderSuperstructure(design, f, roof); break;
+                case "2.mobilesonar2": HydrolineSuperstructure(design, f, roof, deck); break;
+                case "1.mobilesonar2": EchoKnotSuperstructure(design, f, roof, deck); break;
+                case "3.mobilesonar2": TideEarSuperstructure(design, f, roof, deck); break;
+                default:
+                    standardBridge = true;
+                    ShipBridge(design, f, 0, bridgeZ, deck + height * .353f, width, height);
+                    break;
+            }
+            if (picket && d.Id != "1.cruiser2")
             {
                 // Separate the two tracking faces from the bridge mast.
                 for (int s = -1; s <= 1; s += 2)
@@ -152,11 +143,11 @@ namespace Tide
                 }
                 b.Tube(V(-.233f, .533f, -1.757f), V(.233f, .533f, -1.757f), .023f, .023f, Warning, 6);
                 b.Tube(V(-.134f, deck + .109f, -1.407f), V(.134f, deck + .109f, -1.407f), .094f, .094f, Steel, 12);
-                if (!echoKnot && !hydroline)
+                if (standardBridge)
                     b.Shell(0, f.Plate, f.Edge, .93f, (deck, 1.129f, .154f, .154f),
                         (deck + .131f, 1.129f, .139f, .139f), (deck + .218f, 1.129f, .056f, .056f));
             }
-            else if (!smeltstorm && !blackCaldera && !prizeAngle && !paleCurrent && !breakPulse && !quietThunder && !flickerwake && !coilback && !sextant && !cutwater && !blackSpume && !shelfWalker && !wakehook && !rillKnife && !siltfin)
+            else if (standardBridge)
             {
                 // Split uptakes leave room between the exhausts for an aft director.
                 int stacks = f.Faction == 3 && d.MainBattery == null ? 2 : 1;
@@ -174,7 +165,7 @@ namespace Tide
             }
             ShipBatteries(design, d, f, deck, roof, water, beam);
             // Smeltstorm and Black Caldera integrate the aft control station into the main deckhouse.
-            if (!smeltstorm && !blackCaldera) FitEquipment(design, d, b, f);
+            if (d.Id is not ("3.battlecruiser3" or "3.battleship3")) FitEquipment(design, d, b, f);
             b.BeginCloseUp();
             DeckFittings(b, f, beam, deck, d);
         }
