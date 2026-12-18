@@ -688,7 +688,8 @@ namespace Tide
                 case Motion.Flap:
                     if (d.Layer == Layer.Sub)
                     {
-                        local = Quaternion.Euler(DivePlanePitch(u, movement), 0, 0);
+                        float trim = u == null ? 12 * Mathf.Cos(time * Mathf.PI) : DivePlanePitch(u, movement);
+                        local = Quaternion.Euler(trim, 0, 0);
                         break;
                     }
                     if (upper && Biped(d))
