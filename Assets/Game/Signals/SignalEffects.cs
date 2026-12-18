@@ -122,6 +122,11 @@ namespace Tide
                 if (!startVisible || (!fixedContact && !frame.Canvas.InView(origin, margin))) continue;
                 if (rupture || contact)
                     origin.y = Mathf.Max(origin.y, Mathf.Max(0, world.Map.Height(Xz(origin))) + .14f);
+                // CombatImpact records the center used by CombatArea before fitting the
+                // visible spark to a hull. Interceptions have no damaging blast center.
+                if (flash.Kind is "blast" or "nuke" && flash.TerrainImpact is Vector3 center && flash.Radius > 0)
+                    DrawBlastFront(frame, center, flash.Radius, age, duration, detail,
+                        flash.Kind == "nuke" ? Fire : impact.Tint, flash.Tick);
                 if (rupture)
                 {
                     float quality = largeBursts++ < 32 || flash.Kind == "nuke" ? detail : .12f;
