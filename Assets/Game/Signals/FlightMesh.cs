@@ -59,16 +59,16 @@ namespace Tide
         // Each shell carries its own faction, so multiple detonations can share a draw call.
         public int BlastFaction { get; set; }
         public float BlastFloor { get; set; }
-        public enum Shell { Core = -1, Fire = -2, Pressure = -3, Smoke = -4, Torus = -6 }
+        public enum Shell { Core = -1, Fire = -2, Smoke = -4, Torus = -6 }
 
         sealed class Sphere
         {
             public readonly Vector3[] Directions;
             public readonly int[] Triangles;
 
-            public Sphere(int sides, bool dome = false)
+            public Sphere(int sides)
             {
-                int rows = dome ? sides / 4 : sides / 2;
+                int rows = sides / 2;
                 Directions = new Vector3[sides * (rows + 1)];
                 Triangles = new int[sides * rows * 6];
                 for (int row = 0; row <= rows; row++)
@@ -97,14 +97,12 @@ namespace Tide
         static readonly Sphere FireSurface = new Sphere(64);
         static readonly Sphere SmallSurface = new Sphere(32);
         static readonly Sphere VaporSurface = new Sphere(16);
-        static readonly Sphere PressureDome = new Sphere(48, true);
 
         public void Volume(Shell shell, Vector3 center, float radius, Color color, int seed, float age, float aspect = 1)
         {
             if (radius <= 0 || color.a <= 0 || aspect <= 0) return;
             var shape = shell switch
             {
-                Shell.Pressure => PressureDome,
                 Shell.Smoke => VaporSurface,
                 Shell.Torus => SmallSurface,
                 _ when view.orthographic && radius * view.pixelHeight < 86 * view.orthographicSize => SmallSurface,

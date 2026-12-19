@@ -11,7 +11,7 @@ namespace Tide
             var blue = new Color(.075f, .34f, 1);
             var cyan = new Color(.12f, .91f, 1);
             var white = new Color(.74f, .97f, 1);
-            // The field first pulls the ionized air inward, then releases it in two pulses.
+            // The field pulls the ionized air inward, then vents it along the poles.
             float pinch = commander ? .11f : .16f;
             float charge = Mathf.Clamp01(front / pinch);
             float release = Mathf.Clamp01((front - pinch) / (1 - pinch));
@@ -21,7 +21,7 @@ namespace Tide
             float rise = .14f + .21f * charge + .25f * surge + .44f * release;
             Vector3 center = pos + Vector3.up * (radius * rise);
             float field = .12f + .76f * (1 - charge * charge) + .6f * surge;
-            float height = commander ? 1.41f : 1.18f;
+            float height = commander ? 1.65f : 1.45f;
             float spin = Hash01(seed, 3) * 6.283f;
 
             if (surface && t > .3f * pinch && t < .5f)
@@ -51,21 +51,14 @@ namespace Tide
                 float core = .067f + .38f * surge * (1 - .44f * release * release);
                 fx.Volume(FlightMesh.Shell.Core, center, radius * core, Opacity(cyan, fade), seed, front, height);
                 fx.Volume(FlightMesh.Shell.Fire, center, radius * field, Opacity(blue, fade), seed + 13, front, height);
-                if (surface && release > 0)
-                {
-                    float wave = 1 - Mathf.Pow(1 - release, 3);
-                    float force = Mathf.Clamp01(release * 16) * (1 - release * release);
-                    fx.Volume(FlightMesh.Shell.Pressure, pos, radius * (.1f + 1.52f * wave),
-                        Opacity(cyan, force), seed, release, .71f);
-                    fx.Volume(FlightMesh.Shell.Pressure, pos, radius * (.08f + 1.24f * wave * wave),
-                        Opacity(blue, force), seed + 23, release, .96f);
-                }
+                if (release > 0)
+                    IskurStreamers(fx, center, radius, field, release, spin, close, blue, cyan);
 
                 float pulse = fade * (.84f + .16f * Mathf.Sin(front * 31));
                 frame.Lights.Add(center, Color.Lerp(blue, white, flash), radius * (2.74f + 2 * flash),
                     4.2f * pulse + 16 * flash);
                 fx.Glow(center, radius * 1.5f, Opacity(white, .32f * pulse + .38f * flash), lens: true);
-                fx.BlastBloom(center, radius * 3.2f, blue, Mathf.Abs(front - pinch) * 8, front);
+                fx.BlastBloom(center, radius * 2.75f, blue, Mathf.Abs(front - pinch) * 13, front);
             }
 
             // A short-lived polar discharge rises through the suspended field.
@@ -79,6 +72,45 @@ namespace Tide
             }
             if (t < .48f)
                 IskurDischarge(fx, center, pos, radius, field, t, spin, seed, close, surface, cyan, white);
+        }
+
+        // Open helical streamers rise from the outer vortex and converge on the jet.
+        static void IskurStreamers(FlightMesh fx, Vector3 center, float radius, float field, float release,
+            float spin, bool close, Color blue, Color cyan)
+        {
+            int steps = close ? 36 : 16;
+            float gain = Mathf.Clamp01(release * 9) * (1 - release * release);
+            float span = radius * field;
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = spin + 2 * Mathf.PI * i / 3 + 5 * release;
+                Vector3 Point(float v)
+                {
+                    float reach = .15f + 1.72f * (1 - v) * (1 - v);
+                    float pitch = 2.67f * v - .72f + .12f * Mathf.Sin(v * 7 + angle);
+                    return center + span * (Radial(angle - 4.9f * v) * reach + Vector3.up * pitch);
+                }
+                Vector3 last = Point(0), tip = last, edge = default;
+                Color tint = Color.clear;
+                for (int j = 0; j <= steps; j++)
+                {
+                    float v = (float)j / steps;
+                    Vector3 next = Point((j + 1f) / steps);
+                    float wave = .69f + .31f * Mathf.Sin(18 * v - 22 * release + i);
+                    float pulse = Mathf.Sin(v * Mathf.PI) * wave;
+                    var side = fx.RibbonEdge(next - last, span * (.057f + .091f * pulse));
+                    var color = Opacity(Color.Lerp(blue, cyan, v), gain * pulse);
+                    if (j > 0)
+                    {
+                        fx.Ribbon(last, tip, edge, side, tint, color);
+                        if (close) fx.Ribbon(last, tip, edge * .15f, side * .15f, tint, color);
+                    }
+                    last = tip;
+                    tip = next;
+                    edge = side;
+                    tint = color;
+                }
+            }
         }
 
         // Vortices rise independently. Their axes tip over and their cores unroll into wisps.
@@ -137,7 +169,7 @@ namespace Tide
                     fx.Glow(end, radius * .18f, Opacity(cyan, power), lens: true);
                 }
                 else end.y += radius * (.54f + .8f * Hash01(stamp, 4));
-                Vector3 start = center + dir * (field * radius * .54f);
+                Vector3 start = center + dir * (field * radius * .22f * fade);
                 Vector3 last = start;
                 int steps = close ? 17 : 9;
                 for (int j = 1; j <= steps; j++)

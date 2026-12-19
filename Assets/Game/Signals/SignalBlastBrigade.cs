@@ -14,9 +14,12 @@ namespace Tide
             if (surface && t < .58f)
                 DisplacedSurface(fx, pos, radius * 1.57f, t / .58f, seed + 37, close ? 52 : 18);
 
+            int vents = commander ? 6 : 8;
+            if (surface && front < 1)
+                BrigadeJets(fx, pos, radius, front, heading, vents, seed, close);
+
             // Keep the fuel pockets inside the expanding fireball until they have
             // enough volume to roll outward as part of the surrounding cloud.
-            int vents = commander ? 6 : 8;
             var tint = water ? Color.Lerp(BrigadeHeat, Spindrift, .24f) : BrigadeHeat;
             float active = 1 - Mathf.SmoothStep(0, 1, (t - .48f) / .52f);
             float spread = Mathf.Clamp01(t * 5);
@@ -64,10 +67,8 @@ namespace Tide
                 float burn = 1 - Mathf.SmoothStep(0, 1, (front - .24f) / .76f);
                 Vector3 center = pos + Vector3.up * (radius * (.095f + .46f * growth));
                 fx.Volume(FlightMesh.Shell.Core, center, size * .76f, Opacity(BrigadeHeat, burn), seed, front);
-                fx.Volume(FlightMesh.Shell.Fire, center, size, Opacity(BrigadeHeat, burn), seed + 23, front);
-                if (surface)
-                    fx.Volume(FlightMesh.Shell.Pressure, pos, radius * (.09f + 1.48f * growth),
-                        Opacity(Ember, .67f * burn), seed, front);
+                fx.Volume(FlightMesh.Shell.Fire, center, size * 1.09f, Opacity(BrigadeHeat, burn), seed + 23,
+                    front, aspect: .66f + .31f * front);
                 float flash = 1 - Mathf.SmoothStep(0, 1, age / .73f);
                 frame.Lights.Add(center, Color.Lerp(BrigadeHeat, Ivory, flash), radius * (3 + 1.5f * flash),
                     14 * flash + 6 * burn);
@@ -79,6 +80,39 @@ namespace Tide
             i == 0 ? 0 : .014f + .167f * (i - 1 + Hash01(seed, i)) / (count - 1);
 
         static float BrigadeExpansion(float front) => 1 - Mathf.Pow(1 - Mathf.Clamp01(front), 5);
+
+        // Fuel follows the ejecta out of each vent, leaving ragged tongues of fire under the smoke.
+        void BrigadeJets(FlightMesh fx, Vector3 origin, float radius, float front, float heading, int vents,
+            int seed, bool close)
+        {
+            for (int i = 1; i < vents; i++)
+            {
+                int stamp = seed + 71 * i;
+                float u = (front - .08f * Hash01(stamp, 3)) / (.69f + .22f * Hash01(stamp, 4));
+                if (u <= 0 || u >= 1) continue;
+                float force = Mathf.SmoothStep(0, 1, u * 6) * (1 - Mathf.SmoothStep(0, 1, (u - .36f) / .64f));
+                float reach = radius * BrigadeExpansion(u) * (1.1f + .42f * Hash01(stamp, 5));
+                for (int j = 0; j < (close ? 4 : 2); j++)
+                {
+                    float scale = j == 0 ? 1 : .55f + .43f * Hash01(stamp + 2, j);
+                    var dir = Radial(heading + i * 2.4f + .48f * (Hash01(stamp + 8, j) - .5f));
+                    var tip = origin + dir * (reach * scale);
+                    float floor = fx == guideFrame?.Flight ? 0 : world.Map.Height(Xz(tip));
+                    float width = reach * scale * (j == 0 ? .21f : .14f);
+                    tip.y = Mathf.Max(0, floor) + width * (.61f + .67f * u);
+                    var wake = tip - dir * (reach * scale * .55f) + Vector3.up * width * u;
+                    var ash = floor < -.05f ? Spindrift : Char;
+                    fx.Puff(tip + Vector3.up * (width * u), width * 1.35f, Opacity(ash, force * .68f), stamp + j, u);
+                    fx.Flame(wake, tip + dir * width, width * 1.63f, Opacity(BrigadeHeat, force * .47f), stamp + j, u);
+                    if (j == 0)
+                        fx.Volume(FlightMesh.Shell.Smoke, tip - dir * (.56f * width), width * 1.53f,
+                            Opacity(BrigadeHeat, force), stamp + 27, .46f * u, aspect: .64f + .6f * u);
+                    else
+                        fx.Puff(tip - dir * (.74f * width), width * 1.16f,
+                            Opacity(Color.Lerp(Ember, BrigadeHeat, u), force * .81f), stamp + 27 + j, u);
+                }
+            }
+        }
 
         void BrigadeEjecta(FlightMesh fx, Vector3 origin, float radius, float t, int seed, float heading,
             int vents, bool surface, bool close)

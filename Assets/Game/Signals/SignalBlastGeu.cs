@@ -9,11 +9,10 @@ namespace Tide
         {
             var fx = frame.Flight;
             var heat = commander ? new Color(1, .84f, .55f) : new Color(1, .76f, .33f);
-            var ash = water ? Spindrift : GroundDust;
             float heading = 2 * Mathf.PI * Hash01(seed, 92);
             float expansion = 1 - Mathf.Pow(1 - Mathf.Clamp01(front), 4);
             float spread = Mathf.Sqrt(t);
-            float loft = .14f * expansion + .64f * (1 - Mathf.Pow(1 - t, 3)) + .72f * spread;
+            float loft = .31f * expansion + .64f * (1 - Mathf.Pow(1 - t, 3)) + .59f * spread;
             if (warhead.Form.Shape == FlightShape.SubLaunch) loft *= .82f;
             var crown = pos + Vector3.up * (radius * loft) + SmokeWind * age;
             float flash = 1 - Mathf.SmoothStep(0, 1, age / .68f);
@@ -22,6 +21,8 @@ namespace Tide
 
             if (surface && t < .68f)
                 DisplacedSurface(fx, pos, radius * 1.33f, t / .68f, seed + 107, close ? 52 : 16);
+            if (surface && front < 1)
+                GeuBaseSurge(fx, pos, radius, front, heading, seed, close);
 
             // Draw the distant halves of the vapor layers behind the rising cap.
             void Condensation(Vector3 hemisphere)
@@ -92,24 +93,47 @@ namespace Tide
             }
             if (front < 1)
             {
-                float reach = radius * (.082f + .64f * expansion);
+                float reach = radius * (.082f + .71f * expansion);
                 float fade = 1 - Mathf.SmoothStep(0, 1, (front - .28f) / .72f);
                 var center = crown - Vector3.up * (.12f * reach);
                 fx.Volume(FlightMesh.Shell.Core, center, reach * (.86f - .26f * front),
-                    Opacity(heat, fade), seed, front);
+                    Opacity(heat, fade), seed, front, aspect: 1 - .31f * expansion);
                 fx.Volume(FlightMesh.Shell.Fire, center, reach, Opacity(heat, fade), seed + 23, front,
-                    aspect: 1 - .25f * front);
-                if (surface)
-                {
-                    float wave = radius * (.1f + 1.42f * (1 - Mathf.Pow(1 - front, 3)));
-                    fx.Volume(FlightMesh.Shell.Pressure, pos, wave, Opacity(Ivory, .94f * (1 - front)), seed, front);
-                    GeuCollar(fx, pos + Vector3.up * (.043f * radius), wave, radius * (.046f + .13f * front),
-                        Opacity(ash, .78f * fade), seed + 112, front, close ? 84 : 32);
-                }
+                    aspect: 1 - .33f * expansion);
                 fx.BlastBloom(center, radius * 3.72f, heat, age, front);
             }
 
             Condensation(-frame.GroundForward);
+        }
+
+        void GeuBaseSurge(FlightMesh fx, Vector3 origin, float radius, float front, float heading, int seed, bool close)
+        {
+            float reach = radius * (.1f + 1.42f * (1 - Mathf.Pow(1 - front, 3)));
+            float width = radius * (.052f + .17f * front);
+            float strength = Mathf.Clamp01(front * 9) * (1 - Mathf.SmoothStep(0, 1, (front - .34f) / .66f));
+            int count = close ? 96 : 40;
+            Vector3 last = default, lastEdge = default;
+            Color lastTint = Color.clear;
+            for (int i = 0; i <= count; i++)
+            {
+                float angle = heading + (i % count) * (2 * Mathf.PI / count);
+                var dir = Radial(angle);
+                float roll = 7 * front + angle * 9 + 1.6f * Mathf.Sin(angle * 5);
+                float scale = .73f + .74f * Hash01(seed + 7, i % count);
+                Vector3 crest = origin + dir * (reach + width * .39f * Mathf.Sin(roll));
+                float ground = fx == guideFrame?.Flight ? 0 : world.Map.Height(Xz(crest));
+                crest.y = Mathf.Max(0, ground) + width * (.38f + .27f * Mathf.Cos(roll));
+                var ash = ground < -.05f ? Spindrift : GroundDust;
+                if (i < count) fx.Puff(crest, width * scale, Opacity(ash, .73f * strength), seed + 112 + i, front);
+                // A thin sheet of condensation races just ahead of the rolling dust.
+                var lip = crest + dir * (.74f * width);
+                var edge = dir * (width * .38f * scale);
+                var tint = Opacity(Ivory, strength * (.39f + .27f * Mathf.Cos(roll)) * scale);
+                if (i > 0) fx.Ribbon(last, lip, lastEdge, edge, lastTint, tint);
+                last = lip;
+                lastEdge = edge;
+                lastTint = tint;
+            }
         }
 
         static void GeuCollar(FlightMesh fx, Vector3 center, float reach, float width, Color tint, int seed, float t, int count,

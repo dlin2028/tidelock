@@ -1066,7 +1066,6 @@ namespace Tide
                     Goal = to + Vector3.right * 20, Life = 1 };
             }
 
-            int singleDome = 0;
             var silhouettes = new HashSet<(int volumes, int sprites)>();
             for (int faction = 0; faction < 4; faction++)
             foreach (string unit in new[] { "commander", "silo3" })
@@ -1098,13 +1097,11 @@ namespace Tide
                     Mathf.FloorToInt(v.z) == (int)shell && colors[i].a > .01f).Any();
                 var core = points.Where((p, i) => Mathf.FloorToInt(parameters[i].z) == (int)FlightMesh.Shell.Core).ToArray();
                 bool burning = core.Length > 0 && core.Max(p => p.y) - core.Min(p => p.y) > hit.Radius
-                    && Surface(FlightMesh.Shell.Fire) && Surface(FlightMesh.Shell.Pressure);
-                int domes = parameters.Count(v => Mathf.FloorToInt(v.z) == (int)FlightMesh.Shell.Pressure);
-                if (faction == 0) singleDome = domes;
-                burning &= domes == (faction == 2 ? 2 : 1) * singleDome;
+                    && Surface(FlightMesh.Shell.Fire);
                 bool themed = Surface(FlightMesh.Shell.Torus) == (faction == 3)
                     && parameters.Where(v => v.z < 0 && Mathf.FloorToInt(v.z) is not (-5 or -7))
-                        .All(v => v.x == faction && v.y > 0);
+                        .All(v => v.x == faction && v.y > 0 && (FlightMesh.Shell)Mathf.FloorToInt(v.z) is
+                            FlightMesh.Shell.Core or FlightMesh.Shell.Fire or FlightMesh.Shell.Smoke or FlightMesh.Shell.Torus);
                 if (unit == "silo3") silhouettes.Add((points.Count - 4 * frame.Flight.Count, frame.Flight.Count));
                 SampleBlast(13);
                 bool cloud = Surface(FlightMesh.Shell.Smoke) && !Surface(FlightMesh.Shell.Fire);

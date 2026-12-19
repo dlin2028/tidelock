@@ -14,7 +14,7 @@ namespace Tide
             float opening = 1 - Mathf.Pow(1 - Mathf.Clamp01(front * 1.6f), 3);
             float fade = 1 - Mathf.SmoothStep(0, 1, (t - .54f) / .46f);
             float ignition = 1 - Mathf.SmoothStep(0, 1, age / .63f);
-            float heat = 1 - Mathf.SmoothStep(0, 1, (t - .12f) / .41f);
+            float heat = 1 - Mathf.SmoothStep(0, 1, (t - .04f) / .29f);
             float spin = 16 * t / (1 + 1.2f * t);
             float lift = .04f + Mathf.Sqrt(t) * (commander ? 1.18f : 1.32f);
             float spread = .07f + .77f * opening + .31f * t;
@@ -45,20 +45,15 @@ namespace Tide
             if (front < 1)
             {
                 float burn = 1 - Mathf.SmoothStep(0, 1, (front - .37f) / .63f);
-                float width = radius * (.085f + .35f * opening) * (1 - .31f * front);
-                fx.Volume(FlightMesh.Shell.Core, heart, width * .72f, Opacity(copper, burn), seed, front);
+                float width = radius * (.085f + .31f * opening) * (1 - .46f * front);
+                fx.Volume(FlightMesh.Shell.Core, heart, width * .72f, Opacity(copper, burn), seed, front, aspect: 1.23f);
                 fx.Volume(FlightMesh.Shell.Fire, heart, width, Opacity(copper, burn), seed + 37, front);
             }
 
             frame.Lights.Cloud(crown, radius * spread, .63f * fade);
             fx.Volume(FlightMesh.Shell.Torus, crown, radius * spread, Opacity(XebyllCopper, fade),
-                seed + 11, t, .85f);
+                seed + 11, t, .61f);
             XebyllTendrils(fx, crown, radius * spread, t, spin, opening * fade, seed, close, commander);
-            if (surface && front < 1)
-            {
-                float reach = radius * (.14f + 1.36f * (1 - Mathf.Pow(1 - front, 3)));
-                fx.Volume(FlightMesh.Shell.Pressure, pos, reach, Opacity(copper, .65f * (1 - front)), seed, front);
-            }
             if (front < 1) fx.BlastBloom(heart, radius * 3.1f, copper, age, front);
         }
 
@@ -67,7 +62,8 @@ namespace Tide
         {
             int arms = commander ? 4 : 3;
             int segments = close ? 48 : 20;
-            float germination = Mathf.SmoothStep(0, 1, (t - .23f) / .37f);
+            float germination = Mathf.SmoothStep(0, 1, (t - .055f) / .28f);
+            float unfurl = Mathf.SmoothStep(0, 1, t / .095f) * (1 - Mathf.SmoothStep(0, 1, (t - .15f) / .22f));
             float heading = spin + 6.28f * Hash01(seed, 13);
             for (int arm = 0; arm < arms; arm++)
             {
@@ -78,7 +74,7 @@ namespace Tide
                     // Differential rotation carries the outer tips behind the plume.
                     float phase = angle - pitch * u * (1.14f + .34f * spin);
                     float curl = 6.28f * u - 1.4f * spin + arm;
-                    float reach = .34f + .84f * u + .086f * Mathf.Sin(curl);
+                    float reach = .34f + (.84f + .78f * unfurl) * u + .086f * Mathf.Sin(curl);
                     return crown + size * (Radial(phase) * reach + Vector3.up *
                         (.22f * Mathf.Cos(curl) - u * u * (.33f + .56f * germination)));
                 }
@@ -91,8 +87,8 @@ namespace Tide
                     next = Path((float)(j + 1) / segments);
                     float pulse = .73f + .27f * Mathf.Cos(15 * u - 3 * spin);
                     float envelope = Mathf.Sin(Mathf.PI * u);
-                    float width = size * (.09f * envelope * pulse + .004f);
-                    Color tint = Color.Lerp(XebyllCopper, XebyllPollen, germination);
+                    float width = size * ((.09f + .091f * unfurl) * envelope * pulse + .004f);
+                    Color tint = Color.Lerp(XebyllCopper, XebyllPollen, germination + unfurl * u * u);
                     Color color = Opacity(tint, strength * envelope * pulse);
                     var edge = fx.RibbonEdge(next - last, width);
                     if (j > 0)
@@ -103,8 +99,13 @@ namespace Tide
                                 Opacity(lastColor, .81f), Opacity(color, .81f));
                     }
                     if (j % (close ? 4 : 3) == 1)
+                    {
                         fx.Puff(tip, size * (.095f + .13f * envelope),
                             Opacity(tint, strength * .47f * pulse), seed + 53 * arm + j, t);
+                        float bud = strength * unfurl * envelope * pulse;
+                        fx.Glow(tip, size * .23f, Opacity(XebyllPollen, bud));
+                        fx.Glow(tip, size * .067f, Opacity(Ivory, bud));
+                    }
                     last = tip;
                     lastEdge = edge;
                     lastColor = color;
@@ -115,11 +116,11 @@ namespace Tide
             int count = close ? 112 : 40;
             for (int i = 0; i < count; i++)
             {
-                float born = .07f + .63f * Hash01(seed + 74, i);
+                float born = .03f + .67f * Hash01(seed + 74, i);
                 float u = (t - born) / (.2f + .21f * Hash01(seed + 45, i));
                 if (u <= 0 || u >= 1) continue;
                 float azimuth = heading + (i % arms) * (2 * Mathf.PI / arms) - 1.7f * u - Hash01(seed + 9, i);
-                float distance = .55f + u * (.31f + .56f * Hash01(seed + 29, i));
+                float distance = .55f + u * (.31f + .56f * Hash01(seed + 29, i) + .68f * unfurl);
                 float height = .23f * Mathf.Sin(azimuth * 3) + .38f * u - 1.53f * u * u;
                 Vector3 p = crown + size * (Radial(azimuth) * distance + Vector3.up * height);
                 float glow = strength * Mathf.Sin(Mathf.PI * u);

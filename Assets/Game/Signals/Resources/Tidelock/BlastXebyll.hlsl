@@ -8,7 +8,7 @@ half4 XebyllVortex(float3 n, float3 eye, float facing, float age, float seed, ha
     float3 sum = 0;
     float transmission = 1;
     float spin = 16 * age / (1 + 1.2 * age);
-    float hot = 1 - smoothstep(.16, .54, age);
+    float hot = 1 - smoothstep(.04, .33, age);
     float roll = spin * 1.7;
     float2 turn = float2(cos(roll), sin(roll));
     float2x2 tumble = float2x2(turn.x, -turn.y, turn.y, turn.x);
@@ -31,7 +31,7 @@ half4 XebyllVortex(float3 n, float3 eye, float facing, float age, float seed, ha
                 float fold = Turbulence(q * 2.73 + body * 1.4);
                 float grain = Turbulence(q * 6.03 + fold);
                 float roughness = body * .55 + fold * .32 + grain * .13 - .5;
-                float plume = saturate(1.13 - 13.5 * distanceSq + 2.15 * roughness);
+                float plume = saturate(1.13 - 18 * distanceSq + 2.15 * roughness);
                 float opacity = 1 - exp2(-6.2 * ds * plume);
                 float strand = 1 - smoothstep(.015, .135, abs(roughness + .075 * sin(curve + 21 * uv.y)));
                 float lamp = saturate(.48 + .46 * cos(curve + 6 * uv.y) + roughness);
@@ -41,6 +41,7 @@ half4 XebyllVortex(float3 n, float3 eye, float facing, float age, float seed, ha
                 amber *= .52 + .86 * grain;
                 float3 spore = float3(.54,1,.27) * strand * lamp;
                 float3 light = lerp(soot + 1.67 * spore, amber + strand * lamp, hot);
+                light += float3(.19, 1.7, .14) * strand * lamp * smoothstep(.02, .12, age) * hot;
                 sum += transmission * opacity * light;
                 transmission *= 1 - opacity;
                 if (transmission < .012) break;
@@ -55,7 +56,6 @@ half4 XebyllBlast(float3 n, float3 eye, float facing, float age, float seed, hal
 {
     if (shell == 6) return XebyllVortex(n, eye, facing, age, seed, color);
     if (shell == 4) return Billow(n, eye, facing, age, seed, color);
-    if (shell == 3) return PressureWave(n, facing, age, seed, color);
 
     // The outer membrane opens along luminous branching seams.
     float3 q = n * 3.8 + seed - float3(.5, 2.1, .36) * age;

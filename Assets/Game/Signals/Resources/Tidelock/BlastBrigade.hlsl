@@ -32,7 +32,6 @@ half4 BrigadeCloud(float3 n, float3 eye, float facing, float age, float seed, ha
 half4 BrigadeBlast(float3 n, float3 eye, float facing, float age, float seed, half4 color, float shell)
 {
     if (shell == 4) return BrigadeCloud(n, eye, facing, age, seed, color);
-    if (shell == 3) return PressureWave(n, facing, age, seed, color);
 
     // Layer hot veins at the boundaries of rolling cells. Outer fragments cool first.
     float3 q = n * (3.8 + age) + seed - float3(.26, 3.6, .45) * age;

@@ -44,7 +44,13 @@ Shader "Tidelock/Flight"
                 float eddy = sin(n.z * 17 + flow) * cos(n.x * 14 - n.y * 11 - flow);
                 float relief = .125 * roll + .055 * eddy;
                 if (faction == 1) return relief * 1.65;
-                if (faction == 2) return relief * .17;
+                if (faction == 2)
+                {
+                    // Pinch the equator and twist the flutes around the discharge axis.
+                    float angle = atan2(n.z, n.x + .00001);
+                    float flute = sin(3 * angle + 6 * n.y - flow);
+                    return relief * .43 + (1 - n.y * n.y) * (.19 * flute - .28) + .16 * n.y * n.y;
+                }
                 if (faction == 3)
                 {
                     float angle = atan2(n.z, n.x + .00001);
@@ -179,14 +185,6 @@ Shader "Tidelock/Flight"
                     p -= eye * stepSize;
                 }
                 return half4(sum, 1 - transmittance) * color.a;
-            }
-
-            half4 PressureWave(float3 n, float facing, float age, float seed, half4 color)
-            {
-                float edge = pow(1 - facing, 3);
-                float haze = Turbulence(n * 6 + seed - age * 2);
-                float opacity = color.a * (.09 + .68 * edge + .16 * haze) * smoothstep(0, .09, n.y);
-                return half4(color.rgb * opacity * 1.6, opacity);
             }
 
             #include "BlastGeu.hlsl"

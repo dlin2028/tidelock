@@ -10,15 +10,6 @@ half4 GeuBlast(float3 n, float3 eye, float facing, float age, float seed, half4 
         cloud.rgb += cloud.a * (float3(.81,.21,.027) * heat + float3(.16,.15,.14) * sky);
         return cloud;
     }
-    if (shell == 3)
-    {
-        float mist = Turbulence(9 * n + seed - age * 4);
-        float rim = 1 - smoothstep(.025, .55, facing);
-        float edge = exp2(-abs(facing - .18 - .075 * mist) * 25);
-        float veil = .025 + (.11 + .51 * mist) * rim + .26 * edge;
-        float opacity = color.a * veil * smoothstep(0, .07, n.y);
-        return half4(color.rgb * opacity * 1.8, opacity);
-    }
 
     float3 flow = float3(n.x * n.y, n.y * n.y - 1, n.z * n.y);
     float3 q = n * (3.6 + 2.3 * age) + flow * (2.8 * age) + seed;
