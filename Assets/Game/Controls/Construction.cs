@@ -25,15 +25,13 @@ namespace Tide
             public readonly Spec Spec;
             public readonly Vector2 Position;
             public readonly PlacementIssue Issue;
-            public readonly int BlockedCells;
             public bool Valid => Issue == PlacementIssue.None;
 
-            public ConstructionSite(Spec spec, Vector2 position, PlacementIssue issue = PlacementIssue.None, int blockedCells = 0)
+            public ConstructionSite(Spec spec, Vector2 position, PlacementIssue issue = PlacementIssue.None)
             {
                 Spec = spec;
                 Position = position;
                 Issue = issue;
-                BlockedCells = blockedCells;
             }
         }
 
@@ -323,7 +321,7 @@ namespace Tide
             Vector2 point = fixedOffset ? BuildingGrid.Center(ideal, spec.Radius) : W.Snap(spec, ideal);
             if (!constructionTileSet.Add(point)) return;
             PlacementIssue issue = ConstructionIssue(spec, ideal, point);
-            constructionSites.Add(new ConstructionSite(spec, point, issue, W.Map.BlockedTerrainCells(point, spec, issue)));
+            constructionSites.Add(new ConstructionSite(spec, point, issue));
         }
 
         PlacementIssue ConstructionIssue(Spec spec, Vector2 ideal, Vector2 point)
@@ -666,24 +664,15 @@ namespace Tide
             Ink.Label(new Rect(box.x + inset, box.y + 25, width - inset, 21), status, 13, accent, TextAnchor.MiddleLeft, true);
         }
 
-        bool DrawPreviewAdjacency(SignalCanvas canvas, ConstructionSite site, Vector2 from)
+        bool HasPreviewAdjacency(ConstructionSite site)
         {
             if (!site.Spec.Building) return false;
             constructionDonorProbe.Pos = site.Position;
             constructionDonorProbe.Def = site.Spec;
             constructionDonorProbe.Owner = Local;
-            bool adjacent = false;
             foreach (Unit unit in W.Near(site.Position, W.SiteRadius(site.Spec) + 24))
-            {
-                if (!PreviewLinksTo(unit)) continue;
-                Vector2 to = canvas.Project(ConstructionSurface(unit.Pos));
-                canvas.Line(Vector2.Lerp(from, to, .24f), Vector2.Lerp(from, to, .76f), Ink.Fade(Ink.Gold, .9f), 2);
-                Vector2 link = (from + to) * .5f;
-                canvas.Ring(link, 4, 4, Ink.Gold, 10, 1.4f);
-                adjacent = true;
-            }
-
-            return adjacent;
+                if (PreviewLinksTo(unit)) return true;
+            return false;
         }
 
         bool PreviewLinksTo(Unit unit)

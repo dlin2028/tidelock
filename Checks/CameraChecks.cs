@@ -481,7 +481,7 @@ namespace Tide
             bool neighboring = PreviewLinksTo(existingPower);
             constructionDonorProbe.Pos += Vector2.up * 2;
             Test.Check("22.10", neighboring && !PreviewLinksTo(existingPower) && edge > 0,
-                $"construction preview emits a live adjacency link at edge fraction {edge:F2} and removes it with a two-unit gap");
+                $"construction preview detects adjacency at edge fraction {edge:F2} and removes it with a two-unit gap");
 
             Arm(ActionKind.Build, power);
             Distribute();

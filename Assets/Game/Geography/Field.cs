@@ -210,41 +210,6 @@ namespace Tide
             return highestPoint - lowest <= .88f + d.Radius * .11f ? PlacementIssue.None : PlacementIssue.Slope;
         }
 
-        internal int BlockedTerrainCells(Vector2 p, Spec d, PlacementIssue issue)
-        {
-            if (issue is not (PlacementIssue.MapEdge or PlacementIssue.Water or PlacementIssue.NeedsDeepWater
-                or PlacementIssue.TooDeep or PlacementIssue.Shoreline or PlacementIssue.Slope)) return 0;
-            bool foundation = UsesFoundation(d);
-            Layer layer = SiteLayer(d);
-            float probe = foundation ? d.Radius : ProbeRadius(layer, d.Radius);
-            bool square = GridPlacement && d.Building;
-            SampleFootprint(p, probe, out float low, out float high, square);
-            PlacementIssue Check(float min, float max) => foundation
-                ? FoundationIssue(d, min, max) : SurfaceIssue(layer, probe, 0, min, max);
-
-            int mask = 0, acrossCenter = 0;
-            float center = Height(p);
-            var rim = square ? SquareRim : Rim;
-            for (int i = 0; i <= rim.Length; i++)
-            {
-                Vector2 offset = i == rim.Length ? Vector2.zero : rim[i];
-                int x = Mathf.RoundToInt(offset.x), y = Mathf.RoundToInt(offset.y);
-                int cell = 1 << (4 + x + 3 * y);
-                float h = Height(p + offset * probe);
-                if (issue == PlacementIssue.MapEdge)
-                {
-                    if (!Fits(p + new Vector2(x, y) * d.Radius, 0)) mask |= cell;
-                }
-                else if (issue is PlacementIssue.Slope or PlacementIssue.Shoreline)
-                {
-                    if (Check(Mathf.Min(center, h), Mathf.Max(center, h)) == issue) acrossCenter |= cell;
-                    if (Check(low, h) == issue || Check(h, high) == issue) mask |= cell;
-                }
-                else if (Check(h, h) == issue) mask |= cell;
-            }
-            return acrossCenter != 0 ? acrossCenter : mask;
-        }
-
         public bool Sight(Vector2 a, Vector2 b, float lift = 2) => SightKernel(a, b, lift);
 
         static readonly Vector2[] Rim =
