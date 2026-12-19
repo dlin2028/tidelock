@@ -11,7 +11,8 @@ namespace Tide
         public static readonly Color Cyan = new Color32(89, 238, 225, 255);
         public static readonly Color White = new Color32(235, 244, 246, 255);
         public static readonly Color Muted = new Color32(154, 181, 196, 255);
-        public static readonly Color MassDeposit = new Color32(101, 255, 112, 255);
+        public static readonly Color MassDeposit = new Color32(128, 247, 49, 255);
+        public static readonly Color HydroDeposit = new Color32(255, 188, 12, 255);
         public static readonly Color Gold = new Color32(255, 201, 106, 255);
         public static readonly Color Red = new Color32(255, 111, 97, 255);
         static readonly Dictionary<int, GUIStyle> Styles = new Dictionary<int, GUIStyle>();

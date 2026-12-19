@@ -8,12 +8,12 @@ namespace Tide
         {
             DrawSelectedCues(game, frame);
             if (game.Sensors) DrawSensorNetwork(game, frame);
-            DrawDeposits(game, detail, frame);
+            game.DrawConstructionGround(camera, frame.Canvas, fleet, frame.PlannedDeposits);
+            DrawDeposits(game, camera, detail, frame);
             if (game.Economy) DrawAdjacency(game, detail, frame);
             DrawContacts(game, detail, frame);
             DrawUnits(game, detail, frame);
             DrawPings(game, frame);
-            game.DrawConstructionGround(camera, frame.Canvas, fleet);
         }
 
         void DrawSelectedCues(Game game, CameraFrame frame)
@@ -191,48 +191,119 @@ namespace Tide
             }
         }
 
-        void DrawDeposits(Game game, float detail, CameraFrame frame)
+        void DrawDeposits(Game game, Camera camera, float detail, CameraFrame frame)
         {
             SignalCanvas canvas = frame.Canvas;
-            float clock = Clock(game);
             foreach (Deposit deposit in world.Map.Deposits)
             {
-                Vector3 anchor = Surface(deposit.Pos, .40f);
+                float radius = BuildingGrid.DepositRadius(deposit.Kind);
+                float height = game.SurfaceHeight(deposit.Pos);
+                Vector3 anchor = new Vector3(deposit.Pos.x, Mathf.Max(0, height) + .08f, deposit.Pos.y);
+                float pixel = canvas.UnitsPerPixel(anchor);
+                if (!canvas.InView(anchor, 2 * radius + 18 * pixel) ||
+                    frame.PlannedDeposits.Contains(deposit.Pos)) continue;
                 Vector2 p = canvas.Project(anchor);
-                if (!canvas.Contains(p, 25)) continue;
                 bool hydro = deposit.Kind == DepositKind.Hydro;
-                bool planning = game.Blueprint != null && game.Blueprint.Role == (hydro ? Role.Hydro : Role.Extractor);
-                float pulse = .78f + Mathf.Sin(clock * 2.55f + deposit.Pos.x * .105f) * .12f;
-                Color color = hydro ? Blue : Ink.MassDeposit;
+                Role role = hydro ? Role.Hydro : Role.Extractor;
+                bool planning = game.Blueprint?.Role == role;
+                Color color = hydro ? Ink.HydroDeposit : Ink.MassDeposit;
                 bool occupied = false;
                 foreach (Unit unit in world.Near(deposit.Pos, 2.2f))
                 {
-                    if (unit.Role != (hydro ? Role.Hydro : Role.Extractor) || world.Seen(game.Viewer, unit) != Visibility.Visible)
-                        continue;
+                    if (unit.Role != role || world.Seen(game.Viewer, unit) != Visibility.Visible) continue;
                     occupied = true;
                     break;
                 }
 
                 if (occupied && !game.Economy && !planning) continue;
-                float radius = Mathf.Lerp(6, 8.4f, detail);
-                float bottom = p.y + radius;
-                if (game.ShowingBuildFootprints && !occupied)
-                    bottom = game.DrawSiteBox(canvas, Surface(deposit.Pos, .08f), BuildingGrid.DepositRadius(deposit.Kind),
-                        color, .07f, radius + 4);
-                float alpha = planning ? 1 : occupied ? .46f : pulse;
-                canvas.Polygon(p, radius * 1.08f, radius * .8f, hydro ? 6 : 4, 0, Opacity(NearBlack, .82f * alpha),
-                    Opacity(color, .95f * alpha), 1.27f);
-                float inner = hydro ? 2.8f : 2.35f;
-                canvas.Polygon(p, inner, inner, hydro ? 6 : 4, 0, Opacity(color, .79f * alpha), Color.clear);
-
-                if (planning || (!occupied && (game.Economy || detail > .72f)))
+                float pixels = radius / pixel;
+                float ground = occupied ? 0 : Mathf.InverseLerp(11, 14, pixels);
+                float icon = Mathf.Lerp(6, 8, detail) * (hydro ? 1.2f : 1);
+                float bottom = p.y + icon;
+                float alpha = occupied ? .46f : planning || game.Economy ? 1 : .9f;
+                if (!occupied && game.ShowingBuildFootprints)
+                    bottom = game.DrawSiteBox(canvas, anchor, radius, color, .07f, icon + 3);
+                if (ground > 0)
                 {
-                    canvas.Line(p + new Vector2(-radius - 5, 0), p + new Vector2(-radius - 2, 0), Opacity(color, alpha));
-                    canvas.Line(p + new Vector2(radius + 2, 0), p + new Vector2(radius + 5, 0), Opacity(color, alpha));
+                    if (height > 0) fleet?.QueueDepositModel(camera, deposit, height, ground);
+                    bottom = Mathf.Max(bottom, DrawDepositGround(game, camera, frame, deposit.Pos, radius, pixels,
+                        Opacity(color, alpha * ground), height <= 0));
+                }
+                if (ground < 1)
+                {
+                    float ink = (1 - ground) * alpha;
+                    int sides = hydro ? 6 : 4;
+                    canvas.Polygon(p, icon * 1.1f, icon * .93f, sides, 0, Opacity(NearBlack, ink),
+                        Opacity(color, ink), 1.8f);
+                    canvas.Polygon(p, icon * .47f, icon * .43f, sides, 0, Opacity(color, ink), Color.clear);
                 }
                 if (game.Labels && ((game.Economy && !occupied) || planning))
                     frame.Labels.Add(new ScreenLabel(new Vector2(p.x, bottom + 4), hydro ? "HYDRO" : "MASS", Opacity(color, alpha), 10));
             }
+        }
+
+        static float DrawDepositGround(Game game, Camera camera, CameraFrame frame, Vector2 site, float radius,
+            float pixels, Color color, bool submerged)
+        {
+            SignalMesh mesh = frame.Effects;
+            int steps = Mathf.Clamp(Mathf.CeilToInt(pixels * .2f), 5, 24);
+            float pixel = radius / pixels;
+            float rim = 5 / pixels;
+            Color shadow = Opacity(NearBlack, .62f * color.a);
+            Color edge = Opacity(color, .78f);
+            float bottom = 0;
+
+            Vector3 Point(Vector2 offset)
+            {
+                Vector2 p = site + offset * radius;
+                return new Vector3(p.x, Mathf.Max(0, game.SurfaceHeight(p)) + .08f, p.y);
+            }
+
+            void Edge(Vector3 a, Vector3 b)
+            {
+                Ribbon(mesh, camera, a, b, 3 * pixel, shadow, shadow);
+                Ribbon(mesh, camera, a, b, 1.4f * pixel, edge, edge);
+                bottom = Mathf.Max(bottom, frame.Canvas.Project(a).y);
+            }
+
+            // Keep the center mark at the waterline so it stays inside the ring at shallow viewing angles.
+            if (submerged)
+            {
+                void Diamond(float size, Color tint) => mesh.Quad(Point(Vector2.right * size), Point(Vector2.up * size),
+                    Point(Vector2.left * size), Point(Vector2.down * size), tint);
+                Diamond(.41f, shadow);
+                Diamond(.31f, color);
+            }
+
+            Vector2 axis = Vector2.right;
+            for (int quadrant = 0; quadrant < 4; quadrant++)
+            {
+                Vector2 next = new Vector2(-axis.y, axis.x);
+                if (!game.ShowingBuildFootprints)
+                {
+                    Vector3 a = Point(axis - .88f * next), b = Point(axis), c = Point(axis + .88f * next);
+                    Edge(a, b);
+                    Edge(b, c);
+                    Edge(c, Point(.88f * axis + next));
+                }
+                Vector3 inner = default, outer = default;
+                for (int i = 0; i <= steps; i++)
+                {
+                    float angle = (8 + 74f * i / steps) * Mathf.Deg2Rad;
+                    Vector2 ray = axis * Mathf.Cos(angle) + next * Mathf.Sin(angle);
+                    Vector3 a = Point(.64f * ray), b = Point(.84f * ray);
+                    if (i > 0)
+                    {
+                        Vector3 start = (outer - inner) * rim, end = (b - a) * rim;
+                        mesh.Quad(inner - start, outer + start, b + end, a - end, shadow);
+                        mesh.Quad(inner, outer, b, a, edge, color, color, edge);
+                    }
+                    inner = a;
+                    outer = b;
+                }
+                axis = next;
+            }
+            return bottom;
         }
 
         void DrawContacts(Game game, float detail, CameraFrame frame)

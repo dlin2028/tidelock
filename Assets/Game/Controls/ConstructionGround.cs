@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Tide
@@ -16,7 +17,7 @@ namespace Tide
                 DrawSiteBox(canvas, surface, radius, Ink.Fade(Ink.White, .78f), .035f, thin: true, grid: true);
         }
 
-        internal void DrawConstructionGround(Camera camera, SignalCanvas canvas, Fleet renderer)
+        internal void DrawConstructionGround(Camera camera, SignalCanvas canvas, Fleet renderer, HashSet<Vector2> plannedDeposits)
         {
             if (Menu) return;
             bool showAll = ShowAllOrders;
@@ -40,6 +41,7 @@ namespace Tide
                 Vector2 p = site.Position;
                 Vector3 surface = SiteSurface(p);
                 if (!canvas.InView(surface, 2 * radius)) return false;
+                if (site.Spec.Role is Role.Extractor or Role.Hydro) plannedDeposits.Add(p);
 
                 bool adjacent = !queued && site.Valid && constructionSites.Count <= 6 && HasPreviewAdjacency(site);
                 Color color = queued ? Ink.Fade(Ink.Cyan, showAll ? .9f : .7f) : site.Valid ? PlacementGreen : Ink.Red;

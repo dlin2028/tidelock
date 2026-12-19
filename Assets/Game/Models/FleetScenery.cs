@@ -19,6 +19,39 @@ namespace Tide
 
         private static Vector3 SceneryDirection(float angle) => V(Mathf.Cos(angle), 0, Mathf.Sin(angle));
 
+        Batch massOutcrop, hydroOutcrop;
+
+        internal void QueueDepositModel(Camera camera, Deposit deposit, float height, float opacity)
+        {
+            bool hydro = deposit.Kind == DepositKind.Hydro;
+            Batch batch = hydro ? hydroOutcrop ??= DepositOutcrop(true) : massOutcrop ??= DepositOutcrop(false);
+            Vector2 p = deposit.Pos;
+            float radius = BuildingGrid.DepositRadius(deposit.Kind);
+            float spin = 360 * FinishSeed((uint)p.x + (uint)p.y * 65536u);
+            Quaternion rotation = SurfaceTilt(p, radius * .55f) * Quaternion.Euler(0, spin, 0);
+            Vector3 center = V(p.x, height, p.y);
+            signalModels.Add(batch);
+            batch.Add(camera, Matrix4x4.TRS(center, rotation, Vector3.one * radius),
+                Vector4.zero, new Vector4(opacity, 0, 1, 0));
+        }
+
+        Batch DepositOutcrop(bool hydro)
+        {
+            var b = new Forge();
+            Alloy ore = hydro ? new Alloy(.86f, .47f, .18f, -3) : new Alloy(.58f, .72f, .68f, -3);
+            float crown = hydro ? .24f : .41f;
+            Slab(b, V(-.12f, 0, .05f), .37f, .42f, crown, .23f, 7, ore);
+            Slab(b, V(.20f, 0, -.04f), .29f, .33f, crown * .73f, -.31f, 1, ore);
+            Slab(b, V(.02f, 0, -.26f), .26f, .18f, crown * .51f, .17f, 3, ore);
+            for (int i = 0; i < 9; i++)
+            {
+                Vector3 p = SceneryDirection(i * 2.4f) * (.46f + i % 3 * .044f);
+                float size = .047f + (i * 3 % 5) * .021f;
+                Slab(b, p, size, size * .83f, size * 1.17f, -.25f, i, ore);
+            }
+            return Register(b, hydro ? "Hydro deposit" : "Mass deposit");
+        }
+
         private static void Saltwood(Design design, int seed)
         {
             Forge b = design.Hull;
@@ -115,7 +148,8 @@ namespace Tide
             design.Length = .89f;
         }
 
-        private static void Slab(Forge b, Vector3 center, float width, float length, float height, float slant, int seed)
+        private static void Slab(Forge b, Vector3 center, float width, float length, float height, float slant, int seed,
+            Alloy? mineral = null)
         {
             const int sides = 6;
             Vector3 drift = V(.14f, 0, .05f) * height;
@@ -137,11 +171,11 @@ namespace Tide
                 Vector3 c = Ring(i);
                 Vector3 side = a + c;
                 Alloy wall = Basalt.Shade(.74f + (seed + i * 3) % 5 * .073f);
-                Alloy cap = seed % 5 == 0 ? Lichen.Shade(.95f) : Basalt.Shade(1.18f);
+                Alloy cap = mineral ?? (seed % 5 == 0 ? Lichen.Shade(.95f) : Basalt.Shade(1.18f));
                 b.Face(Bottom(a), Bottom(c), Rim(a), wall.Shade(.77f), side);
                 b.Face(Rim(a), Bottom(c), Rim(c), wall, side);
                 b.Face(Rim(a), Rim(c), Top(a), wall.Shade(1.15f), side);
-                b.Face(Top(a), Rim(c), Top(c), (seed + i) % 5 == 0 ? Lichen : cap.Shade(.94f), side);
+                b.Face(Top(a), Rim(c), Top(c), (seed + i) % 5 == 0 ? mineral ?? Lichen : cap.Shade(.94f), side);
                 b.Face(Top(a), Top(c), peak, cap, Vector3.up);
                 a = c;
             }

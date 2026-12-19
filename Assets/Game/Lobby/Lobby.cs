@@ -253,7 +253,7 @@ namespace Tide
 
             float legendY = chart.yMax + 10;
             LobbyLegend(new Rect(chart.x, legendY, 80, 20), Ink.MassDeposit, "Mass");
-            LobbyLegend(new Rect(chart.x + 65, legendY, 92, 20), Ink.Cyan, "Hydro");
+            LobbyLegend(new Rect(chart.x + 65, legendY, 92, 20), Ink.HydroDeposit, "Hydro");
             LobbyLegend(new Rect(chart.x + 139, legendY, 107, 20), Ink.White, "Deployment");
             var metrics = new Rect(chart.x + 235, legendY, chart.width - 235, 20);
             float width = lobbyChart.Field == null ? Options.Km : lobbyChart.Field.Size / 100;

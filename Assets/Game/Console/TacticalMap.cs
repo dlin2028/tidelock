@@ -45,7 +45,8 @@ namespace Tide
                 for (int i = 0; i < mapTerrain.Length; i++)
                     mapTerrain[i] = Color.Lerp(mapTerrain[i], hudDeep, .38f);
                 foreach (var deposit in W.Map.Deposits)
-                    MapDot(mapTerrain, deposit.Pos, deposit.Kind == DepositKind.Mass ? Ink.MassDeposit : Ink.Cyan, 1);
+                    MapDot(mapTerrain, deposit.Pos, deposit.Kind == DepositKind.Mass ? Ink.MassDeposit : Ink.HydroDeposit,
+                        deposit.Kind == DepositKind.Mass ? 1 : 2);
             }
             else if (mapTick == W.Tick && mapViewer == Viewer) return;
 

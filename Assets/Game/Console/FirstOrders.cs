@@ -81,10 +81,10 @@ namespace Tide
             {
                 title = "Collect more mass";
                 int slot = hudSpecs.FindIndex(d => d?.Role == Role.Extractor) - hudPage * DeckSize;
-                body = placing ? "Click the marked green diamond to start construction. Mass pays for your units and buildings." :
+                body = placing ? "Click the marked green deposit to start construction. Mass pays for your units and buildings." :
                     lead?.Def.Builder == true && hudTab == HudTab.Equipment && slot >= 0 && slot < DeckSize ?
-                    "Click Mass extractor or press " + (Hot ? HotLabel("Extraction") : SlotLabel(slot)) + ". Then click a green diamond to build there." :
-                    lead?.Def.Builder == true ? "In Build, choose T1 and Eco. Click Mass extractor, then click a green diamond." :
+                    "Click Mass extractor or press " + (Hot ? HotLabel("Extraction") : SlotLabel(slot)) + ". Then click a green deposit to build there." :
+                    lead?.Def.Builder == true ? "In Build, choose T1 and Eco. Click Mass extractor, then click a green deposit." :
                     "Select your commander and open Build. A mass extractor supplies material for new units.";
                 action = "Find commander";
                 var spot = LessonDeposit(commander);

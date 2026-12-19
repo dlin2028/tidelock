@@ -56,6 +56,7 @@ namespace Tide
             public readonly FlightLights Lights = new FlightLights();
             public readonly SignalMesh Effects = new SignalMesh("Tidelock combat effects");
             public readonly List<ScreenLabel> Labels = new List<ScreenLabel>(128);
+            public readonly HashSet<Vector2> PlannedDeposits = new();
             public readonly Dictionary<(Spec, Color, bool selected, bool full), GlyphBatch> Glyphs = new();
             public readonly Dictionary<Color, GlyphBatch> Corners = new();
             public readonly Material GlyphInk, SelectedInk, CornerInk;
@@ -92,6 +93,7 @@ namespace Tide
                 Submerged.Begin(camera);
                 Lights.Clear();
                 Labels.Clear();
+                PlannedDeposits.Clear();
                 columns = Mathf.CeilToInt(view.width / 14) + 1;
                 rows = Mathf.CeilToInt(view.height / 14) + 1;
                 if (marked.Length < columns * rows) marked = new int[columns * rows];
