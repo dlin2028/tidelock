@@ -5,14 +5,16 @@ namespace Tide
     internal static class BuildingGrid
     {
         internal const int Version = 43;
+        internal const int CompactVersion = 50;
         internal const float Cell = 2f;
 
         internal static int Cells(float radius) => Mathf.Max(1, Mathf.RoundToInt(2 * radius / Cell));
 
         internal static float DepositRadius(DepositKind kind) => kind == DepositKind.Mass ? Cell : 1.5f * Cell;
 
-        internal static void SizeBuildings(System.Collections.Generic.IEnumerable<Spec> specs)
+        internal static void SizeBuildings(System.Collections.Generic.IEnumerable<Spec> specs, int replayVersion)
         {
+            bool compact = replayVersion >= CompactVersion;
             foreach (var spec in specs)
             {
                 if (!spec.Building) continue;
@@ -21,6 +23,9 @@ namespace Tide
                     Role.Extractor => DepositRadius(DepositKind.Mass),
                     Role.Hydro => DepositRadius(DepositKind.Hydro),
                     Role.Factory => 2 * Cell,
+                    Role.MassStorage or Role.EnergyStorage when compact => Cell,
+                    Role.Generator when compact => spec.Tier == 1 ? Cell : 2 * Cell,
+                    Role.Fabricator when compact && spec.Tier == 3 => 2 * Cell,
                     _ => Cells(spec.Radius) * (.5f * Cell)
                 };
             }

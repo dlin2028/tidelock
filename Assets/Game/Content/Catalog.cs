@@ -77,7 +77,7 @@ namespace Tide
                     foreach (Gun gun in spec.Guns)
                         if (gun.Kind is (ShotKind.Bolt or ShotKind.Shell) && !gun.UsesHighArc(spec, replayVersion))
                             gun.Speed = Gun.DirectFireSpeed;
-            if (replayVersion >= BuildingGrid.Version) BuildingGrid.SizeBuildings(specs.Values);
+            if (replayVersion >= BuildingGrid.Version) BuildingGrid.SizeBuildings(specs.Values, replayVersion);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);

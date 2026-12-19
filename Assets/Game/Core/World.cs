@@ -71,7 +71,7 @@ namespace Tide
             FactoryLaunches = replayVersion >= 21;
             LandRamps = replayVersion >= 48;
             cargoHoists = replayVersion >= 49;
-            reserveLanes = replayVersion >= 45;
+            reserveLanes = replayVersion >= 45 && replayVersion < BuildingGrid.CompactVersion;
             adaptiveStrategy = replayVersion >= 23;
             tutorialOpponent = replayVersion >= 46 && config.Guided;
             Doctrines = replayVersion >= 24;
@@ -116,7 +116,7 @@ namespace Tide
                     if (!d.Building && !d.Debris) largestRepairRadius = Mathf.Max(largestRepairRadius, MotionRadius(d));
             if (replayVersion >= 12) ConfigureTrajectories(replayVersion);
             bool gridPlacement = replayVersion >= BuildingGrid.Version;
-            if (gridPlacement && !string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values);
+            if (gridPlacement && !string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values, replayVersion);
             Map = new Field(config, groundAircraftConstruction: replayVersion >= 6, strategic: SiegeRules,
                 gridPlacement: gridPlacement);
             across = Mathf.CeilToInt(Size / Cell) + 1;

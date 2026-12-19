@@ -18,6 +18,7 @@ namespace Tide
             DepositsAndRefits();
             IndustrialTransition();
             Raid();
+            BuildingSizes();
             FactoryLayout();
             Artillery();
             Cascade();
@@ -304,6 +305,31 @@ namespace Tide
                 $"The replacement recovered {N(p.Reclaimed - reclaimed)} mass from its own footprint and restored income to {N(p.MassRate)}/s");
         }
 
+        static void BuildingSizes()
+        {
+            using var w = Arena();
+            bool correct = true;
+            foreach (var d in w.Specs.Values)
+            {
+                if (!d.Building) continue;
+                int expected = d.Role switch
+                {
+                    Role.Factory => 4,
+                    Role.Extractor or Role.MassStorage or Role.EnergyStorage => 2,
+                    Role.Generator => d.Tier == 1 ? 2 : 4,
+                    Role.Fabricator => d.Tier == 2 ? 2 : 4,
+                    _ => 0
+                };
+                if (expected > 0) correct &= BuildingGrid.Cells(w.SiteRadius(d)) == expected;
+            }
+            Test.Check("07.05", correct, "Factory, storage, extractor, generator and fabricator sizes across all factions and tiers.");
+            using var legacy = new World(w.Config, 49);
+            Test.Check("07.05", BuildingGrid.Cells(legacy.SiteRadius(legacy.Specs["0.land1"])) == 8
+                && BuildingGrid.Cells(legacy.SiteRadius(legacy.Specs["0.gen1"])) == 6
+                && BuildingGrid.Cells(legacy.SiteRadius(legacy.Specs["0.mex1"])) == 4,
+                "Version 49 replays retain the original construction lanes.");
+        }
+
         static void FactoryLayout()
         {
             using var w = Arena();
@@ -312,12 +338,18 @@ namespace Tide
             w.Map.Deposits[0].Pos = BuildingGrid.Center(Home, BuildingGrid.DepositRadius(DepositKind.Mass));
             var extractor = w.Add(Spec(w, Role.Extractor), 0, Home);
             var yard = Spec(w, Role.Factory, branch: Branch.Land);
-            var compact = w.Add(yard, 0, extractor.Pos + Vector2.right * w.SiteSpacing(extractor.Def, yard));
+            Vector2 site = extractor.Pos + Vector2.right * (3 * BuildingGrid.Cell);
+            bool fits = w.CanPlace(yard, site) && !w.CanPlace(yard, site - Vector2.right * BuildingGrid.Cell);
+            var compact = w.Add(yard, 0, site);
             var plain = w.Add(yard, 0, new Vector2(140, 58));
             var gen = Spec(w, Role.Generator);
             float spacing = w.SiteSpacing(yard, gen);
             Vector2 attached = compact.Pos + Vector2.right * spacing;
             Vector2 snapped = w.Snap(gen, attached + new Vector2(.02f, .02f));
+            Test.Check("07.05", fits && BuildingGrid.Cells(w.SiteRadius(yard)) == 4
+                && BuildingGrid.Cells(w.SiteRadius(extractor.Def)) == 2 && BuildingGrid.Cells(w.SiteRadius(gen)) == 2
+                && w.CanPlace(gen, snapped) && !w.CanPlace(gen, snapped - Vector2.right * BuildingGrid.Cell),
+                "A 4×4 factory fits between a 2×2 extractor and a 2×2 generator with no gap. One cell of overlap blocks placement.");
             var east = w.Add(gen, 0, snapped);
             var north = w.Add(gen, 0, w.Snap(gen, compact.Pos + Vector2.up * spacing));
             var vault = Spec(w, Role.EnergyStorage);
@@ -354,7 +386,7 @@ namespace Tide
                 && upMass > extractor.MassBonus && w.AdjacencyEdge(extractor, m1) > 0,
                 $"The extraction block added {N(upMass)} mass/s and the power bank added {N(upEnergy)} energy/s to its adjacent plant");
             Test.Check("07.05 07.06 07.13", noEdge && Near(snapped.x, attached.x) && Near(snapped.y, attached.y)
-                && Near(wide, 1) && Near(narrow, .75f),
+                && Near(wide, 1) && Near(narrow, .5f),
                 $"A full narrow plant edge covered {N(narrow * 100)}% of a factory edge; a corner and a one-cell gap gave no bonus");
             Test.Check("07.07", single > 0 && oneStore > extractor.Def.MassIn && Near(stacked, 2 * single)
                 && Near(twoStores - extractor.Def.MassIn, 2 * (oneStore - extractor.Def.MassIn)),
