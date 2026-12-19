@@ -442,7 +442,7 @@ namespace Tide
             Ink.Label(new Rect(r.xMax - 180, r.y, 78, 25), change, 15, net < -.05f ? hudDanger : color, TextAnchor.MiddleCenter, true);
             Ink.Label(new Rect(r.xMax - 101, r.y, 48, 25), "+" + HudNumber(gain), 12, hudText, TextAnchor.MiddleRight);
             Ink.Label(new Rect(r.xMax - 52, r.y, 49, 25), "−" + HudNumber(spend), 12, hudDanger, TextAnchor.MiddleRight);
-            Ink.Tip(r, (energy ? "Energy powers your base. Build generators for more." : "Mass pays for units and buildings. Put extractors on gold diamonds.") +
+            Ink.Tip(r, (energy ? "Energy powers your base. Build generators for more." : "Mass pays for units and buildings. Put extractors on green diamonds.") +
                 "\nIncome +" + HudNumber(gain) + "/s  •  Spending " + HudNumber(spend) + "/s  •  Demand " + HudNumber(demand) + "/s" +
                 (overflow > .05f ? "\nStorage full" : ""));
         }

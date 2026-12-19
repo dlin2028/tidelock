@@ -239,7 +239,7 @@ namespace Tide
                 bool hydro = deposit.Kind == DepositKind.Hydro;
                 bool planning = game.Blueprint != null && game.Blueprint.Role == (hydro ? Role.Hydro : Role.Extractor);
                 float pulse = .78f + Mathf.Sin(clock * 2.55f + deposit.Pos.x * .105f) * .12f;
-                Color color = hydro ? Blue : Gold;
+                Color color = hydro ? Blue : Ink.MassDeposit;
                 bool occupied = false;
                 foreach (Unit unit in world.Near(deposit.Pos, 2.2f))
                 {
@@ -251,6 +251,10 @@ namespace Tide
 
                 if (occupied && !game.Economy && !planning) continue;
                 float radius = Mathf.Lerp(6, 8.4f, detail);
+                float bottom = p.y + radius;
+                if (!hydro && game.Tool == ActionKind.Build && !game.Menu)
+                    bottom = Game.DrawSiteBox(canvas, Surface(deposit.Pos, .08f), BuildingGrid.DepositRadius(deposit.Kind),
+                        color, .07f, radius + 4);
                 float alpha = planning ? 1 : occupied ? .46f : pulse;
                 canvas.Polygon(p, radius * 1.08f, radius * .8f, hydro ? 6 : 4, 0, Opacity(NearBlack, .82f * alpha),
                     Opacity(color, .95f * alpha), 1.27f);
@@ -263,7 +267,7 @@ namespace Tide
                     canvas.Line(p + new Vector2(radius + 2, 0), p + new Vector2(radius + 5, 0), Opacity(color, alpha));
                 }
                 if (game.Labels && ((game.Economy && !occupied) || planning))
-                    frame.Labels.Add(new ScreenLabel(p + new Vector2(0, radius + 4), hydro ? "HYDRO" : "MASS", Opacity(color, alpha), 10));
+                    frame.Labels.Add(new ScreenLabel(new Vector2(p.x, bottom + 4), hydro ? "HYDRO" : "MASS", Opacity(color, alpha), 10));
             }
         }
 

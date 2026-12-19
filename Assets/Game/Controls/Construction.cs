@@ -583,7 +583,7 @@ namespace Tide
         static string ConstructionPrompt(Spec spec)
         {
             if (spec == null) return "Place template · Shift queues";
-            if (spec.Role == Role.Extractor) return "Click a gold diamond";
+            if (spec.Role == Role.Extractor) return "Click a green diamond";
             if (spec.Role == Role.Hydro) return "Click a blue hydro deposit";
             if (Field.NeedsDeepWater(spec)) return "Choose deep water";
             if (Field.ShoreStructure(spec)) return "Flat ground or seabed";
@@ -598,7 +598,7 @@ namespace Tide
             PlacementIssue.NeedsDeepWater => "Needs deep water across the whole site",
             PlacementIssue.TooDeep => "Water too deep · Move closer to shore",
             PlacementIssue.Shoreline => "Straddles shore · Move inland or offshore",
-            PlacementIssue.NeedsMass => "Needs a gold mass deposit",
+            PlacementIssue.NeedsMass => "Needs a green mass deposit",
             PlacementIssue.NeedsHydro => "Needs a blue hydro deposit",
             PlacementIssue.CoversMass => "Keep the mass deposit clear",
             PlacementIssue.CoversHydro => "Keep the hydro deposit clear",

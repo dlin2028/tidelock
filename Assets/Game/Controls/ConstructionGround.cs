@@ -35,22 +35,33 @@ namespace Tide
             bool adjacent = !queued && site.Valid && constructionSites.Count <= 6 && HasPreviewAdjacency(site);
             Color color = queued ? Ink.Fade(Ink.Cyan, showAll ? .9f : .7f) :
                 !site.Valid ? Ink.Red : adjacent ? Ink.Gold : PlacementGreen;
+            DrawSiteBox(canvas, surface, radius, color, queued ? .07f : .12f);
+            return true;
+        }
+
+        internal static float DrawSiteBox(SignalCanvas canvas, Vector3 surface, float radius, Color color,
+            float fillAlpha, float iconClearance = 0)
+        {
             float pixels = radius / Mathf.Max(.0001f, canvas.UnitsPerPixel(surface));
-            if (pixels < 4)
+            if (pixels < Mathf.Max(4, iconClearance))
             {
-                canvas.Polygon(canvas.Project(surface), 5.6f, 5.6f, 4, Mathf.PI * .25f, Ink.Navy, color);
-                return true;
+                Vector2 center = canvas.Project(surface);
+                bool outline = iconClearance > 0;
+                float extent = outline ? iconClearance * Mathf.Sqrt(2) : 5.6f;
+                canvas.Polygon(center, extent, extent, 4, Mathf.PI * .25f,
+                    outline ? Color.clear : Ink.Navy, color, outline ? 1.5f : 1);
+                return center.y + extent / Mathf.Sqrt(2);
             }
 
             Vector2 a = canvas.Project(surface + new Vector3(-radius, 0, -radius));
             Vector2 b = canvas.Project(surface + new Vector3(radius, 0, -radius));
             Vector2 c = canvas.Project(surface + new Vector3(radius, 0, radius));
             Vector2 d = canvas.Project(surface + new Vector3(-radius, 0, radius));
-            canvas.Quad(a, b, c, d, Ink.Fade(color, queued ? .07f : .12f));
+            canvas.Quad(a, b, c, d, Ink.Fade(color, fillAlpha));
             float width = Mathf.Clamp(.09f * pixels, 1.5f, 3);
             Border(Ink.Navy, width + 2);
             Border(color, width);
-            return true;
+            return Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y));
 
             void Border(Color tint, float thickness)
             {

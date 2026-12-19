@@ -148,7 +148,7 @@ namespace Tide
                 bool hydro = deposit.Kind == DepositKind.Hydro;
                 float r = hydro ? 2.1f : 1.35f;
                 Ink.Box(new Rect(p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2), new Color(0, 0, 0, .45f));
-                Ink.Box(new Rect(p.x - r, p.y - r, r * 2, r * 2), hydro ? Ink.Cyan : Ink.Gold);
+                Ink.Box(new Rect(p.x - r, p.y - r, r * 2, r * 2), hydro ? Ink.Cyan : Ink.MassDeposit);
             }
 
             Color frame = new Color32(80, 146, 151, 255);

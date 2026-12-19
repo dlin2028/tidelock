@@ -156,7 +156,7 @@ namespace Tide
             Role.TorpedoBomber => "Flies out to attack ships and submarines.",
             Role.Frigate => "Patrols the coast and protects your early fleet.",
             Role.Submarine => "Dives to ambush ships. Watch for enemy sonar.",
-            Role.Extractor => "Collects mass on a gold diamond. Add storage beside it for more income.",
+            Role.Extractor => "Collects mass on a green diamond. Add storage beside it for more income.",
             Role.Generator => "Supplies energy. Build beside a factory to reduce production costs.",
             Role.Hydro => "Supplies energy from a blue hydro deposit.",
             Role.Fabricator => "Converts spare energy into mass. Switch off if energy runs low.",
