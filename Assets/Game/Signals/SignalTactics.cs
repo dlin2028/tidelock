@@ -216,8 +216,8 @@ namespace Tide
                 if (occupied && !game.Economy && !planning) continue;
                 float radius = Mathf.Lerp(6, 8.4f, detail);
                 float bottom = p.y + radius;
-                if (game.Tool == ActionKind.Build && !game.Menu)
-                    bottom = Game.DrawSiteBox(canvas, Surface(deposit.Pos, .08f), BuildingGrid.DepositRadius(deposit.Kind),
+                if (game.ShowingBuildFootprints && !occupied)
+                    bottom = game.DrawSiteBox(canvas, Surface(deposit.Pos, .08f), BuildingGrid.DepositRadius(deposit.Kind),
                         color, .07f, radius + 4);
                 float alpha = planning ? 1 : occupied ? .46f : pulse;
                 canvas.Polygon(p, radius * 1.08f, radius * .8f, hydro ? 6 : 4, 0, Opacity(NearBlack, .82f * alpha),
@@ -306,6 +306,9 @@ namespace Tide
                     markers++;
                     continue;
                 }
+
+                if (unit.Def.Building && game.ShowingBuildFootprints)
+                    game.DrawBuildingFootprint(frame.Canvas, unit);
 
                 Vector3 position = Pose(unit, game.Alpha);
                 Vector2 p = frame.Canvas.Project(position);

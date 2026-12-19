@@ -618,8 +618,10 @@ namespace Tide
             return focus;
         }
 
+        internal bool ShowingBuildFootprints => Tool == ActionKind.Build && !Menu && !OrdersBlocked;
+
         bool PreviewingConstruction(Camera camera) =>
-            Tool == ActionKind.Build && !Menu && !OrdersBlocked && fieldPointerInWorld && fieldPointerCamera == camera;
+            ShowingBuildFootprints && fieldPointerInWorld && fieldPointerCamera == camera;
 
         void DrawConstructionPreview(Camera camera, Rect clip, Vector2 pointer)
         {
