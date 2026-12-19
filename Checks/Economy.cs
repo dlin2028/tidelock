@@ -12,6 +12,7 @@ namespace Tide
 
         public static void Run()
         {
+            OpeningTimes();
             Streaming();
             PoweredConsumers();
             Capacity();
@@ -23,6 +24,36 @@ namespace Tide
             FactoryLayout();
             Artillery();
             Cascade();
+        }
+
+        static void OpeningTimes()
+        {
+            var legacy = new System.Collections.Generic.Dictionary<string, Spec>();
+            Catalog.Fill(legacy, new System.Collections.Generic.List<string>(), 52);
+            CheckTime("mex1", 61, 6);
+            CheckTime("gen1", 83, 12.5f);
+            CheckTime("land1", 190, 30);
+            CheckTime("engineer1", 44, 13);
+            CheckTime("tank1", 65, 15);
+            CheckTime("scout1", 30, 3);
+
+            void CheckTime(string key, float original, float seconds)
+            {
+                using var w = Arena();
+                var product = w.Specs["0." + key];
+                var producer = w.Specs[product.Building ? "0.commander" : "0.land1"];
+                var site = product.Role == Role.Extractor ? Home : new Vector2(60, 60);
+                var actor = w.Add(producer, 0, site + Vector2.left * 10);
+                w.Players[0].Mass = 1200;
+                w.Players[0].Energy = 6000;
+                Send(w, actor, product.Building ? ActionKind.Build : ActionKind.Train, product, site);
+                bool Ready() => w.Units.Exists(u => u.Def == product && u.Ready);
+                while (!Ready() && w.Tick * World.Dt < seconds + 1) w.Step(null);
+                float elapsed = w.Tick * World.Dt;
+                Test.Check("03.05", Ready() && Mathf.Abs(elapsed - seconds) <= World.Dt + .001f
+                    && legacy[product.Id].Work == original && product.ServiceWork == original,
+                    $"{product.Name} with {producer.Name} at {N(elapsed)}s, ready {Ready()}, version 52 work {legacy[product.Id].Work}, service work {product.ServiceWork}");
+            }
         }
 
         static void Streaming()
@@ -151,7 +182,7 @@ namespace Tide
             var energy = Spec(w, Role.EnergyStorage);
             Send(w, a, ActionKind.Build, mass, new Vector2(46, 63));
             Send(w, b, ActionKind.Build, energy, new Vector2(64, 70));
-            Advance(w, 100);
+            Advance(w, 300);
             p.Mass = capM + 100; p.Energy = capE + 200;
             w.Step(null);
             Test.Check("03.20", Near(p.MassCap, capM + mass.MassStore) && Near(p.EnergyCap, capE + energy.EnergyStore)
@@ -169,7 +200,7 @@ namespace Tide
             var snap = w.Snap(mex, Home + Vector2.up * 4);
             bool fixedSite = !w.CanPlace(mex, Home + Vector2.up * 4) && snap == Home;
             Send(w, worker, ActionKind.Build, mex, Home + Vector2.up * 4);
-            Advance(w, 120);
+            Advance(w, 160);
             var a = At(w, mex, Home);
             float early = p.MassRate;
             Send(w, worker, ActionKind.Build, mex, Frontier + Vector2.left * 3);
@@ -181,7 +212,7 @@ namespace Tide
             var hydro = Spec(w, Role.Hydro);
             bool ventOnly = !w.CanPlace(hydro, Home) && w.Snap(hydro, Vent + Vector2.up * 4) == Vent;
             Send(w, worker, ActionKind.Build, hydro, Vent + Vector2.up * 4);
-            Advance(w, 280);
+            Advance(w, 620);
             float hydroYield = p.EnergyRate;
             Test.Check("04.06", ventOnly && At(w, hydro, Vent) != null && Near(hydroYield, hydro.EnergyIn),
                 $"Hydro on its required vent supplied {N(hydroYield)} energy/s");
@@ -196,7 +227,7 @@ namespace Tide
                 p.Mass = 450;
                 Send(w, a, ActionKind.Upgrade);
                 float cost = 0;
-                for (int i = 0; i < 370 && a.Def.Tier == 1; i++)
+                for (int i = 0; i < 700 && a.Def.Tier == 1; i++)
                 {
                     w.Step(null);
                     cost += p.MassSpend * World.Dt;
@@ -216,7 +247,7 @@ namespace Tide
                     $"The paid Tier II upgrade cost {N(cost)} mass and repaid {N(realised)} extra mass after {N(ticks * World.Dt)} seconds");
                 p.Mass = 1200;
                 Send(w, a, ActionKind.Upgrade);
-                Advance(w, 830);
+                Advance(w, 1500);
                 Test.Check("04.03 04.04", ReferenceEquals(w.Get(id), a) && a.Pos == Home && a.Def.Tier == 3
                     && mid > doubled && p.MassRate > mid,
                     $"Extractor ID {id} remained on its deposit and raised total income from {N(doubled)} through {N(mid)} to {N(p.MassRate)} mass/s at Tier {a.Def.Tier}");
@@ -248,7 +279,7 @@ namespace Tide
             var fab = Spec(w, Role.Fabricator, 3);
             p.Mass = 1100;
             Send(w, worker, ActionKind.Build, fab, new Vector2(141, 110));
-            Advance(w, 500);
+            Advance(w, 1000);
             var firstFab = At(w, fab, new Vector2(141, 110));
             float localIndustry = p.MassRate;
             for (int i = 0; i < 3; i++)
@@ -268,7 +299,7 @@ namespace Tide
             p.Mass = 0; p.Energy = 0;
             var foundation = Start(w, worker, hearth, site);
             float initialWork = foundation?.Progress ?? 0;
-            Advance(w, 930);
+            Advance(w, 1400);
             Test.Check("04.14", foundation != null && foundation.Ready && initialWork > 0 && hearth.Tier == 4
                 && Near(p.MassRate - independent, hearth.MassIn) && p.EnergyRate >= hearth.EnergyIn && p.MassCap > 1200 && p.EnergyCap > 6000,
                 $"The experimental Living Hearth began at empty reserves with {N(initialWork * 100)}% work, completed, and supplied {N(p.MassRate - independent)} additional mass/s");

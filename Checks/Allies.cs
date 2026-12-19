@@ -134,7 +134,7 @@ namespace Tide
             bool ownCommanderCan=w.CanMake(w.Get(w.Players[1].Commander),generator);
             Order(w,1,ActionKind.Build,engineer,pos:Workshop+new Vector2(8,0),text:generator.Id);
             Unit built=null;
-            StepUntil(w,150,()=> (built=w.Units.Find(u=>u.Owner==1 && u.Role==Role.Generator && u.Ready))!=null);
+            StepUntil(w,320,()=> (built=w.Units.Find(u=>u.Owner==1 && u.Role==Role.Generator && u.Ready))!=null);
             Test.Check("25.08",ownerCan && !ownCommanderCan && built?.Def==generator,
                 $"Seat 1 used the transferred faction-0 engineer to finish {built?.Def.Id ?? "no generator"} in {w.Tick} ticks");
         }
@@ -145,7 +145,7 @@ namespace Tide
             var engineer=UnitOf(w,1,Role.Engineer,Workshop);
             var product=w.Add(w.Find(0,Role.Generator),0,Workshop+new Vector2(8,0),.20f);
             Order(w,1,ActionKind.Assist,engineer,product.Id);
-            StepUntil(w,140,()=>product.Ready);
+            StepUntil(w,260,()=>product.Ready);
             Test.Check("25.09",product.Ready && product.Owner==0 && engineer.Owner==1,
                 $"Allied engineer took seat-0 generator from 20% to {product.Progress:P0} in {w.Tick} ticks");
 

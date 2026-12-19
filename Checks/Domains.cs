@@ -256,7 +256,7 @@ namespace Tide
             using var w = Channel();
             var yard = Add(w,"0.naval1",0,120,50);
             Order(w,yard,ActionKind.Train,text:"0.frigate1");
-            Until(w,300,()=>w.Units.Any(u=>u.Ready && u.Role==Role.Frigate));
+            Until(w,750,()=>w.Units.Any(u=>u.Ready && u.Role==Role.Frigate));
             var ship = w.Units.FirstOrDefault(u=>u.Ready && u.Role==Role.Frigate);
             Test.Check("13.15", ship!=null && w.Map.Height(ship.Pos)<0,
                 $"Naval yard completed {w.Units.Count(u=>u.Ready && u.Role==Role.Frigate)} frigate in open water by tick {w.Tick}");
@@ -315,7 +315,7 @@ namespace Tide
                 $"The new island factory produced {islandTank?.Def.Name} at x={islandTank?.Pos.x:F1}");
             var diver=Add(w,"0.navalengineer2",0,120,128);
             Order(w,diver,ActionKind.Build,new Vector2(120,138),text:"0.tidal2");
-            Until(w,480,()=>w.Units.Any(u=>u.Def.Id=="0.tidal2" && u.Ready));
+            Until(w,1100,()=>w.Units.Any(u=>u.Def.Id=="0.tidal2" && u.Ready));
             w.Step(null);
             var tidal=w.Units.FirstOrDefault(u=>u.Def.Id=="0.tidal2" && u.Ready);
             Test.Check("13.20",tidal!=null && tidal.Layer==Layer.Sub && tidal.Y<0 && w.Players[0].EnergyRate>200 && w.Players[0].EnergyCap>=7800,

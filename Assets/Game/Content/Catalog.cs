@@ -103,6 +103,9 @@ namespace Tide
                 }
             }
 
+            if (replayVersion >= 53)
+                foreach (Spec spec in specs.Values) ApplyBuildTimes(spec);
+
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
             Debris("wreck", "Wreckage", "Salvage from a destroyed unit or building.", Role.Wreck, 1.3f, 250, 135, 130);
@@ -142,6 +145,28 @@ namespace Tide
             specs["2.mobileradar2"].Description = "Tracks contacts up to 2.73 km away. Move closer for visual identification to extend precision fire.";
             specs["2.airradar2"].Description = "Searches for distant contacts. Its optical array identifies targets within 1.22 km.";
             specs["2.airscout3"].Description = "A long-endurance observer with a small radar signature and 1.72 km of direct sight.";
+        }
+
+        private static void ApplyBuildTimes(Spec spec)
+        {
+            // Preserve repair, reclaim and capture rates. The opening targets use
+            // 22 commander power and 14 basic factory power before faction bonuses.
+            spec.BaseWork = spec.Work;
+            spec.Work = (spec.Tier, spec.Role) switch
+            {
+                (_, Role.Commander) => spec.Work,
+                (1, Role.Factory) => spec.Work * (30 * 22 / 190f),
+                (1, Role.Generator) => 12.5f * 22,
+                (1, Role.Extractor) => 6 * 22,
+                (1, Role.Engineer) => 13 * 14 * (spec.MadeAt == Branch.Naval ? 1.1f : 1),
+                (1, Role.Tank) => 15 * 14,
+                (1, Role.Scout) when spec.MadeAt == Branch.Land => 3 * 14,
+                // Higher tiers already carry extra work from combat scaling.
+                (1, _) => spec.Work * 3,
+                (2, _) => spec.Work * 2.5f,
+                (3, _) => spec.Work * 2,
+                _ => spec.Work * 1.5f
+            };
         }
 
         private static void ConfigureHeavyWeapons(Spec spec)

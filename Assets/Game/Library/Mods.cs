@@ -585,6 +585,7 @@ namespace Tide
                     throw new InvalidDataException("Blueprint "+from+" is unavailable.");
                 var clone=Copy(basis);
                 if (!string.IsNullOrWhiteSpace(unit.Override)) JsonUtility.FromJsonOverwrite(unit.Override,clone);
+                if (clone.Work!=basis.Work) clone.BaseWork=0;
                 clone.Id=unit.Id;
                 clone.Faction=string.IsNullOrEmpty(unit.Faction) ? basis.Faction : ResolveFaction(factionIds,unit.Faction);
                 if (staged.TryGetValue(unit.Id,out var old) || specs.TryGetValue(unit.Id,out old))
@@ -647,7 +648,13 @@ namespace Tide
             rules.Victory.AddRange(victory);
         }
 
-        static Spec Copy(Spec basis) => JsonUtility.FromJson<Spec>(JsonUtility.ToJson(basis));
+        static Spec Copy(Spec basis)
+        {
+            var copy=JsonUtility.FromJson<Spec>(JsonUtility.ToJson(basis));
+            copy.BaseWork=basis.BaseWork;
+            copy.MaxPassengerSlots=basis.MaxPassengerSlots;
+            return copy;
+        }
 
         static string FactionId(string original,string faction)
         {

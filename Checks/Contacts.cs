@@ -385,7 +385,7 @@ namespace Tide
             world.Issue(Order(expansionEngineer, ActionKind.Stop));
             world.Issue(Order(factory, ActionKind.Upgrade, text: factory.Def.Upgrade));
             bool refitStarted = factory.Upgrade == "1.land2hq";
-            bool refitFinished = Until(world, () => factory.Def.Tier == 2, 660);
+            bool refitFinished = Until(world, () => factory.Def.Tier == 2, 1400);
             Visibility upgrading = world.Seen(0, factory);
             world.Issue(Order(scout, ActionKind.Move, Base + new Vector2(18, 8)));
             bool refitSeen = Until(world, () => cards.Describe(factory, out _, out _), 110);

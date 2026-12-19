@@ -318,7 +318,7 @@ namespace Tide
                 walls[0] > walls[1] && walls[0] > walls[2] && engineers[2].Def.Reach > engineers[0].Def.Reach,
                 $"Murican yard hull {yards[0].MaxHP:0} versus Cybraig {yards[1].MaxHP:0}. Wall progress Murican {walls[0]:P1}, Cybraig {walls[1]:P1}, Iskur {walls[2]:P1}. Iskur engineer reach {engineers[2].Def.Reach:0}.");
             int[] advanced = new int[4], elite = new int[4];
-            for (int i = 0; i < 1250 && elite.Any(t => t == 0); i++)
+            for (int i = 0; i < 2500 && elite.Any(t => t == 0); i++)
             {
                 w.Step(null);
                 for (int f = 0; f < 4; f++)
@@ -495,7 +495,7 @@ namespace Tide
                     var hq = Add(w, i + ".land3hq", x, 255);
                     before = player.Mass;
                     Issue(w, hq, ActionKind.Train, text: i + ".heavy3");
-                    bool ready = Until(w, 300, () => w.Units.Any(u => u.Def.Id == i + ".heavy3" && u.Owner == i));
+                    bool ready = Until(w, 600, () => w.Units.Any(u => u.Def.Id == i + ".heavy3" && u.Owner == i));
                     var heavy = ready ? w.Units.First(u => u.Def.Id == i + ".heavy3" && u.Owner == i) : null;
                     elite[i] = heavy == null ? 0 : heavy.MaxHP / Mathf.Max(1, before - player.Mass);
                 }
@@ -512,7 +512,7 @@ namespace Tide
                 var foreign = Add(w, "2.engineer1", 80, 85);
                 Issue(w, foreign, ActionKind.Gift, value: 0);
                 Issue(w, foreign, ActionKind.Build, P(80, 97), text: "2.land1");
-                bool built = Until(w, 230, () => w.Units.Any(u => u.Owner == 0 && u.Def.Id == "2.land1" && u.Ready));
+                bool built = Until(w, 730, () => w.Units.Any(u => u.Owner == 0 && u.Def.Id == "2.land1" && u.Ready));
                 Test.Check("19.18", foreign.Owner == 0 && foreign.Def.Faction == 2 && built,
                     $"A gifted Iskur engineer retained faction {foreign.Def.Faction} under Murican ownership and completed an Iskur factory: {built}.");
             }
@@ -524,7 +524,7 @@ namespace Tide
                 Issue(w, captor, ActionKind.Capture, target: foreign);
                 bool captured = Until(w, 90, () => foreign.Owner == 0);
                 Issue(w, foreign, ActionKind.Build, P(80, 106), text: "1.land1");
-                bool built = Until(w, 230, () => w.Units.Any(u => u.Owner == 0 && u.Def.Id == "1.land1" && u.Ready));
+                bool built = Until(w, 730, () => w.Units.Any(u => u.Owner == 0 && u.Def.Id == "1.land1" && u.Ready));
                 Test.Check("19.18", captured && foreign.Def.Faction == 1 && built,
                     $"A captured Cybraig engineer retained faction {foreign.Def.Faction} and completed a Cybraig factory for its new owner: {built}.");
             }

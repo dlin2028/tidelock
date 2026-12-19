@@ -397,7 +397,7 @@ namespace Tide
             float refitSolo = ProjectStep(world, factory);
             Issue(world, worker, ActionKind.Assist, target: factory);
             float refitHelp = ProjectStep(world, factory);
-            Until(world, () => factory.Def == upgraded, 600);
+            Until(world, () => factory.Def == upgraded, 900);
             Test.Check("06.06", refitHelp > refitSolo && refitSolo > 0 && factory.Def == upgraded,
                 $"Engineer raised refit throughput from {refitSolo:P2} to {refitHelp:P2} per tick and completed the tier-{factory.Def.Tier} upgrade");
         }

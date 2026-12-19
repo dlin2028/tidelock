@@ -29,8 +29,10 @@ namespace Tide
             var assistant = w.Add(engineer, 1, new Vector2(65, 72));
             var generator = w.Find(0, Role.Generator);
             var site = new Vector2(70, 65);
+            float buildTicks = generator.Work / (engineer.Power * World.Dt);
+            int fundedTicks = Mathf.CeilToInt(buildTicks * p.Mass / generator.Mass);
             Issue(w, builder, ActionKind.Build, text: generator.Id, pos: site);
-            Step(w, 16);
+            Step(w, fundedTicks + 2);
             var foundation = w.Get(builder.First?.Target ?? 0);
             Check(foundation != null && foundation.Progress > 0 && foundation.Progress < .25f,
                 "construction starts below total price and advances only while budget lasts");
@@ -44,7 +46,7 @@ namespace Tide
             Issue(w, foundation, ActionKind.Pause);
             Issue(w, assistant, ActionKind.Assist, target: foundation.Id);
             w.Remove(builder);
-            Step(w, 150);
+            Step(w, Mathf.CeilToInt(buildTicks));
             Check(foundation.Ready && p.Built == 1 && assistant.First?.Kind == ActionKind.Assist,
                 "an allied assistant completes an orphaned project using the owner's resources");
         }
@@ -70,7 +72,8 @@ namespace Tide
             Issue(w, yard, ActionKind.RemoveProduction, value: -1);
             Check(yard.Upgrade.Length == 0 && yard.Project == paid, "cancelling upgrade restores paid production work");
             Unit rallying = null;
-            for (int i = 0; i < 120 && rallying == null; i++)
+            int productionTicks = Mathf.CeilToInt(tank.Work / (yard.Def.Power * World.Dt));
+            for (int i = 0; i < productionTicks && rallying == null; i++)
             {
                 w.Step(null);
                 foreach (var unit in w.Units)

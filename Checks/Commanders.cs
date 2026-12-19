@@ -369,7 +369,7 @@ namespace Tide
                 float previous = player.MassRate, mass = 0, energy = 0;
                 Give(w, worker, ActionKind.Build, plan.Id, position:mine ? site + Vector2.right * 2 : site);
                 Unit built = null;
-                for (int i = 0; i < 1000 && built?.Ready != true; i++)
+                for (int i = 0; i < 1700 && built?.Ready != true; i++)
                 {
                     FundTick(w);
                     mass += player.MassSpend * World.Dt;

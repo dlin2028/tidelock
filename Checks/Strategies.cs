@@ -245,7 +245,7 @@ namespace Tide
             if(mine!=null)
             {
                 Order(w,mine,ActionKind.Upgrade);
-                Until(w,1200,()=>mine.Def.Tier==3);
+                Until(w,1800,()=>mine.Def.Tier==3);
             }
             Test.Check("27.22",power?.Powered==true && mine?.Def.Tier==3 && !w.Units.Any(u=>u.Role==Role.Factory),
                 $"Engineering unlocked a tier {power?.Def.Tier} grid and tier {mine?.Def.Tier} economy while land production was still absent.");

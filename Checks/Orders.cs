@@ -400,7 +400,7 @@ namespace Tide
             var crew = Add(w, Role.Engineer, P(43, 54));
             var project = Add(w, Role.Generator, P(51, 54), 1, .1f);
             Send(w, crew, ActionKind.Assist, target: project);
-            Step(w, 125, () => project.Ready);
+            Step(w, 300, () => project.Ready);
             Test.Check("21.06", project.Ready && project.Owner == 1 && crew.First?.Kind == ActionKind.Assist,
                 $"An engineer assisted an allied foundation from 10% to {project.Progress:P0}");
 
@@ -508,7 +508,7 @@ namespace Tide
             string kinds = string.Join(", ", crew.Orders.Select(o => o.Kind));
             Test.Check("21.24", kinds == "Reclaim, Build, Move", $"One queue held {kinds} in that order");
             int reclaimedAt = -1, beganAt = -1, completedAt = -1, movedAt = -1;
-            for (int i = 0; i < 330 && movedAt < 0; i++)
+            for (int i = 0; i < 550 && movedAt < 0; i++)
             {
                 w.Step(null);
                 var plant = w.Units.Find(u => !u.Dead && u.Def == plan && Distance(u, site) < 2);

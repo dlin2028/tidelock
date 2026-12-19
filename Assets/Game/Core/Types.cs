@@ -103,6 +103,8 @@ namespace Tide
         public bool Building, HQ, Stealth, Cloak, CanDive, Explosive, Support;
         public float Radius=1.25f, HP=200, Speed=5, Accel=9, Turn=135, Altitude=9, Fuel, Regen, DeathBlast;
         public float Mass=50, Energy=300, Work=60, Power, Reach=12, MassIn, EnergyIn, Drain, MassStore, EnergyStore;
+        internal float BaseWork;
+        internal float ServiceWork => BaseWork > 0 ? BaseWork : Work;
         public float Vision=35, WaterVision, Radar, Sonar, Omni, Jamming, Veil, Shield, Bubble, Recharge;
         public Gun[] Guns=Array.Empty<Gun>();
         internal Gun MainBattery, DeckAirDefense, BowTorpedo, SternSecondary;

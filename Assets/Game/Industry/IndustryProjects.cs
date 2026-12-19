@@ -213,7 +213,7 @@ namespace Tide
                     if (!industryRepairs.TryGetValue(target.Id, out var repair))
                     {
                         repair = IndustryNewJob(IndustryTask.Repair, target, target.Def, target.Owner,
-                            target.Def.Work * .6f, target.Def.Mass * .6f, target.Def.Energy * .4f);
+                            target.Def.ServiceWork * .6f, target.Def.Mass * .6f, target.Def.Energy * .4f);
                         industryRepairs.Add(target.Id, repair);
                     }
                     return repair;
@@ -223,7 +223,7 @@ namespace Tide
                 && target.Role != Role.Commander && target.Carrier == 0 && target.Cargo.Count == 0)
                 return IndustryNewJob(IndustryTask.Reclaim, target, target.Def, u.Owner,
                     target.Def.Debris ? Mathf.Max(15, target.Salvage * 1.2f + target.SalvageEnergy * .08f)
-                        : Mathf.Max(100, target.Def.Work * 2), 0, 0);
+                        : Mathf.Max(100, target.Def.ServiceWork * 2), 0, 0);
             if (order.Kind == ActionKind.Capture && !allied && target.Ready
                 && !target.Def.Debris && target.Role != Role.Commander && target.Cargo.Count == 0)
             {
@@ -232,7 +232,7 @@ namespace Tide
                     int claim = industryClaimants.TryGetValue(target.Id, out int prior)
                         && !Players[prior].Out ? prior : u.Owner;
                     capture = IndustryNewJob(IndustryTask.Capture, target, target.Def, claim,
-                        Mathf.Max(120, target.Def.Work * .9f + target.MaxHP * .25f), 0, 0);
+                        Mathf.Max(120, target.Def.ServiceWork * .9f + target.MaxHP * .25f), 0, 0);
                     industryCaptures.Add(target.Id, capture);
                 }
                 return capture;
