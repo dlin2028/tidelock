@@ -71,6 +71,7 @@ namespace Tide
             FactoryLaunches = replayVersion >= 21;
             LandRamps = replayVersion >= 48;
             cargoHoists = replayVersion >= 49;
+            reserveBuildOrders = replayVersion >= 51;
             reserveLanes = replayVersion >= 45 && replayVersion < BuildingGrid.CompactVersion;
             adaptiveStrategy = replayVersion >= 23;
             tutorialOpponent = replayVersion >= 46 && config.Guided;

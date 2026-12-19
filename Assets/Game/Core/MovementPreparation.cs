@@ -30,6 +30,7 @@ namespace Tide
         {
             Config = source.Config;
             Map = source.Map;
+            reserveBuildOrders = source.reserveBuildOrders;
             reserveLanes = source.reserveLanes;
             LandRamps = source.LandRamps;
             cargoHoists = source.cargoHoists;

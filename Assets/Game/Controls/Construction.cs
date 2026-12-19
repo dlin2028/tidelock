@@ -337,18 +337,35 @@ namespace Tide
                 if (issue == PlacementIssue.None) break;
             }
             if (issue != PlacementIssue.None) return issue;
-            issue = W.PlacementIssueAt(spec, point);
+            issue = BuildPlacementIssue(spec, point);
             if (issue != PlacementIssue.None) return issue;
             foreach (ConstructionSite existing in constructionSites)
             {
-                if (!existing.Valid) continue;
-                Vector2 delta = existing.Position - point;
-                float width = W.SiteSpacing(existing.Spec, spec) - .08f;
-                if (Mathf.Abs(delta.x) >= width || Mathf.Abs(delta.y) >= width) continue;
-                if (!spec.Building && !existing.Spec.Building && delta.sqrMagnitude >= width * width) continue;
-                return PlacementIssue.OverlappingPlan;
+                if (existing.Valid && W.PlansOverlap(spec, point, existing.Spec, existing.Position))
+                    return PlacementIssue.OverlappingPlan;
             }
             return PlacementIssue.None;
+        }
+
+        PlacementIssue BuildPlacementIssue(Spec spec, Vector2 point, Order editing = null)
+        {
+            var issue = W.PlacementIssueAt(spec, point);
+            if (issue != PlacementIssue.None) return issue;
+            if (W.ConflictsWithBuild(Local, spec, point, editing)) return PlacementIssue.OverlappingPlan;
+            foreach (var command in pending)
+                if (Overlaps(command)) return PlacementIssue.OverlappingPlan;
+            foreach (var command in onlineOrders)
+                if (Overlaps(command)) return PlacementIssue.OverlappingPlan;
+            foreach (var entry in onlineBuilds)
+                if (Overlaps(entry.command)) return PlacementIssue.OverlappingPlan;
+            return PlacementIssue.None;
+
+            bool Overlaps(Command command)
+            {
+                if (command.Kind != ActionKind.Build && command.Kind != ActionKind.Edit) return false;
+                return W.Specs.TryGetValue(command.Text, out var plan)
+                    && W.PlansOverlap(spec, point, plan, W.Snap(plan, command.Pos));
+            }
         }
 
         void PlaceConstruction(FieldGesture gesture)
@@ -419,24 +436,21 @@ namespace Tide
                 EnqueueBuilder(nearest);
             }
 
-            Dispatch(constructionClean, false);
-            Dispatch(constructionAppend, true);
-            return constructionClean.Count + constructionAppend.Count > 0;
+            int replace = constructionClean.Count;
+            constructionClean.AddRange(constructionAppend);
+            if (constructionClean.Count == 0) return false;
+            Send(new Command
+            {
+                Kind = ActionKind.Build, Text = site.Spec.Id, Pos = site.Position,
+                Ids = constructionClean.ToArray(), Append = replace == 0,
+                Value = constructionAppend.Count == 0 ? 0 : replace
+            });
+            return true;
 
             void EnqueueBuilder(Unit builder)
             {
                 bool first = constructionAssigned.Add(builder.Id);
                 (first && !append ? constructionClean : constructionAppend).Add(builder.Id);
-            }
-
-            void Dispatch(List<int> group, bool append)
-            {
-                if (group.Count == 0) return;
-                Send(new Command
-                {
-                    Kind = ActionKind.Build, Text = site.Spec.Id, Pos = site.Position,
-                    Ids = group.ToArray(), Append = append
-                });
             }
         }
 
@@ -458,7 +472,14 @@ namespace Tide
             foreach (Unit builder in constructionBuilders)
             {
                 Spec spec = W.Find(builder.Def.Faction, role);
-                if (spec == null || !W.CanMake(builder, spec) || !W.CanPlace(spec, closest.Pos)) continue;
+                if (spec == null || !W.CanMake(builder, spec)) continue;
+                var issue = BuildPlacementIssue(spec, closest.Pos);
+                if (issue == PlacementIssue.OverlappingPlan)
+                {
+                    Toast(PlacementMessage(issue));
+                    return true;
+                }
+                if (issue != PlacementIssue.None) continue;
                 constructionAssigned.Clear();
                 constructionWorkloads.Clear();
                 return IssueBuildSite(new ConstructionSite(spec, closest.Pos), append);

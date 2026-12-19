@@ -45,6 +45,32 @@ namespace Tide
     public partial class World
     {
         readonly bool reserveLanes;
+        readonly bool reserveBuildOrders;
+
+        internal bool PlansOverlap(Spec a, Vector2 first, Spec b, Vector2 second)
+        {
+            Vector2 delta = first - second;
+            float width = SiteSpacing(a, b) - .08f;
+            return Mathf.Abs(delta.x) < width && Mathf.Abs(delta.y) < width
+                && (a.Building || b.Building || delta.sqrMagnitude < width * width);
+        }
+
+        internal bool ConflictsWithBuild(int player, Spec spec, Vector2 point, Order editing = null)
+        {
+            if (!reserveBuildOrders) return false;
+            foreach (var unit in Units)
+            {
+                if (unit.Dead || unit.Orders.Count == 0 || !Allies(player, unit.Owner)) continue;
+                foreach (var order in unit.Orders)
+                {
+                    if (order == editing || order.Kind != ActionKind.Build ||
+                        (order.Target != 0 && Get(order.Target) == null)) continue;
+                    if (Specs.TryGetValue(order.Text, out var other) && PlansOverlap(spec, point, other, order.Pos))
+                        return true;
+                }
+            }
+            return false;
+        }
 
         internal float SiteRadius(Spec spec)
         {

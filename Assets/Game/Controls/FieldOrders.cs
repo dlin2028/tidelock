@@ -994,7 +994,7 @@ namespace Tide
             if (!deleting && waypoint.Kind == ActionKind.Build && W.Specs.TryGetValue(waypoint.Text, out Spec spec))
             {
                 point = W.Snap(spec, point);
-                PlacementIssue issue = W.PlacementIssueAt(spec, point);
+                PlacementIssue issue = BuildPlacementIssue(spec, point, waypoint);
                 if (issue != PlacementIssue.None)
                 {
                     Toast(PlacementMessage(issue));
@@ -1008,6 +1008,7 @@ namespace Tide
                 Ids = new[] { unit.Id },
                 Value = gesture.Rally ? -1 - index : index,
                 Target = waypoint.Stamp,
+                Text = waypoint.Kind == ActionKind.Build ? waypoint.Text : "",
                 Pos = point
             });
         }

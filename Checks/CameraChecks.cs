@@ -415,6 +415,8 @@ namespace Tide
             RotateTemplate();
             Vector2 templatePoint = new Vector2(140, 146);
             PlaceConstruction(templatePoint, templatePoint, false, false, false);
+            ChooseTemplate(0);
+            PlaceConstruction(templatePoint, templatePoint, false, true, false);
             int templateJobs = FlushCameraCommands().Length;
             Vector2 offset = left.Orders.Count > 1 ? left.Orders[1].Pos - left.Orders[0].Pos : Vector2.zero;
             Vector2 original = existingStorage.Pos - existingPower.Pos;
@@ -444,14 +446,7 @@ namespace Tide
                 && Mathf.Abs(maxGap - 2 * wall.Radius) < .05f,
                 $"grid-aligned wall drag queued {walls.Length} connected pieces with {maxGap:F1} units maximal spacing");
 
-            Arm(ActionKind.Build, extractor);
-            Vector2 start = new Vector2(76, 87), end = new Vector2(121, 88);
-            PlaceConstruction(start, end, true, false, false);
-            Command[] extractors = FlushCameraCommands();
             var deposits = W.Map.Deposits.Where(d => d.Kind == DepositKind.Mass).Select(d => d.Pos).ToArray();
-            Test.Check("22.06", extractors.Length == 3 && extractors.Select(c => c.Pos).SequenceEqual(deposits),
-                $"one drag selected and queued {extractors.Length} exact mass deposits in travel order");
-
             Arm(ActionKind.Build, extractor);
             Vector2 offGrid = deposits[1] + new Vector2(.62f, 2.45f);
             PlanConstruction(offGrid, offGrid, false, false, null);
@@ -460,8 +455,18 @@ namespace Tide
             Vector2 empty = new Vector2(91, 104);
             PlanConstruction(empty, empty, false, false, null);
             bool elsewhereValid = constructionSites[0].Valid;
-            Test.Check("22.11", snappedValid && snapped == deposits[1] && !elsewhereValid,
-                $"offset extractor preview snapped from {offGrid} to {snapped}, and an empty non-deposit was rejected");
+            Arm(ActionKind.Build, extractor);
+            Vector2 start = new Vector2(76, 87), end = new Vector2(121, 88);
+            PlaceConstruction(start, end, true, false, false);
+            Command[] extractors = FlushCameraCommands();
+            Test.Check("22.06", extractors.Length == 3 && extractors.Select(c => c.Pos).SequenceEqual(deposits),
+                $"one drag selected and queued {extractors.Length} exact mass deposits in travel order");
+
+            Arm(ActionKind.Build, extractor);
+            PlanConstruction(offGrid, offGrid, false, false, null);
+            bool reserved = constructionSites[0].Issue == PlacementIssue.OverlappingPlan;
+            Test.Check("22.11", reserved && snappedValid && snapped == deposits[1] && !elsewhereValid,
+                $"offset extractor preview snapped from {offGrid} to {snapped}, rejecting a queued deposit and empty ground");
 
             Arm(ActionKind.Build, power);
             PlanConstruction(existingPower.Pos, existingPower.Pos, false, false, null);

@@ -19,6 +19,7 @@ namespace Tide
             IndustrialTransition();
             Raid();
             BuildingSizes();
+            BuildReservations();
             FactoryLayout();
             Artillery();
             Cascade();
@@ -303,6 +304,33 @@ namespace Tide
             Test.Check("04.13", wreck != null && wreck.Dead && replacement != null && replacement.Ready
                 && Near(p.Reclaimed - reclaimed, salvage) && Near(p.MassRate, before),
                 $"The replacement recovered {N(p.Reclaimed - reclaimed)} mass from its own footprint and restored income to {N(p.MassRate)}/s");
+        }
+
+        static void BuildReservations()
+        {
+            using var w = Arena();
+            var a = w.Add(Spec(w, Role.Engineer), 0, new Vector2(42, 52));
+            var b = w.Add(a.Def, 0, new Vector2(48, 52));
+            var gen = Spec(w, Role.Generator);
+            var site = new Vector2(48, 60);
+            var next = site + Vector2.right * w.SiteSpacing(gen, gen);
+            Send(w, a, ActionKind.Build, gen, site);
+            Send(w, b, ActionKind.Move, point: next);
+            var move = b.First;
+            Send(w, b, ActionKind.Build, gen, site + Vector2.one * 2);
+            w.Issue(new Command { Kind = ActionKind.Build, Ids = new[] { a.Id }, Text = gen.Id, Pos = site, Append = true });
+            bool rejected = b.First == move && a.Orders.Count == 1;
+            Send(w, b, ActionKind.Build, gen, next);
+            Send(w, b, ActionKind.Edit, point: site);
+            bool protectedSite = b.First.Pos == next;
+            var shifted = next + Vector2.up * 2;
+            Send(w, b, ActionKind.Edit, point: shifted);
+            Test.Check("22.07", rejected && protectedSite && b.First.Pos == shifted,
+                "A duplicate and a diagonal overlap preserved both queues. An adjacent plan could move within its own footprint only.");
+            Send(w, b, ActionKind.Delete);
+            w.Issue(new Command { Kind = ActionKind.Build, Ids = new[] { b.Id, a.Id }, Text = gen.Id, Pos = next, Value = 1 });
+            Test.Check("22.12", a.Orders.Count == 2 && b.Orders.Count == 1 && a.Orders[1].Pos == b.First.Pos,
+                "Deleting a plan released its site for one shared command with mixed append and replace behavior.");
         }
 
         static void BuildingSizes()

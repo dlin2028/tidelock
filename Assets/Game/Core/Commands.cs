@@ -69,6 +69,7 @@ namespace Tide
                 case ActionKind.Build:
                     if (!Specs.TryGetValue(text, out var plan) || !Allowed(plan) || plan.Debris) return;
                     pos = Snap(plan, pos);
+                    if (ConflictsWithBuild(c.Player, plan, pos)) return;
                     break;
             }
             Unit target = CommandUsesTarget(c.Kind) ? Get(c.Target) : null;
@@ -151,7 +152,9 @@ namespace Tide
                 var kind = c.Kind;
                 if (kind == ActionKind.Rally)
                     kind = c.Value == (int)ActionKind.Advance ? ActionKind.Advance : c.Value == (int)ActionKind.Patrol ? ActionKind.Patrol : ActionKind.Move;
-                if (!c.Append)
+                // Mixed builder groups share one placement. Only the leading builders replace their queues.
+                bool append = c.Append || (reserveBuildOrders && kind == ActionKind.Build && c.Value > 0 && i >= c.Value);
+                if (!append)
                 {
                     queue.Clear();
                     if (!rally) { u.Route.Clear(); u.Target = 0; u.NextPath = 0; }
@@ -236,7 +239,11 @@ namespace Tide
             {
                 var order = orders[index];
                 if (order.Target != 0 && order.Kind != ActionKind.AreaReclaim) return;
-                if (order.Kind == ActionKind.Build && Specs.TryGetValue(order.Text, out var plan)) pos = Snap(plan, pos);
+                if (order.Kind == ActionKind.Build && Specs.TryGetValue(order.Text, out var plan))
+                {
+                    pos = Snap(plan, pos);
+                    if (ConflictsWithBuild(c.Player, plan, pos, order)) return;
+                }
                 order = order.Copy();
                 order.Pos = pos;
                 order.Target = 0;

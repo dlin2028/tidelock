@@ -405,10 +405,10 @@ namespace Tide
                 using var w = Battlefield(version:version);
                 Unit worker = w.Add(w.Find(0, Role.Engineer, 2), 0, new Vector2(66, 62));
                 var generator = w.Find(0, Role.Generator, 2);
-                Give(w, worker, ActionKind.Build, generator.Id, position:new Vector2(76, 62));
-                if (worker.First?.Text != generator.Id) return false;
                 foreach (Spec d in w.Specs.Values.Where(s => s.Faction == 0 && s.Tier == 2 && (s.HQ || s.Role == Role.Extractor)))
                 {
+                    Give(w, worker, ActionKind.Build, generator.Id, position:new Vector2(76, 62));
+                    if (worker.First?.Text != generator.Id) return false;
                     Give(w, worker, ActionKind.Build, d.Id, position:w.Map.Deposits.Single().Pos);
                     if (worker.First?.Text != (direct ? d.Id : generator.Id)) return false;
                 }

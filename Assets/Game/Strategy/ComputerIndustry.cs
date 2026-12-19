@@ -342,6 +342,7 @@ namespace Tide
                 if (!StrategySiteFree(worker.Owner,spec,p) || brain.Economy.Overlaps(this,p,spec)) return false;
                 if (spec.Role is not (Role.Extractor or Role.Hydro or Role.Sonar) && spec.Factory!=Branch.Naval &&
                     !StrategyReachable(worker,brain,p,spec.Radius)) return false;
+                if (ConflictsWithBuild(worker.Owner,spec,p)) return false;
                 brain.Economy.Reserve(spec,IndustryBuildPower(worker));
                 brain.Economy.Pending(spec,Config.Income);
                 brain.Economy.Sites.Add((p,spec));

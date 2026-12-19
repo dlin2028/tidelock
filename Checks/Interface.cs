@@ -503,6 +503,7 @@ namespace Tide
                                     worker.First?.Kind == ActionKind.Build && worker.First.Text == d.Id && worker.First.Pos == site)
                                     orders++;
                                 else failures.Add(worker.Def.Id + " order " + d.Id);
+                                W.Issue(new Command { Player = Local, Kind = ActionKind.Stop, Ids = new[] { worker.Id } });
                                 pending.Clear();
                             }
                         }

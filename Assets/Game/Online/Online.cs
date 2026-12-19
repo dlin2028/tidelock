@@ -36,6 +36,7 @@ namespace Tide
 #pragma warning restore CS0649
 
         readonly Queue<Frame> onlineFrames = new Queue<Frame>();
+        readonly Queue<(int tick, Command command)> onlineBuilds = new Queue<(int, Command)>();
         readonly Queue<Command> onlineOrders = new Queue<Command>();
         OnlineAccount onlineAccount;
         OnlineRoomStatus onlineRoom;
@@ -99,6 +100,7 @@ namespace Tide
             f = null;
             if (!Connected || W == null || onlineFrames.Count == 0 || onlineFrames.Peek().Tick != W.Tick) return false;
             f = onlineFrames.Dequeue();
+            while (onlineBuilds.Count > 0 && onlineBuilds.Peek().tick <= f.Tick) onlineBuilds.Dequeue();
             return true;
         }
 
@@ -128,6 +130,7 @@ namespace Tide
             onlinePacket = null;
             onlineQueue = "";
             onlineFrames.Clear();
+            onlineBuilds.Clear();
             onlineOrders.Clear();
             onlineStatus = "Ready to join a relay operation.";
         }
@@ -362,6 +365,7 @@ namespace Tide
             }
 
             onlineFrames.Clear();
+            onlineBuilds.Clear();
             onlineOrders.Clear();
             onlinePacket = null;
             onlineSendTick = onlineReceiveTick = 0;
@@ -396,6 +400,8 @@ namespace Tide
                     if (commands.Count != 0 && bytes + size > targetBytes) break;
                     bytes += size;
                     commands.Add(onlineOrders.Dequeue());
+                    if (command.Kind == ActionKind.Build || command.Kind == ActionKind.Edit && !string.IsNullOrEmpty(command.Text))
+                        onlineBuilds.Enqueue((onlineSendTick, command));
                 }
                 onlinePacket = JsonUtility.ToJson(new OnlinePacket { Token = onlineAccount.Token, Tick = onlineSendTick, Commands = commands.ToArray() });
             }
