@@ -175,14 +175,12 @@ namespace Tide
                 "Fast surface picket. Two burst tubes cover the waterline. A rear pod covers aircraft.");
             Rack(wake, 0, 2, false, 40, BurstRadius(.7f), 2, 2, .2f, Debuff.None, 1.4f, .91f);
             Rack(wake, 1, 1, false, 26, .45f, 1.1f);
-            wake.Turn = 91;
             Spec drowse = Caste("submarine1", "Diving louse",
                 "Stealth sonar picket. Alternates light tracking charges against ships and submerged contacts.");
             Rack(drowse, 0, 2, false, 37, .65f, 2);
             Spec knifeSub = Caste("submarine2", "Scissor diver",
                 "Stealth hunter. Linked torpedoes corrode ships and submerged contacts picked up by its long-range sonar.");
             Rack(knifeSub, 0, 2, true, 50, 1.9f, 2.6f, effect: Debuff.Corrode, duration: 2.1f, budget: .92f);
-            knifeSub.Turn = 82;
             Caste("mobilesonar2", "Hydrophone raft",
                 "Unarmed listening raft with widely spaced receivers. Maps submerged contacts ahead of the flotilla.").Sonar = 118;
             Spec cut = Caste("destroyer2", "Coastal picket",
@@ -198,7 +196,6 @@ namespace Tide
             thunder.Role = Role.Destroyer;
             thunder.Layer = Layer.Amphibious;
             thunder.Sonar = 67;
-            thunder.Turn = 71;
             Split(thunder, 0, .42f);
             Gun denial = Rack(thunder, 0, 6, false, 78, BurstRadius(5.9f), 2.9f, 6, .2f, Debuff.None, 1.4f, .94f);
             denial.Kind = ShotKind.Rocket;
@@ -220,7 +217,6 @@ namespace Tide
             Rack(pulse, 0, 3, true, 64, 4.1f, 2.2f, effect: Debuff.Slow, duration: 1.6f, budget: .91f);
             Rack(pulse, 1, 2, false, 45, 3.9f, 1.4f);
             Rack(pulse, 2, 2, false, 42, 2.2f, 1.6f, 2, .1f);
-            pulse.Turn = 76;
             Spec tender = Caste("carrier3", "Roost tender",
                 "Forward air factory and seven-place staging deck. Alternating air defenses cover returning aircraft.");
             Rack(tender, 0, 3, false, 45, 2.4f, 1.4f, 3, .3f);

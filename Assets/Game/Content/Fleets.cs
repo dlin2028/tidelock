@@ -19,7 +19,7 @@ namespace Tide
         {
             private void Fleets()
             {
-                float cruise = F(1f, 1.16f, 1.06f, .91f);
+                float cruise = F(1f, 1.06f, 1.03f, .97f);
                 float hull = F(1.14f, .86f, .98f, 1.23f);
                 Spec frigate = Ship("frigate1", F("Crossing Guard", "Wakehook", "Rill Knife", "Siltfin"),
                     Role.Frigate, 1, 2.2f, 720 * hull, 5.6f * cruise, 145, 870, 175,
@@ -31,7 +31,7 @@ namespace Tide
                 frigate.Sonar = 20;
 
                 Spec sub = Ship("submarine1", F("Sounder", "Drowse", "Blind Angle", "Gutter Eel"),
-                    Role.Submarine, 1, 1.8f, 385 * hull, 4.9f * cruise, 112, 940, 140,
+                    Role.Submarine, 1, 1.8f, 385 * hull, 4.9f * (faction == 3 ? 1.05f : cruise), 112, 940, 140,
                     "Submerged anti-ship attacker. Detect it with sonar and counter with torpedoes.",
                     Arm(ShotKind.Torpedo, Water, 36, 118, 2.7f, 27, turn: 115));
                 sub.Layer = Layer.Sub; sub.CanDive = true;
@@ -142,6 +142,16 @@ namespace Tide
             {
                 Spec d = Mobile(id, name, role, tier, tier == 4 ? Branch.None : Branch.Naval, Layer.Naval,
                     radius, hp, speed, mass, energy, work, description, guns);
+                d.Accel = speed * (role == Role.Battlecruiser && faction == 0 ? .62f : .58f);
+                d.Turn = role switch
+                {
+                    Role.Frigate => F(68, 73, 70, 67),
+                    Role.Submarine when tier == 1 => F(60, 64, 62, 65),
+                    Role.Submarine => F(64, 69, 66, 63),
+                    Role.Battlecruiser => F(72, 74, 69, 75),
+                    Role.Battleship or Role.Carrier => F(51, 55, 53, 50),
+                    _ => F(55, 59, 57, 54)
+                };
                 d.Vision = tier >= 3 ? 55 : 41;
                 return d;
             }

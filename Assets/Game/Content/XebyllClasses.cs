@@ -137,7 +137,6 @@ namespace Tide
             Gland(fin.Guns[1], 26, 1.6f, .8f, 2, linked: true);
             var eel = Caste("submarine1", "Ambush eel",
                 "Fast submerged hunter. Bites at short range and slows escaping ships.");
-            eel.Speed *= 1.17f;
             Gland(eel.Guns[0], 31, 2.1f, .6f, 1, Debuff.Slow, duration: 1.6f);
             var glass = Caste("submarine2", "Ribbon hunter",
                 "Alternates between three torpedo vents and tracks submerged prey beyond its attack range.");
@@ -161,7 +160,6 @@ namespace Tide
             Gland(black.Guns[2], 32, 1.4f, 2.8f, 3, salvo: 3);
             var smelt = Caste("battlecruiser3", "Pursuit ray",
                 "Overtakes stragglers with a slowing bow volley. Twin torpedoes and a dorsal air fan cover the pursuit.");
-            smelt.Turn = 78;
             Gland(smelt.Guns[0], 59, 1.7f, 3.3f, 2, Debuff.Slow, salvo: 2, duration: 1.6f);
             Gland(smelt.Guns[1], 44, 2, 2.8f, 2, linked: true);
             Gland(smelt.Guns[2], 39, 1.4f, 2.2f, 3, salvo: 3);

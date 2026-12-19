@@ -371,8 +371,7 @@ namespace Tide
                 d.MadeAt = madeAt;
                 d.Layer = layer;
                 d.Speed = speed;
-                d.Accel = speed * (layer == Layer.Naval || layer == Layer.Sub ? .58f : 1.65f);
-                d.Turn = layer == Layer.Naval || layer == Layer.Sub ? 55 : 135;
+                d.Accel = speed * 1.65f;
                 d.Guns = guns;
                 d.Slots = Math.Max(1, (int)Math.Ceiling(radius - .4f));
                 return d;

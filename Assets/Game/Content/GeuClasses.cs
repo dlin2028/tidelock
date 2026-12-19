@@ -133,8 +133,6 @@ namespace Tide
             GeuFire(forty.Guns[0], 65, BurstRadius(3.3f), 3, 3, 1.7f, .2f, duration: 1, share: .91f);
             GeuFire(forty.Guns[1], 42, 3.9f, 2, 1, 1.9f, linked: true);
             GeuFire(forty.Guns[2], 43, 2.1f, 2, 1, 1.8f, linked: true);
-            forty.Accel *= 1.25f;
-            forty.Turn = 73;
             var tender = Class("carrier3", "Fleet workshop", "Repairs a nearby ship while underway or under fire. Guard it to stay alongside.");
             GeuFire(tender.Guns[0], 45, 2.35f, 3, 3, 1.55f, .3f);
             var signal = Class("missilesub3", "Strategic patrol sub", "Stockpiles two strategic missiles for manual launch. Alternating torpedoes defend the patrol route.");
