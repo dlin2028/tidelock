@@ -12,6 +12,7 @@ namespace Tide
         readonly bool tutorialOpponent;
         public float Size => Map.Size;
         public readonly Setup Config;
+        internal readonly int ReplayVersion;
         public readonly Player[] Players;
         public readonly Field Map;
         public readonly List<Unit> Units = new List<Unit>();
@@ -30,7 +31,8 @@ namespace Tide
 
         public World(Setup config, int replayVersion = Tape.CurrentVersion)
         {
-            Tape.RequireCurrentVersion(replayVersion);
+            Tape.RequireSupportedVersion(replayVersion);
+            ReplayVersion = replayVersion;
             tutorialOpponent = config.Guided;
             Config = config;
             Coaching = config.Guided;
@@ -54,7 +56,7 @@ namespace Tide
                 if (!d.Building && !d.Debris) largestRepairRadius = Mathf.Max(largestRepairRadius, MotionRadius(d));
             ConfigureTrajectories();
             if (!string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values);
-            Map = new Field(config);
+            Map = new Field(config, replayVersion == 57);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];
             Players = new Player[PlayerCount(config)];
@@ -92,6 +94,9 @@ namespace Tide
                 config.MaxTier < 1 || config.MaxTier > 4 || !(config.Income >= 0 && config.Income <= 100) ||
                 !(config.StartMass >= 0 && config.StartMass <= 1e9f && config.StartEnergy >= 0 && config.StartEnergy <= 1e9f))
                 throw new ArgumentException("Invalid match settings.");
+            if ((uint)config.Map > (uint)MapKind.Bastion || (uint)config.Formation > (uint)StartFormation.Custom)
+                throw new ArgumentException("Invalid map or start formation.");
+            if (config.Map == MapKind.Procedural) config.Generation.Validate();
             if (!Enum.IsDefined(typeof(Rule), config.Mode))
                 throw new ArgumentException("Unsupported match mode.");
             foreach (var s in config.Seats)

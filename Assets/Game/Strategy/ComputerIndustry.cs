@@ -115,7 +115,8 @@ namespace Tide
             Map.Path(worker.Pos,approach,worker.Layer,worker.Def.Radius,brain.Path);
             if (brain.Path.Count==0) return false;
             Vector2 end=brain.Path[brain.Path.Count-1];
-            return (end-pos).sqrMagnitude<=reach*reach;
+            return (end-pos).sqrMagnitude<=reach*reach &&
+                (brain.Elite==null || EliteRoadClear(brain.Elite,worker.Pos,brain.Path));
         }
 
         bool StrategyAdjacentPower(Unit worker,StrategyBrain brain,int tier)
@@ -142,6 +143,14 @@ namespace Tide
         {
             var spec=StrategySpec(worker.Def.Faction,role,1,branch);
             if (spec==null || !CanMake(worker,spec)) return false;
+            if (branch==Branch.Naval && Map.Harbors.Count>0)
+            {
+                Vector2 dock=Map.Harbors[0];
+                foreach (var candidate in Map.Harbors)
+                    if ((candidate-home).sqrMagnitude<(dock-home).sqrMagnitude) dock=candidate;
+                if (StrategyReachable(worker,brain,dock,spec.Radius) &&
+                    StrategyOrderBuild(worker,brain,spec,dock)) return true;
+            }
             Vector2 direction=(enemy-home).normalized;
             float angle=Mathf.Atan2(direction.x,direction.y)*Mathf.Rad2Deg;
             for (float r=22;r<=Mathf.Min(140,Size*.4f);r+=6)
@@ -234,6 +243,16 @@ namespace Tide
                 if (factory.Queue.Count>0) continue;
 
                 int sequence=(player.Count+factory.Id+Tick/11)%12;
+                if (brain.Elite!=null)
+                {
+                    var product=EliteProduct(brain,factory,sequence);
+                    if (product!=null && StrategyFundProduction(brain,factory,product))
+                    {
+                        StrategySend(factory,ActionKind.Train,id:product.Id);
+                        brain.CountSpec(product);
+                    }
+                    continue;
+                }
                 Role choice=StrategyReinforcement(brain,factory,sequence);
                 Spec unit=StrategySpecialist(brain,factory,choice,sequence);
                 for (int t=tier;unit==null && t>0;t--)

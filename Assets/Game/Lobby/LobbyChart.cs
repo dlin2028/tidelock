@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Tide
@@ -20,6 +21,11 @@ namespace Tide
         int seed, km, occupiedSpawns;
         ulong spawnTeams;
         bool ranked;
+        GenerationSettings generation;
+        Rule mode;
+        bool guided;
+        Task<Field> pending;
+        public string Error { get; private set; }
         string custom;
         public Field Field { get; private set; }
         public int WaterPercent { get; private set; }
@@ -32,16 +38,43 @@ namespace Tide
             {
                 int spawn = Mathf.Clamp(seat.Spawn, 0, 15);
                 newSpawns |= 1 << spawn;
-                if (setup.Map == MapKind.Team || setup.Map >= MapKind.Ares)
+                if (setup.Map is MapKind.Team or MapKind.Procedural || setup.Map >= MapKind.Ares)
                     newTeams |= (ulong)(seat.Team & 15) << (spawn * 4);
             }
 
             string newCustom = setup.Map == MapKind.Custom ? setup.Custom : "";
-            bool changed = Field == null || kind != setup.Map || formation != setup.Formation || seed != setup.Seed || km != setup.Km
+            if (Event.current.type != EventType.Repaint) return;
+            bool changed = (Field == null && pending == null && Error == null) || kind != setup.Map || formation != setup.Formation || seed != setup.Seed || km != setup.Km
                 || ranked != setup.Ranked || custom != newCustom || occupiedSpawns != newSpawns || spawnTeams != newTeams;
-            if (!changed || Event.current.type != EventType.Repaint) return;
+            changed |= mode != setup.Mode || guided != setup.Guided ||
+                setup.Map == MapKind.Procedural && !generation.Equals(setup.Generation);
+            if (!changed && pending == null) return;
 
-            Field = new Field(setup);
+            if (pending != null)
+            {
+                if (!pending.IsCompleted && setup.Map == MapKind.Procedural) return;
+                if (pending.IsCompleted && !changed)
+                {
+                    if (pending.IsFaulted) Error = pending.Exception.GetBaseException().Message;
+                    else Field = pending.Result;
+                }
+                pending = null;
+                if (!changed && Field == null) return;
+            }
+            if (changed)
+            {
+                Error = null;
+                if (setup.Map == MapKind.Procedural)
+                {
+                    Field = null;
+                    var snapshot = JsonUtility.FromJson<Setup>(JsonUtility.ToJson(setup));
+                    pending = Task.Run(() => new Field(snapshot));
+                }
+                else Field = new Field(setup);
+            }
+            generation = setup.Generation;
+            mode = setup.Mode;
+            guided = setup.Guided;
             kind = setup.Map;
             formation = setup.Formation;
             seed = setup.Seed;
@@ -50,6 +83,7 @@ namespace Tide
             custom = newCustom;
             occupiedSpawns = newSpawns;
             spawnTeams = newTeams;
+            if (Field == null) return;
 
             if (relief == null)
             {
@@ -71,7 +105,7 @@ namespace Tide
         internal static Color32[] SampleRelief(Field field, int resolution, out int water)
         {
             float spacing = field.Size / (resolution - 1);
-            var palette = TerrainPalette.For(field.Kind);
+            var palette = TerrainPalette.For(field.PaletteKind);
             water = 0;
             var heights = new float[resolution * resolution];
             var pixels = new Color32[heights.Length];
@@ -151,6 +185,13 @@ namespace Tide
                 Ink.Box(new Rect(p.x - r, p.y - r, r * 2, r * 2), hydro ? Ink.Cyan : Ink.MassDeposit);
             }
 
+            foreach (var dock in Field.Harbors)
+            {
+                Vector2 p = Project(chartArea, dock);
+                Ink.Ring(p, 4, Ink.Cyan, 1.5f, 10);
+                Ink.Tip(new Rect(p.x - 5, p.y - 5, 10, 10), "Naval factory site with a route to open water");
+            }
+
             Color frame = new Color32(80, 146, 151, 255);
             Ink.Border(chartArea, frame);
             DrawCompass(new Vector2(chartArea.xMax - 23, chartArea.y + 29));
@@ -202,6 +243,8 @@ namespace Tide
         {
             if (relief != null) UnityEngine.Object.Destroy(relief);
             relief = null;
+            pending = null;
+            Error = null;
             Field = null;
         }
     }

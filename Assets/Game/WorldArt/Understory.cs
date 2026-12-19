@@ -56,8 +56,8 @@ namespace Tide
             size = world.Size;
             peak = world.Map.PeakHeight;
             seed = world.Config.Seed;
-            desert = world.Map.Kind is MapKind.Desert or MapKind.Ares;
-            barren = world.Map.Kind is MapKind.Nix or MapKind.Umbra or MapKind.Ares;
+            desert = world.Map.PaletteKind is MapKind.Desert or MapKind.Ares;
+            barren = world.Map.PaletteKind is MapKind.Nix or MapKind.Umbra or MapKind.Ares;
             alpine = world.Map.Alpine;
             material = new Material(Resources.Load<Shader>("TidelockLandscape/Understory"))
             {

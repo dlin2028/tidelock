@@ -15,6 +15,7 @@ namespace Tide
             IslandLogistics();
             MapPresets();
             CompetitiveStarts();
+            GeneratedMaps();
             MissionMaps();
             AuthoredMaps();
             CommunityCharts();
@@ -248,6 +249,94 @@ namespace Tide
             float reclaimed = ReclaimWreck(debris);
             Test.Check("11.13 26.08", frontierSalvage > baselineSalvage * 1.6f && reclaimed > 0,
                 $"Nacre Frontier has {frontierSalvage:F0} neutral reclaim mass against {baselineSalvage:F0} in the estuary, with {reclaimed:F1} collected from a wreck");
+        }
+
+        static void GeneratedMaps()
+        {
+            var route = new List<Vector2>();
+            bool Crosses(Field field, Vector2 a, Vector2 b, Layer layer, float radius)
+            {
+                field.Path(a, b, layer, radius, route);
+                return Reaches(route, b);
+            }
+
+            int crossings = 0;
+            foreach (int km in new[] { 5, 10 })
+            foreach (int seed in new[] { 144, 147, 207 })
+            {
+                var estuary = new Field(new Setup { Ranked = true, Km = km, Seed = seed });
+                if (Crosses(estuary, estuary.Starts[0], estuary.Starts[1], Layer.Land, 1.3f)) crossings++;
+            }
+            Test.Check("26.13", crossings == 6, $"Armor can cross {crossings}/6 ranked Estuary charts at 5 and 10 km");
+
+            var setup = new Setup { Map = MapKind.Procedural, Seats = QuietSeats(), Ranked = true };
+            int connected = 0;
+            foreach (TerrainStyle style in Enum.GetValues(typeof(TerrainStyle)))
+            {
+                if (style == TerrainStyle.Random || style == TerrainStyle.Islands) continue;
+                setup.Generation.Terrain = style;
+                var field = new Field(setup);
+                var extent = Vector2.one * field.Size;
+                if (field.TerrainType == style && field.Kind == MapKind.Procedural &&
+                    field.Starts[0] + field.Starts[1] == extent &&
+                    field.Expansions.Count(x => x.Kind == Field.ExpansionKind.Safe) == 2 &&
+                    field.Expansions.Any(x => x.Kind == Field.ExpansionKind.Contested) &&
+                    field.Deposits.All(d => field.Deposits.Any(q => d.Pos + q.Pos == extent && d.Kind == q.Kind)) &&
+                    Crosses(field, field.Starts[0], field.Starts[1], Layer.Land, 2)) connected++;
+            }
+            Test.Check("26.13 26.17", connected == 5,
+                $"{connected}/5 mainland styles connect opposite bases with paired deposits, safe and contested expansions");
+
+            setup.Generation.Terrain = TerrainStyle.Islands;
+            setup.Generation.WaterPercent = 72;
+            setup.Generation.MassSites = OpeningMass.Six;
+            setup.Generation.Seabed = SeabedResources.Enabled;
+            setup.Generation.Biome = Biome.Frozen;
+            using var islands = new World(setup);
+            Field map = islands.Map;
+            Spec yard = islands.Find(0, Role.Factory, 1, Branch.Naval);
+            Spec factory = islands.Find(0, Role.Factory, 1, Branch.Land);
+            Spec extractor = islands.Find(0, Role.Extractor);
+            var submerged = map.Deposits.Where(d => map.Height(d.Pos) < 0).ToArray();
+            Test.Check("11.11 26.04", map.Harbors.Count == 2 && map.Harbors.All(p => islands.CanPlace(yard, p)) &&
+                Crosses(map, map.Harbors[0], map.Harbors[1], Layer.Naval, 3) &&
+                !Crosses(map, map.Starts[0], map.Starts[1], Layer.Land, 1.3f) &&
+                map.Expansions.Any(x => x.Kind == Field.ExpansionKind.Offshore) &&
+                submerged.Length > 0 && submerged.All(d => islands.CanPlace(extractor, d.Pos)),
+                $"Island homes have {map.Harbors.Count} linked shipyard sites and {submerged.Length} underwater extraction sites");
+
+            var offsets = new[] { Vector2.right, Vector2.up, Vector2.left, Vector2.down };
+            Test.Check("26.13", map.Starts.Take(2).All(p =>
+                offsets.Any(v => islands.CanPlace(factory, p + v * 8)) &&
+                map.Deposits.Count(d => d.Kind == DepositKind.Mass && Vector2.Distance(d.Pos, p) < 33) == 6 &&
+                map.Deposits.Any(d => d.Kind == DepositKind.Hydro && Vector2.Distance(d.Pos, p) < 33)),
+                "Both deployed commanders have a free factory lot, six mass sites and hydro");
+
+            var alternate = JsonUtility.FromJson<Setup>(JsonUtility.ToJson(setup));
+            alternate.Generation.Biome = Biome.Desert;
+            alternate.Generation.Reclaim = ReclaimDensity.None;
+            alternate.Generation.Seabed = SeabedResources.Disabled;
+            var dry = System.Threading.Tasks.Task.Run(() => new Field(alternate)).GetAwaiter().GetResult();
+            bool unchanged = dry.Starts.SequenceEqual(map.Starts);
+            for (int i = 0; i < 256; i++)
+            {
+                var p = new Vector2(i % 16, i / 16) * (map.Size / 16);
+                unchanged &= dry.Height(p) == map.Height(p);
+            }
+            Test.Check("26.17 26.22", unchanged && map.Alpine && dry.Climate == Biome.Desert &&
+                dry.Deposits.All(d => dry.Height(d.Pos) > 0) && dry.Trees.Count + dry.Rocks.Count + dry.Ruins.Count == 0,
+                "The preview worker reproduces elevations and starts across changes to biome, reclaim and seabed mass");
+
+            alternate.Ranked = false;
+            alternate.Km = 2;
+            alternate.Formation = StartFormation.Custom;
+            alternate.Generation.Symmetry = MapSymmetry.Mirrored;
+            alternate.Generation.WaterPercent = 95;
+            alternate.Seats = Enumerable.Range(0, 16).Select(i => new Seat { Team = i % 2, Spawn = i }).ToArray();
+            var crowded = new Field(alternate);
+            Test.Check("26.14", crowded.Starts.Distinct().Count() == 16 && crowded.Harbors.Distinct().Count() == 16 &&
+                crowded.Starts.All(p => crowded.Pass(p, Layer.Land, 2)) && crowded.Starts[0].y == crowded.Starts[1].y,
+                "Sixteen custom deployment markers remain usable on a small mirrored ocean chart");
         }
 
         static void CompetitiveStarts()

@@ -1,0 +1,25 @@
+#!/bin/bash
+# Run paired Elite matches in an isolated Unity project. Never modify the open project.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+name="${1:-current}"
+[[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || exit 2
+project="$PWD/Library/TideElite"
+dest="$PWD/.audit/elite"
+mkdir -p "$dest" "$project/Assets/Editor" "$project/ProjectSettings" "$project/Packages"
+cp ProjectSettings/{ProjectVersion.txt,GraphicsSettings.asset,QualitySettings.asset,ShaderGraphSettings.asset} "$project/ProjectSettings/"
+cp Packages/{manifest.json,packages-lock.json} "$project/Packages/"
+cp Assets/Settings.meta "$project/Assets/"
+rsync -a --delete Assets/Settings/ "$project/Assets/Settings/"
+rsync -a --delete Assets/Game/ "$project/Assets/Game/"
+cp Tools/CheckHost/EliteTournament.cs "$project/Assets/"
+export ELITE_RESULTS="$dest/$name.csv"
+log="$dest/$name.log"
+unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Unity}"
+"$unity" -batchmode -nographics -quit -projectPath "$project" -executeMethod Tide.EliteTournament.Run -logFile "$log" || {
+    grep -E 'error CS|Exception:|FAIL|TIDE ' "$log" | tail -20
+    exit 1
+}
+grep '^TIDE ' "$log"
+grep -q '^TIDE OK Elite' "$log"
+echo "$ELITE_RESULTS"

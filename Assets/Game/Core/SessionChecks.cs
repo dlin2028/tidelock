@@ -47,8 +47,18 @@ namespace Tide
             if (sessionProbe == "team") OnlineJoinQueue("team");
             else if (index == 0)
             {
-                bool coOp = sessionProbe != "wide";
+                bool coOp = sessionProbe == "scenario";
                 Options = new Setup { Km=coOp?5:12, Army=1, Map=MapKind.Team, Seats=new Seat[sessionSize+(coOp?1:0)] };
+                if (sessionProbe == "procedural")
+                {
+                    Options.Map = MapKind.Procedural;
+                    Options.Seed = -378;
+                    Options.Generation.Terrain = TerrainStyle.Islands;
+                    Options.Generation.WaterPercent = 74;
+                    Options.Generation.Biome = Biome.Lunar;
+                    Options.Generation.Symmetry = MapSymmetry.Mirrored;
+                    Options.Generation.MassSites = OpeningMass.Six;
+                }
                 for(int i=0;i<sessionSize;i++)
                     Options.Seats[i]=new Seat { Spawn=i, Team=coOp ? 0 : i%2, Faction=i%4, Name="Guest"+i };
                 if(coOp)
@@ -69,7 +79,14 @@ namespace Tide
             else OnlineEnter(room, index<0);
             while (!Connected && OnlineNow<deadline) yield return null;
             if (!Connected || Observing != (index<0)) {SessionFailure("connect"); yield break;}
-            Debug.Log($"TIDE LINK seat={Local} players={W.Players.Length} mode={W.Config.Mode}");
+            if (sessionProbe == "procedural" && (W.Config.Seed != -378 || W.Map.TerrainType != TerrainStyle.Islands ||
+                W.Map.Climate != Biome.Lunar || W.Map.Symmetry != MapSymmetry.Mirrored || W.Map.Harbors.Count != sessionSize ||
+                W.Config.Generation.WaterPercent != 74 || W.Config.Generation.MassSites != OpeningMass.Six))
+            {
+                SessionFailure("procedural settings");
+                yield break;
+            }
+            Debug.Log($"TIDE LINK seat={Local} players={W.Players.Length} mode={W.Config.Mode} map={W.Map.Kind} seed={W.Config.Seed}");
             if (!Observing)
             {
                 var u=W.Get(W.Players[Local].Commander);

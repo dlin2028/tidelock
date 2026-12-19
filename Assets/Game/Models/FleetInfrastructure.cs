@@ -28,6 +28,7 @@ namespace Tide
             {
                 switch (field.Kind)
                 {
+                    case MapKind.Estuary when field.PairedFords: Crossing(-.187f, -.032f); Crossing(.187f, -.032f); break;
                     case MapKind.Estuary: Crossing(-.205f, -.032f); Crossing(.169f, .070f); break;
                     case MapKind.Team: Crossing(-.265f); Crossing(0); Crossing(.265f); break;
                     case MapKind.Scarcity: Crossing(0); break;

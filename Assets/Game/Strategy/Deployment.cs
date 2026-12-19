@@ -48,6 +48,8 @@ namespace Tide
                     new Vector2(Size*.5f,Size*.5f)+StrategyPolar(i*137.508f,Size*.28f);
                 strategyStarts[i]=start;
                 strategyBrains[i]=new StrategyBrain();
+                if (ReplayVersion>=59 && StrategyLevel==3 && player.Seat.AI && !tutorialOpponent && !StrategyRaiderSeat(i))
+                    strategyBrains[i].Elite=new ElitePlan();
             }
             for (int i=0;i<Config.Seats.Length;i++)
             {

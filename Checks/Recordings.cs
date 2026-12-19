@@ -10,12 +10,43 @@ namespace Tide
 {
     public static class Recordings
     {
+        static void ProceduralReplay(string folder)
+        {
+            // Golden tick-one checksums recorded on v57, before procedural charts and the ford fix.
+            foreach (var (map, checksum) in new[] { (MapKind.Procedural, 1854872116), (MapKind.Estuary, 1958533081) })
+            {
+                var legacy = new Setup { Seed = 147, Ranked = true, Km = 5, Map = map };
+                using var playback = new World(legacy, 57);
+                playback.Step(null);
+                Test.Check("29.01", playback.Checksum() == checksum,
+                    $"v57 {map} reconstructed checksum {playback.Checksum()} (expected {checksum})");
+            }
+
+            var setup = new Setup { Map = MapKind.Procedural, Km = 5, Seed = -147 };
+            setup.Generation.Terrain = TerrainStyle.Rivers;
+            setup.Generation.Biome = Biome.Tropical;
+            setup.Generation.WaterPercent = 27;
+            setup.Generation.Chokes = Chokepoints.Restricted;
+            setup.Generation.Symmetry = MapSymmetry.Mirrored;
+            using var original = new World(setup);
+            var tape = new Tape { Setup = setup };
+            original.Step(null);
+            tape.Record(original, Array.Empty<Command>());
+            var restored = Records.Load(Records.Save(tape, original, Path.Combine(folder, "Procedural.tide")));
+            using var replica = new World(restored.Setup, restored.Version);
+            replica.Step(null);
+            Test.Check("29.04", restored.Matches(replica) && replica.Config.Generation.Equals(setup.Generation) &&
+                replica.Map.Starts.SequenceEqual(original.Map.Starts) && replica.Map.Rocks.SequenceEqual(original.Map.Rocks),
+                $"Procedural replay v{restored.Version} preserved settings, starts, reclaim and checksum {replica.Checksum()}");
+        }
+
         public static void Run()
         {
             string folder = Path.Combine(Path.GetTempPath(), "tidelock-replay-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try
             {
+                ProceduralReplay(Directory.CreateDirectory(Path.Combine(folder, "generation")).FullName);
                 using var source = new World(new Setup
                 {
                     Army = 1,

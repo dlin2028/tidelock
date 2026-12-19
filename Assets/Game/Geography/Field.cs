@@ -39,7 +39,24 @@ namespace Tide
         readonly bool[] occupiedStarts;
         readonly float highest;
 
-        public Field(Setup config)
+        internal bool PairedFords { get; }
+        internal TerrainStyle TerrainType { get; }
+        internal Biome Climate { get; }
+        internal MapSymmetry Symmetry { get; }
+        internal bool SeabedMass { get; }
+        internal MapKind PaletteKind => Climate switch
+        {
+            Biome.Desert => MapKind.Desert,
+            Biome.Volcanic => MapKind.Ares,
+            Biome.Frozen => MapKind.Nix,
+            Biome.Tropical => MapKind.Pelagos,
+            Biome.Lunar => MapKind.Umbra,
+            _ => kind
+        };
+
+        public Field(Setup config) : this(config, false) { }
+
+        internal Field(Setup config, bool legacy)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             CustomMap custom = ParseCustom(config);
@@ -48,7 +65,7 @@ namespace Tide
             seed = config.Seed;
             bool authored = ValidHeights(custom);
             kind = config.Map == MapKind.Custom ? MapKind.Estuary : config.Map;
-            if (kind == MapKind.Procedural)
+            if (legacy && kind == MapKind.Procedural)
                 kind = ProceduralKinds[(int)(Hash(seed, 314, 87) % ProceduralKinds.Length)];
             if (kind == MapKind.RandomPlanet)
                 kind = Planets[Hash(seed, 773, 89) % Planets.Length];
@@ -57,7 +74,44 @@ namespace Tide
             strategicEstuary = StrategicFords && kind == MapKind.Estuary;
             Alpine = custom != null && custom.Alpine || kind == MapKind.Viridia;
             symmetric = !authored && (config.Ranked || kind == MapKind.Team || Planet);
+            PairedFords = !legacy && symmetric && kind == MapKind.Estuary;
             rotatePlanet = Planet && (Hash(seed, 316, 72) & 1) != 0;
+
+            occupiedStarts = new bool[16];
+            int teams = 0;
+            bool allies = false;
+            foreach (Seat seat in config.Seats ?? Array.Empty<Seat>())
+            {
+                if (seat == null || (uint)seat.Spawn >= 16u) continue;
+                if (kind == MapKind.Procedural && occupiedStarts[seat.Spawn])
+                    throw new ArgumentException("Each commander needs a separate deployment marker.");
+                occupiedStarts[seat.Spawn] = true;
+                allies |= (teams & (1 << seat.Team)) != 0;
+                teams |= 1 << seat.Team;
+            }
+            Clustered = Planet && allies && (config.Formation == StartFormation.Clustered ||
+                config.Formation == StartFormation.Automatic &&
+                (NavalChart || kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia));
+            if (Array.IndexOf(occupiedStarts, true) < 0) occupiedStarts[0] = occupiedStarts[1] = true;
+
+            if (kind == MapKind.Procedural)
+            {
+                config.Generation.Validate();
+                samples = 1 + Mathf.Clamp(Mathf.CeilToInt(Size / 4) * 2, 128, 768);
+                spacing = Size / (samples - 1);
+                heights = new float[samples * samples];
+                Starts = new Vector2[16];
+                var generator = new Generator(this, config, allies);
+                TerrainType = generator.Style;
+                Climate = generator.Climate;
+                Alpine = Climate == Biome.Frozen;
+                Symmetry = generator.Symmetry;
+                Clustered = generator.Clustered;
+                SeabedMass = generator.Seabed;
+                generator.Build();
+                foreach (float h in heights) highest = Mathf.Max(highest, h);
+                return;
+            }
 
             samples = authored ? custom.Resolution : Mathf.Clamp(Mathf.CeilToInt(Size / 1.9f) + 1, 129, 513);
             spacing = Size / (samples - 1);
@@ -78,20 +132,6 @@ namespace Tide
                 }
             }
 
-            occupiedStarts = new bool[16];
-            int teams = 0;
-            bool allies = false;
-            foreach (Seat seat in config.Seats ?? Array.Empty<Seat>())
-            {
-                if (seat == null || (uint)seat.Spawn >= 16u) continue;
-                occupiedStarts[seat.Spawn] = true;
-                allies |= (teams & (1 << seat.Team)) != 0;
-                teams |= 1 << seat.Team;
-            }
-            Clustered = Planet && allies && (config.Formation == StartFormation.Clustered ||
-                config.Formation == StartFormation.Automatic &&
-                (NavalChart || kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia));
-            if (Array.IndexOf(occupiedStarts, true) < 0) occupiedStarts[0] = occupiedStarts[1] = true;
             int[] spawnOrder = ArrangeSpawns(config.Seats);
             Starts = Planet ? PlanetStarts(spawnOrder) : MakeStarts(custom?.Starts, spawnOrder);
             if (!authored) GradeStartingAreas();
@@ -184,6 +224,8 @@ namespace Tide
             if (!UsesFoundation(d)) return FootprintIssue(p, SiteLayer(d), d.Radius, 0, square);
             if (!Fits(p, d.Radius)) return PlacementIssue.MapEdge;
             SampleFootprint(p, d.Radius, out float lowest, out float highestPoint, square);
+            if (SeabedMass && d.Role == Role.Extractor && highestPoint < -1.25f && lowest > -22)
+                return highestPoint - lowest <= 1.5f ? PlacementIssue.None : PlacementIssue.Slope;
             return FoundationIssue(d, lowest, highestPoint);
         }
 

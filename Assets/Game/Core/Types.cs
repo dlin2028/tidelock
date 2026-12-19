@@ -23,7 +23,46 @@ namespace Tide
         Ares, Nix, Pelagos, Umbra, Viridia, RandomPlanet,
         Neris, Vela, Kestrel, Bastion
     }
-    public enum StartFormation { Automatic, Clustered, Spread }
+    public enum StartFormation { Automatic, Clustered, Spread, Random, Custom }
+    public enum TerrainStyle { Random, Continents, Islands, Mountains, Rivers, Plateaus, Mixed }
+    public enum Biome { Random, Temperate, Desert, Volcanic, Frozen, Tropical, Lunar }
+    public enum MapSymmetry { Automatic, Rotational, Mirrored, Asymmetric }
+    public enum MountainDensity { Normal, Low, High, Extreme }
+    public enum ResourceDensity { Normal, Scarce, Rich, Abundant }
+    public enum OpeningMass { Automatic, Four, Five, Six }
+    public enum ReclaimDensity { Normal, None, Low, High, Extreme }
+    public enum Chokepoints { Balanced, Open, Restricted }
+    public enum SceneryStyle { Automatic, Forest, Boulders, Ruins, Battlefield }
+    public enum SeabedResources { Automatic, Disabled, Enabled }
+
+    [Serializable]
+    public struct GenerationSettings
+    {
+        public TerrainStyle Terrain;
+        public Biome Biome;
+        public int WaterPercent;
+        public MountainDensity Mountains;
+        public ResourceDensity Resources;
+        public OpeningMass MassSites;
+        public ReclaimDensity Reclaim;
+        public MapSymmetry Symmetry;
+        public Chokepoints Chokes;
+        public SceneryStyle Scenery;
+        public SeabedResources Seabed;
+
+        public static GenerationSettings Default => new GenerationSettings { WaterPercent = -1 };
+
+        public void Validate()
+        {
+            if (WaterPercent < -1 || WaterPercent > 95 || (uint)Terrain > (uint)TerrainStyle.Mixed ||
+                (uint)Biome > (uint)Tide.Biome.Lunar || (uint)Mountains > (uint)MountainDensity.Extreme ||
+                (uint)Resources > (uint)ResourceDensity.Abundant || (uint)MassSites > (uint)OpeningMass.Six ||
+                (uint)Reclaim > (uint)ReclaimDensity.Extreme ||
+                (uint)Symmetry > (uint)MapSymmetry.Asymmetric || (uint)Chokes > (uint)Chokepoints.Restricted ||
+                (uint)Scenery > (uint)SceneryStyle.Battlefield || (uint)Seabed > (uint)SeabedResources.Enabled)
+                throw new ArgumentException("Invalid procedural map settings.");
+        }
+    }
     public enum DepositKind { Mass, Hydro }
     internal enum PlacementIssue
     {
@@ -41,6 +80,7 @@ namespace Tide
         public float StartMass=600, StartEnergy=3000, Income=1;
         public MapKind Map=MapKind.Estuary;
         public StartFormation Formation;
+        public GenerationSettings Generation = GenerationSettings.Default;
         public Rule Mode=Rule.Assassination;
         public Inheritance Inherit=Inheritance.FullShare;
         public string[] Banned=Array.Empty<string>(), BannedFactions=Array.Empty<string>();

@@ -11,6 +11,8 @@ namespace Tide
         {
             var hash = new ReplayHash(14695981039346656037UL);
             string settings = JsonUtility.ToJson(Config);
+            if (ReplayVersion == 57)
+                settings = settings.Replace("\"Generation\":" + JsonUtility.ToJson(Config.Generation) + ",", "");
             if (Config.Formation == StartFormation.Automatic) settings = settings.Replace("\"Formation\":0,", "");
             if (Config.BannedFactions.Length == 0) settings = settings.Replace("\"BannedFactions\":[],", "");
             settings = settings.Replace("\"Army\":", "\"Mission\":0,\"Army\":");
@@ -109,6 +111,7 @@ namespace Tide
                 hash.Add(brain.NextStrike);
                 hash.Add(brain.Coastal);
                 hash.Add(brain.Coast);
+                if (brain.Elite != null) brain.Elite.Hash(ref hash);
             }
 
             hash.Add(industryClaimants.Count);

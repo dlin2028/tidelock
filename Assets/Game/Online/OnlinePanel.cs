@@ -131,6 +131,13 @@ namespace Tide
             {
                 string setup = $"{room.Setup.Map}   /   {room.Setup.Km} km   /   {room.Setup.Mode}";
                 Ink.Label(new Rect(x, y, w, 27), setup, 13, Ink.Muted);
+                if (room.Setup.Map == MapKind.Procedural)
+                {
+                    var generation = room.Setup.Generation;
+                    y += 22;
+                    Ink.Label(new Rect(x, y, w, 24),
+                        $"{generation.Terrain}  /  {generation.Biome}  /  Seed {room.Setup.Seed}", 12, Ink.Muted);
+                }
             }
             y += 35;
             if (room.Host && room.State == "lobby")

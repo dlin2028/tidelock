@@ -7,6 +7,7 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -120,6 +121,29 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual([], first["Frames"][1]["Commands"])
             for stream in streams[1:]:
                 self.assertEqual(first, stream.result())
+
+    def test_naval_and_procedural_charts_survive_host_join_and_start(self):
+        options = {"Terrain": 2, "Biome": 6, "WaterPercent": 78, "Mountains": 3, "Reclaim": 4,
+                   "Resources": 2, "MassSites": 3, "Symmetry": 2, "Chokes": 1, "Scenery": 3, "Seabed": 2}
+        for chart in (13, 21, 22, 23, 24):
+            host, guest = self.pilot(f"Host {chart}"), self.pilot(f"Guest {chart}")
+            room, path = self.room(host, False, False, Map=chart, Formation=4, Seed=-378, Generation=options)
+            joined = self.join(guest, room)["Setup"]
+            started = self.request(path + "/start", {"Token": host})["Setup"]
+            self.assertEqual((chart, 4, -378, options),
+                             tuple(started[key] for key in ("Map", "Formation", "Seed", "Generation")))
+            self.assertEqual(joined["Generation"], started["Generation"])
+            self.assertEqual(started, self.request(path, token=guest)["Setup"])
+
+    def test_invalid_generator_choices_cannot_start_a_room(self):
+        host = self.pilot("Atlas")
+        for change in ({"Map": 25}, {"Formation": 5}, {"Generation": {"WaterPercent": 96}},
+                       {"Generation": {"Terrain": True}}, {"Generation": {"Biome": 7}},
+                       {"Generation": {"Symmetry": -1}}, {"Generation": []}):
+            self.request("/rooms", {"Token": host, "Name": "Invalid",
+                         "Setup": {"Map": 13, "Seats": seats(False, True), **change}}, expect=400)
+        room, _ = self.room(host, False, True, Map=13)
+        self.assertEqual(-1, room["Setup"]["Generation"]["WaterPercent"])
 
     def test_room_preserves_two_human_allies_and_an_ai_opponent(self):
         host, ally, observer = [self.pilot(name) for name in ("Spear", "Linetender", "Camera")]
@@ -348,6 +372,21 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(1, updated["Local"])
         self.assertEqual(0, self.join(new_guest, room)["Local"])
         self.assertEqual("running", self.request(path + "/start", {"Token": guest})["State"])
+
+    def test_ranked_procedural_choice_is_shared_by_all_players(self):
+        for mode, count in (("duel", 2), ("team", 4)):
+            players = [self.pilot(f"Pilot {mode} {i}") for i in range(count)]
+            def queue(token):
+                return self.request("/queue", {"Token": token, "Mode": mode})
+
+            with patch("tidelock_service.secrets.choice", side_effect=lambda pool: pool[-1]) as choose:
+                for player in players:
+                    queue(player)
+                setups = [queue(player)["Status"]["Setup"] for player in players]
+                choose.assert_called_once()
+            self.assertTrue(all(setup == setups[0] for setup in setups))
+            self.assertEqual((13, 10, True), tuple(setups[0][k] for k in ("Map", "Km", "Ranked")))
+            self.assertEqual(-1, setups[0]["Generation"]["WaterPercent"])
 
     def test_ranked_duel_consensus_changes_rating_once_and_survives_restart(self):
         name_a, name_b = "Aviator", "Bosun"

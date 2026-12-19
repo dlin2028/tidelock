@@ -79,7 +79,7 @@ namespace Tide
             return new Impact(hit, round.Impact, round.Tint, round.Radius);
         }
 
-        Color GroundDust => world.Map.Kind switch
+        Color GroundDust => world.Map.PaletteKind switch
         {
             MapKind.Desert => new Color(.78f, .65f, .45f),
             MapKind.Ares => new Color(.64f, .38f, .24f),

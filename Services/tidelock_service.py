@@ -39,6 +39,17 @@ MATCH_TICK_LIMIT = 24 * 3600 * 10
 RESIGN = 39
 SCENARIO = 6
 OK = {"Ok": True}
+GENERATION_LIMITS = {
+    "Terrain": (0, 6), "Biome": (0, 6), "WaterPercent": (-1, 95),
+    "Mountains": (0, 3), "Resources": (0, 3), "MassSites": (0, 3), "Reclaim": (0, 4),
+    "Symmetry": (0, 3), "Chokes": (0, 2), "Scenery": (0, 4), "Seabed": (0, 2),
+}
+# MapKind values and widths in km. Keep the original 5 km matchups in each pool.
+PROCEDURAL = 13
+RANKED_MAPS = {
+    "duel": ((0, 5), (PROCEDURAL, 5), (PROCEDURAL, 10)),
+    "team": ((10, 5), (PROCEDURAL, 5), (PROCEDURAL, 10)),
+}
 SETUP_DEFAULTS = {
     "Seed": 144, "Km": 5, "Cap": 1000, "MaxTier": 4,
     "Difficulty": 1, "Army": 0,
@@ -119,12 +130,19 @@ def setup_for_room(setup):
         "MaxTier": (1, 4),
         "Difficulty": (0, 12),
         "Army": (0, 3),
-        "Map": (0, 20),
-        "Formation": (0, 2),
+        "Map": (0, 24),
+        "Formation": (0, 4),
         "Mode": (0, SCENARIO),
         "Inherit": (0, 2),
     }.items():
         integer(setup[label], label, *limits)
+    generation = setup.get("Generation", {})
+    require(isinstance(generation, dict) and generation.keys() <= GENERATION_LIMITS.keys(),
+            "Invalid map generator options.")
+    setup["Generation"] = {
+        key: integer(generation.get(key, low), key, low, high)
+        for key, (low, high) in GENERATION_LIMITS.items()
+    }
     for label, ceiling in (("StartMass", 1e9), ("StartEnergy", 1e9), ("Income", 100)):
         value = setup[label]
         require(type(value) in (int, float) and 0 <= value <= ceiling, f"{label} is invalid.")
@@ -560,9 +578,11 @@ class Service:
         if secrets.randbelow(2):
             party = [member for pair in zip(party[1::2], party[::2]) for member in pair]
 
+        chart, km = secrets.choice(RANKED_MAPS[mode])
         setup = {
             **SETUP_DEFAULTS, "Seed": secrets.randbelow(2**31), "Ranked": True,
-            "Map": 0 if mode == "duel" else 10, "Banned": [], "BannedFactions": [],
+            "Map": chart, "Km": km, "Banned": [], "BannedFactions": [],
+            "Generation": {key: low for key, (low, _) in GENERATION_LIMITS.items()},
             "Seats": [{"Team": index % 2, "Spawn": index, "Faction": 0,
                        "Name": row.name, "AI": False} for index, row in enumerate(party)],
         }

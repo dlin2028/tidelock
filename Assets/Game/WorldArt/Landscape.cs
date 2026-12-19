@@ -104,15 +104,15 @@ namespace Tide
             grain = MakeGrain(w.Config.Seed);
             groundMaterial = Surface("EstuaryGround");
             groundMaterial.SetTexture("_Scars", scars);
-            groundMaterial.SetFloat("_Aridity", world.Map.Kind is MapKind.Desert or MapKind.Ares ? 1 : 0);
+            groundMaterial.SetFloat("_Aridity", world.Map.PaletteKind is MapKind.Desert or MapKind.Ares ? 1 : 0);
             BindLayer("_Meadow", "rocky_terrain_02", "2k");
             BindLayer("_Soil", "grass_path_2");
             BindLayer("_Cliff", "aerial_rocks_02");
             BindLayer("_Beach", "coast_sand_03");
             waterMaterial = Surface("EstuaryWater");
-            if (world.Map.Planet)
+            if (world.Map.Planet || world.Map.Kind == MapKind.Procedural)
             {
-                var colors = TerrainPalette.For(world.Map.Kind);
+                var colors = TerrainPalette.For(world.Map.PaletteKind);
                 groundMaterial.SetColor("_Strand", colors.Beach);
                 groundMaterial.SetColor("_Lowland", colors.Lowland);
                 groundMaterial.SetColor("_Highland", colors.Highland);

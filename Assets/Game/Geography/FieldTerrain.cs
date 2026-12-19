@@ -137,6 +137,11 @@ namespace Tide
                     float reed = .010f * edge + .007f * Mathf.Cos(38 * b + 8 * a);
                     float rock = Smooth(.082f, .28f, Mathf.Abs(a)) * (6 + 8 * Mathf.Sin(7 * b + 2) * Mathf.Sin(7 * b + 2));
                     float h = Shore(channel + reed, -(8.5f + 8 * broaden), 2.75f + Upland(n, channel, 48) + rock);
+                    if (PairedFords)
+                    {
+                        h = Ford(h, b + .032f * a, -.187f, .019f, channel);
+                        return Ford(h, b + .032f * a, .187f, .019f, channel);
+                    }
                     h = Ford(h, b + .032f * a, -.205f, .019f, channel);
                     return Ford(h, b - .070f * a, .169f, .016f, channel);
                 }

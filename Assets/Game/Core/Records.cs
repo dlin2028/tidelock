@@ -9,13 +9,13 @@ namespace Tide
 {
     [Serializable] public class Tape
     {
-        public const int CurrentVersion = 57;
+        public const int CurrentVersion = 59;
         public int Version = CurrentVersion;
 
-        internal static void RequireCurrentVersion(int version)
+        internal static void RequireSupportedVersion(int version)
         {
-            if (version != CurrentVersion)
-                throw new InvalidDataException($"Replay v{version} requires the matching game version. This build plays v{CurrentVersion}.");
+            if (version < 57 || version > CurrentVersion)
+                throw new InvalidDataException($"Replay v{version} requires the matching game version. This build plays v57 through v{CurrentVersion}.");
         }
 
         public string Title;
@@ -50,7 +50,7 @@ namespace Tide
 
         public bool Matches(World w)
         {
-            return Version == CurrentVersion && w.Tick == Duration && w.Winner == Winner && w.Checksum() == Checksum;
+            return Version == w.ReplayVersion && w.Tick == Duration && w.Winner == Winner && w.Checksum() == Checksum;
         }
     }
 
@@ -70,7 +70,7 @@ namespace Tide
         public static string Save(Tape tape, World w, string path = null)
         {
             path ??= Path.Combine(Folder, DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss.fff") + " " + w.Config.Map + ".tide");
-            tape.Version = Tape.CurrentVersion;
+            tape.Version = w.ReplayVersion;
             Validate(tape);
             if (tape.Duration != w.Tick || tape.Winner != w.Winner)
                 throw new InvalidDataException("Recording does not match the current match state.");
@@ -123,7 +123,7 @@ namespace Tide
         {
             if (tape == null || tape.Inputs == null || tape.Duration <= 0 || tape.Duration > 8640000)
                 throw new InvalidDataException("Invalid replay data or length.");
-            Tape.RequireCurrentVersion(tape.Version);
+            Tape.RequireSupportedVersion(tape.Version);
             World.ValidateSetup(tape.Setup);
             int last = -1;
             foreach (var f in tape.Inputs)

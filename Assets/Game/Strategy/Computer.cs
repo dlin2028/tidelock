@@ -20,6 +20,7 @@ namespace Tide
             public Vector2 Coast;
             public bool Coastal;
             public ModAI Tuning;
+            public ElitePlan Elite;
             public bool Tuned;
             public readonly EconomyPlan Economy=new EconomyPlan();
             public readonly BattlePlan Battle=new BattlePlan();
@@ -88,6 +89,7 @@ namespace Tide
                 StrategySurvey(player,brain);
                 Vector2 home=strategyStarts[player.Id], enemy=StrategyEnemyHome(player.Id);
                 StrategyAssess(player,brain,home,enemy);
+                if (brain.Elite!=null) EliteAssess(player,brain,home,enemy);
                 bool naval=brain.Count(Role.Factory,Branch.Naval)>0 || brain.Sea>0 ||
                     Config.Map==MapKind.Islands || Config.Map==MapKind.Archipelago || Config.Map==MapKind.Strait ||
                     Config.Map==MapKind.Delta || Config.Map==MapKind.Estuary || Config.Map==MapKind.Custom ||
@@ -104,7 +106,8 @@ namespace Tide
                     StrategyFerry(player,brain,home,enemy);
                     StrategyMissiles(player,brain);
                 }
-                StrategyTactics(player,brain,home,enemy);
+                if (brain.Elite!=null) EliteOrders(player,brain,home,enemy);
+                else StrategyTactics(player,brain,home,enemy);
             }
         }
 
@@ -356,6 +359,12 @@ namespace Tide
                     float d=(target.Pos-launcher.Pos).sqrMagnitude;
                     if (d<gun.Min*gun.Min || d>gun.Range*gun.Range) continue;
                     float value=target.Role==Role.Commander ? 1200 : target.Def.Mass;
+                    if (brain.Elite!=null)
+                    {
+                        if (gun.Kind==ShotKind.Nuke && EliteIntercepted(brain.Elite,target.Pos)) continue;
+                        value+=EliteObjectiveValue(target.Def,brain.Elite.Rule)*20;
+                        if (target.Id==brain.Elite.Finish) value+=50000;
+                    }
                     if (value<=cost) continue;
                     bool clear=true;
                     foreach (var friend in Near(target.Pos,Mathf.Max(6,gun.Splash)*1.1f))
