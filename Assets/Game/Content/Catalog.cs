@@ -79,6 +79,30 @@ namespace Tide
                             gun.Speed = Gun.DirectFireSpeed;
             if (replayVersion >= BuildingGrid.Version) BuildingGrid.SizeBuildings(specs.Values, replayVersion);
 
+            if (replayVersion >= 52)
+            {
+                for (int i = 0; i < CoalitionNames.Length; i++)
+                {
+                    Spec light = specs[$"{i}.transport1"], heavy = specs[$"{i}.transport2"];
+                    light.Capacity = 4;
+                    light.MaxPassengerSlots = 2;
+                    heavy.Capacity = 8;
+                    heavy.MaxPassengerSlots = 3;
+                    light.Description = "Carries four light units or two medium vehicles. " + (i switch
+                    {
+                        1 => "Four lift fans carry workers over cliffs or water.",
+                        2 => "Its optical sensors scout the landing site.",
+                        _ => "Use Ferry for repeat crossings over cliffs or water."
+                    });
+                    heavy.Description = "Eight slots. A commander or T3 heavy tank uses three. " + (i switch
+                    {
+                        2 => "A personal shield protects the approach.",
+                        3 => "Sonar checks the landing area during ferry runs.",
+                        _ => "Use Ferry for repeat crossings."
+                    });
+                }
+            }
+
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
             Debris("wreck", "Wreckage", "Salvage from a destroyed unit or building.", Role.Wreck, 1.3f, 250, 135, 130);

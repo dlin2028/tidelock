@@ -90,7 +90,7 @@ namespace Tide
                     for (int s = -1; s <= 1; s += 2)
                     for (int j = 0; j < d.Capacity; j++)
                     {
-                        float z = .497f - j * .32f;
+                        float z = .497f - j * 1.28f / Mathf.Max(1, d.Capacity - 1);
                         b.Box(s * .304f, z, .012f, .047f, .014f, .081f, Glass);
                         b.Box(s * .296f, z, .014f, .032f, -.172f, -.117f, Joint);
                     }

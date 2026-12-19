@@ -20,6 +20,7 @@ namespace Tide
             DeckParking();
             AircraftWeapons();
             AirIntelligence();
+            AirliftLimits();
             CargoAndExpansion();
             SlingTransfers();
             CommanderLift();
@@ -379,6 +380,29 @@ namespace Tide
                 $"An air scout crossed the channel and identified a hidden enemy generator from X {scout.Pos.x:0.0}. Its ally received shared optical vision after {ticks} ticks");
         }
 
+        private static void AirliftLimits()
+        {
+            using var world = Fixture();
+            using var legacy = Fixture(version: 51);
+            var foundry = Add(world, "0.bastion4", 0, 80, 80);
+            var sky = Add(world, "2.flyingcarrier4", 0, 80, 96);
+            Test.Check("14.17", foundry.Def.Slots == 7 && world.CanCarry(sky, foundry),
+                "Sunline can still carry a seven-slot Marching Foundry.");
+            for (int i = 0; i < 4; i++)
+            {
+                float x = 40 + i * 40;
+                var light = Add(world, $"{i}.transport1", 0, x, 120);
+                var heavy = Add(world, $"{i}.transport2", 0, x, 132);
+                var medium = Add(world, $"{i}.heavy2", 0, x, 144);
+                var tank = Add(world, $"{i}.heavy3", 0, x, 156);
+                Test.Check("14.16 14.17", light.Def.Capacity == 4 && heavy.Def.Capacity == 8 &&
+                    medium.Def.Slots == 2 && tank.Def.Slots == 3 && world.CanCarry(light, medium) &&
+                    !world.CanCarry(light, tank) && world.CanCarry(heavy, tank) && !world.CanCarry(heavy, foundry) &&
+                    legacy.Specs[light.Def.Id].Capacity == 2 && legacy.Specs[heavy.Def.Id].Capacity == 5,
+                    $"{light.Def.Name} accepts two-slot loads and {heavy.Def.Name} accepts three. Both reject experimentals.");
+            }
+        }
+
         private static void CargoAndExpansion()
         {
             using var world = Fixture(channel: true);
@@ -388,29 +412,38 @@ namespace Tide
             Unit tank1 = Add(world, "0.tank1", 0, 40, 62);
             Unit tank2 = Add(world, "0.tank1", 0, 35, 62);
             Unit tank3 = Add(world, "0.tank1", 0, 37, 68);
+            Unit tank4 = Add(world, "0.tank1", 0, 41, 69);
+            Unit tank5 = Add(world, "0.tank1", 0, 44, 66);
             Send(world, light, ActionKind.Load, target: oversized.Id);
             Send(world, light, ActionKind.Load, target: tank1.Id, append: true);
             Send(world, light, ActionKind.Load, target: tank2.Id, append: true);
             Send(world, light, ActionKind.Load, target: tank3.Id, append: true);
-            Wait(world, 210, () => light.First == null);
-            Test.Check("14.16 14.17", oversized.Def.Slots > tank1.Def.Slots && light.Cargo.Count == 2
-                && oversized.Carrier == 0 && tank3.Carrier == 0,
-                $"The {light.Def.Capacity}-slot transport rejected a {oversized.Def.Slots}-slot heavy and boarded two {tank1.Def.Slots}-slot tanks");
+            Send(world, light, ActionKind.Load, target: tank4.Id, append: true);
+            Send(world, light, ActionKind.Load, target: tank5.Id, append: true);
+            Wait(world, 300, () => light.First == null);
+            Test.Check("14.16 14.17", oversized.Def.Slots > tank1.Def.Slots && light.Cargo.Count == 4
+                && oversized.Carrier == 0 && tank5.Carrier == 0,
+                $"The {light.Def.Capacity}-slot transport rejected a {oversized.Def.Slots}-slot heavy and boarded four {tank1.Def.Slots}-slot tanks");
 
             Unit engineer = Add(world, "0.engineer1", 0, 40, 118);
             Unit escort = Add(world, "0.tank1", 0, 45, 119);
-            Unit escort2 = Add(world, "0.tank1", 0, 50, 121);
+            Unit escort2 = Add(world, "0.heavy3", 0, 50, 121);
+            Unit escort3 = Add(world, "0.heavy3", 0, 56, 121);
+            Unit extra = Add(world, "0.tank1", 0, 62, 121);
             Vector2 land = new Vector2(210, 117);
-            foreach (Unit passenger in new[] { engineer, escort, escort2 })
+            foreach (Unit passenger in new[] { engineer, escort, escort2, escort3, extra })
                 Send(world, heavy, ActionKind.Load, target: passenger.Id, append: true);
             Wait(world, 230, () => heavy.First == null);
             int boarded = heavy.Cargo.Count;
+            Test.Check("14.16 14.17", boarded == 4 && extra.Carrier == 0 && !world.CanCarry(heavy, extra),
+                "Two light units and two three-slot tanks fill the heavy lift.");
             Send(world, heavy, ActionKind.Unload, land);
             int ticks = Wait(world, 420, () => heavy.Cargo.Count == 0);
-            bool delivered = boarded == 3 && heavy.Cargo.Count == 0 && engineer.Carrier == 0 && engineer.Pos.x > 195
-                && escort.Carrier == 0 && escort.Pos.x > 195 && escort2.Carrier == 0 && escort2.Pos.x > 195;
+            bool delivered = boarded == 4 && heavy.Cargo.Count == 0 && engineer.Carrier == 0 && engineer.Pos.x > 195
+                && escort.Carrier == 0 && escort.Pos.x > 195 && escort2.Carrier == 0 && escort2.Pos.x > 195
+                && escort3.Carrier == 0 && escort3.Pos.x > 195;
             Test.Check("14.15 14.20 14.21", delivered && heavy.Layer == Layer.Air && heavy.Def.Capacity > light.Def.Capacity,
-                $"Five-slot transport delivered {boarded - heavy.Cargo.Count} units across the channel in {ticks} ticks. Engineer at X {engineer.Pos.x:0.0} and tanks at X {escort.Pos.x:0.0} and {escort2.Pos.x:0.0}");
+                $"Eight-slot transport delivered {boarded - heavy.Cargo.Count} units across the channel in {ticks} ticks. Engineer at X {engineer.Pos.x:0.0} and tanks at X {escort.Pos.x:0.0} and {escort2.Pos.x:0.0}");
             SpawnExpansion(world, engineer);
         }
 

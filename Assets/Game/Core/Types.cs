@@ -93,6 +93,7 @@ namespace Tide
     {
         public string Id, Name, ClassName="", Description="", Upgrade="", SupportUpgrade="";
         public Role Role;
+        internal int MaxPassengerSlots;
         public int Tier=1, Faction, Slots=1, Capacity, AmmoMax, Staging;
         public Layer Layer;
         public Branch Factory, MadeAt;

@@ -148,6 +148,7 @@ namespace Tide
             else Stat("SIGHT", GuideDistance(u == null ? d.Vision : W.VisualRange(u)));
 
             if (range > 0) Stat("MAX RANGE", GuideDistance(range));
+            else if (d.MaxPassengerSlots > 0) Stat("MAX PER UNIT", d.MaxPassengerSlots + " slots");
             else if (d.Builder) Stat("BUILD REACH", GuideDistance(d.Reach));
             else if (d.Drain > 0) Stat("POWER USE", HudNumber(d.Drain) + " / s");
             else if (!d.Building && u == null) Stat("SPEED", HudNumber(d.Speed * 10) + " m/s");

@@ -314,7 +314,9 @@ namespace Tide
             if (passenger.Role == Role.Commander
                 && (transport.Role != Role.Transport || transport.Layer != Layer.Air || transport.Def.Tier < 2))
                 return false;
-            if (Mathf.Max(1, passenger.Def.Slots) > transport.Def.Capacity) return false;
+            int size = Mathf.Max(1, passenger.Def.Slots);
+            if (size > transport.Def.Capacity ||
+                transport.Def.MaxPassengerSlots > 0 && size > transport.Def.MaxPassengerSlots) return false;
             if (!Doctrines) return true;
             if (passenger.BroodExpiry != 0) return false;
             return transport.Def.Id switch

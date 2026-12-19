@@ -129,8 +129,8 @@ namespace Tide
                 if (freight)
                 {
                     float rail = side * (beam + .045f);
-                    float step = d.Capacity == 2 ? .53f : .323f;
-                    float length = d.Capacity * step * .5f;
+                    float length = d.Tier == 1 ? .53f : .8075f;
+                    float step = 2 * length / d.Capacity;
                     b.Hull(Chamfer, rail, -.09f, .053f, length, -.235f, .014f, Joint, f.Plate);
                     for (int i = 0; i < d.Capacity; i++)
                     {
