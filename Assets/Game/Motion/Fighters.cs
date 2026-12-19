@@ -21,8 +21,8 @@ namespace Tide
 
         private readonly Dictionary<int, int> aircraftBerths = new Dictionary<int, int>();
 
-        private bool UsesFlightState(Unit u) => u.Role == Role.Fighter || landIdleAircraft && u.Layer == Layer.Air;
-        internal bool UsesBankedFlight(Unit u) => bankedFlight && u.Def.FixedWing;
+        private bool UsesFlightState(Unit u) => u.Role == Role.Fighter || u.Layer == Layer.Air;
+        internal bool UsesBankedFlight(Unit u) => u.Def.FixedWing;
         internal float PlaneBank(Unit u) => motionStates.TryGetValue(u.Id, out var state) ? state.Flight?.Bank ?? 0 : 0;
 
         internal FlightMode FlightPhase(Unit u) => UsesFlightState(u) &&
@@ -86,7 +86,7 @@ namespace Tide
             }
 
             // An underslung load needs clearance even when there are no more orders.
-            if (idle && cargoHoists && u.Cargo.Count > 0)
+            if (idle && u.Cargo.Count > 0)
             {
                 flight.Mode = FlightMode.Cruise;
                 return false;
@@ -150,12 +150,9 @@ namespace Tide
         {
             aircraftBerths.TryGetValue(dock.Id, out int occupied);
             int slots = dock.Role == Role.Carrier || dock.Role == Role.FlyingCarrier ? 3 : 1;
-            if (landIdleAircraft)
-            {
-                if (u.Def.Radius > dock.Def.Radius) return 0;
-                if (slots == 3 && MotionRadius(u) * 2 > dock.Def.Radius * .94f)
-                    return occupied == 0 ? WholeDeck : 0;
-            }
+            if (u.Def.Radius > dock.Def.Radius) return 0;
+            if (slots == 3 && MotionRadius(u) * 2 > dock.Def.Radius * .94f)
+                return occupied == 0 ? WholeDeck : 0;
             for (int slot = 1; slot <= slots; ++slot)
                 if ((occupied & (1 << slot)) == 0) return slot;
             return 0;

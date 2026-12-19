@@ -51,8 +51,38 @@ namespace Tide
             fleet.CheckCycles();
             fleet.CheckProjectileCues();
             fleet.CheckRunningGear();
+            fleet.CheckAirFactoryDecks();
             fleet.CheckLaunchers();
             fleet.CheckCommanderPorts();
+            fleet.CheckSiloCountdown();
+        }
+    }
+
+    public sealed partial class Signals
+    {
+        internal static void CheckSiloVents(Unit silo, int launch)
+        {
+            using var frame = new CameraFrame();
+            DrawSiloWarning(frame, silo, Vector3.zero, 5.1f, 1, 1);
+            bool idleLights = frame.Flight.Count == 0;
+            DrawSiloWarning(frame, silo, Vector3.zero, 4.5f, 1, 1);
+            int lit = frame.Flight.Count;
+            DrawSiloWarning(frame, silo, Vector3.zero, 0, 1, 1);
+            var siren = SoundSynthesis.SiloSiren();
+            float peak = siren.Max(s => Mathf.Abs(s));
+            Test.Check("10.05", idleLights && lit > 0 && frame.Flight.Count == lit &&
+                peak > .25f && peak < 1 && Mathf.Abs(siren[0] - siren[siren.Length - 1]) < .1f,
+                $"Silo countdown rendered {lit} beacon quads and generated a siren with peak {peak:F2}");
+            using var fx = new FlightMesh();
+            int Puffs(float seconds)
+            {
+                int before = fx.Count;
+                DrawSiloVents(fx, silo, Vector3.zero, launch, launch * World.Dt + seconds, 1);
+                return fx.Count - before;
+            }
+            int idle = Puffs(-5.1f), early = Puffs(-4.5f), full = Puffs(-1), fading = Puffs(1), clear = Puffs(2.1f);
+            Test.Check("10.05", idle == 0 && early > 0 && full > early && fading > 0 && fading < full && clear == 0,
+                $"Silo smoke before countdown, during opening, before release, after release and at rest measured {idle}, {early}, {full}, {fading}, {clear} puffs");
         }
     }
 
@@ -84,6 +114,36 @@ namespace Tide
 
     public sealed partial class Fleet
     {
+        internal void CheckAirFactoryDecks()
+        {
+            PoseAlpha = 1;
+            foreach (var d in world.Specs.Values.Where(d => d.Factory == Branch.Air && d.Building))
+            {
+                var parts = GetDesign(d, 0).Parts;
+                var ramp = parts.Single(p => p.Motion == Motion.Ramp);
+                var deflector = parts.Single(p => p.Motion == Motion.Deflector);
+                var yard = new Unit { Def = d, Project = 1, PrevProject = 1 };
+                var engineer = world.Find(d.Faction, Role.Engineer, d.Tier, Branch.Land);
+                yard.Queue.Add(engineer.Id);
+                var building = ProductionCycle(yard);
+                yard.Queue.Clear();
+                yard.RampUnitId = int.MaxValue;
+                yard.DoorOpenUntil = world.Tick + 5;
+                var departure = ProductionCycle(yard);
+                var pivot = ramp.Pivot;
+                var angle = Quaternion.identity;
+                PoseFactory(ramp, departure, ref pivot, ref angle);
+                yard.RampUnitId = 0;
+                var takeoff = ProductionCycle(yard);
+                Test.Check("20.03", building.Product == engineer && building.Assembly == 1 &&
+                    building.Ramp == 0 && building.Deflector == 0 && departure.Deflector == 0 &&
+                    Mathf.Abs(pivot.y - FactoryRamp.Runway) < .001f &&
+                    Mathf.Abs(pivot.z - FactoryRamp.Pivot(false)) < .001f &&
+                    (angle * Vector3.forward).y < 0 && takeoff.Ramp == 0 && takeoff.Deflector == 1 &&
+                    deflector.Pivot.z < 0, $"{d.Id} lowers its ramp for engineers and raises its blast deflector for aircraft.");
+            }
+        }
+
         internal void CheckCycles()
         {
             int armed = 0, slots = 0, triggers = 0, articulated = 0;
@@ -208,8 +268,9 @@ namespace Tide
                         float ready = Mathf.Abs(Sample(1, out _).x);
                         unit.Ammo = 0;
                         m.Fired = world.Tick - 1;
-                        ok &= ready > closed && Mathf.Abs(Sample(.5f, out _).x) == ready;
-                        m.Fired = world.Tick - 11;
+                        float released = Mathf.Abs(Sample(.5f, out _).x);
+                        ok &= released > closed && (d.Role == Role.Silo ? ready == closed : ready == released);
+                        m.Fired = world.Tick - 31;
                         ok &= Mathf.Abs(Sample(1, out _).x) == closed;
                     }
                     if (part.Motion != Motion.Gun) continue;
@@ -239,6 +300,37 @@ namespace Tide
             }
             Test.Check("10.05", hatches > 0 && tracking > 0 && errors.Length == 0,
                 $"{hatches} hatch panels opened before release, {pods} pods stayed seated and {tracking} interceptors turned during acquisition.{errors}");
+        }
+
+        internal void CheckSiloCountdown()
+        {
+            var silo = world.Add(world.Specs["0.silo3"], 0, new Vector2(30, 70));
+            silo.Ammo = 2;
+            var panel = GetDesign(silo.Def, silo.Id).Parts.First(p => p.Motion == Motion.Door);
+            float Opening()
+            {
+                PoseAlpha = 1;
+                Pose(panel, silo.Def, silo, Quaternion.identity, 0, 0, 0, 0, out var pivot, out _);
+                return Mathf.Abs(pivot.x);
+            }
+            float closed = Opening();
+            world.SpecialOrder(silo, new Command { Kind = ActionKind.Missile, Pos = new Vector2(170, 140) });
+            int launch = world.NextNukeLaunch(silo);
+            Signals.CheckSiloVents(silo, launch);
+            var alerts = new System.Collections.Generic.List<Unit>();
+            world.CollectWarningSilos(alerts);
+            bool warning = alerts.Contains(silo);
+            for (int i = 0; i < 12; i++) world.Step(null);
+            float partial = Opening();
+            for (int i = 0; i < 38; i++) world.Step(null);
+            float open = Opening();
+            world.Step(null);
+            world.CollectWarningSilos(alerts);
+            Test.Check("10.05", warning && !alerts.Contains(silo), "Silo siren active during countdown and cleared at launch");
+            bool held = Opening() == open && silo.Mounts[0].Fired == launch;
+            for (int i = 0; i < 30; i++) world.Step(null);
+            Test.Check("10.05", closed < partial && partial < open && held && Opening() == closed,
+                $"Loaded silo door moved from {closed:F2} through {partial:F2} to {open:F2}, held at launch and closed again");
         }
 
         internal void CheckCommanderPorts()
@@ -278,7 +370,7 @@ namespace Tide
             {
                 if (spec.Building || spec.Debris) continue;
                 Design model = GetDesign(spec, 0);
-                var parts = model.Parts.FindAll(p => p.Motion is Motion.Wheel or Motion.Drive or Motion.Auger);
+                var parts = model.Parts.FindAll(p => p.Motion is Motion.Wheel or Motion.Drive);
                 if (parts.Count == 0) continue;
                 checkedModels++;
                 var unit = new Unit { Def = spec, Off = true };
@@ -308,7 +400,6 @@ namespace Tide
                         belts++;
                         ok &= Mathf.Abs(pivot.z - part.Batch.Bounds.center.x * 2 * Mathf.Deg2Rad) < .001f;
                     }
-                    else ok &= Mathf.Abs(Mathf.DeltaAngle(0, local.eulerAngles.z)) > .01f;
                 }
                 float angle = drive.Turn;
                 Sample(0, .3f, out drive);

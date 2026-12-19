@@ -59,10 +59,9 @@ namespace Tide
                     5.7f, 7950, 5.4f, 3730, 37900, 4390,
                     "Stealthy amphibious walker for bypassing defended bridges. It can submerge to break contact.",
                     Arm(ShotKind.Rocket, Surface, 59, 244, 1.95f, 92, splash: 2.5f, turn: 132, salvo: 3),
-                    Arm(ShotKind.Disruptor, Surface, 43, 305, 1.8f, 121),
+                    Arm(ShotKind.Beam, Surface, 43, 305, 1.8f, 121),
                     Arm(ShotKind.Torpedo, Water, 42, 279, 2.15f, 38, turn: 142));
                 walker.CanDive = true;
-                walker.Cloak = true;
                 walker.Stealth = true;
                 walker.Veil = 17;
                 walker.Sonar = 54;
@@ -102,7 +101,7 @@ namespace Tide
                     4.1f, 4780, 46100, 5170,
                     "Shielded hover platform with a forward beam that sweeps between surface targets. Its naval factory builds ships on open water.",
                     Arm(ShotKind.Beam, Surface, 74, 535, 2, 145),
-                    Arm(ShotKind.Disruptor, Surface, 60, 290, 2, 120),
+                    Arm(ShotKind.Beam, Surface, 60, 290, 2, 120),
                     Arm(ShotKind.Rocket, Targets.Air, 59, 95, 1.75f, 115, turn: 170, salvo: 3));
                 ark.Guns[0].Sweeping = true;
                 ark.Factory = Branch.Naval;
@@ -153,8 +152,8 @@ namespace Tide
 
                 Spec behemoth = Mobile("behemoth4", "Furnace Coil", Role.Behemoth, 4, Branch.None, Layer.Land,
                     7.4f, 16900, 2.5f, 5600, 49500, 5850,
-                    "A massive siege organism with a tractor beam that pulls light enemies into its guns.",
-                    Arm(ShotKind.Tractor, Surface, 48, 128, .78f, 99),
+                    "A barbed volley slows prey for the following four-port barrage.",
+                    Arm(ShotKind.Bolt, Surface, 48, 128, .78f, 99),
                     Arm(ShotKind.Shell, Surface, 42, 592, 1.8f, 90, splash: 6.2f),
                     Arm(ShotKind.Rocket, Targets.Air, 38, 106, 2.2f, 96, splash: 1.8f, turn: 165, salvo: 2));
                 behemoth.Regen = 84;

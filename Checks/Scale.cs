@@ -72,8 +72,8 @@ namespace Tide
             silo.Ammo=1;
             w.Issue(new Command {Kind=ActionKind.Missile,Ids=new[]{silo.Id},Pos=depot.Pos});
             int live=0;
-            float travelTicks=Vector2.Distance(depot.Pos,silo.Pos)/(silo.Def.Guns[0].Speed*World.Dt);
-            for(int i=0; i<travelTicks+5 && !depot.Dead;i++)
+            float travelTicks=(7f + Vector2.Distance(depot.Pos,silo.Pos)/silo.Def.Guns[0].Speed)/World.Dt;
+            for(int i=0; i<travelTicks+55 && !depot.Dead;i++)
             {
                 w.Step(null);
                 if(w.Shots.Count>0) live++;

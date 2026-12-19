@@ -14,7 +14,7 @@ namespace Tide
             var key=(faction,role,tier,branch);
             if (!strategySpecCache.TryGetValue(key,out var spec))
             {
-                spec=Doctrines && faction==2 && tier==1 && role==Role.Artillery && branch==Branch.Land
+                spec=faction==2 && tier==1 && role==Role.Artillery && branch==Branch.Land
                     ? Specs["2.arty1"] : Find(faction,role,tier,branch);
                 if (spec!=null && !Allowed(spec)) spec=null;
                 if (spec==null)
@@ -23,7 +23,7 @@ namespace Tide
                     {
                         Spec candidate=entry.Value;
                         if (candidate.Faction!=faction || candidate.Role!=role || candidate.Tier!=tier || !Allowed(candidate)) continue;
-                        if (branch==Branch.None || candidate.Factory==branch || candidate.MadeAt==branch)
+                        if (branch==Branch.None || candidate.Factory==branch || candidate.MadeAtBranch(branch))
                         {
                             spec=candidate;
                             break;

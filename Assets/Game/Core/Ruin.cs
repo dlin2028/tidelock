@@ -135,9 +135,13 @@ namespace Tide
 
     public static class Spectacle
     {
+        public const float NukeDuration = 24f;
+        public const float CommanderDuration = 18f;
+
         public static float LargeBlastDuration(in Flash flash)
         {
-            if (flash.Kind == "nuke") return 9;
+            if (flash.Kind == "nuke")
+                return flash.Emitter?.Role == Role.Commander ? CommanderDuration : NukeDuration;
             if (flash.Kind != "blast" || flash.Radius < 8) return 0;
             return Mathf.Lerp(3.5f, 7, Mathf.InverseLerp(8, 28, flash.Radius));
         }

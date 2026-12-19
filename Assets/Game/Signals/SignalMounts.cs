@@ -97,7 +97,7 @@ namespace Tide
         {
             int stamp = mount.Fired * 16;
             if (emissions.Contains((unit.Id, port.Slot, PuffKind.Gust, stamp))) return;
-            if (world.SiegeRules && mount.LastGun?.Battery == true)
+            if (mount.LastGun?.Battery == true)
             {
                 if (mount.PreviousFired >= 0 && mount.Fired - mount.PreviousFired < 6) return;
                 bool afloat = Fleet.Waterborne(unit);

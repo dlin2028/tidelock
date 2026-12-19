@@ -227,21 +227,17 @@ namespace Tide
 
             if (layout != null)
             {
-                bool grid = W.Map.GridPlacement;
-                if (grid)
+                foreach (LayoutPiece piece in layout.Pieces)
                 {
-                    foreach (LayoutPiece piece in layout.Pieces)
-                    {
-                        if (!W.Specs.TryGetValue(piece.Id, out Spec anchor) ||
-                            anchor.Role is not (Role.Extractor or Role.Hydro)) continue;
-                        Vector2 offset = RotateLayoutOffset(piece.Offset, layout.QuarterTurns);
-                        end = W.Snap(anchor, end + offset) - offset;
-                        break;
-                    }
+                    if (!W.Specs.TryGetValue(piece.Id, out Spec anchor) ||
+                        anchor.Role is not (Role.Extractor or Role.Hydro)) continue;
+                    Vector2 offset = RotateLayoutOffset(piece.Offset, layout.QuarterTurns);
+                    end = W.Snap(anchor, end + offset) - offset;
+                    break;
                 }
                 foreach (LayoutPiece piece in layout.Pieces)
                     if (W.Specs.TryGetValue(piece.Id, out Spec part))
-                        AddConstructionSite(part, end + RotateLayoutOffset(piece.Offset, layout.QuarterTurns), grid);
+                        AddConstructionSite(part, end + RotateLayoutOffset(piece.Offset, layout.QuarterTurns), true);
                 return;
             }
 
@@ -282,11 +278,8 @@ namespace Tide
                 return;
             }
 
-            if (W.Map.GridPlacement)
-            {
-                start = W.Snap(spec, start);
-                end = W.Snap(spec, end);
-            }
+            start = W.Snap(spec, start);
+            end = W.Snap(spec, end);
             Vector2 delta = end - start;
             if (aligned)
             {
@@ -655,7 +648,7 @@ namespace Tide
                 title += " · Template " + (constructionSlot + 1) + " · " + constructionLayouts[constructionSlot].QuarterTurns * 90 + "°";
             else if (constructionSites.Count == 1 && !string.IsNullOrEmpty(focus.Spec.Name))
                 title += " · " + HudFit(focus.Spec.Name, 160, 14);
-            if (W.Map.GridPlacement && focus.Spec.Building && !HasTemplate(constructionSlot))
+            if (focus.Spec.Building && !HasTemplate(constructionSlot))
             {
                 int cells = BuildingGrid.Cells(W.SiteRadius(focus.Spec));
                 title += $" · {cells}×{cells}";

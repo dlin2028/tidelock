@@ -18,15 +18,11 @@ namespace Tide
 
         static void Catalogs()
         {
-            var old = new Dictionary<string,Spec>();
             var live = new Dictionary<string,Spec>();
-            Catalog.Fill(old,new List<string>(),24);
             Catalog.Fill(live,new List<string>());
             var mobile = live.Values.Where(d=>!d.Building && !d.Debris).ToArray();
             var missing = mobile.Where(d=>string.IsNullOrWhiteSpace(d.ClassName) || string.IsNullOrWhiteSpace(d.Description));
             Test.Check("classes.coverage",!missing.Any(),$"{mobile.Length} mobile blueprints. Missing {string.Join(", ",missing.Select(d=>d.Id))}");
-            Test.Check("classes.legacy",old.Keys.All(live.ContainsKey) && old.Values.All(d=>string.IsNullOrEmpty(d.ClassName)
-                && d.Guns.All(g=>g.Barrels==1 && !g.Linked && g.Debuff==Debuff.None)), "Version 24 retains its original classes and firing rules.");
             var guns=mobile.SelectMany(d=>d.Guns).ToArray();
             Test.Check("classes.profiles",guns.All(g=>g.Barrels is >=1 and <=8 && g.Range>=g.Min && g.Salvo>0 && g.Reload>0) &&
                 guns.Any(g=>g.Debuff==Debuff.Slow) && guns.Any(g=>g.Debuff==Debuff.Corrode) &&

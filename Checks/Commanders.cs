@@ -16,11 +16,11 @@ namespace Tide
             Abilities();
             Factories();
             EngineerConstruction();
-            EngineerPlayback();
+            EngineerOrders();
             Rush();
         }
 
-        static World Battlefield(int faction = 0, bool fog = false, Rule mode = Rule.Sandbox, int version = Tape.CurrentVersion)
+        static World Battlefield(int faction = 0, bool fog = false, Rule mode = Rule.Sandbox)
         {
             const int n = 17;
             var heights = new float[n*n];
@@ -35,7 +35,7 @@ namespace Tide
             return new World(new Setup {
                 Army = 0, Fog = fog, Mode = mode, Map = MapKind.Custom, Custom = JsonUtility.ToJson(map),
                 Seats = new[] {new Seat {Faction = faction}, new Seat {Faction = 0, Team = 1, Spawn = 1}}
-            }, version);
+            });
         }
 
         static Unit Hero(World w) => w.Get(w.Players[0].Commander);
@@ -206,7 +206,7 @@ namespace Tide
             w.UpdateIntel();
             Visibility sight=w.Seen(1,a);
             Give(w,a,ActionKind.Cloak);
-            Test.Check("08.18",sight==Visibility.Visible && !a.Cloaked && !w.CanEnhance(a,Enhancement.Cloak),
+            Test.Check("08.18",sight==Visibility.Visible && !a.Cloaked && !w.CanEnhance(a,Test.RetiredCloak),
                 "The commander remains visible in optical range and has no cloak option.");
         }
 
@@ -235,8 +235,8 @@ namespace Tide
             Test.Check("08.16",held && regular>0 && enhanced>regular,$"Regeneration healed {regular:F2} then {enhanced:F2} HP per tick");
             Remove(w,hero,Enhancement.Regen);
             var start=hero.Pos;
-            Give(w,hero,ActionKind.Teleport,position:start+new Vector2(65,15));
-            Test.Check("08.19",!w.CanEnhance(hero,Enhancement.Teleport) && hero.Pos==start,
+            Give(w,hero,Test.RetiredTeleportOrder,position:start+new Vector2(65,15));
+            Test.Check("08.19",!w.CanEnhance(hero,Test.RetiredTeleport) && hero.Pos==start,
                 "An unsupported teleport order leaves the commander in place.");
             bool[] special=new bool[4];
             float[] effects=new float[4];
@@ -398,11 +398,11 @@ namespace Tide
                 $"{extracting}/4 direct T2 extractors snapped to deposits, earned their rated income and retained upgrades. {restrictions}/16 projects enforced terrain, faction, tier and ban restrictions");
         }
 
-        static void EngineerPlayback()
+        static void EngineerOrders()
         {
-            bool Accepts(int version, bool direct)
+            bool Accepts()
             {
-                using var w = Battlefield(version:version);
+                using var w = Battlefield();
                 Unit worker = w.Add(w.Find(0, Role.Engineer, 2), 0, new Vector2(66, 62));
                 var generator = w.Find(0, Role.Generator, 2);
                 foreach (Spec d in w.Specs.Values.Where(s => s.Faction == 0 && s.Tier == 2 && (s.HQ || s.Role == Role.Extractor)))
@@ -410,12 +410,11 @@ namespace Tide
                     Give(w, worker, ActionKind.Build, generator.Id, position:new Vector2(76, 62));
                     if (worker.First?.Text != generator.Id) return false;
                     Give(w, worker, ActionKind.Build, d.Id, position:w.Map.Deposits.Single().Pos);
-                    if (worker.First?.Text != (direct ? d.Id : generator.Id)) return false;
+                    if (worker.First?.Text != d.Id) return false;
                 }
                 return true;
             }
-            Test.Check("29.21", Accepts(4, false) && Accepts(5, true) && Accepts(Tape.CurrentVersion, true),
-                $"v4 retained an existing T2 generator order while v5 and current v{Tape.CurrentVersion} accepted direct HQ and extractor orders");
+            Test.Check("29.21", Accepts(), "Engineers accept direct T2 HQ and extractor orders.");
         }
 
         static void Factories()
@@ -504,14 +503,16 @@ namespace Tide
             bool airAlone=air.Def.Tier==2 && navy.Def.Tier==1;
             Give(w,navy,ActionKind.Upgrade);
             Until(w,()=>navy.Upgrade.Length==0);
-            var pilot=w.Find(0,Role.Engineer,2,Branch.Air);
-            var marine=w.Find(0,Role.Engineer,2,Branch.Naval);
-            Give(w,air,ActionKind.Train,pilot.Id);
-            Give(w,navy,ActionKind.Train,marine.Id);
-            Until(w,()=>w.Units.Any(u=>u.Def==pilot && u.Ready) && w.Units.Any(u=>u.Def==marine && u.Ready));
-            bool supplied=w.Units.Any(u=>u.Def==pilot && u.Ready) && w.Units.Any(u=>u.Def==marine && u.Ready);
-            Test.Check("20.03 20.16",branchesSeparate && airAlone && supplied && land.Def.Tier==3,
-                $"Branch upgrades separately reached land/air/naval T{land.Def.Tier}/{air.Def.Tier}/{navy.Def.Tier}, then the air and naval yards each delivered their own T2 engineer");
+            var shared=w.Find(0,Role.Engineer,2,Branch.Air);
+            int beforeTraining=w.Units.Count(u=>u.Def==shared && u.Ready);
+            var naval=w.Find(0,Role.Engineer,2,Branch.Naval);
+            Give(w,air,ActionKind.Train,shared.Id);
+            Give(w,navy,ActionKind.Train,naval.Id);
+            bool BothDelivered() => w.Units.Count(u=>u.Def==shared && u.Ready)==beforeTraining+2;
+            Until(w,BothDelivered);
+            bool supplied=shared==naval && BothDelivered();
+            Test.Check("20.03 20.16",branchesSeparate && airAlone && shared==engineers[1] && supplied && land.Def.Tier==3,
+                $"Branch upgrades separately reached land/air/naval T{land.Def.Tier}/{air.Def.Tier}/{navy.Def.Tier}, then the air and naval yards both delivered regular T2 engineers");
             var support=w.Specs[spare.Def.SupportUpgrade];
             var hq=w.Specs[spare.Def.Upgrade];
             w.UpgradeCost(spare,support,out float sm,out float se,out _);

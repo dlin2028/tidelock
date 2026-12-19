@@ -526,29 +526,11 @@ namespace Tide
                     b.Hull(shape, rear, -.737f, .139f, .204f, deck + .355f, deck + .665f, f.Plate, f.Stripe, .164f);
                     b.Post(rear, -.747f, deck + .661f, deck + .706f, .081f, f.Core);
                 }
-                switch (d.MadeAt)
-                {
-                    case Branch.Naval:
-                        b.Hull(Wedge, side * .735f, 0, .212f, 1.049f, .269f, deck + .225f, Steel, f.Stripe, .103f, side * 6);
-                        b.Hull(Wedge, side * .76f, .12f, .167f, .813f, deck + .211f, deck + .27f, f.Plate, f.Edge, .17f, side * 6);
-                        for (int i = -1; i <= 1; i++)
-                            b.Box(side * (.888f + i * .037f), i * .356f, .047f, .061f, .354f, deck + .195f, Joint, side * 6);
-                        b.Post(side * .69f, -.62f, deck + .08f, deck + .45f, .046f, Warning);
-                        break;
-                    case Branch.Air:
-                        b.Hull(Pierced, side * .535f, -.486f, .233f, .609f, deck + .061f, deck + .263f, Steel, f.Stripe, .142f, -side * 51);
-                        b.Hull(Pierced, side * .679f, -.608f, .118f, .403f, deck + .225f, deck + .332f, f.Plate, f.Edge, .18f, -side * 51);
-                        b.Tube(V(side * .615f, deck + .245f, -.6f), V(side * .912f, deck + .582f, -.896f),
-                            .098f, .024f, f.Plate, 5, Lamp);
-                        break;
-                    default:
-                        b.Tube(V(x, .228f, .47f), V(x, .233f, .937f), .059f, .059f, Joint, 6);
-                        b.Hull(Chamfer, side * .301f, 1.001f, .322f, .051f, .082f, deck - .091f, Steel, f.Plate, .104f, side * 12);
-                        b.Box(side * .301f, 1.001f, .25f, .026f, deck - .098f, deck - .078f, f.Conduit, side * 12);
-                        for (int i = 0; i < 3; i++)
-                            b.Box(side * (.107f + .179f * i), 1.052f - .038f * i, .048f, .079f, .065f, .174f, f.Plate, side * 12);
-                        break;
-                }
+                b.Tube(V(x, .228f, .47f), V(x, .233f, .937f), .059f, .059f, Joint, 6);
+                b.Hull(Chamfer, side * .301f, 1.001f, .322f, .051f, .082f, deck - .091f, Steel, f.Plate, .104f, side * 12);
+                b.Box(side * .301f, 1.001f, .25f, .026f, deck - .098f, deck - .078f, f.Conduit, side * 12);
+                for (int i = 0; i < 3; i++)
+                    b.Box(side * (.107f + .179f * i), 1.052f - .038f * i, .048f, .079f, .065f, .174f, f.Plate, side * 12);
             }
         }
 
@@ -928,7 +910,7 @@ namespace Tide
                 Articulate(design, barrels, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips,
                     barrel: twin ? barrel : -1);
             }
-            if (world.SiegeRules && (supergun || siege && tier >= 3))
+            if ((supergun || siege && tier >= 3))
             {
                 var frame = new Forge();
                 BatteryLoader(design, frame, f, pivot, hinge, slot, count, size * .627f,

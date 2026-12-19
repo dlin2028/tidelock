@@ -202,6 +202,52 @@ namespace Tide
             return launch.Port;
         }
 
+        static void DrawSiloWarning(CameraFrame frame, Unit silo, Vector3 hatch, float remaining, float detail, float speed)
+        {
+            if (remaining <= 0 || remaining > World.NukeCountdown) return;
+            // Limit the flash rate even when watching a fast replay.
+            float phase = (World.NukeCountdown - remaining) / Mathf.Max(1, speed);
+            float pulse = Mathf.SmoothStep(0, 1, .5f - .65f * Mathf.Cos(phase * 2 * Mathf.PI));
+            float strength = detail * (.09f + .91f * pulse);
+            Color red = new Color(1, .014f, .006f);
+            float radius = silo.Def.Radius;
+            Quaternion facing = Quaternion.AngleAxis(silo.Facing, Vector3.up);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 lamp = hatch + facing * new Vector3(side * .664f, .135f, -.34f) * radius;
+                frame.Flight.Glow(lamp, .33f * radius, Opacity(red, .82f * strength));
+                frame.Flight.Glow(lamp, .092f * radius, Opacity(new Color(1, .22f, .12f), strength));
+                frame.Lights.Add(lamp, red, .76f * radius, 2.4f * strength);
+            }
+        }
+
+        // Rebuild the last two seconds of smoke from the launch tick so clouds
+        // persist through liftoff and stay in sync when paused or replayed.
+        static void DrawSiloVents(FlightMesh fx, Unit silo, Vector3 origin, int launchTick, float clock, float detail)
+        {
+            const float life = 2f, interval = .1f;
+            if (launchTick < 0) return;
+            float elapsed = clock - launchTick * World.Dt + World.NukeCountdown;
+            if (elapsed < 0 || elapsed >= World.NukeCountdown + life) return;
+            float radius = silo.Def.Radius;
+            int seed = silo.Id * 97 + launchTick;
+            int first = Mathf.Max(1, Mathf.CeilToInt((elapsed - life) / interval));
+            for (int i = first; i * interval <= Mathf.Min(elapsed, World.NukeCountdown); i++)
+            {
+                float born = i * interval;
+                float t = (elapsed - born) / life;
+                float pressure = born / World.NukeCountdown;
+                float angle = i * 2.4f + Hash01(seed, i);
+                Vector3 radial = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                float spread = .16f * Mathf.SmoothStep(0, 1, born / 2.4f) + t * (.25f + .45f * pressure);
+                float rise = t * (.65f + .68f * pressure + .38f * Hash01(seed + 1, i));
+                Vector3 center = origin + (radial * spread + Vector3.up * rise) * radius + SmokeWind * (t * t);
+                float size = radius * (.065f + .105f * pressure + t * (.23f + .22f * pressure));
+                float opacity = Mathf.SmoothStep(0, 1, t * 12) * (1 - t) * (.36f + .44f * pressure);
+                fx.Puff(center, size, Opacity(Color.Lerp(Vapor, Ivory, .28f + .4f * t), opacity * detail), seed + i, t);
+            }
+        }
+
         void DrawDepartures(Camera camera, CameraFrame frame, float clock, float detail, int viewer)
         {
             var smoke = TrailsFor(frame).Smoke;

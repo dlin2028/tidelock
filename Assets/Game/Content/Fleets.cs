@@ -89,7 +89,7 @@ namespace Tide
                 Spec outrider = Ship("battlecruiser3", F("Forty Fathoms", "Break Pulse", "Pale Current", "Smeltstorm"),
                     Role.Battlecruiser, 3, 4.2f, 3200 * hull, 5.4f * cruise, 775, 6950, 915,
                     "Fast heavy ship for fighting at the edge of the fleet and pursuing damaged vessels.",
-                    Arm(F(ShotKind.Bolt, ShotKind.Rocket, ShotKind.Disruptor, ShotKind.Shell), Surface,
+                    Arm(F(ShotKind.Bolt, ShotKind.Rocket, ShotKind.Beam, ShotKind.Shell), Surface,
                         F(65, 61, 70, 62), F(179, 131, 187, 252), F(2.3f, 2.5f, 2.2f, 2.8f), 90,
                         splash: F(1.7f, 1.4f, 0f, 3.2f), turn: 104, salvo: F(2, 3, 2, 1)),
                     Arm(ShotKind.Torpedo, Water, 40, 191, 2.6f, 29, turn: 125),

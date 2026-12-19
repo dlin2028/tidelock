@@ -28,7 +28,7 @@ namespace Tide
             Field terrain;
             Layer layer;
             MotionBody body;
-            Vector2 start, gridOrigin;
+            Vector2 start;
             float radius, stride;
 
             public static float Horizon(float radius) => (Half - 4) * Mathf.Clamp(radius, 1.5f, 3.5f);
@@ -39,7 +39,7 @@ namespace Tide
                 terrain = world.Map;
                 layer = u.Layer;
                 radius = u.Def.Radius;
-                gridOrigin = start = u.Pos;
+                start = u.Pos;
                 stride = Mathf.Clamp(radius, 1.5f, 3.5f);
                 Gather(world, u, includeParked);
             }
@@ -164,7 +164,6 @@ namespace Tide
             {
                 obstacles.Clear();
                 float margin = Mathf.Clamp(radius * .37f, .45f, 1.3f);
-                bool nearBuildings = false;
                 float range = Half * stride + body.Radius + 18;
                 int lowX = world.Bin(start.x - range), highX = world.Bin(start.x + range);
                 int lowY = world.Bin(start.y - range), highY = world.Bin(start.y + range);
@@ -182,16 +181,8 @@ namespace Tide
                                 (other.Pos - start).sqrMagnitude > 9 * body.Radius * body.Radius)) continue;
                         if ((layer == Layer.Sub || other.Layer == Layer.Sub) &&
                             Mathf.Abs(other.Y - u.Y) > Mathf.Max(1.6f, Mathf.Min(radius, other.Def.Radius))) continue;
-                        bool lane = world.reserveLanes && other.Def.Building && other.Role != Role.Wall;
-                        nearBuildings |= lane;
-                        obstacles.Add((MotionReadBody(other), lane ? .1f : margin));
+                        obstacles.Add((MotionReadBody(other), margin));
                     }
-                }
-                if (nearBuildings && radius >= BuildingGrid.Cell && body.Radius <= 2 * BuildingGrid.Cell &&
-                    layer is Layer.Land or Layer.Amphibious or Layer.Hover)
-                {
-                    stride = BuildingGrid.Cell;
-                    gridOrigin = BuildingGrid.Center(start, 0);
                 }
             }
 
@@ -222,7 +213,7 @@ namespace Tide
             }
 
             Vector2 Point(int node) => node == Center ? start :
-                gridOrigin + new Vector2(node % Width - Half, node / Width - Half) * stride;
+                start + new Vector2(node % Width - Half, node / Width - Half) * stride;
 
             readonly struct Entry
             {

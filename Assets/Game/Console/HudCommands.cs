@@ -323,7 +323,7 @@ namespace Tide
                     }
                     if (!available)
                     {
-                        if (!training || hudTier == 0 || d.MadeAt != lead.Def.Factory || d.Faction != lead.Def.Faction ||
+                        if (!training || hudTier == 0 || !d.ProducedBy(lead.Def) || d.Faction != lead.Def.Faction ||
                             lead.Def.Id == "1.cell" || !W.Allowed(d)) continue;
                         lockedPlans.Add(d);
                     }
@@ -416,7 +416,7 @@ namespace Tide
             ActionKind.Dive => new HudAbility(kind, HudIcon.Dive, u.Diving ? "Surface" : "Dive", "Change between surface and submerged operation",
                 u.Def.CanDive, u.Diving),
             ActionKind.Cloak => new HudAbility(kind, HudIcon.Cloak, u.Cloaked ? "Decloak" : "Cloak", "Toggle active cloaking",
-                u.Def.Cloak || u.Has(Enhancement.Cloak), u.Cloaked),
+                u.Def.Cloak, u.Cloaked),
             _ => default
         };
 
@@ -445,7 +445,7 @@ namespace Tide
             UtilityButton(new Rect(r.x, r.y, 181, r.height), u, ActionKind.Stance);
             UtilityButton(new Rect(r.x + 186, r.y, 252, r.height), u, ActionKind.Priority);
             float x = r.x + 443;
-            bool cloak = u.Def.Cloak || u.Has(Enhancement.Cloak);
+            bool cloak = u.Def.Cloak;
             float width = Mathf.Min(141, (r.xMax - x + 5) / (u.Def.CanDive && cloak ? 2 : 1) - 5);
             if (u.Def.CanDive)
             {
@@ -542,8 +542,6 @@ namespace Tide
                     hudAbilities.Add(new HudAbility(ActionKind.Missile, HudIcon.Ground, "Launch  " + u.Ammo,
                         "Launch at a chosen target location", u.Ammo > 0));
             }
-            if (u.Has(Enhancement.Teleport))
-                hudAbilities.Add(new HudAbility(ActionKind.Teleport, HudIcon.Teleport, "Teleport", "Choose a destination for teleportation", u.Cooldown <= 0));
             if (u.Role == Role.Commander)
             {
                 hudAbilities.Add(new HudAbility(ActionKind.Overcharge, HudIcon.Energy, "Overcharge", "Spend stored energy on a high-damage shot", u.Cooldown <= 0));
@@ -557,7 +555,7 @@ namespace Tide
             {
                 foreach (Enhancement e in hudEnhancements)
                 {
-                    if (e == Enhancement.None || W.FieldSupport && e is Enhancement.Cloak or Enhancement.Teleport) continue;
+                    if (e == Enhancement.None) continue;
                     string name = HudName(e.ToString());
                     HudIcon enhancementIcon = e == Enhancement.Shield ? HudIcon.Shield : HudIcon.Plus;
                     if (u.Has(e))
@@ -605,7 +603,6 @@ namespace Tide
                 switch (ability.Kind)
                 {
                     case ActionKind.Missile:
-                    case ActionKind.Teleport:
                     case ActionKind.Overcharge:
                         if (Tool == ability.Kind) CancelTool(); else Arm(ability.Kind);
                         break;
@@ -632,8 +629,6 @@ namespace Tide
             Enhancement.Regen => "Restore 13 extra health per second while stopped and clear of fire for five seconds.",
             Enhancement.Shield => "Absorb 650 damage. Uses 14 energy per second before discounts.",
             Enhancement.Stealth => "Hide from ordinary sensors. Uses 7 energy per second before discounts.",
-            Enhancement.Cloak => "Unlock a toggle to disappear from normal sight. Uses 24 energy per second while on.",
-            Enhancement.Teleport => "Unlock teleportation. Choose Teleport and click a destination.",
             Enhancement.Missile => "Unlock missile production. Queue ammunition before launch.",
             Enhancement.Torpedo => "Engage surface ships and submarines.",
             _ => u.Def.Faction switch

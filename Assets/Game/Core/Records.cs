@@ -9,8 +9,15 @@ namespace Tide
 {
     [Serializable] public class Tape
     {
-        public const int CurrentVersion = 53;
+        public const int CurrentVersion = 57;
         public int Version = CurrentVersion;
+
+        internal static void RequireCurrentVersion(int version)
+        {
+            if (version != CurrentVersion)
+                throw new InvalidDataException($"Replay v{version} requires the matching game version. This build plays v{CurrentVersion}.");
+        }
+
         public string Title;
         public Setup Setup;
         public int Duration, Winner = -1, Checksum;
@@ -43,13 +50,7 @@ namespace Tide
 
         public bool Matches(World w)
         {
-            if (w.Tick != Duration || w.Winner != Winner) return false;
-            return Version switch
-            {
-                1 => w.LegacyReplayChecksum() == Checksum,
-                >= 2 and <= CurrentVersion => w.Checksum() == Checksum,
-                _ => false
-            };
+            return Version == CurrentVersion && w.Tick == Duration && w.Winner == Winner && w.Checksum() == Checksum;
         }
     }
 
@@ -120,9 +121,9 @@ namespace Tide
 
         static void Validate(Tape tape)
         {
-            if (tape == null || tape.Version < 1 || tape.Version > Tape.CurrentVersion ||
-                tape.Inputs == null || tape.Duration <= 0 || tape.Duration > 8640000)
-                throw new InvalidDataException("Incompatible replay version or length.");
+            if (tape == null || tape.Inputs == null || tape.Duration <= 0 || tape.Duration > 8640000)
+                throw new InvalidDataException("Invalid replay data or length.");
+            Tape.RequireCurrentVersion(tape.Version);
             World.ValidateSetup(tape.Setup);
             int last = -1;
             foreach (var f in tape.Inputs)
@@ -132,7 +133,7 @@ namespace Tide
                 last = f.Tick;
             }
             tape.Samples ??= new List<Snapshot>();
-            int playerCount = World.PlayerCount(tape.Setup, tape.Version);
+            int playerCount = World.PlayerCount(tape.Setup);
             last = 0;
             foreach (var s in tape.Samples)
             {

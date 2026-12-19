@@ -34,19 +34,14 @@ namespace Tide
         readonly MapKind kind;
         readonly int seed;
         readonly bool symmetric;
-        readonly bool groundAircraftConstruction, strategicEstuary;
+        readonly bool strategicEstuary;
         internal bool StrategicFords { get; }
         readonly bool[] occupiedStarts;
         readonly float highest;
 
-        internal bool GridPlacement { get; }
-
-        public Field(Setup config, bool groundAircraftConstruction = true, bool strategic = true,
-            bool gridPlacement = true)
+        public Field(Setup config)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
-            this.groundAircraftConstruction = groundAircraftConstruction;
-            GridPlacement = gridPlacement;
             CustomMap custom = ParseCustom(config);
             Size = custom != null && Finite(custom.Size) && custom.Size > 0
                 ? Mathf.Clamp(custom.Size, 100, 8100) : Mathf.Clamp(config.Km, 1, 81) * 100;
@@ -57,7 +52,7 @@ namespace Tide
                 kind = ProceduralKinds[(int)(Hash(seed, 314, 87) % ProceduralKinds.Length)];
             if (kind == MapKind.RandomPlanet)
                 kind = Planets[Hash(seed, 773, 89) % Planets.Length];
-            StrategicFords = strategic && custom == null && Size >= 1000 &&
+            StrategicFords = custom == null && Size >= 1000 &&
                 !config.Guided && config.Mode is not (Rule.Scenario or Rule.Survival);
             strategicEstuary = StrategicFords && kind == MapKind.Estuary;
             Alpine = custom != null && custom.Alpine || kind == MapKind.Viridia;
@@ -116,7 +111,7 @@ namespace Tide
         }
 
         Vector2 DepositCenter(Vector2 p, DepositKind kind) =>
-            GridPlacement ? BuildingGrid.Center(p, BuildingGrid.DepositRadius(kind), Size) : p;
+            BuildingGrid.Center(p, BuildingGrid.DepositRadius(kind), Size);
 
         public Vector2 Clamp(Vector2 p) => new Vector2(ClampAxis(p.x), ClampAxis(p.y));
 
@@ -168,7 +163,7 @@ namespace Tide
 
         public bool Site(Vector2 p, Spec d) => SiteIssue(p, d) == PlacementIssue.None;
 
-        internal bool BuildsAircraftOnGround(Spec d) => groundAircraftConstruction && d.Layer == Layer.Air && d.Tier == 4;
+        internal bool BuildsAircraftOnGround(Spec d) => d.Layer == Layer.Air && d.Tier == 4;
 
         internal float AircraftBuildHeight(Vector2 p, Spec d)
         {
@@ -185,7 +180,7 @@ namespace Tide
         internal PlacementIssue SiteIssue(Vector2 p, Spec d)
         {
             if (d == null) return PlacementIssue.MissingPlan;
-            bool square = GridPlacement && d.Building;
+            bool square = d.Building;
             if (!UsesFoundation(d)) return FootprintIssue(p, SiteLayer(d), d.Radius, 0, square);
             if (!Fits(p, d.Radius)) return PlacementIssue.MapEdge;
             SampleFootprint(p, d.Radius, out float lowest, out float highestPoint, square);

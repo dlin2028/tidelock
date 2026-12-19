@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace Tide
@@ -121,8 +122,11 @@ namespace Tide
             return true;
         }
 
+        bool cloakAvailable;
+
         void RegisterDeckKeys()
         {
+            cloakAvailable = W != null && W.Specs.Values.Any(d => d.Cloak);
             if (DirectKeys)
             {
                 foreach (var pick in quickPickKeys) Binding(pick.Name, pick.Key);
@@ -131,7 +135,9 @@ namespace Tide
             }
             foreach (var tab in deckTabs) Binding(tab.Name, tab.Key);
             foreach (var slot in deckSlots) Binding(slot.Name, slot.Key);
-            foreach (var utility in deckUtilities) Binding(utility.Name, DirectKeys ? utility.Direct : utility.Key);
+            foreach (var utility in deckUtilities)
+                if (utility.Action != ActionKind.Cloak || cloakAvailable)
+                    Binding(utility.Name, DirectKeys ? utility.Direct : utility.Key);
             foreach (var build in hotBuildTools) Binding(build.Name, build.Key);
             foreach (var order in fieldTools)
             {
@@ -254,6 +260,7 @@ namespace Tide
 
         string ActionKey(ActionKind kind)
         {
+            if (kind == ActionKind.Cloak && !cloakAvailable) return "";
             if (Hot && kind == ActionKind.Ping) return HotLabel("Alert");
             if (Hot && kind == ActionKind.Pause && Lead != null && Lead.Def.Factory != Branch.None) return "";
             if (Hot && hotOrders.TryGetValue(kind, out var label)) return HotLabel(label);
@@ -384,6 +391,7 @@ namespace Tide
             if (keys.Control) return;
             foreach (var utility in deckUtilities)
             {
+                if (utility.Action == ActionKind.Cloak && !cloakAvailable) continue;
                 if (Hot && (utility.Action == ActionKind.Repeat || utility.Action == ActionKind.Pause && Lead != null && Lead.Def.Factory != Branch.None)) continue;
                 if (keys.Alt != UtilityNeedsAlt(utility.Action) || !keys.Pressed(utility.Name, DirectKeys ? utility.Direct : utility.Key)) continue;
                 Unit lead = SyncDeckSelection();

@@ -413,68 +413,33 @@ namespace Tide
         private void IskurTender(Design design, Spec d, int tier, Finish f)
         {
             var b = design.Hull;
-            bool dock = d.Layer == Layer.Amphibious, air = d.MadeAt == Branch.Air;
             float deck = .444f + .037f * tier;
-            if (dock) deck = IskurRoadDeck(design, d, f);
-            else
-            {
-                float length = (air ? 1.082f : 1.013f) + tier * .071f;
-                float radius = (air ? .264f : .228f) + tier * .026f;
-                float front = air ? .289f + .154f * tier : .237f + .106f * tier;
-                float rear = tier == 1 ? -.98f : air ? -.729f : -.572f - .047f * tier;
-                IskurSkirt(design, f, .307f + tier * .022f, length, deck, radius, front, rear, tier == 1);
-            }
-            float toolZ = air ? .363f : dock && tier == 2 ? .447f : .249f;
+            float length = 1.013f + tier * .071f;
+            float radius = .228f + tier * .026f;
+            float front = .237f + .106f * tier;
+            float rear = tier == 1 ? -.98f : -.572f - .047f * tier;
+            IskurSkirt(design, f, .307f + tier * .022f, length, deck, radius, front, rear, tier == 1);
+            const float toolZ = .249f;
             float top = deck + .092f;
             IskurCover(b, f, 0, -.294f, .303f, .404f, deck - .078f, top);
             IskurHatch(b, f, 0, -.457f, top, Mathf.Min(.078f / d.Radius, .086f));
             for (int s = -1; s <= 1; s += 2)
             {
-                if (dock)
+                float x = s * (tier == 3 ? .397f : .281f);
+                float roof = top + (tier == 3 ? .103f : .029f);
+                b.Hull(Chamfer, x, -.217f, tier == 3 ? .168f : .091f, .143f * tier,
+                    deck - .096f, roof, f.Edge, f.Plate);
+                b.Panel(x, -.207f, tier == 3 ? .104f : .049f, .103f, roof + .003f, f);
+                if (tier >= 2)
                 {
-                    float x = s * (tier == 1 ? .452f : tier == 2 ? .878f : .665f);
-                    float z = tier == 2 ? .263f : tier == 3 ? -.038f : .38f;
-                    float width = tier == 2 ? .138f : .055f + .049f * tier;
-                    float length = tier == 2 ? .297f : tier == 3 ? 1.052f : .524f;
-                    if (tier == 2)
-                        b.Hull(Chamfer, x * .64f, z, .311f, .117f, deck - .094f, deck + .066f, f.Edge, f.Plate);
-                    IskurCover(b, f, x, z, width, length, deck - .127f, deck + .044f);
-                    b.Tube(V(x, deck - .061f, z + length * .78f), V(x, deck - .061f, z + length + .058f),
-                        width * .773f, width * .683f, f.Edge, 10, Glass);
-                    b.Panel(x, z - length * .273f, width * .514f, Mathf.Min(.163f, length * .252f), deck + .048f, f);
-                    if (tier == 3)
-                        IskurHatch(b, f, x, z - .657f, deck + .044f, .068f / d.Radius);
-                    design.Width = Mathf.Max(design.Width, Mathf.Abs(x) + width);
-                }
-                else if (air)
-                {
-                    float x = s * (.348f + tier * .049f);
-                    float reach = .65f + .158f * tier;
-                    b.Hull(Chamfer, x * .52f, -.358f, Mathf.Abs(x) * .563f, .121f, deck - .127f, deck, f.Edge, f.Plate);
-                    b.Loft(x, f.Edge, f.Plate, .76f,
-                        (-reach, deck, .061f, .059f), (-reach + .131f, deck, .114f, .112f),
-                        (-.184f, deck, .114f, .112f), (-.043f, deck, .075f, .071f));
-                    b.Box(x, -.33f, .05f, .023f, deck + .098f, deck + .116f, f.Stripe);
-                    b.Panel(x, -.527f, .043f, .079f, deck + .114f, f);
-                }
-                else
-                {
-                    float x = s * (tier == 3 ? .397f : .281f);
-                    float roof = top + (tier == 3 ? .103f : .029f);
-                    b.Hull(Chamfer, x, -.217f, tier == 3 ? .168f : .091f, .143f * tier,
-                        deck - .096f, roof, f.Edge, f.Plate);
-                    b.Panel(x, -.207f, tier == 3 ? .104f : .049f, .103f, roof + .003f, f);
-                    if (tier >= 2)
-                    {
-                        float z = .746f + .137f * tier;
-                        IskurSpar(b, f, V(x, deck - .103f, .132f), V(x, .254f, z), .087f, .071f, .064f);
-                        b.Box(x, z, .078f, .088f, .182f, .282f, Joint);
-                    }
+                    float z = .746f + .137f * tier;
+                    IskurSpar(b, f, V(x, deck - .103f, .132f), V(x, .254f, z), .087f, .071f, .064f);
+                    b.Box(x, z, .078f, .088f, .182f, .282f, Joint);
                 }
             }
             b.Hull(Circle12, 0, toolZ, .167f, .167f * design.Profile.x / design.Profile.z,
                 deck - .066f, top + .009f, f.Plate, Steel);
-            IskurJib(design, f, V(0, top, toolZ), (air ? .957f : .77f) + .136f * tier);
+            IskurJib(design, f, V(0, top, toolZ), .77f + .136f * tier);
         }
 
         private void IskurSurvey(Design design, Finish f, float deck, bool radar)

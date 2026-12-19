@@ -21,6 +21,7 @@ Shader "Tidelock/Flight"
             {
                 float3 position : POSITION;
                 float4 particle : TEXCOORD0;
+                float4 offset : TEXCOORD1;
                 half4 color : COLOR;
             };
 
@@ -32,7 +33,25 @@ Shader "Tidelock/Flight"
                 half4 color : COLOR;
                 float2 surface : TEXCOORD2;
                 half3 scatter : TEXCOORD3;
+                float3 sight : TEXCOORD4;
             };
+
+            // Deform both emissive surfaces in object space, keeping the poles continuous.
+            float ShellRelief(float3 n, float age, float seed, float faction)
+            {
+                float flow = age * 8 + frac(seed * .618034) * 6.283;
+                float roll = sin(n.x * 7 + flow) * sin(n.y * 8 - flow) * cos(n.z * 9 + seed);
+                float eddy = sin(n.z * 17 + flow) * cos(n.x * 14 - n.y * 11 - flow);
+                float relief = .125 * roll + .055 * eddy;
+                if (faction == 1) return relief * 1.65;
+                if (faction == 2) return relief * .17;
+                if (faction == 3)
+                {
+                    float angle = atan2(n.z, n.x + .00001);
+                    return .54 * relief + .21 * (1 - n.y * n.y) * cos(8 * angle - flow + 2 * n.y);
+                }
+                return relief;
+            }
 
             Fragment FlightVert(Input v)
             {
@@ -43,7 +62,31 @@ Shader "Tidelock/Flight"
                 o.color = v.color;
                 o.surface = v.position.xz;
                 o.scatter = 0;
-                if (v.particle.z >= 2.0 && v.particle.z < 2.75)
+                o.sight = 0;
+                if (floor(v.particle.z) == -5 || v.particle.z == -7)
+                {
+                    // Bloom is a lens effect. Terrain must not cut through the projected halo.
+                    o.position.z = UNITY_NEAR_CLIP_VALUE * o.position.w;
+                    o.style.y = v.particle.w;
+                    if (v.particle.z == -7) o.style.x = 0;
+                }
+                else if (v.particle.z < 0)
+                {
+                    float3 n = normalize(v.offset.xyz);
+                    o.surface.x = v.offset.w;
+                    float aspect = v.particle.y;
+                    if (v.particle.z >= -2)
+                    {
+                        float relief = ShellRelief(n, frac(v.particle.z) * 2, o.style.y, v.particle.x);
+                        v.position += v.offset.xyz * float3(1, aspect, 1) * relief;
+                        o.position = TransformObjectToHClip(v.position);
+                    }
+                    o.scatter = n;
+                    o.sight = GetWorldSpaceViewDir(v.position);
+                    // Trace the ray in unit-sphere coordinates even for flattened volumes.
+                    o.sight.y /= aspect;
+                }
+                else if (v.particle.z >= 2.0 && v.particle.z < 2.75)
                 {
                     o.surface = mul((float3x3)GetWorldToViewMatrix(), _MainLightPosition.xyz).xy;
                     o.scatter = FlightScatter(v.position);
@@ -81,11 +124,114 @@ Shader "Tidelock/Flight"
                 return float3(coarse, middle, FlightNoise(p));
             }
 
-            half4 FlightFrag(Fragment i) : SV_Target
+            // Interpolate eight lattice values in shell-local space. No texture seams at the poles.
+            float4 Lattice(float4 p)
+            {
+                p = frac(p * .1031);
+                p *= p + 33.33;
+                return frac(p * (p + p));
+            }
+
+            float Turbulence(float3 p)
+            {
+                float cell = dot(floor(p), float3(1, 57, 113));
+                float3 t = frac(p);
+                t = t * t * (3 - 2 * t);
+                float4 corners = cell + float4(0, 1, 57, 58);
+                float4 layer = lerp(Lattice(corners), Lattice(corners + 113), t.z);
+                float2 row = lerp(layer.xz, layer.yw, t.x);
+                return lerp(row.x, row.y, t.y);
+            }
+
+            float SmokeDensity(float3 p, float3 drift)
+            {
+                float3 q = p * 3.7 + drift;
+                float coarse = Turbulence(q);
+                float curl = Turbulence(q * 2.31 + coarse * 1.7);
+                return saturate(1.18 - 1.9 * dot(p,p) + 1.48 * (coarse - .5) + .86 * (curl - .5));
+            }
+
+            half4 Billow(float3 n, float3 eye, float facing, float age, float seed, half4 color)
+            {
+                // Integrate the chord through each billow from the camera toward the far surface.
+                float3 sun = normalize(float3(-.46, .83, -.32));
+                float3 drift = seed + float3(age * .85, -age * 5, age * 1.33);
+                float stepSize = facing * .2;
+                float3 p = n - eye * (.5 * stepSize);
+                float heat = 1 - smoothstep(.105, .52, age);
+                float3 sum = 0;
+                float transmittance = 1;
+                [loop] for (int j = 0; j < 10; j++)
+                {
+                    float d = SmokeDensity(p, drift);
+                    if (d > .01)
+                    {
+                        float shadow = SmokeDensity(p + sun * .26, drift) + SmokeDensity(p + sun * .53, drift);
+                        float light = exp2(-2.6 * shadow);
+                        float fire = heat * saturate(.56 - p.y + .32 * d);
+                        float3 soot = float3(.075,.062,.055) + float3(.52,.47,.41) * light;
+                        float3 radiance = soot + color.rgb * fire * (.94 + 1.65 * fire);
+                        float opacity = 1 - exp2(-6.4 * stepSize * d);
+                        sum += radiance * (transmittance * opacity);
+                        transmittance *= 1 - opacity;
+                        if (transmittance < .015) break;
+                    }
+                    p -= eye * stepSize;
+                }
+                return half4(sum, 1 - transmittance) * color.a;
+            }
+
+            half4 PressureWave(float3 n, float facing, float age, float seed, half4 color)
+            {
+                float edge = pow(1 - facing, 3);
+                float haze = Turbulence(n * 6 + seed - age * 2);
+                float opacity = color.a * (.09 + .68 * edge + .16 * haze) * smoothstep(0, .09, n.y);
+                return half4(color.rgb * opacity * 1.6, opacity);
+            }
+
+            #include "BlastGeu.hlsl"
+            #include "BlastBrigade.hlsl"
+            #include "BlastIskur.hlsl"
+            #include "BlastXebyll.hlsl"
+
+            half4 StrategicBurst(Fragment i)
+            {
+                float3 n = normalize(i.scatter);
+                float3 eye = normalize(i.sight);
+                float facing = saturate(dot(n, eye));
+                float age = frac(i.style.x) * 2;
+                float seed = i.style.y;
+                float shell = -floor(i.style.x);
+                // Clip the ray through the plume at the terrain instead of compositing
+                // smoke from the entire buried half of a sphere along the contact edge.
+                if (shell == 4 || shell == 6)
+                    facing = min(facing, .5 * max(0, n.y + i.surface.x) / max(.001, eye.y));
+                [branch] if (i.uv.x < .5) return GeuBlast(n, eye, facing, age, seed, i.color, shell);
+                [branch] if (i.uv.x < 1.5) return BrigadeBlast(n, eye, facing, age, seed, i.color, shell);
+                [branch] if (i.uv.x < 2.5) return IskurBlast(n, eye, facing, age, seed, i.color, shell);
+                return XebyllBlast(n, eye, facing, age, seed, i.color, shell);
+            }
+
+            half4 FlightFrag(Fragment i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 float2 p = float2(i.uv.x, i.uv.y * 2.0 - 1.0);
                 float rr = dot(p, p);
                 float mode = i.style.x;
+                if (floor(mode) == -5)
+                {
+                    float phase = frac(mode) * 2;
+                    float flash = i.style.y;
+                    float spill = exp2(-43 * rr) + .22 * exp2(-9 * rr);
+                    float fade = 1 - smoothstep(.12, 1, phase);
+                    float recovery = (1 - flash) * .24 * fade * exp2(-5 * rr);
+                    half3 bloom = i.color.rgb * (.31 * fade * spill) + flash * .92 * exp2(-6 * rr);
+                    return half4(bloom, recovery) * (1 - smoothstep(.64, 1, rr));
+                }
+                if (mode < 0.0)
+                {
+                    if (!IS_FRONT_VFACE(face, true, false)) discard;
+                    return StrategicBurst(i);
+                }
                 half3 tint = i.color.rgb;
                 half luminance = dot(tint, half3(.2126,.7152,.0722));
                 tint = lerp(tint, luminance.xxx, .16);

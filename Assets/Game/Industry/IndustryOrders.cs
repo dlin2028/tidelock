@@ -12,14 +12,11 @@ namespace Tide
             if (u == null || d == null || !u.CanPlan || u.Owner < 0 || d.Faction != u.Def.Faction
                 || d.Debris || d.Role == Role.Commander || !Allowed(d))
                 return false;
-            if (Doctrines)
-            {
-                if (d.Id == "1.cell") return u.Role == Role.Engineer && u.Def.Builder;
-                if (u.Def.Id == "1.cell") return d.Id is "1.scout1" or "1.tank1";
-            }
-            if (FieldSupport && !u.Def.Building && u.Def.Factory != Branch.None &&
+            if (d.Id == "1.cell") return u.Role == Role.Engineer && u.Def.Builder;
+            if (u.Def.Id == "1.cell") return d.Id is "1.scout1" or "1.tank1";
+            if (!u.Def.Building && u.Def.Factory != Branch.None &&
                 (d.Tier > 2 || d.Radius > u.Def.Radius * .55f)) return false;
-            if (u.Def.Factory != Branch.None && d.MadeAt == u.Def.Factory)
+            if (d.ProducedBy(u.Def))
                 return d.Tier <= u.Def.Tier && (!u.Def.Support || d.Tier == 1
                     || IndustryHQ(u.Owner, u.Def.Faction, u.Def.Factory, d.Tier));
             if (!u.Def.Builder || d.MadeAt != Branch.None || (!d.Building && d.Tier != 4))
@@ -27,8 +24,7 @@ namespace Tide
             int tier = u.Role == Role.Commander && u.Has(Enhancement.Engineering) ? 3 : u.Def.Tier;
             if (d.Tier > tier && !(d.Tier == 4 && tier >= 3))
                 return false;
-            if (u.Role == Role.Engineer && d.Tier == 2
-                && (allTier2Structures || (directTier2HQsAndExtractors && (d.HQ || d.Role == Role.Extractor))))
+            if (u.Role == Role.Engineer && d.Tier == 2)
                 return true;
             if (d.Role == Role.Extractor && d.Tier > 1)
                 return false;
@@ -78,7 +74,7 @@ namespace Tide
         public Vector2 Snap(Spec d, Vector2 p)
         {
             p = Map.Clamp(p);
-            bool grid = Map.GridPlacement && d.Building;
+            bool grid = d.Building;
             if (grid) p = BuildingGrid.Center(p, d.Radius, Size);
             var kind = IndustryDeposit(d);
             if (kind.HasValue)
@@ -149,7 +145,7 @@ namespace Tide
 
         internal PlacementIssue PlacementIssueAt(Spec d, Vector2 p, Unit ignore = null)
         {
-            if (Map.GridPlacement && d?.Building == true && !IndustryDeposit(d).HasValue)
+            if (d?.Building == true && !IndustryDeposit(d).HasValue)
                 p = BuildingGrid.Center(p, d.Radius, Size);
             var site = IndustrySiteIssue(d, p);
             if (site != PlacementIssue.None) return site;
@@ -173,9 +169,8 @@ namespace Tide
                 else if (d.Building)
                 {
                     float gap = Mathf.Max(Mathf.Abs(deposit.Pos.x - p.x), Mathf.Abs(deposit.Pos.y - p.y));
-                    float spacing = BuildingGrid.DepositRadius(deposit.Kind) +
-                        (reserveLanes && !kind.HasValue ? SiteRadius(d) + BuildingGrid.Cell : d.Radius);
-                    if (Map.GridPlacement ? gap < spacing : gap <= d.Radius)
+                    float spacing = BuildingGrid.DepositRadius(deposit.Kind) + d.Radius;
+                    if (gap < spacing)
                         return deposit.Kind == DepositKind.Mass ? PlacementIssue.CoversMass : PlacementIssue.CoversHydro;
                 }
             }
@@ -230,10 +225,8 @@ namespace Tide
                 || u.Upgrade.Length != 0 || u.Enhancing != Enhancement.None || u.Has(e)
                 || u.Enhancements.Count >= u.Def.Slots || e <= Enhancement.None || e > Enhancement.Special)
                 return false;
-            if (FieldSupport && e is Enhancement.Cloak or Enhancement.Teleport) return false;
+            if (!System.Enum.IsDefined(typeof(Enhancement), e)) return false;
             if ((e == Enhancement.Engineering && Config.MaxTier < 2)
-                || (e == Enhancement.Cloak && u.Def.Faction == 0)
-                || (e == Enhancement.Teleport && u.Def.Faction == 1)
                 || (e == Enhancement.Torpedo && u.Def.Faction == 2)
                 || (e == Enhancement.Missile && u.Def.Faction == 3))
                 return false;
@@ -278,8 +271,6 @@ namespace Tide
                 case Enhancement.Regen: return 530;
                 case Enhancement.Shield: return 760;
                 case Enhancement.Stealth: return 460;
-                case Enhancement.Cloak: return 1250;
-                case Enhancement.Teleport: return 1450;
                 case Enhancement.Special: return 1050;
                 default: return 0;
             }
@@ -309,7 +300,7 @@ namespace Tide
             {
                 case ActionKind.Train:
                     if (u.Def.Factory != Branch.None && !string.IsNullOrEmpty(c.Text)
-                        && Specs.TryGetValue(c.Text, out var d) && d.MadeAt == u.Def.Factory && CanMake(u, d))
+                        && Specs.TryGetValue(c.Text, out var d) && d.ProducedBy(u.Def) && CanMake(u, d))
                         u.Queue.Add(d.Id);
                     break;
                 case ActionKind.Upgrade:
@@ -369,8 +360,6 @@ namespace Tide
             if (!u.Enhancements.Remove(e))
                 return;
             Mods.EnhancementApplied(this, u, e, false);
-            if (e == Enhancement.Cloak && !u.Def.Cloak)
-                u.Cloaked = false;
             if (e == Enhancement.Missile)
             {
                 u.Ammo = 0;

@@ -180,7 +180,7 @@ namespace Tide
                     if (current!=null) StrategySend(unit,ActionKind.Stop);
                     continue;
                 }
-                if (Doctrines && StrategySupport(unit,brain,home)) continue;
+                if (StrategySupport(unit,brain)) continue;
                 if (unit.Role is Role.Scout or Role.Radar)
                 {
                     if (age<85) continue;
@@ -295,7 +295,7 @@ namespace Tide
                         foreach (var gun in unit.Def.Guns)
                         {
                             if ((gun.Hits&info.Category)==0 || CombatManual(gun) || CombatIntercepts(gun) ||
-                                !CombatCanUseGun(unit,gun) || !CombatHasContact(gun,info.Seen)) continue;
+                                !CombatCanUseGun(unit,gun) || info.Seen<Visibility.Unknown) continue;
                             float range=CombatRange(unit,gun);
                             bool chase=unit.Role!=Role.AA && StrategySea(unit.Layer)==StrategySea(other.Layer);
                             if (distance>range+(air ? 35 : chase ? 12 : 0)) continue;

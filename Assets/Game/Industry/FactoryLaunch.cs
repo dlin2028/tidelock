@@ -6,6 +6,7 @@ namespace Tide
     internal readonly struct FactoryRamp
     {
         internal static readonly Vector3 FoundryProfile = new Vector3(.834f, 1, 1.091f);
+        internal const float Runway = .222f;
         internal static float Level(bool rear) => rear ? .594f : .218f;
         internal static float Pivot(bool rear) => rear ? -1.33f : .918f;
         internal static float Length(bool rear) => rear ? -.87f : .49f;
@@ -15,7 +16,7 @@ namespace Tide
         internal readonly Vector2 Forward, Hinge, Foot;
         internal readonly float Run, Ground, HalfWidth;
 
-        internal FactoryRamp(Unit factory, Vector2 forward, Field map)
+        internal FactoryRamp(Unit factory, Vector2 forward, Field map, bool surface = false)
         {
             bool rear = !factory.Def.Building;
             float scale = factory.Def.Radius * (rear ? FoundryProfile.z : 1);
@@ -24,7 +25,7 @@ namespace Tide
             Hinge = factory.Pos + forward * (Mathf.Abs(Pivot(rear)) * scale);
             Run = Mathf.Abs(Length(rear)) * scale * Mathf.Cos(Angle(rear) * Mathf.Deg2Rad);
             Foot = Hinge + forward * Run;
-            Ground = map.Height(Foot);
+            Ground = surface ? Mathf.Max(0, map.Height(Foot)) : map.Height(Foot);
         }
 
         internal float Along(Vector2 point) => Vector2.Dot(point - Hinge, Forward);
@@ -88,8 +89,11 @@ namespace Tide
                 float baseY = Mathf.Lerp(factory.PrevHeight, factory.Y, alpha);
                 Height = factory.Def.Factory switch
                 {
-                    Branch.Air when factory.Def.Building => baseY + .222f * radius + product.Radius * .32f,
+                    Branch.Air when factory.Def.Building => baseY + FactoryRamp.Runway * radius +
+                        (product.Layer == Layer.Air ? product.Radius * .32f : 0),
                     Branch.Air => baseY + (AircraftDeckHeight(product, factory) - factory.Y),
+                    Branch.Naval when !rear && product.Pontoons => -Spec.PontoonDraft * product.Radius,
+                    Branch.Naval when !rear && product.SharedEngineer => product.HoverClearance + .20f * product.Radius,
                     Branch.Naval when !rear => .12f,
                     _ => baseY + radius * FactoryRamp.Level(rear)
                 };
@@ -99,14 +103,13 @@ namespace Tide
 
         internal float FactoryFacing(Spec d, Vector2 center)
         {
-            if (!FactoryLaunches || d.Role != Role.Factory) return 0;
-            Layer layer = d.Factory == Branch.Air ? Layer.Air : d.Layer;
+            if (d.Role != Role.Factory) return 0;
+            Layer layer = d.Layer;
             for (int side = 0; side < 4; side++)
             {
                 float heading = side * 90;
                 Vector2 apron = center + MotionDirection(heading) * (d.Radius + 3);
                 if (!Map.Pass(apron, layer, 2)) continue;
-                if (layer == Layer.Air) return heading;
                 bool clear = true;
                 foreach (var other in Nearby(apron, 18))
                     if ((other.Def.Building || other.Role == Role.Rock) &&
@@ -122,16 +125,16 @@ namespace Tide
 
         Unit IndustryProduce(Unit factory, Spec d)
         {
-            if (!FactoryLaunches || d.Speed <= 0)
+            if (d.Speed <= 0)
                 return IndustryExit(factory, d, out var position) ? Add(d, factory.Owner, position) : null;
 
             var bay = new FactoryBay(factory, d, 1);
             FactoryRamp? ramp = null;
             Vector2 gate, end;
-            if (LandRamps && factory.Def.Factory == Branch.Land)
+            if (factory.Def.HasGroundRamp && d.Layer != Layer.Air)
             {
                 if (RampInUse(factory)) return null;
-                var track = new FactoryRamp(factory, bay.Forward, Map);
+                var track = new FactoryRamp(factory, bay.Forward, Map, d.SharedEngineer);
                 ramp = track;
                 gate = track.Hinge;
                 end = track.Foot + bay.Forward * (MotionRadius(d) + .1f);
@@ -157,11 +160,11 @@ namespace Tide
             product.PrevHeight = previous.Height;
             foreach (var mount in product.Mounts) mount.Yaw = mount.PrevYaw = bay.Facing;
             factory.DoorOpenUntil = Tick + ticks;
-            if (ramp.HasValue) factory.RampUnitId = product.Id;
+            factory.RampUnitId = ramp.HasValue ? product.Id : 0;
             return product;
         }
 
-        bool RampInUse(Unit factory) => LandRamps && factory.Def.Factory == Branch.Land &&
+        bool RampInUse(Unit factory) => factory.Def.HasGroundRamp &&
             factory.DoorOpenUntil > 0 && factory.DoorOpenUntil >= Tick;
 
         bool RampClear(Unit mover, Spec product, Vector2 start, Vector2 end, FactoryRamp ramp)

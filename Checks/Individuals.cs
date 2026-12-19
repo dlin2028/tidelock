@@ -244,12 +244,9 @@ namespace Tide
             w.Hit(regenerative, 80);
             w.Hit(ordinary, 80);
             float regenBefore = regenerative.HP, normalBefore = ordinary.HP;
-            if (w.FieldSupport)
-            {
-                Advance(w, 50);
-                Test.Check("10.22", Near(regenerative.HP, regenBefore) && Near(ordinary.HP, normalBefore),
-                    "Neither tank regenerated during the five seconds after a hit");
-            }
+            Advance(w, 50);
+            Test.Check("10.22", Near(regenerative.HP, regenBefore) && Near(ordinary.HP, normalBefore),
+                "Neither tank regenerated during the five seconds after a hit");
             Advance(w, 20);
             float regen = regenerative.HP - regenBefore, ordinaryRegen = ordinary.HP - normalBefore;
             Test.Check("10.22", Near(regen, 2 * regenerative.Def.Regen) && Near(ordinaryRegen, 0),

@@ -267,8 +267,6 @@ namespace Tide
                     Diamond(8, 8, 6); Line(3, 13, 13, 3); break;
                 case HudIcon.Missile:
                     Arrow(4, 12, 13, 3); Line(8, 7, 4, 7); Line(9, 8, 9, 12); Line(3, 14, 6, 11); break;
-                case HudIcon.Teleport:
-                    Ring(8, 8, 5); Arrow(8, 14, 8, 2); break;
                 case HudIcon.Paths:
                     Ring(3, 13, 1.6f, 8); Ring(13, 3, 1.6f, 8); Line(3, 11, 3, 6); Line(3, 6, 11, 6); Line(11, 6, 13, 4); break;
                 case HudIcon.Economy:

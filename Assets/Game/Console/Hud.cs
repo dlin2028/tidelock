@@ -8,7 +8,7 @@ namespace Tide
     {
         enum HudTab { Basics, Equipment, Orders, Systems, Queue, Templates }
         enum HudDrawer { None, Layers, Team, Selection, Priorities, Demolish, Map, Dossier }
-        enum HudIcon { Tide, Mass, Energy, Pause, Run, Menu, Plus, Minus, Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Area, Capture, Load, Unload, Ferry, Stop, Ground, Formation, Coordinate, Rally, Power, Repeat, Dive, Cloak, Missile, Teleport, Shield, Paths, Economy, Label, Range, Radar, People, X, Ping, Chat }
+        enum HudIcon { Tide, Mass, Energy, Pause, Run, Menu, Plus, Minus, Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Area, Capture, Load, Unload, Ferry, Stop, Ground, Formation, Coordinate, Rally, Power, Repeat, Dive, Cloak, Missile, Shield, Paths, Economy, Label, Range, Radar, People, X, Ping, Chat }
 
         readonly struct HudOrder
         {

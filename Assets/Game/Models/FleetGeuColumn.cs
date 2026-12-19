@@ -25,7 +25,6 @@ namespace Tide
                 _ when d.Layer == Layer.Naval => V(.718f, .654f, 1.157f),
                 Role.Ark or Role.Behemoth => FactoryRamp.FoundryProfile,
                 Role.Scout => V(.849f, .874f, 1.083f),
-                Role.Engineer when d.MadeAt == Branch.Naval => V(.788f, .826f, 1.151f),
                 Role.Engineer => V(.793f, .831f, 1.12f),
                 Role.Heavy => V(.778f, .701f, 1.132f),
                 Role.Tank => V(.784f, .807f, 1.132f),
@@ -215,7 +214,7 @@ namespace Tide
                 Articulate(design, head, root + axis, Motion.Gun, slot, axis: axis, tips: tips, barrel: separate ? i : -1);
                 if (i < count - 1) head = new Forge();
             }
-            if (gun.Battery && world.SiegeRules)
+            if (gun.Battery)
                 BatteryLoader(design, housing, f, root, axis, slot, count, spacing, length, r, r * 1.74f);
             if (housing != null) Articulate(design, housing, root + axis, Motion.Housing, slot, axis: axis);
         }
@@ -311,37 +310,6 @@ namespace Tide
             Articulate(design, right, Vector3.zero, Motion.Drive, 1);
         }
 
-        private void GeuAugers(Design design, Finish f, float span)
-        {
-            var b = design.Hull;
-            for (int s = -1; s <= 1; s += 2)
-            {
-                float x = s * span;
-                var screw = new Forge();
-                screw.Tube(V(0, 0, -1.02f), V(0, 0, 1.02f), .167f, .167f, Joint, 16);
-                Vector3 Edge(int i, float radius)
-                {
-                    float theta = i * (5f / 24f) * s;
-                    return V(Mathf.Cos(theta) * radius, Mathf.Sin(theta) * radius, i / 24f);
-                }
-                for (int i = -24; i < 24; i++)
-                {
-                    Vector3 foot = Edge(i, .16f), tip = Edge(i, .225f);
-                    Vector3 next = Edge(i + 1, .225f), bottom = Edge(i + 1, .16f);
-                    screw.Quad(foot, tip, next, bottom, Steel, Vector3.forward);
-                    screw.Quad(bottom, next, tip, foot, f.Edge, Vector3.back);
-                }
-                Articulate(design, screw, V(x, .227f, 0), Motion.Auger, s);
-                for (int end = -1; end <= 1; end += 2)
-                {
-                    b.Tube(V(x, .227f, end), V(x, .227f, end * 1.19f), .171f, .05f, Steel, 12, f.Stripe);
-                    b.Tube(V(x * .45f, .328f, end * .804f), V(x, .227f, end * 1.071f), .078f, .073f, Joint, 6);
-                }
-                b.Hull(Chamfer, x, 0, .172f, .97f, .453f, .493f, Joint, f.Plate);
-                b.Box(x, .742f, .155f, .064f, .49f, .505f, f.Stripe);
-            }
-        }
-
         private void GeuScout(Design design, Spec d, Finish f)
         {
             var b = design.Hull;
@@ -411,18 +379,13 @@ namespace Tide
         private void GeuWorkshop(Design design, Spec d, int tier, Finish f)
         {
             var b = design.Hull;
-            bool shore = d.MadeAt == Branch.Naval;
-            float deck = shore ? .564f : .526f;
-            float span = shore ? .701f : .511f;
-            design.Width = shore ? 1.079f : .842f;
-            if (shore) GeuAugers(design, f, span);
-            else if (d.MadeAt == Branch.Land && tier >= 2)
+            const float deck = .526f, span = .511f;
+            design.Width = .842f;
+            if (tier >= 2)
                 GeuBogies(design, f, span, .517f, -.553f, .553f);
-            else if (d.MadeAt == Branch.Air)
-                GeuAxles(design, f, span, .195f, -.84f, -.421f, .277f, .704f);
             else GeuAxles(design, f, span, .224f, -.73f, -.1f, .641f);
 
-            GeuFoldedDeck(b, f, 0, .157f, .324f, deck, shore ? .472f : .389f, -1.06f, 1.043f,
+            GeuFoldedDeck(b, f, 0, .157f, .324f, deck, .389f, -1.06f, 1.043f,
                 .374f, -1.004f, .926f);
             float cab = Mathf.Max(.187f, GeuCabHeight(design, d));
             float width = .222f + .19f * cab;
@@ -436,8 +399,8 @@ namespace Tide
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * .523f;
-                float half = shore ? .267f : .179f;
-                float rail = s * (shore ? .617f : span);
+                float half = .179f;
+                float rail = s * span;
                 b.Hull(Chamfer, rail, -.021f, half, 1.018f, deck - .047f, deck + .009f, Joint, f.Plate);
                 b.Box(rail, .702f, half * .751f, .034f, deck + .008f, deck + .018f, f.Stripe);
                 GeuCatwalk(b, rail + s * (half - .035f), .155f, .53f, deck + .007f, ServiceHeight(d, design.Profile.y));
@@ -454,7 +417,7 @@ namespace Tide
                     GeuLightGuard(b, f, x, -.16f, deck + .421f);
                 }
             }
-            GeuEngineer(b, d.MadeAt, tier, deck, f);
+            GeuEngineer(b, tier, deck, f);
         }
 
         private void GeuColumn(Design design, Spec d, int tier, Finish f)

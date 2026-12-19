@@ -122,7 +122,7 @@ namespace Tide
             {
                 // Keep the strategic cloud in frame along with both models.
                 hit.Radius = Mathf.Min(hit.Radius, guideSpan * .9f);
-                DrawRupture(guideFrame, camera, hit, end, age, 1, 1);
+                DrawRupture(guideFrame, camera, hit, end, age, 1, 1, DemoCycle.NukePreview);
                 return;
             }
             var impact = Contact(hit);

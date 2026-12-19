@@ -9,10 +9,10 @@ namespace Tide
 
         void DamageAndDebuff(Unit unit, float damage, int source, int owner, Gun gun)
         {
-            if (SiegeRules && gun != null && unit.Owner >= 0 && owner >= 0 && !Allies(owner, unit.Owner))
+            if (gun != null && unit.Owner >= 0 && owner >= 0 && !Allies(owner, unit.Owner))
                 damage = HullDamage(unit, gun, damage);
             CombatDamage(unit, damage, source, owner);
-            if (!UnitClasses || gun == null || gun.Debuff == Debuff.None || damage <= 0 || unit.Dead ||
+            if (gun == null || gun.Debuff == Debuff.None || damage <= 0 || unit.Dead ||
                 unit.Def.Debris || owner < 0 || unit.Owner < 0 || Allies(owner, unit.Owner)) return;
 
             int end = Tick + Mathf.Max(1, Mathf.RoundToInt(gun.Duration / Dt));

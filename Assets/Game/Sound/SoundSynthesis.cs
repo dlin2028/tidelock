@@ -7,6 +7,22 @@ namespace Tide
         public const int Rate = 24000;
         private const double Turn = Math.PI * 2;
 
+        // One continuous rise and fall per second. An integral number of
+        // cycles in each harmonic keeps the loop seamless.
+        internal static float[] SiloSiren()
+        {
+            var samples = new float[Rate];
+            for (int i = 0; i < Rate; i++)
+            {
+                double t = Turn * i / Rate;
+                double phase = 590 * t - 155 * Math.Sin(t);
+                double level = .39 - .14 * Math.Cos(t);
+                samples[i] = (float)(level * (Math.Sin(phase) + .32 * Math.Sin(2 * phase)
+                    + .16 * Math.Sin(3 * phase) + .23 * Math.Sin(.5 * phase)));
+            }
+            return samples;
+        }
+
         internal sealed class CueBuilder
         {
             private readonly float[] samples;

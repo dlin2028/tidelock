@@ -23,8 +23,7 @@ namespace Tide
         static string CommonRole(Spec d) => d.Role switch
         {
             Role.Engineer when d.Layer == Layer.Air => "Air engineer",
-            Role.Engineer when d.MadeAt == Branch.Naval => "Naval engineer",
-            Role.Engineer when d.MadeAt == Branch.Air => "Airfield engineer",
+            Role.Engineer when d.Pontoons => "Amphibious engineer",
             Role.Engineer when d.Layer == Layer.Hover => "Hover engineer",
             Role.Scout when d.Layer == Layer.Air => "Air scout",
             Role.Scout when d.Layer == Layer.Hover => "Hover scout",
@@ -70,10 +69,10 @@ namespace Tide
         string ClassRole(Spec d) => d.Id switch
         {
             "0.tank2" => "Troop carrier",
-            "0.mobileshield2" => W.FieldSupport ? "Field repair" : "Armor recovery",
+            "0.mobileshield2" => "Field repair",
             "0.mobilejammer2" => "Anti-missile",
-            "0.heavy3" => W.FieldSupport ? "Radar tank" : "Command tank",
-            "0.airscout3" => W.FieldSupport ? "Sonar scout" : "Air tanker",
+            "0.heavy3" => "Radar tank",
+            "0.airscout3" => "Sonar scout",
             "0.fighter2" => "Escort fighter",
             "0.frigate1" => "Landing escort",
             "0.carrier3" => "Repair ship",
@@ -102,11 +101,11 @@ namespace Tide
             "2.silo4" => "Target detection",
             "3.tank2" => "Wreck collector",
             "3.mobileshield2" => "Ground healer",
-            "3.mobilejammer2" => W.FieldSupport ? "Salvage healer" : "Brood incubator",
+            "3.mobilejammer2" => "Salvage healer",
             "3.airscout3" => "Stealth detector",
             "3.fighter2" => "Air scavenger",
             "3.destroyer2" => "Fleet healer",
-            "3.gunship4" => W.FieldSupport ? "Escort gunship" : "Airborne nursery",
+            "3.gunship4" => "Escort gunship",
             "3.walker4" => "Amphibious assault",
             "3.behemoth4" => "Heavy assault",
             _ => CommonRole(d)
@@ -114,7 +113,6 @@ namespace Tide
 
         string ClassOrder(Spec d)
         {
-            if (!W.FieldSupport) return d.Description;
             return d.Id switch
             {
                 "0.scout1" => "Move ahead of your tanks to spot targets for artillery. This scout is unarmed, so pull back when enemies approach.",
@@ -136,7 +134,6 @@ namespace Tide
         {
             Role.Commander => "Builds and repairs your base. Keep your commander alive to stay in the fight.",
             Role.Engineer when d.Tier == 2 => "Builds every T1 and T2 structure, including mass extractors, factory HQs and support factories.",
-            Role.Engineer when d.MadeAt == Branch.Air => "A ground builder from the air factory. Use a transport to cross water.",
             Role.Engineer => "Builds, repairs and recycles wrecks. Assist a factory to speed up production.",
             Role.Scout when d.Layer == Layer.Air && d.Tier == 1 =>
                 $"Fly over water and cliffs to spot early expansions within {GuideDistance(d.Vision)}.",
@@ -160,12 +157,14 @@ namespace Tide
             Role.Generator => "Supplies energy. Build beside a factory to reduce production costs.",
             Role.Hydro => "Supplies energy from a blue hydro deposit.",
             Role.Fabricator => "Converts spare energy into mass. Switch off if energy runs low.",
+            Role.Factory when d.HQ && d.Factory == Branch.Air => "Builds aircraft and engineers. Unlocks advanced production at allied air support factories of the same faction.",
+            Role.Factory when d.HQ && d.Factory == Branch.Naval => "Builds ships, submarines and engineers. Unlocks advanced production at allied naval support factories of the same faction.",
             Role.Factory when d.HQ => $"Trains {d.Factory.ToString().ToLowerInvariant()} units. Unlocks advanced production at allied support factories of the same branch and faction.",
             Role.Factory when d.Support && d.Tier == 2 => $"T2 and T3 engineers can build this directly. Support refits and T2 units require a matching allied T2 or T3 {d.Factory.ToString().ToLowerInvariant()} HQ.",
             Role.Factory when d.Support => $"Requires a matching allied {HudTier(d.Tier)} or higher {d.Factory.ToString().ToLowerInvariant()} HQ to build and train advanced units.",
             Role.Factory when d.Factory == Branch.Land => "Trains ground units. Right-click the map to send new units there.",
-            Role.Factory when d.Factory == Branch.Air => "Builds aircraft. Right-click the map to set a rally point.",
-            Role.Factory => "Builds ships and submarines. Right-click the sea to set a rally point.",
+            Role.Factory when d.Factory == Branch.Air => "Builds aircraft and engineers. Right-click the map to set a rally point.",
+            Role.Factory => "Builds ships, submarines and engineers. Right-click the sea to set a rally point.",
             Role.Turret => "Fires automatically at nearby ground threats. Cover a route into your base.",
             Role.Wall => "Blocks ground movement. Leave room for your own units to pass.",
             _ => string.IsNullOrWhiteSpace(d.Description) ? RoleTitle(d) : d.Description

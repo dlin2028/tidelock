@@ -15,7 +15,7 @@ namespace Tide
         }
 
         internal bool CanSpawnEnemy(int player, int owner) =>
-            sandboxSides && Config.Mode == Rule.Sandbox && (uint)player < Config.Seats.Length &&
+            Config.Mode == Rule.Sandbox && (uint)player < Config.Seats.Length &&
             (uint)owner < Players.Length && !Players[owner].Out && !Allies(player, owner);
 
         public void Issue(Command c)
@@ -59,7 +59,7 @@ namespace Tide
                     if (Config.Mode != Rule.Sandbox || !Specs.TryGetValue(text, out var prototype) ||
                         prototype.Debris || !Allowed(prototype)) return;
                     int owner = c.Player;
-                    if (sandboxSides && c.Value != 0)
+                    if (c.Value != 0)
                     {
                         if (c.Value < 1 || !CanSpawnEnemy(c.Player, c.Value - 1)) return;
                         owner = c.Value - 1;
@@ -135,7 +135,6 @@ namespace Tide
                     case ActionKind.RemoveProduction:
                         if (u.Ready || (u.CanPlan && c.Kind is ActionKind.Train or ActionKind.RemoveProduction)) EconomicOrder(u, c);
                         continue;
-                    case ActionKind.Teleport:
                     case ActionKind.Overcharge:
                     case ActionKind.Missile:
                     case ActionKind.AutoCharge:
@@ -153,7 +152,7 @@ namespace Tide
                 if (kind == ActionKind.Rally)
                     kind = c.Value == (int)ActionKind.Advance ? ActionKind.Advance : c.Value == (int)ActionKind.Patrol ? ActionKind.Patrol : ActionKind.Move;
                 // Mixed builder groups share one placement. Only the leading builders replace their queues.
-                bool append = c.Append || (reserveBuildOrders && kind == ActionKind.Build && c.Value > 0 && i >= c.Value);
+                bool append = c.Append || (kind == ActionKind.Build && c.Value > 0 && i >= c.Value);
                 if (!append)
                 {
                     queue.Clear();
@@ -215,9 +214,7 @@ namespace Tide
                 case ActionKind.AreaReclaim: return u.Def.Builder;
                 case ActionKind.Load:
                     if (!allied) return false;
-                    if (Doctrines) return CanCarry(u, target) || CanCarry(target, u);
-                    return u.Def.Capacity > 0 && CommandMobile(target) ||
-                        target.Def.Capacity > 0 && CommandMobile(u);
+                    return CanCarry(u, target) || CanCarry(target, u);
                 case ActionKind.Unload: case ActionKind.Ferry: return u.Def.Capacity > 0;
                 default: return false;
             }

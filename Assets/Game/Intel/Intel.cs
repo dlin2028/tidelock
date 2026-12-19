@@ -38,7 +38,6 @@ namespace Tide
         IntelSide[] intelSides;
         int[] intelPlayerSide;
         int intelCells, intelChunkStride;
-        readonly int intelTileThreshold;
         NativeSightSamples intelSightTerrain;
 
         public void UpdateIntel()
@@ -161,7 +160,7 @@ namespace Tide
             return IntelRead(chunk, offset, IntelBand.Visual) | IntelRead(chunk, offset, IntelBand.Omni);
         }
 
-        internal float SonarRange(Unit u) => TieredRanges && u.Role == Role.Commander && u.Has(Enhancement.Torpedo)
+        internal float SonarRange(Unit u) => u.Role == Role.Commander && u.Has(Enhancement.Torpedo)
             ? Mathf.Max(u.Def.Sonar, combatCommanderTorpedo.Range) : u.Def.Sonar;
 
         internal float VisualRange(Unit u) => VisualRange(u, IntelSubmerged(u));
@@ -169,9 +168,7 @@ namespace Tide
         float VisualRange(Unit u, bool submerged)
         {
             Spec d = u.Def;
-            float range = Doctrines && u.Burrowed ? Mathf.Max(d.Vision, 70f) : d.Vision;
-            if (Doctrines && !UnitClasses && d.Id == "1.scout1" && u.BrigadeAnchored && BrigadeStopped(u))
-                range = Mathf.Min(range, 20f);
+            float range = d.Vision;
             if (submerged && d.WaterVision > 0) return d.WaterVision * (u.Ready ? 1 : .25f);
             if (!u.Ready) range *= .25f;
             return submerged ? Mathf.Min(range, IntelRevealRange) : range;
@@ -206,9 +203,9 @@ namespace Tide
             IntelPaint(u.Pos, d.Veil, bit, IntelBand.Veil);
             if (d.Jamming > 0)
             {
-                if (Doctrines && d.Id == "1.mobilejammer2")
+                if (d.Id == "1.mobilejammer2")
                 {
-                    if (BrigadeReady(u) && (UnitClasses || BrigadeStopped(u))) intelJammers.Add(u);
+                    if (BrigadeReady(u)) intelJammers.Add(u);
                     return;
                 }
                 IntelPaint(u.Pos, d.Jamming, bit, IntelBand.Jam);
@@ -219,7 +216,7 @@ namespace Tide
         void IntelPaintVision()
         {
 #if UNITY_6000_0_OR_NEWER
-            if (intelVisionSources.Count >= intelTileThreshold)
+            if (intelVisionSources.Count > 0)
             {
                 IntelPaintTiles();
                 return;
@@ -396,12 +393,12 @@ namespace Tide
         void IntelDecoys(Unit jammer)
         {
             uint friendly = IntelPlayerBit(jammer.Owner);
-            if (Doctrines && jammer.Def.Id == "1.mobilejammer2")
+            if (jammer.Def.Id == "1.mobilejammer2")
             {
                 uint excluded = friendly | IntelLight(jammer.Pos);
                 Vector2 shift = new Vector2(jammer.Pos.x < Size * .5f ? 36 : -36, 0);
                 int copies = 0;
-                foreach (Unit other in Nearby(jammer.Pos, BrigadePackRange))
+                foreach (Unit other in Nearby(jammer.Pos, DecoyRange))
                     if (BrigadeEchoSource(jammer, other))
                     {
                         IntelEcho(excluded, jammer, jammer.Id * 4 + copies, Map.Clamp(other.Pos + shift));

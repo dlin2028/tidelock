@@ -11,7 +11,6 @@ namespace Tide
         internal static readonly Color Interception = new Color32(255, 130, 173, 255);
         internal static readonly Color Construction = new Color32(255, 151, 48, 255);
         internal static readonly Color Shield = new Color32(187, 148, 255, 255);
-        internal static readonly Color Xebyll = new Color32(193, 239, 76, 255);
 
         internal static readonly Color Radar = new Color32(0, 249, 255, 255);
         internal static readonly Color Omni = new Color32(191, 121, 68, 255);

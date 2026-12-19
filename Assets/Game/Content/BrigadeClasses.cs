@@ -52,30 +52,21 @@ namespace Tide
             }
 
             Spec marshal = Caste("commander", "Hive marshal",
-                "Amphibious builder and radar picket. Paired marker rockets expose targets for the swarm. Can dive.");
-            Rack(marshal, 0, 2, true, 33, .7f, 1.7f, effect: Debuff.Expose, duration: 1.3f, budget: .9f);
+                "Amphibious builder and radar picket. Paired rockets cover the landing. Can dive.");
+            Rack(marshal, 0, 2, true, 33, BurstRadius(.7f), 1.7f, duration: 1.3f, budget: .9f);
 
             for (int i = 1; i <= 3; i++)
             {
-                string work = " Builds, repairs and reclaims. A surfaced Cutwater speeds coastal Brood Cell construction.";
-                Caste("engineer" + i, "Field builder", "Amphibious field crew with articulated tools." + work);
-                Spec rig = Caste("airengineer" + i, "Airfield crew",
-                    "Amphibious ground crew from the Aerie. Quick to reach forward sites. Use a transport for flight." + work);
-                rig.Speed *= 1.1f;
-                rig.Accel = rig.Speed * 2;
-                Caste("navalengineer" + i, "Pier weaver", "Long-reach amphibious dock crew with sonar." + work).Sonar = 14 + 4 * i;
+                Caste("engineer" + i, "Field builder",
+                    "Deploys floats to cross water. Articulated tools build, repair and reclaim on either shore.");
             }
-            specs["1.cell"].Description =
-                "Produces Latches and Needlebacks at normal cost. A nearby Latch, Night Braid or active Cross Current boosts production by 50%.";
-            specs["1.missile4"].Description =
-                "Connects all your Brood Cells while powered. Each works 50% faster at normal unit cost. Local relays give no further bonus.";
-            Spec latch = Caste("scout1", "Relay rover",
-                "Fast amphibious spotter. Automatically speeds production at Brood Cells within 300 m by 50%, even in motion.");
+            Spec latch = Caste("scout1", "Picket rover",
+                "Screens the approaches to a Brood Cell and detects submerged raiders.");
             latch.Accel *= 1.45f;
             latch.Turn = 210;
 
             Spec needle = Caste("tank1", "Pack runner",
-                "Fast four-wheel escort with alternating darts. Two more Needlebacks within 140 m increase damage by 20%.");
+                "Fast-turning escort. Flank heavy targets while Ghost Rams screen the approach.");
             Rack(needle, 0, 2, false, 28, .45f, 1.3f, 2, .1f).Turn = 145;
             needle.Accel *= 1.35f;
             needle.Turn = 205;
@@ -92,13 +83,13 @@ namespace Tide
             Rack(skim, 0, 2, true, 32, 1.6f, 1.5f, effect: Debuff.Corrode, duration: 1.9f, budget: .91f);
             skim.Turn = 190;
             Spec guard = Caste("heavy2", "Armored escort",
-                "Absorbs 40% of hostile damage to nearby T1 ground units within 120 m. Twin independent mounts cover the pack at rest and in motion.");
+                "A short-range interceptor covers the pack against incoming missiles. Two mounts engage independently.");
             Split(guard, 0, .4f);
             Rack(guard, 0, 2, true, 39, 1.8f, 1.8f);
-            Rack(guard, 1, 1, false, 31, .9f, .9f, effect: Debuff.Suppress, duration: .8f, budget: .85f);
+            Rack(guard, 1, 1, false, 31, BurstRadius(.9f), .9f, duration: .8f, budget: .85f);
             Spec dogleg = Caste("arty2", "Tracked siege battery",
-                "Fires a ripple of four high-arc rockets while stopped. Suppresses clustered enemies. Blasts can hit allies.");
-            Rack(dogleg, 0, 4, false, 75, 3.1f, 3.4f, 4, .3f, Debuff.Suppress, 1.5f, .92f).Min = 16;
+                "Stops to ripple four rockets across an area. Keep allies clear.");
+            Rack(dogleg, 0, 4, false, 75, BurstRadius(3.1f), 3.4f, 4, .3f, Debuff.None, 1.5f, .92f).Min = 16;
             Spec stitch = Caste("aa2", "Tether wasp",
                 "Linked tracking pods slow aircraft on approach so the rest of the screen can catch them.");
             Rack(stitch, 0, 2, true, 39, 1.2f, 1.2f, effect: Debuff.Slow, duration: 1.1f, budget: .92f);
@@ -124,8 +115,8 @@ namespace Tide
                 "Unarmed, fast-turning visual scout for a first pass over hostile territory.").Turn = 115;
             Caste("airradar2", "Listening wing",
                 "Forward-swept radar array. Maps distant contacts from above the pack. Unarmed and power dependent.").Fuel *= 1.12f;
-            Caste("airscout3", "Relay moth",
-                "Stealth radar scout. While cruising within 900 m, automatically speeds Brood Cell production by 50%.").Turn = 96;
+            Caste("airscout3", "Stealth pathfinder",
+                "Scouts landing sites and conceals the pack under its flight path from radar.").Turn = 96;
             Spec knife = Caste("fighter1", "Gnat pursuer",
                 "Fast-turning pursuit craft. Alternating trackers catch individual aircraft at close range.");
             Rack(knife, 0, 2, false, 24, 0, .7f).Arc = 138;
@@ -142,7 +133,7 @@ namespace Tide
             black.Guns[1] = new Gun { Kind = ShotKind.AntiMissile, Hits = Targets.None,
                 Range = 19, Speed = 119, Reload = 1.55f, Damage = 1 };
             Spec splinter = Caste("fighter3", "Veil escort",
-                "Conceals the flotilla from radar. A dorsal disruptor suppresses aircraft while sonar and linked torpedoes hunt ships and divers below.");
+                "Conceals allies from radar. A dorsal emitter covers the sky and linked torpedoes hunt submerged contacts.");
             splinter.Role = Role.Gunship;
             splinter.Speed = 13.2f;
             splinter.Accel = 8;
@@ -152,8 +143,8 @@ namespace Tide
             splinter.Drain = 29;
             splinter.Sonar = 39;
             Split(splinter, 0, .35f);
-            Gun pulseHead = Rack(splinter, 0, 1, false, 38, 1.7f, .9f, effect: Debuff.Suppress, duration: 1.2f, budget: .86f);
-            pulseHead.Kind = ShotKind.Disruptor;
+            Gun pulseHead = Rack(splinter, 0, 1, false, 38, BurstRadius(1.7f), .9f, duration: 1.2f, budget: .86f);
+            PulsePair(pulseHead);
             pulseHead.Arc = 360;
             Gun keel = Rack(splinter, 1, 2, true, 32, 3.9f, 2.4f);
             keel.Kind = ShotKind.Torpedo;
@@ -161,8 +152,8 @@ namespace Tide
             keel.Speed = 32;
             keel.Turn = 136;
             Spec cricket = Caste("bomber1", "Dust dropper",
-                "Drops a wide suppressive charge over the front line. Keep allies clear of the blast.");
-            Rack(cricket, 0, 1, false, 25, 3.9f, 4.8f, effect: Debuff.Suppress, duration: 2, budget: .86f);
+                "Drops a wide blast charge. Keep allies clear.");
+            Rack(cricket, 0, 1, false, 25, BurstRadius(3.9f), 4.8f, duration: 2, budget: .86f);
             Spec skimmer = Caste("navalbomber2", "Wake breaker",
                 "Lays three charges in a line across surface ships and floating yards. Blasts can hit allies.");
             Rack(skimmer, 0, 3, false, 30, 3.3f, 4.3f, 3, .2f).Spread = .6f;
@@ -181,8 +172,8 @@ namespace Tide
             Caste("transport2", "Cradle fly", "Six lift fans carry five slots, including a commander. Use ferry orders for repeated crossings.").Accel *= 1.24f;
 
             Spec wake = Caste("frigate1", "Pond skater",
-                "Fast surface picket. Two burst tubes mark threats for the flotilla. A rear pod covers aircraft.");
-            Rack(wake, 0, 2, false, 40, .7f, 2, 2, .2f, Debuff.Expose, 1.4f, .91f);
+                "Fast surface picket. Two burst tubes cover the waterline. A rear pod covers aircraft.");
+            Rack(wake, 0, 2, false, 40, BurstRadius(.7f), 2, 2, .2f, Debuff.None, 1.4f, .91f);
             Rack(wake, 1, 1, false, 26, .45f, 1.1f);
             wake.Turn = 91;
             Spec drowse = Caste("submarine1", "Diving louse",
@@ -194,8 +185,8 @@ namespace Tide
             knifeSub.Turn = 82;
             Caste("mobilesonar2", "Hydrophone raft",
                 "Unarmed listening raft with widely spaced receivers. Maps submerged contacts ahead of the flotilla.").Sonar = 118;
-            Spec cut = Caste("destroyer2", "Tracked landing craft",
-                "Amphibious assault platform. Can dive. While afloat within 260 m, speeds Brood Cell construction by 50%.");
+            Spec cut = Caste("destroyer2", "Coastal picket",
+                "Dives to scout a crossing. Wide sonar coverage protects coastal builders.");
             Rack(cut, 0, 3, false, 57, 2.2f, 2, 3, .2f);
             Rack(cut, 1, 2, false, 42, 1.6f, 1.3f);
             Spec flicker = Caste("cruiser2", "Screen raft",
@@ -203,13 +194,13 @@ namespace Tide
             Rack(flicker, 0, 3, true, 56, 2, 1.8f);
             Rack(flicker, 3, 2, false, 35, 1.7f, 1);
             Spec thunder = Caste("battleship3", "Tidal cordon",
-                "Heavy amphibious blockade platform on tracks. Ripple rockets suppress landings. Heavy torpedoes control the channel. Air and surface pods cover the crossing.");
+                "Amphibious blockade platform. Ripple rockets cover the beach while heavy torpedoes control the channel.");
             thunder.Role = Role.Destroyer;
             thunder.Layer = Layer.Amphibious;
             thunder.Sonar = 67;
             thunder.Turn = 71;
             Split(thunder, 0, .42f);
-            Gun denial = Rack(thunder, 0, 6, false, 78, 5.9f, 2.9f, 6, .2f, Debuff.Suppress, 1.4f, .94f);
+            Gun denial = Rack(thunder, 0, 6, false, 78, BurstRadius(5.9f), 2.9f, 6, .2f, Debuff.None, 1.4f, .94f);
             denial.Kind = ShotKind.Rocket;
             denial.Min = 7;
             denial.Speed = 74;
@@ -237,9 +228,9 @@ namespace Tide
                 "Stealth strategic platform with two magazine slots. Build ammunition and choose launch targets. Twin torpedoes defend it automatically.");
             Rack(telegram, 1, 2, true, 37, 4, 2);
             Spec estuary = Caste("walker4", "Estuary queen",
-                "Cloaked four-legged ambusher. Six staggered rockets, a shield disruptor and linked torpedoes. Can dive.");
+                "Stealth ambusher. Dives to evade visual contact and screens nearby allies from radar.");
             Rack(estuary, 0, 6, false, 62, 8.9f, 1.4f, 6, .1f);
-            Rack(estuary, 1, 1, false, 44, 7, 1.3f, effect: Debuff.Expose, duration: 1.2f, budget: .89f);
+            PulsePair(Rack(estuary, 1, 1, false, 44, BurstRadius(7), 1.3f, duration: 1.2f, budget: .89f));
             Rack(estuary, 2, 2, true, 46, 8, 1.4f);
             Spec below = Caste("carrier4", "Diving hive",
                 "Submersible air factory with fourteen staging slots. Surface to produce aircraft. A wide torpedo screen protects the hive underwater.");

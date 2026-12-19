@@ -142,12 +142,19 @@ namespace Tide
                 suspension.Follow(layout.Station(i), acceleration, tick * World.Dt, hoist?.Lowering == true);
                 var site = Vector3.zero;
                 var rest = Quaternion.identity;
+                float floats = 0;
                 if (hoist != null)
                 {
                     Vector2 p = hoist.Site;
                     float ground = world.Map.Height(p);
                     bool hover = passenger.Layer == Layer.Hover;
-                    site = V(p.x, hover ? Mathf.Max(0, ground) + .35f + size * .13f : ground, p.y);
+                    float liftHeight = passenger.Def.Pontoons ? 0 : .35f + size * .13f;
+                    site = V(p.x, hover ? Mathf.Max(0, ground) + liftHeight : ground, p.y);
+                    if (passenger.Def.Pontoons)
+                    {
+                        site.y = Mathf.Max(ground, -design.Draft * size);
+                        floats = FloatExtension(p, ground, size);
+                    }
                     var slope = ground > .02f || hover ? SurfaceTilt(p, Mathf.Max(.42f, size * .65f), hover) : Quaternion.identity;
                     rest = slope * Quaternion.Euler(0, hoist.Facing, 0);
                 }
@@ -161,7 +168,8 @@ namespace Tide
                 var frame = Matrix4x4.TRS(position, pose.Rotation, Vector3.one * size);
                 if (!small && Biped(passenger.Def))
                     DrawSlungWalker(camera, passenger, design, frame, tint, state, suspension.Legs ??= new Stride(), pose.Rise);
-                else DrawConstruction(camera, design, frame, tint, state, small, unitId: passenger.Id);
+                else DrawConstruction(camera, design, frame, tint, state, small, unitId: passenger.Id,
+                    floats: floats * Mathf.SmoothStep(1, 0, pose.Rise));
                 if (!small && groundShadow != null && pose.Rise < 1)
                     DrawContact(camera, passenger, design, point, size, pose.Rotation.eulerAngles.y, alpha * (1 - pose.Rise), position.y);
                 if (pose.Extension < .01f) continue;

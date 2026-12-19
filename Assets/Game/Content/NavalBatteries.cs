@@ -40,15 +40,15 @@ namespace Tide
 
     public static partial class Catalog
     {
-        static void ArrangeDeckGuns(Spec ship, int replayVersion)
+        static void ArrangeDeckGuns(Spec ship)
         {
             if (ship.Role is not (Role.Frigate or Role.Destroyer or Role.Cruiser or
                 Role.Battlecruiser or Role.Battleship) || ship.MadeAt != Branch.Naval) return;
 
             Gun bow = ship.MainBattery = ship.Guns[ship.Role == Role.Cruiser ? 3 : 0];
             bool capital = ship.Tier == 3;
-            bool battleship = replayVersion >= 39 && (ship.Role == Role.Battleship || ship.Id == "1.battleship3");
-            bool battlecruiser = replayVersion >= 40 && ship.Role == Role.Battlecruiser;
+            bool battleship = (ship.Role == Role.Battleship || ship.Id == "1.battleship3");
+            bool battlecruiser = ship.Role == Role.Battlecruiser;
             bool barge = ship.Role == Role.Battleship && ship.Faction == 0;
             Gun stern = barge && ship.Guns.Length > 3 ? ship.Guns[3] : null;
             int extra = (ship.Tier >= 2 && stern == null ? 1 : 0) + (capital ? 1 : 0);
@@ -72,18 +72,18 @@ namespace Tide
             foreach (Gun gun in ship.Guns)
             {
                 if (gun.Kind == ShotKind.Torpedo && (battleship || battlecruiser ||
-                    replayVersion >= 37 && ship.Role == Role.Destroyer && ship.Tier == 2))
+                    ship.Role == Role.Destroyer && ship.Tier == 2))
                     ship.BowTorpedo = gun;
                 if (gun.Deck.Main || gun.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo) continue;
                 if (ship.Role == Role.Frigate)
                 {
                     Place(gun, -1.34f, .39f, .083f, .31f, 10, false);
-                    if (replayVersion >= 36 && gun.Hits == Targets.Air) ship.DeckAirDefense = gun;
+                    if (gun.Hits == Targets.Air) ship.DeckAirDefense = gun;
                 }
                 else if (gun.Hits == Targets.Air)
                 {
                     Place(gun, capital ? .465f : .69f, capital ? .75f : .57f, .101f, .43f, 5, false);
-                    if (battleship || battlecruiser || replayVersion >= 38 && ship.Role == Role.Cruiser)
+                    if (battleship || battlecruiser || ship.Role == Role.Cruiser)
                         ship.DeckAirDefense = gun;
                 }
                 else

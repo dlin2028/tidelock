@@ -18,7 +18,7 @@ namespace Tide
             Role.Scout or Role.Radar or Role.Jammer => true,
             Role.Tank or Role.Artillery => d.Tier == 1,
             Role.AA => d.Tier < 3,
-            Role.Engineer => d.MadeAt == Branch.Air || d.MadeAt == Branch.Land && d.Tier == 1,
+            Role.Engineer => d.Tier == 1,
             _ => false
         };
 
@@ -28,7 +28,6 @@ namespace Tide
             bool wheels = BrigadeWheeled(d);
             design.Profile = d.Role switch
             {
-                Role.Engineer when d.MadeAt == Branch.Naval => V(.808f, .833f, 1.113f),
                 Role.Engineer => V(.85f, .86f, 1.084f),
                 Role.Heavy => V(.819f, .752f, 1.104f),
                 Role.AA or Role.Artillery => V(.89f, .84f, 1.052f),
@@ -44,8 +43,8 @@ namespace Tide
             design.Length = length;
             design.Width = frame.Axle + frame.Belt;
             var b = design.Hull;
-            bool marine = d.Layer == Layer.Amphibious;
-            bool blade = d.Role == Role.Engineer && d.MadeAt == Branch.Land;
+            bool marine = d.Layer == Layer.Amphibious || d.Pontoons;
+            bool blade = d.Role == Role.Engineer;
             float bow = length * (marine && !blade ? 1.185f : 1.096f);
             b.Loft(0, Joint, f.Plate, .36f,
                 (-length * .989f, deck - .145f, beam * .77f, .088f),
@@ -231,99 +230,35 @@ namespace Tide
             b.Box(0, -.45f - cab * .629f, cab * .85f, cab * .091f, roof + .018f, roof + .023f, f.Stripe);
             b.Panel(0, -.452f, cab * .509f, cab * .42f, roof + .024f, f);
             b.Hull(Chamfer, 0, .241f, .21f * tier, .205f, deck - .091f, deck + .106f, Joint, f.Plate);
-            bool dock = d.MadeAt == Branch.Naval;
-            if (dock) BrigadeDockGear(design, tier, deck, f);
-            if (d.MadeAt == Branch.Air && tier == 3)
-            {
-                b.Hull(Chamfer, 0, -1.273f, .649f, .104f, deck - .243f, deck - .077f, Joint, Warning);
-                b.Box(0, -1.273f, .409f, .073f, deck - .082f, deck - .065f, f.Plate);
-            }
             for (int i = 0; i < tier; i++)
             {
                 float x = (i - (tier - 1) * .5f) * .421f;
                 b.Post(x, .241f, deck + .081f, deck + .144f, .163f, Steel);
                 b.Post(x, .241f, deck + .141f, deck + .164f, .148f, Warning);
                 b.Post(x, .241f, deck + .163f, deck + .21f, .119f, Joint);
-                EngineerArm(design, V(x, deck + .201f, .241f), (dock ? 1.014f : .782f) + tier * .082f, f);
+                EngineerArm(design, V(x, deck + .201f, .241f), .782f + tier * .082f, f);
             }
-            if (dock) return;
             for (int s = -1; s <= 1; s += 2)
             {
-                if (d.MadeAt == Branch.Air)
+                bool heavy = tier == 3;
+                float reach = heavy ? 1.412f : bow + .067f;
+                float span = heavy ? .422f : .33f;
+                float aft = heavy ? -.758f : -.434f;
+                b.Hull(Chamfer, .457f * s, aft, .164f, heavy ? .574f : .371f,
+                    deck - .112f, deck + .117f, f.Plate, f.Plate);
+                BrigadeRadiator(b, f, s, V(.389f, deck + .147f, heavy ? -.201f : -.096f),
+                    V(.459f, deck + .224f, heavy ? -.76f : -.694f), .11f);
+                BrigadeRail(b, d, .562f * s, deck + .117f, aft - .249f, aft + .249f);
+                b.Tube(V(.322f * s, .278f, .614f), V(.491f * s, .173f, reach), .051f, .041f, Joint);
+                b.Hull(Chamfer, span * s, reach, span + .014f, .048f, .071f, heavy ? .401f : .334f,
+                    Steel, Warning, .11f, s * 8);
+                if (!heavy)
                 {
-                    b.Hull(Chamfer, .386f * s, -.538f, .128f, .422f, deck - .126f, deck + .09f,
-                        Joint, f.Plate, .14f, -s * 10);
-                    BrigadeRadiator(b, f, s, V(.313f, deck + .109f, -.085f),
-                        V(.507f, deck + .192f, -1.126f), .131f);
-                    b.Tube(V(.26f * s, deck - .14f, -.913f), V(.26f * s, deck - .16f, -1.281f),
-                        .074f, .043f, Steel, 8, Warning);
+                    b.Hull(Chamfer, span * s, reach, span, .063f, .062f, .124f, Joint, Steel, .12f, s * 8);
+                    for (int i = -1; i <= 1; i++)
+                        b.Box(s * (span + .206f * i), reach + .046f - .029f * i, .013f, .014f,
+                            .117f, .31f, Joint, s * 8);
                 }
-                else
-                {
-                    bool heavy = tier == 3;
-                    float reach = heavy ? 1.412f : bow + .067f;
-                    float span = heavy ? .422f : .33f;
-                    float aft = heavy ? -.758f : -.434f;
-                    b.Hull(Chamfer, .457f * s, aft, .164f, heavy ? .574f : .371f,
-                        deck - .112f, deck + .117f, f.Plate, f.Plate);
-                    BrigadeRadiator(b, f, s, V(.389f, deck + .147f, heavy ? -.201f : -.096f),
-                        V(.459f, deck + .224f, heavy ? -.76f : -.694f), .11f);
-                    BrigadeRail(b, d, .562f * s, deck + .117f, aft - .249f, aft + .249f);
-                    b.Tube(V(.322f * s, .278f, .614f), V(.491f * s, .173f, reach), .051f, .041f, Joint);
-                    b.Hull(Chamfer, span * s, reach, span + .014f, .048f, .071f, heavy ? .401f : .334f,
-                        Steel, Warning, .11f, s * 8);
-                    if (!heavy)
-                    {
-                        b.Hull(Chamfer, span * s, reach, span, .063f, .062f, .124f, Joint, Steel, .12f, s * 8);
-                        for (int i = -1; i <= 1; i++)
-                            b.Box(s * (span + .206f * i), reach + .046f - .029f * i, .013f, .014f,
-                                .117f, .31f, Joint, s * 8);
-                    }
-                }
-            }
-        }
-
-        private static void BrigadeDockGear(Design design, int tier, float deck, Finish f)
-        {
-            var b = design.Hull;
-            float span = tier == 1 ? .603f : tier == 2 ? .742f : .865f;
-            float width = tier == 1 ? .119f : .159f;
-            float length = tier == 1 ? .714f : 1.279f;
-            design.Width = span + width;
-            for (int s = -1; s <= 1; s += 2)
-            {
-                float x = s * span;
-                b.Loft(x, Joint, f.Plate, .55f, (-length, .349f, width * .67f, .109f),
-                    (-.61f * length, .379f, width, .214f), (.47f * length, .379f, width, .214f),
-                    (1.08f * length, .454f, width * .43f, .072f));
-                b.Box(x, -.051f, width * .62f, .449f * length, .576f, .607f, f.Plate);
-                BrigadeRadiator(b, f, s, V(span - .033f, .629f, .581f * length),
-                    V(span + .036f, .682f, .038f * length), width * .798f);
-                b.Post(x, -.31f * length, .57f, .691f, .038f, Steel);
-                b.Post(x, -.31f * length, .688f, .712f, .051f, Warning);
-                if (tier == 1) continue;
-                for (int end = -1; end <= 1; end += 2)
-                    b.Box(.703f * x, .433f * end, .335f * span, .083f, deck - .125f, deck + .013f, Steel);
-                if (tier == 2)
-                {
-                    b.Tube(V(.337f * s, deck - .065f, -.781f), V(.289f * s, deck + .012f, -1.186f),
-                        .072f, .056f, Joint);
-                    b.Tube(V(.251f * s, deck, -1.186f), V(.312f * s, deck, -1.186f), .131f, .131f, Warning, 10);
-                }
-                else
-                {
-                    b.Tube(V(x, deck - .068f, -.128f), V(.742f * x, deck + .77f, -.128f),
-                        .079f, .061f, f.Plate, 6);
-                    StriderPiston(b, V(x, deck, -.782f), V(.792f * x, deck + .603f, -.128f), .054f);
-                }
-            }
-            if (tier == 2)
-                b.Tube(V(-.27f, deck, -1.186f), V(.27f, deck, -1.186f), .096f, .096f, Steel, 12);
-            if (tier == 3)
-            {
-                b.Hull(Chamfer, 0, -.128f, .739f, .089f, deck + .693f, deck + .801f, f.Plate, Warning);
-                b.Box(0, -.128f, .594f, .049f, deck + .8f, deck + .818f, Joint);
-                b.Hull(Chamfer, .163f, -.128f, .106f, .123f, deck + .652f, deck + .845f, Steel, f.Stripe);
             }
         }
 

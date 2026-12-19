@@ -43,10 +43,7 @@ namespace Tide
                 case "station2": case "station3":
                     Intel(14); break;
                 case "engineer1": case "engineer2": case "engineer3":
-                case "airengineer1": case "airengineer2": case "airengineer3":
-                case "navalengineer1": case "navalengineer2": case "navalengineer3":
-                    Intel(d.Tier == 1 ? 18 : d.Tier == 2 ? 20 : 26,
-                        sonar: d.Sonar == 0 ? 0 : d.Tier == 1 ? 16 : d.Tier == 2 ? 24 : 36);
+                    Intel(d.Tier == 1 ? 18 : d.Tier == 2 ? 20 : 26);
                     break;
 
                 case "radar1": Intel(20, 116); break;

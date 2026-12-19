@@ -7,6 +7,11 @@ namespace Tide
 {
     public static class Test
     {
+        // Historical wire values must never activate another ability.
+        public const Enhancement RetiredCloak = (Enhancement)8;
+        public const Enhancement RetiredTeleport = (Enhancement)9;
+        public const ActionKind RetiredTeleportOrder = (ActionKind)23;
+
         static StreamWriter log;
         public static void Invoke(string suite, string output)
         {

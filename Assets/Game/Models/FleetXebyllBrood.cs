@@ -285,7 +285,7 @@ namespace Tide
                     XebyllFeelers(design, f, deck, 3, .246f, .59f);
                     break;
                 case Role.Engineer:
-                    XebyllEngineer(design, d.MadeAt, tier, f, deck, frame);
+                    XebyllEngineer(design, tier, f, deck, frame);
                     break;
                 case Role.Shield:
                 case Role.Jammer:

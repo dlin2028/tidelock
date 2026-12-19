@@ -8,7 +8,7 @@ namespace Tide
 
         private bool MotionCanSeekShot(Unit u)
         {
-            if (!seekFiringPositions || !u.Powered || u.Paused || !CommandMobile(u) ||
+            if (!u.Powered || u.Paused || !CommandMobile(u) ||
                 u.Layer == Layer.Air || u.Owner < 0 || u.First == null) return false;
             return u.First.Kind switch
             {
@@ -43,8 +43,8 @@ namespace Tide
             {
                 Gun gun = CombatGunAt(u, slot);
                 if (gun == null || CombatManual(gun) || CombatIntercepts(gun) || (gun.Hits & mask) == 0 ||
-                    !CombatCanUseGun(category, gun) || !CombatHasContact(gun, contact)) continue;
-                float range = Doctrines ? IskurRange(u, gun, target, target.Pos, at: position) : CombatRange(u, gun);
+                    !CombatCanUseGun(category, gun) || contact < Visibility.Unknown) continue;
+                float range = IskurRange(u, gun, target);
                 if (distance < gun.Min * gun.Min || distance > range * range) continue;
                 ShotPath path = CombatShotPath(CombatMuzzle(u, gun, position, height), gun, target);
                 if (path == ShotPath.Clear) return path;

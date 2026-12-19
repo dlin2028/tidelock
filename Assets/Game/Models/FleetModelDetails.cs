@@ -15,7 +15,7 @@ namespace Tide
             switch (model)
             {
                 case Role.Commander: CommanderOutfit(d, b, f); break;
-                case Role.Engineer: EngineerOutfit(design, d, b, f); break;
+                case Role.Engineer: EngineerOutfit(design, b, f); break;
                 case Role.Scout: ScoutOutfit(d, b, f); break;
                 case Role.Tank: TankOutfit(d, b, f); break;
                 case Role.Heavy: HeavyOutfit(d, b, f); break;
@@ -166,9 +166,6 @@ namespace Tide
                 case "1.aa1": BrigadeWispnetDetails(b, f); break;
                 case "1.aa2": BrigadeStitchDetails(b, f); break;
                 case "1.aa3": BrigadeTripwireDetails(d, b, f); break;
-                case "1.airengineer1": BrigadeThreaderIAirworksDetails(d, b, f); break;
-                case "1.airengineer2": BrigadeThreaderIIAirworksDetails(d, b, f); break;
-                case "1.airengineer3": BrigadeThreaderIIIAirworksDetails(d, b, f); break;
                 case "1.arty1": BrigadeShrapnelKiteDetails(b, f); break;
                 case "1.arty2": BrigadeDoglegDetails(b, f); break;
                 case "1.engineer1": BrigadeThreaderIDetails(d, b, f); break;
@@ -179,9 +176,6 @@ namespace Tide
                 case "1.mobilejammer2": BrigadeFalseFlagDetails(d, b, f); break;
                 case "1.mobileradar2": BrigadeRasterDetails(d, b, f); break;
                 case "1.mobileshield2": BrigadeSilkdomeDetails(d, b, f); break;
-                case "1.navalengineer1": BrigadeThreaderILittoralDetails(b, f); break;
-                case "1.navalengineer2": BrigadeThreaderIILittoralDetails(d, b, f); break;
-                case "1.navalengineer3": BrigadeThreaderIIILittoralDetails(d, b, f); break;
                 case "1.scout1": BrigadeLatchDetails(b, f); break;
                 case "1.tank1": BrigadeNeedlebackDetails(b, f); break;
                 case "1.tank2": BrigadeSkimbladeDetails(b, f); break;
@@ -274,9 +268,6 @@ namespace Tide
                 case "0.aa1": GeuClearspanDetails(b, f); break;
                 case "0.aa2": GeuAirgapDetails(b, f); break;
                 case "0.aa3": GeuSkyblockDetails(b, f); break;
-                case "0.airengineer1": GeuRivetIAirworksDetails(design, b, f); break;
-                case "0.airengineer2": GeuRivetIIAirworksDetails(b, f); break;
-                case "0.airengineer3": GeuRivetIIIAirworksDetails(design, b, f); break;
                 case "0.arty1": GeuBarrowDetails(b, f); break;
                 case "0.arty2": GeuRailCartDetails(b, f); break;
                 case "0.engineer1": GeuRivetIDetails(design, b, f); break;
@@ -287,9 +278,6 @@ namespace Tide
                 case "0.mobilejammer2": GeuCrosswireDetails(b, f); break;
                 case "0.mobileradar2": GeuFarwatchDetails(b, f); break;
                 case "0.mobileshield2": GeuQuartermasterDetails(b, f); break;
-                case "0.navalengineer1": GeuRivetILittoralDetails(design, b, f); break;
-                case "0.navalengineer2": GeuRivetIILittoralDetails(design, b, f); break;
-                case "0.navalengineer3": GeuRivetIIILittoralDetails(design, b, f); break;
                 case "0.scout1": GeuWaymarkDetails(b, f); break;
                 case "0.tank1": GeuHearthDetails(b, f); break;
                 case "0.tank2": GeuMarshlineDetails(b, f); break;
@@ -382,9 +370,6 @@ namespace Tide
                 case "2.aa1": IskurReflexDetails(b, f); break;
                 case "2.aa2": IskurGlintDetails(b, f); break;
                 case "2.aa3": IskurDivergenceDetails(b, f); break;
-                case "2.airengineer1": IskurCaliperIAirworksDetails(b, f); break;
-                case "2.airengineer2": IskurCaliperIIAirworksDetails(b, f); break;
-                case "2.airengineer3": IskurCaliperIIIAirworksDetails(b, f); break;
                 case "2.arty1": IskurPrismDetails(b, f); break;
                 case "2.arty2": IskurRuleOfThreeDetails(b, f); break;
                 case "2.engineer1": IskurCaliperIDetails(b, f); break;
@@ -395,9 +380,6 @@ namespace Tide
                 case "2.mobilejammer2": IskurScatterplateDetails(b, f); break;
                 case "2.mobileradar2": IskurBerylEyeDetails(d, b, f); break;
                 case "2.mobileshield2": IskurFacetDetails(b, f); break;
-                case "2.navalengineer1": IskurCaliperILittoralDetails(d, b, f); break;
-                case "2.navalengineer2": IskurCaliperIILittoralDetails(d, b, f); break;
-                case "2.navalengineer3": IskurCaliperIIILittoralDetails(b, f); break;
                 case "2.scout1": IskurPinlightDetails(b, f); break;
                 case "2.tank1": IskurVaneDetails(b, f); break;
                 case "2.tank2": IskurFoilDetails(b, f); break;
@@ -488,17 +470,11 @@ namespace Tide
                 case "3.wall1": XebyllCinderwallDetails(b, f); break;
 
                 case "3.aa3": XebyllCoalWaspDetails(b, f); break;
-                case "3.airengineer1": XebyllKilnbackIAirworksDetails(b, f); break;
-                case "3.airengineer2": XebyllKilnbackIIAirworksDetails(b, f); break;
-                case "3.airengineer3": XebyllKilnbackIIIAirworksDetails(b, f); break;
                 case "3.arty1": XebyllSporeSeederDetails(b, f); break;
                 case "3.engineer1": XebyllKilnbackIDetails(b, f); break;
                 case "3.engineer2": XebyllKilnbackIIDetails(b, f); break;
                 case "3.engineer3": XebyllKilnbackIIIDetails(b, f); break;
                 case "3.mobileradar2": XebyllCrestEarDetails(b, f); break;
-                case "3.navalengineer1": XebyllKilnbackILittoralDetails(b, f); break;
-                case "3.navalengineer2": XebyllKilnbackIILittoralDetails(b, f); break;
-                case "3.navalengineer3": XebyllKilnbackIIILittoralDetails(b, f); break;
                 case "3.scout1": XebyllHushlingDetails(b, f); break;
             }
         }

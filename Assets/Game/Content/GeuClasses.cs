@@ -16,22 +16,18 @@ namespace Tide
             }
 
             var grant = Class("commander", "Forward command post",
-                "Builds, dives and holds the line. Its short bursts suppress return fire.");
-            GeuFire(grant.Guns[0], 32, 0, 1, 2, 1.1f, .2f, effect: Debuff.Suppress, duration: .7f, share: .95f);
+                "Builds, dives and covers a landing with short area bursts.");
+            GeuFire(grant.Guns[0], 32, BurstRadius(0), 1, 2, 1.1f, .2f, duration: .7f, share: .95f);
 
             for (int i = 1; i <= 3; i++)
             {
                 string land = i == 1 ? "Field workshop" : i == 2 ? "Armored dozer" : "Bridge erector";
-                string air = i == 1 ? "Airfield tug" : i == 2 ? "Flight line crane" : "Gantry tractor";
-                string sea = i == 1 ? "Shore tractor" : i == 2 ? "Salvage pontoon" : "Dockside crane";
-                Class("engineer" + i, land, "Builds on land. Repairs nearby armor between jobs, even on the move. Park to receive tows.");
-                Class("airengineer" + i, air, "Land builder from air factories. Repairs nearby armor between jobs. Park to receive tows.");
-                Class("navalengineer" + i, sea, "Crosses the seabed to build coastal bases. Repairs nearby ships between jobs.");
+                Class("engineer" + i, land, "Deploys floats to cross water. Automatically repairs nearby armor on land and ships while afloat.");
             }
             var waymark = Class("scout1", "4×4 recon buggy", "Fast, unarmed observer. Tracks exposed approaches ahead of the mortar teams.");
             waymark.Turn = 185;
             waymark.Accel *= 1.28f;
-            var hearth = Class("tank1", "8×8 patrol gun", "Alternates two autocannons on the move. A Stone Regiment nearby speeds up reloading.");
+            var hearth = Class("tank1", "8×8 patrol gun", "Alternates two autocannons on the move. Screen mortar half-tracks and radar vehicles.");
             GeuFire(hearth.Guns[0], 28, 0, 2, 1, .8f);
             hearth.Turn = 155;
             hearth.Accel *= 1.18f;
@@ -41,8 +37,8 @@ namespace Tide
             var clearspan = Class("aa1", "Flak buggy", "Three alternating barrels cover passing aircraft. Travels with the first patrols.");
             GeuFire(clearspan.Guns[0], 27, .75f, 3, 3, .95f, .1f);
 
-            var marshline = Class("tank2", "Diving troop carrier", "Ferries two light T1 units along the seabed. Suppresses defenders on landing.");
-            GeuFire(marshline.Guns[0], 32, 1.3f, 1, 3, 1.6f, .2f, effect: Debuff.Suppress, duration: 1, share: .94f);
+            var marshline = Class("tank2", "Diving troop carrier", "Ferries two light T1 units along the seabed. Covers disembarkation with short bursts.");
+            GeuFire(marshline.Guns[0], 32, BurstRadius(1.3f), 1, 3, 1.6f, .2f, duration: 1, share: .94f);
             var lockplate = Class("heavy2", "Breach plow", "Fires both main barrels together. An independent close defense gun covers the plow.");
             Gun plow = lockplate.Guns[0];
             lockplate.Guns = new[] { plow, new Gun { Kind = ShotKind.Bolt, Speed = 83, Damage = plow.Damage, Reload = plow.Reload, Salvo = plow.Salvo } };
@@ -57,7 +53,7 @@ namespace Tide
             GeuFire(rack, 71, 3.7f, 6, 6, 3.4f, .2f);
             var airgap = Class("aa2", "Missile half-track", "Four launch rails fire in succession to catch fast aircraft. Shields the supply route.");
             GeuFire(airgap.Guns[0], 41, 1.25f, 4, 4, 1.5f, .2f);
-            Class("mobileshield2", "Recovery truck", "Repairs nearby armor while empty. Load a damaged vehicle for automatic delivery to a parked Rivet or local recovery.");
+            Class("mobileshield2", "Field repair truck", "Repairs one nearby armored vehicle at a time, even on the move and under fire. Guard it to stay alongside.");
             Class("mobileradar2", "Survey mast", "Tracks distant contacts for long-range rocket teams. Escort the exposed radar mast.");
             var crosswire = Class("mobilejammer2", "Missile defense truck",
                 "Intercepts incoming rockets and tactical missiles within 200 m. Travels with the convoy.");
@@ -65,9 +61,9 @@ namespace Tide
             crosswire.Guns = new[] { new Gun { Kind = ShotKind.AntiMissile, Hits = Targets.None,
                 Speed = 128, Range = 20, Reload = 1.4f, Damage = 1, Barrels = 2 } };
 
-            var stone = Class("heavy3", "Fire control crawler",
-                "Marks targets for extra damage. Hearth and Lockplate reload 25% faster within 240 m. Extra leaders give no further bonus.");
-            GeuFire(stone.Guns[0], 45, 3.4f, 2, 2, 1.45f, .3f, effect: Debuff.Expose, duration: 1.3f, share: .9f);
+            var stone = Class("heavy3", "Armored radar picket",
+                "Tracks approaching columns for mortar crews. Its main battery covers the forward screen.");
+            GeuFire(stone.Guns[0], 45, BurstRadius(3.4f), 2, 2, 1.45f, .3f, duration: 1.3f, share: .9f);
             GeuFire(stone.Guns[1], 27, 1.65f, 2, 1, 1.2f, linked: true);
             var sky = Class("aa3", "Air defense battery", "Long-range missiles alternate across six rails. Twin rapid-fire guns engage aircraft at close range.");
             GeuFire(sky.Guns[0], 59, 3.4f, 6, 6, 1.8f, .1f);
@@ -77,8 +73,8 @@ namespace Tide
             Class("airscout1", "Observation drone", "Twin-boom visual scout. Turns tightly above a patrol route.");
             specs["0.airscout1"].Turn = 111;
             Class("airradar2", "Early warning plane", "Rotating radar covers an advancing air group. Keep an escort close by.");
-            var glacier = Class("airscout3", "Aerial tanker",
-                "Shares fuel with the lowest-fuel aircraft within 240 m in flight. Keeps a quarter tank for the return trip.");
+            var glacier = Class("airscout3", "Maritime patrol aircraft",
+                "Long-endurance patrols find submerged contacts for torpedo aircraft and coastal escorts.");
             glacier.Fuel = 450;
             glacier.Vision = 51;
             glacier.Speed = 24;
@@ -104,8 +100,8 @@ namespace Tide
             GeuFire(depth.Guns[0], 34, 2.2f, 1, 1, 2.8f, effect: Debuff.Slow, duration: 1.45f, share: .96f);
             var trestle = Class("bomber3", "Penetration wing", "A broad flying wing releases three heavy charges along a single strike path. Clear friendly units first.");
             GeuFire(trestle.Guns[0], 35, 8.8f, 3, 3, 5.1f, .1f);
-            var brace = Class("gunship2", "Attack helicopter", "Loiters over the column. A swiveling chin gun suppresses surface targets in short bursts.");
-            GeuFire(brace.Guns[0], 30, 1.2f, 3, 3, .65f, .1f, effect: Debuff.Suppress, duration: .55f, share: .93f);
+            var brace = Class("gunship2", "Attack helicopter", "Loiters over the column. A swiveling chin gun fires short bursts at surface groups.");
+            GeuFire(brace.Guns[0], 30, BurstRadius(1.2f), 3, 3, .65f, .1f, duration: .55f, share: .93f);
             Class("transport1", "Sling helicopter", "Carries two light units over water and cliffs. A ferry order repeats the crossing.");
             Class("transport2", "Tandem heavy lift", "Five cargo slots let it carry a commander. A ferry order keeps reinforcements moving.");
             Class("bomber4", "Heavy air bridge", "Six lift fans and ten cargo slots move a mechanized reserve. Escort it over contested ground.");
@@ -133,22 +129,22 @@ namespace Tide
             GeuFire(second, 103, 6.7f, 3, 3, 3.6f, .3f, share: .48f);
             GeuFire(inland.Guns[1], 36, 2.9f, 2, 1, .8f);
             GeuFire(inland.Guns[2], 35, 2.25f, 2, 2, 1.4f);
-            var forty = Class("battlecruiser3", "Pursuit hydrofoil", "Marks targets with rapid bow fire. Separate torpedo and air defense mounts cover the flanks.");
-            GeuFire(forty.Guns[0], 65, 3.3f, 3, 3, 1.7f, .2f, effect: Debuff.Expose, duration: 1, share: .91f);
+            var forty = Class("battlecruiser3", "Pursuit hydrofoil", "Rapid bow fire covers the pursuit. Separate mounts defend against submarines and aircraft.");
+            GeuFire(forty.Guns[0], 65, BurstRadius(3.3f), 3, 3, 1.7f, .2f, duration: 1, share: .91f);
             GeuFire(forty.Guns[1], 42, 3.9f, 2, 1, 1.9f, linked: true);
             GeuFire(forty.Guns[2], 43, 2.1f, 2, 1, 1.8f, linked: true);
             forty.Accel *= 1.25f;
             forty.Turn = 73;
-            var tender = Class("carrier3", "Floating dry dock", "Repairs one nearby ship at a time, even underway. Ships must be out of fire for three seconds.");
+            var tender = Class("carrier3", "Fleet workshop", "Repairs a nearby ship while underway or under fire. Guard it to stay alongside.");
             GeuFire(tender.Guns[0], 45, 2.35f, 3, 3, 1.55f, .3f);
             var signal = Class("missilesub3", "Strategic patrol sub", "Stockpiles two strategic missiles for manual launch. Alternating torpedoes defend the patrol route.");
             GeuFire(signal.Guns[1], 35, 3.4f, 2, 1, 1.7f);
 
-            var foundry = Class("bastion4", "Siege assembly line", "Builds ground forces under a shield. Linked siege guns and two defense mounts protect the line.");
+            var foundry = Class("bastion4", "Siege assembly line", "Stop to assemble light reinforcements under the shield. Siege guns cover the approach.");
             GeuFire(foundry.Guns[0], 126, 10, 2, 1, 3.5f, linked: true);
             GeuFire(foundry.Guns[1], 46, 7.4f, 1, 3, .8f, .1f);
             GeuFire(foundry.Guns[2], 43, 4.9f, 2, 2, 1.3f);
-            var forge = Class("breakwater4", "Submersible factory", "Builds amphibious units on the seabed and regular armor ashore. A bow gun covers the landing.");
+            var forge = Class("breakwater4", "Submersible factory", "Crosses underwater. Stop on dry land to assemble light reinforcements.");
             GeuFire(forge.Guns[0], 66, 8, 1, 3, 1, .1f);
             GeuFire(forge.Guns[1], 78, 9, 1, 2, .95f, .35f);
         }

@@ -141,13 +141,6 @@ namespace Tide
                 while (replay.Tick < saved.Duration) replay.Step(saved.At(replay.Tick, ref cursor));
                 Test.Check("29.04", saved.Matches(replay), "Solo sandbox replay reconstructed both armies and their combat.");
             }
-            using (var legacy = new World(solo, 26))
-            {
-                legacy.Issue(enemy);
-                Test.Check("28.04", legacy.Players.Length == 1 && legacy.Players[0].Count == 2,
-                    "Pre-v27 solo recordings keep the original roster and local spawn behavior.");
-            }
-
             Setup teams = Fixture(Rule.Sandbox, 4);
             teams.Seats[2].Team = teams.Seats[1].Team;
             teams.Cap = 2;

@@ -121,7 +121,7 @@ namespace Tide
                 float expected = unit.Def.Mass * .55f;
                 bool hidden = sea || world.Seen(0, wreck) == Visibility.Hidden && !world.Near(wreck.Pos, 1).Contains(wreck);
                 if (sea) Step(world, Mathf.CeilToInt(ruin.Settle / World.Dt));
-                var worker = world.Add(world.Specs[sea ? "0.navalengineer3" : "0.engineer3"], 0, wreck.Pos + Vector2.up * 6);
+                var worker = world.Add(world.Specs["0.engineer3"], 0, wreck.Pos + Vector2.up * 6);
                 Issue(world, worker, ActionKind.Reclaim, wreck);
                 if (!sea) Step(world, ruin.ImpactTick - world.Tick);
                 bool intact = Close(wreck.Salvage, expected) && world.Players[0].Reclaimed == 0;

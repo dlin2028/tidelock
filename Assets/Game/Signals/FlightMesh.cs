@@ -12,11 +12,12 @@ namespace Tide
         readonly Mesh mesh;
         readonly List<Vector3> positions;
         readonly List<Vector4> parameters;
+        readonly List<Vector4> offsets = new List<Vector4>();
         readonly List<Color> colors;
         readonly List<int> indices;
         Camera view;
         Vector3 right, up, forward;
-        public int Count => positions.Count / 4;
+        public int Count { get; private set; }
 
         public FlightMesh(int quads = 1024)
         {
@@ -40,16 +41,99 @@ namespace Tide
             right = basis.right;
             up = basis.up;
             forward = basis.forward;
+            Count = 0;
+            offsets.Clear();
+            indices.Clear();
             positions.Clear();
             parameters.Clear();
             colors.Clear();
         }
 
-        public void Glow(Vector3 center, float radius, Color color)
+        public void Glow(Vector3 center, float radius, Color color, bool lens = false)
         {
             if (radius <= 0 || color.a <= 0) return;
             Quad(center - up * radius, center + up * radius, right * radius, right * radius,
-                color, color, Sprite.Glow, 0, 0);
+                color, color, lens ? -7f : (float)Sprite.Glow, 0, 1, 1);
+        }
+
+        // Each shell carries its own faction, so multiple detonations can share a draw call.
+        public int BlastFaction { get; set; }
+        public float BlastFloor { get; set; }
+        public enum Shell { Core = -1, Fire = -2, Pressure = -3, Smoke = -4, Torus = -6 }
+
+        sealed class Sphere
+        {
+            public readonly Vector3[] Directions;
+            public readonly int[] Triangles;
+
+            public Sphere(int sides, bool dome = false)
+            {
+                int rows = dome ? sides / 4 : sides / 2;
+                Directions = new Vector3[sides * (rows + 1)];
+                Triangles = new int[sides * rows * 6];
+                for (int row = 0; row <= rows; row++)
+                {
+                    float pitch = Mathf.PI * .5f - row * (2 * Mathf.PI / sides);
+                    for (int col = 0; col < sides; col++)
+                    {
+                        float yaw = col * (2 * Mathf.PI / sides);
+                        int i = row * sides + col;
+                        Directions[i] = new Vector3(Mathf.Cos(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch),
+                            Mathf.Sin(yaw) * Mathf.Cos(pitch));
+                        if (row == rows) continue;
+                        int next = row * sides + (col + 1) % sides;
+                        int j = i * 6;
+                        Triangles[j] = i;
+                        Triangles[j + 1] = next;
+                        Triangles[j + 2] = i + sides;
+                        Triangles[j + 3] = next;
+                        Triangles[j + 4] = next + sides;
+                        Triangles[j + 5] = i + sides;
+                    }
+                }
+            }
+        }
+
+        static readonly Sphere FireSurface = new Sphere(64);
+        static readonly Sphere SmallSurface = new Sphere(32);
+        static readonly Sphere VaporSurface = new Sphere(16);
+        static readonly Sphere PressureDome = new Sphere(48, true);
+
+        public void Volume(Shell shell, Vector3 center, float radius, Color color, int seed, float age, float aspect = 1)
+        {
+            if (radius <= 0 || color.a <= 0 || aspect <= 0) return;
+            var shape = shell switch
+            {
+                Shell.Pressure => PressureDome,
+                Shell.Smoke => VaporSurface,
+                Shell.Torus => SmallSurface,
+                _ when view.orthographic && radius * view.pixelHeight < 86 * view.orthographicSize => SmallSurface,
+                _ => FireSurface
+            };
+            int first = positions.Count;
+            // Only allocate the additional stream for frames with strategic blasts.
+            while (offsets.Count < first) offsets.Add(default);
+            float height = (center.y - BlastFloor) / (radius * aspect);
+            var data = new Vector4(BlastFaction, aspect,
+                (int)shell + .5f * Mathf.Clamp01(age), seed);
+            foreach (Vector3 direction in shape.Directions)
+            {
+                var offset = direction * radius;
+                offsets.Add(new Vector4(offset.x, offset.y, offset.z, height));
+                offset.y *= aspect;
+                positions.Add(center + offset);
+                colors.Add(color);
+                parameters.Add(data);
+            }
+            foreach (int index in shape.Triangles) indices.Add(first + index);
+        }
+
+        // Apply the lens response after the shells, confined to the projected blast.
+        public void BlastBloom(Vector3 center, float radius, Color tint, float age, float front)
+        {
+            float flash = 1 - Mathf.SmoothStep(0, 1, age / .8f);
+            Quad(center - up * radius, center + up * radius, right * radius, right * radius,
+                tint, tint, -5 + .5f * front, flash, 1, 1);
         }
 
         public void Puff(Vector3 center, float radius, Color color, float seed, float age01)
@@ -70,6 +154,14 @@ namespace Tide
             side.Normalize();
             Quad(from, to, side * startRadius, side * endRadius, start, end, Sprite.Streak, 0, 0);
         }
+
+        // Share the projected edge between consecutive spans so curved ribbons
+        // neither separate nor double their brightness at every turn.
+        public Vector3 RibbonEdge(Vector3 tangent, float width) =>
+            Vector3.Cross(forward, tangent).normalized * width;
+
+        public void Ribbon(Vector3 from, Vector3 to, Vector3 edgeA, Vector3 edgeB, Color start, Color end) =>
+            Quad(from, to, edgeA, edgeB, start, end, Sprite.Streak, 0, 0);
 
         public void VaporTrail(Vector3 from, Vector3 to, float startRadius, float endRadius,
             Color start, Color end, float seed, float phase)
@@ -128,7 +220,7 @@ namespace Tide
             parameters.Add(new Vector4(widthA, 0, mode, seed));
             parameters.Add(new Vector4(widthB, 1, mode, seed));
             parameters.Add(new Vector4(-widthB, 1, mode, seed));
-            if (indices.Count > first / 4 * 6) return;
+            Count++;
             indices.Add(first);
             indices.Add(first + 1);
             indices.Add(first + 2);
@@ -146,11 +238,17 @@ namespace Tide
 
         internal Mesh Upload()
         {
-            mesh.Clear(true);
+            bool volumes = offsets.Count > 0;
+            mesh.Clear(volumes == mesh.HasVertexAttribute(VertexAttribute.TexCoord1));
             mesh.SetVertices(positions);
             mesh.SetColors(colors);
             mesh.SetUVs(0, parameters);
-            mesh.SetTriangles(indices, 0, positions.Count / 4 * 6, 0, true);
+            if (volumes)
+            {
+                while (offsets.Count < positions.Count) offsets.Add(default);
+                mesh.SetUVs(1, offsets);
+            }
+            mesh.SetTriangles(indices, 0, true);
             return mesh;
         }
 

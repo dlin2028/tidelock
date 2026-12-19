@@ -26,20 +26,22 @@ namespace Tide
             foreach (Unit unit in Units)
             {
                 hash.Add(unit);
-                if (cargoHoists && unit.Hoist is CargoHoist hoist)
+                if (unit.Hoist is CargoHoist hoist)
                 {
                     hash.Add(hoist.Start); hash.Add(hoist.Site); hash.Add(hoist.Facing); hash.Add(hoist.Lowering);
                 }
-                if (LandRamps && unit.Def.Factory == Branch.Land) hash.Add(unit.DoorOpenUntil);
-                if (UnitClasses && !unit.Def.Debris)
+                if (unit.Def.HasGroundRamp)
+                {
+                    hash.Add(unit.DoorOpenUntil);
+                    if (unit.Def.Factory == Branch.Air) hash.Add(unit.RampUnitId);
+                }
+                if (!unit.Def.Debris)
                 {
                     hash.Add(unit.SlowedUntil); hash.Add(unit.SuppressedUntil); hash.Add(unit.ExposedUntil);
                     hash.Add(unit.CorrodedUntil); hash.Add(unit.CorrodedBy); hash.Add(unit.CorrosionOwner);
                     hash.Add(unit.NextCorrosion); hash.Add(unit.CorrosionDamage);
                     foreach (Mount mount in unit.Mounts) hash.Add(mount.Sequence);
-                }
-                if (SiegeRules && !unit.Def.Debris)
-                {
+
                     hash.Add(unit.DriveOfflineUntil); hash.Add(unit.SaturatedUntil);
                     hash.Add(unit.LastAbsorbed); hash.Add(unit.Strikes);
                     foreach (Mount mount in unit.Mounts)
@@ -47,17 +49,12 @@ namespace Tide
                         hash.Add(mount.DisabledUntil);
                         hash.Add(mount.BraceStart);
                     }
-                }
-                if (Doctrines && !unit.Def.Debris)
-                {
-                    hash.Add(unit.BrigadeRelay);
-                    hash.Add(unit.BrigadeGuard);
-                    hash.Add(unit.BrigadePack);
-                    hash.Add(unit.BrigadeAnchored);
+
+                    // Keep the version 55 digest layout for recordings made before the cleanup.
+                    hash.Add(unit.CellOperational ? 1 : 0);
+                    hash.Add(0); hash.Add(false); hash.Add(false);
                     hash.Add(unit.Biomass);
-                    hash.Add(unit.BroodExpiry);
-                    hash.Add(unit.BroodNext);
-                    hash.Add(unit.Burrowed);
+                    hash.Add(0); hash.Add(0); hash.Add(false);
                 }
                 if (UsesBomberRuns(unit) && motionStates.TryGetValue(unit.Id, out var bomber) && bomber.Run != null)
                 {
@@ -74,16 +71,18 @@ namespace Tide
                 hash.Add(flight.Site); hash.Add(flight.GroundY); hash.Add(flight.Berth);
                 hash.Add(state.Dock); hash.Add(state.Docked); hash.Add(state.Origin); hash.Add(state.Orbit);
             }
-            if (Doctrines) HashXebyll(ref hash);
+            hash.Add(0); // Reserved version 55 count.
+            foreach (var launch in pendingNukes)
+            {
+                hash.Add(launch.Tick); hash.Add(launch.Source); hash.Add(launch.Owner);
+                hash.Add(launch.Slot); hash.Add(launch.Target); hash.Add(launch.Point);
+            }
             hash.Add(Shots.Count);
             foreach (Shot shot in Shots)
             {
                 hash.Add(shot);
-                if (UnitClasses)
-                {
-                    hash.Add(shot.Barrel); hash.Add(shot.Gun.Barrels); hash.Add(shot.Gun.Linked);
-                    hash.Add((int)shot.Gun.Debuff); hash.Add(shot.Gun.Duration);
-                }
+                hash.Add(shot.Barrel); hash.Add(shot.Gun.Barrels); hash.Add(shot.Gun.Linked);
+                hash.Add((int)shot.Gun.Debuff); hash.Add(shot.Gun.Duration);
             }
 
             foreach (var impact in combatExplosions)

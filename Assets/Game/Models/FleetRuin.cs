@@ -167,7 +167,7 @@ namespace Tide
                 roll = side * ((3 + 3 * seed) * fold + 3 * jolt);
                 yaw += side * (6 + 17 * seed) * speed * fold;
                 crush -= .16f * fold;
-                if (r.Def.Layer == Layer.Hover) center.y += scale * .13f * (1 - fold) * (last == null ? 1 : 1 - blend);
+                if (r.Def.Layer == Layer.Hover && !r.Def.Pontoons) center.y += scale * .13f * (1 - fold) * (last == null ? 1 : 1 - blend);
             }
 
             float contact = r.Sinks ? Mathf.SmoothStep(0, 1, (sink - .78f) / .22f)

@@ -4,7 +4,7 @@ namespace Tide
 {
     public static partial class Catalog
     {
-        static void ApplyCombatProfile(Spec d, int replayVersion)
+        static void ApplyCombatProfile(Spec d)
         {
             int F(int geu, int brigade, int iskur, int xebyll) =>
                 d.Faction switch { 0 => geu, 1 => brigade, 2 => iskur, _ => xebyll };
@@ -27,11 +27,11 @@ namespace Tide
                     d.HP = F(12000, 10000, 11000, 11500);
                     main = (100, 1);
                     break;
-                case "engineer1": case "airengineer1": case "navalengineer1":
+                case "engineer1":
                     d.HP = F(150, 145, 120, 125); break;
-                case "engineer2": case "airengineer2": case "navalengineer2":
+                case "engineer2":
                     d.HP = F(400, 390, 340, 350); break;
-                case "engineer3": case "airengineer3": case "navalengineer3":
+                case "engineer3":
                     d.HP = F(800, 740, 680, 700); break;
                 case "cell": d.HP = 1375; break;
                 case var _ when d.Role == Role.Factory:
@@ -278,11 +278,8 @@ namespace Tide
                     main = (10000, 12.5f);
                     secondary = (3000, 6);
                     air = (2100, 6);
-                    if (replayVersion >= 42)
-                    {
-                        d.Guns[0].BeamTicks = int.MaxValue;
-                        d.Description = "Stop on open water to build ships. The center laser sweeps between surface targets without reloading. A separate disruptor and three air defense cells guard the yard.";
-                    }
+                    d.Guns[0].BeamTicks = int.MaxValue;
+                    d.Description = "Stop on open water to build ships. The center laser sweeps between surface targets without reloading. A separate pulse beam and three air defense cells guard the yard.";
                     break;
                 case "flyingcarrier4":
                     d.HP = 40000;

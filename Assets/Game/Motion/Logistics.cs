@@ -30,7 +30,7 @@ namespace Tide
                         aircraftBerths[state.Dock] = occupied | state.Flight.BerthMask;
                     }
                 }
-                if (u.First?.Kind != ActionKind.Load || u.Paused || u.Def.Capacity > 0 && !Doctrines)
+                if (u.First?.Kind != ActionKind.Load || u.Paused)
                     continue;
                 Unit transport = Get(u.First.Target);
                 if (transport == null || transport.First != null || !Allies(u.Owner, transport.Owner)
@@ -74,7 +74,7 @@ namespace Tide
                 {
                     motionPadUse.TryGetValue(pad.Id, out int used);
                     if (pad == u || used >= pad.Def.Staging || !Allies(u.Owner, pad.Owner) ||
-                        landIdleAircraft && u.Def.Staging > 0 && pad.Layer == Layer.Air)
+                        u.Def.Staging > 0 && pad.Layer == Layer.Air)
                         continue;
                     float distance = (pad.Pos - u.Pos).sqrMagnitude;
                     if (!requestService && (AircraftBerth(u, pad) == 0 ||
@@ -277,7 +277,7 @@ namespace Tide
                         cruise = Mathf.Max(cruise, ahead + height * .8f);
                     }
                     float altitude = state?.Landing ?? cruise;
-                    float clearance = landIdleAircraft && state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;
+                    float clearance = state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;
                     float verticalSpeed = Mathf.Max(4, u.Def.Speed * .36f);
                     if (UsesCargoHoist(u) && (u.Cargo.Count > 0 || state?.Landing != null && state.Dock == 0))
                     {
@@ -293,7 +293,7 @@ namespace Tide
                     u.Y = Mathf.MoveTowards(u.Y, MotionSubDepth(terrain), 1.7f * Dt);
                     break;
                 case Layer.Hover:
-                    u.Y = Mathf.Max(0, terrain) + .35f;
+                    u.Y = Mathf.Max(0, terrain) + u.Def.HoverClearance;
                     break;
                 default:
                     u.Y = terrain;
@@ -317,14 +317,10 @@ namespace Tide
             int size = Mathf.Max(1, passenger.Def.Slots);
             if (size > transport.Def.Capacity ||
                 transport.Def.MaxPassengerSlots > 0 && size > transport.Def.MaxPassengerSlots) return false;
-            if (!Doctrines) return true;
-            if (passenger.BroodExpiry != 0) return false;
             return transport.Def.Id switch
             {
                 "0.frigate1" => passenger.Role == Role.Engineer && passenger.Def.Tier == 1,
                 "0.tank2" => passenger.Def.Tier == 1 && passenger.Def.Slots == 1,
-                "0.mobileshield2" => transport.Cargo.Count == 0 && passenger.HP < passenger.MaxHP
-                    && GeuArmor(passenger),
                 "1.heavy3" => passenger.Def.Id == "1.tank1",
                 _ => true
             };
@@ -351,7 +347,7 @@ namespace Tide
             if (target == null || !Allies(actor.Owner, target.Owner))
                 return MotionPop(actor);
             Unit transport = actor.Def.Capacity > 0 ? actor : target;
-            if (Doctrines && transport == actor && target.Def.Capacity > 0 && !MotionCanCarry(actor, target))
+            if (transport == actor && target.Def.Capacity > 0 && !MotionCanCarry(actor, target))
                 transport = target;
             Unit passenger = transport == actor ? target : actor;
             if (!MotionCanCarry(transport, passenger) || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
@@ -559,7 +555,7 @@ namespace Tide
             passenger.Carrier = 0;
             passenger.Pos = point;
             passenger.Prev = point;
-            passenger.Y = passenger.Layer == Layer.Hover ? Mathf.Max(0, Map.Height(point)) + .35f : Map.Height(point);
+            passenger.Y = passenger.Layer == Layer.Hover ? Mathf.Max(0, Map.Height(point)) + passenger.Def.HoverClearance : Map.Height(point);
             passenger.PrevHeight = passenger.Y;
             passenger.PrevVelocity = passenger.Velocity;
             passenger.Facing = passenger.PrevFacing = transport.Facing;

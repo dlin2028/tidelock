@@ -13,6 +13,10 @@ namespace Tide
         const float StrategicCoreScale = .41f;
         static float RuptureRadius(in Flash flash) => Mathf.Clamp(flash.Radius, .5f, 68);
 
+        // Scale only the visual effects. Terrain scars retain the weapon footprint.
+        static float StrategicRadius(in Flash flash) =>
+            RuptureRadius(flash) * (flash.Emitter?.Role == Role.Commander ? 2.1f : 2.65f);
+
         void DrawRupture(CameraFrame frame, Camera camera, Flash flash, Vector3 pos, float age, float detail, float force,
             float linger = 0)
         {
@@ -21,7 +25,7 @@ namespace Tide
             bool shock = ruin == null && !strategic;
             int seed = ((ruin?.Id ?? flash.Flight?.Source ?? flash.Source) * 27 + flash.Tick * 59
                 + Mathf.RoundToInt(pos.x * 9 + pos.z * 13)) & 65535;
-            float radius = RuptureRadius(flash);
+            float radius = strategic ? StrategicRadius(flash) : RuptureRadius(flash);
             float size = ruin != null ? ruin.Radius * (1 + force * .18f)
                 : strategic ? radius * StrategicCoreScale
                 : Mathf.Clamp(radius * .21f, .76f, 11);
@@ -35,8 +39,10 @@ namespace Tide
                     * (ruin.Def.Role == Role.Commander ? 1.28f : 1);
             }
 
-            float burst = strategic ? 1.98f : .92f + force * .94f;
+            float burst = 1.25f + force * .75f;
             float duration = linger > 0 ? linger : burst;
+            // The guide plays the whole sequence within its short demo loop.
+            if (strategic) burst = duration * .3f;
             if (age >= duration) return;
             float front = age / burst;
             float t = age / duration;
@@ -45,22 +51,37 @@ namespace Tide
             bool water = surface && ground < -.05f;
             bool submerged = water && !strategic && (ruin?.Impact.y ?? flash.Pos.y) < -.35f;
             var fx = frame.Flight;
-            if (surface && !submerged && front < .8f && (close || strategic) &&
-                (size > 1.35f || shock || water || strategic))
+            if (surface && !submerged && !strategic && front < .8f && close &&
+                (size > 1.35f || shock || water))
             {
                 float reach = radius * (ruin != null ? 1.38f : .98f);
-                DisplacedSurface(fx, pos, reach, front / .8f, seed, strategic || shock ? 17 : 9);
+                DisplacedSurface(fx, pos, reach, front / .8f, seed, shock ? 17 : 9);
             }
 
             if (strategic)
             {
                 var warhead = Projectile(flash.Emitter, flash.Gun, flash.Slot);
-                if (close && front < 1)
-                    BurstCloud(fx, pos, size, front, seed + 61, Fire, water, 8, false, burst);
-                DrawMushroom(frame, pos, radius, age, t, seed, warhead, water, close);
+                bool commander = flash.Emitter?.Role == Role.Commander;
+                fx.BlastFloor = Mathf.Max(0, ground);
+                fx.BlastFaction = Mathf.Clamp(flash.Emitter?.Faction ?? 0, 0, 3);
+                switch (fx.BlastFaction)
+                {
+                    case 1:
+                        DrawBrigadeBlast(frame, pos, radius, age, t, front, seed, water, surface, close, commander, warhead);
+                        break;
+                    case 2:
+                        DrawIskurBlast(frame, pos, radius, age, t, front, seed, water, surface, close, commander, warhead);
+                        break;
+                    case 3:
+                        DrawXebyllBlast(frame, pos, radius, age, t, front, seed, water, surface, close, commander, warhead);
+                        break;
+                    default:
+                        DrawGeuBlast(frame, pos, radius, age, t, front, seed, water, surface, close, commander, warhead);
+                        break;
+                }
                 return;
             }
-            float pulse = 1 - Mathf.SmoothStep(0, 1, age / (.105f + .079f * force));
+            float pulse = 1 - Mathf.SmoothStep(0, 1, age / (.17f + .21f * force));
             Vector3 carry = ruin == null ? Vector3.zero :
                 Vector3.ClampMagnitude(new Vector3(ruin.Velocity.x, 0, ruin.Velocity.y) * .22f, size * 1.29f);
             if (submerged)
@@ -210,7 +231,7 @@ namespace Tide
 
                 float spread = size * (.156f + (.49f + .21f * lift) * expansion);
                 var ash = spray ? Spindrift : Color.Lerp(Char, Soot, .61f * u + .33f * Hash01(seed, i));
-                float heat = spray ? 0 : 1 - Mathf.SmoothStep(0, 1, t * duration / (.13f + .151f * Hash01(seed + 21, i)));
+                float heat = spray ? 0 : 1 - Mathf.SmoothStep(0, 1, t * duration / (.24f + .26f * Hash01(seed + 21, i)));
                 fx.Puff(point, spread * (spray ? .59f : 1), Opacity(Color.Lerp(ash, tint, .74f * heat),
                     (spray ? .49f : .68f) * (1 - u * u)), seed + i, u);
                 if (heat <= 0 || i % 3 != 0) continue;
@@ -256,64 +277,45 @@ namespace Tide
             }
         }
 
-        static void DrawMushroom(CameraFrame frame, Vector3 pos, float radius, float age, float t,
-            int seed, in ProjectileLook warhead, bool water, bool close)
+        void BlastDebris(FlightMesh fx, Vector3 origin, float radius, float age, int seed, Color heat)
         {
-            var fx = frame.Flight;
-            var look = warhead.Impact;
-            bool low = warhead.Form.Shape == FlightShape.SubLaunch;
-            bool high = warhead.Form.Shape == FlightShape.Experimental;
-            float spread = Mathf.Sqrt(t);
-            float expansion = Mathf.Sqrt(Mathf.Clamp01(age / .48f));
-            float fade = 1 - t * t;
-            float heading = Hash01(seed, 53) * (2 * Mathf.PI);
-            Vector3 crown = pos + Vector3.up * (radius * (.04f + .11f * expansion + spread * look.Rise))
-                + SmokeWind * age;
-            var heat = Color.Lerp(Fire, warhead.Tint, .43f);
-            var steam = Color.Lerp(Spindrift, Ivory, .55f);
-
-            int levels = close ? 8 : 5;
-            float column = Mathf.SmoothStep(0, 1, age / .46f);
-            for (int i = 0; i < levels; i++)
+            for (int i = 0; i < 64; i++)
             {
-                float k = (i + .55f) / levels;
-                float height = k + (1 - k) * t * t * .49f;
-                Vector3 p = Vector3.Lerp(pos, crown, height) + Radial(heading + i * 2.4f + 3 * t) * (radius * .058f * expansion);
-                float width = radius * (.12f * expansion + spread * (.21f - .13f * Mathf.Sin(k * Mathf.PI)));
-                var ash = water ? Color.Lerp(steam, Smoke, k * .74f) : Color.Lerp(Soot, Char, k);
-                var tint = Color.Lerp(heat, ash, Mathf.SmoothStep(0, 1, age / (.42f + .45f * k)));
-                fx.Puff(p, width, Opacity(tint, .82f * column * fade * (1 - (1 - k) * t)), seed + i, t);
+                float delay = .06f + .8f * Hash01(seed + 14, i);
+                float flight = 2.4f + 5.6f * Hash01(seed + 63, i);
+                float t = (age - delay) / flight;
+                if (t <= 0) continue;
+                float cooling = (age - delay - flight) / (3 + 4 * Hash01(seed + 71, i));
+                if (cooling >= 1) continue;
+                Vector3 travel = Radial(seed + 2.4f * i) * (radius * (.55f + .96f * Hash01(seed, i)));
+                float floor = fx == guideFrame?.Flight ? 0 : world.Map.Height(Xz(origin + travel));
+                float drop = Mathf.Max(0, floor) + .15f - origin.y;
+                float lift = 4.9f * flight * flight;
+                Vector3 Point(float u) => origin + travel * (u * (1.6f - .6f * u))
+                    + Vector3.up * (lift * u * (1 - u) + drop * u);
+                if (t >= 1)
+                {
+                    if (floor < -.05f) continue;
+                    float glow = (1 - cooling) * (.76f + .24f * Mathf.Sin(i + age * 9));
+                    fx.Glow(Point(1), radius * .046f, Opacity(Color.Lerp(heat, Cinder, cooling), glow));
+                    continue;
+                }
+                var tip = Point(t);
+                var tail = Point(Mathf.Max(0, t - .034f));
+                float size = radius * (.003f + .007f * Hash01(seed + 81, i));
+                var ember = Color.Lerp(Ivory, heat, Mathf.Min(1, t * 2));
+                float fade = 1 - .3f * t * t;
+                fx.Streak(tail, tip, size * .3f, size, Opacity(heat, 0), Opacity(ember, fade));
+                fx.Glow(tip, size * 8, Opacity(ember, fade));
+                if (i % 3 != 0) continue;
+                for (int j = 1; j <= 6; j++)
+                {
+                    float u = t - j * .018f;
+                    if (u <= 0) break;
+                    fx.Puff(Point(u) + SmokeWind * (.018f * j * flight), size * (2 + j),
+                        Opacity(Soot, .55f * fade * (1 - j / 7f) * Mathf.Clamp01(age - .8f)), seed + i, t);
+                }
             }
-            float reach = radius * (.094f * expansion + spread * (low ? .46f : .31f));
-            float scale = radius * (.13f * expansion + .25f * spread);
-            int count = close ? look.Lobes : Mathf.Min(look.Lobes, 7);
-            for (int i = 0; i < count; i++)
-            {
-                float variation = Hash01(seed + 17, i);
-                Vector3 side = Radial(heading + i * 2.4f + look.Spin * t * .42f);
-                float roll = 7 * spread + 4.7f * Hash01(seed, i);
-                Vector3 p = crown + side * (reach * (.73f + .39f * variation + .18f * Mathf.Sin(roll)))
-                    + Vector3.up * (scale * .37f * Mathf.Cos(roll));
-                float width = scale * (.92f + .26f * variation);
-                var ash = Color.Lerp(Smoke, water ? steam : Vapor, .26f + .57f * Hash01(seed + 2, i));
-                float cool = Mathf.SmoothStep(0, 1, age / (.64f + .93f * variation));
-                fx.Puff(p, width, Opacity(Color.Lerp(heat, ash, cool), .85f * fade), seed + i + 8, t);
-                if (high && i % 2 == 0)
-                    fx.Puff(Vector3.Lerp(pos, p, .61f), width * .59f, Opacity(Soot, column * (1 - t)), seed + 27 + i, t);
-            }
-            var center = Color.Lerp(Gold, Soot, Mathf.SmoothStep(0, 1, age / 1.27f));
-            fx.Puff(crown, scale * 1.49f, Opacity(center, fade), seed + 51, t);
-
-            float flash = 1 - Mathf.SmoothStep(0, 1, age / .42f);
-            float fire = 1 - Mathf.SmoothStep(0, 1, age / (low ? .71f : .95f));
-            if (fire <= 0) return;
-            var core = Vector3.Lerp(pos, crown, .81f);
-            var light = Color.Lerp(heat, Ivory, .79f * flash);
-            frame.Lights.Add(core, light, radius * (1.09f + .73f * flash), 1.87f * flash + .71f * fire);
-            fx.Glow(core, Mathf.Max(radius * .86f, 12 * frame.Canvas.UnitsPerPixel(core)), Opacity(light, fire));
-            if (close)
-                fx.Flame(core - Vector3.up * (.45f * scale), crown + Vector3.up * scale,
-                    scale * 1.31f, Opacity(heat, .54f * fire), seed + 52, 1 - fire);
         }
 
         const float SmokeLife = 1.15f;

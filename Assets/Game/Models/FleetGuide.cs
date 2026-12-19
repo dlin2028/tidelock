@@ -6,6 +6,7 @@ namespace Tide
     // A weapon tab repeats the same salvo, including time for the last impact to fade.
     internal readonly struct DemoCycle
     {
+        internal const float NukePreview = 6f;
         internal readonly float Release, Duration, Flight, Interval, Lead;
         internal readonly int Shots;
         internal readonly bool Ray, HighArc, Water, Intercept, BombingPass;
@@ -18,7 +19,7 @@ namespace Tide
             BombingPass = unit.Layer == Layer.Air && (unit.Role is Role.Bomber or Role.TorpedoBomber) &&
                 (gun.Kind is ShotKind.Bomb or ShotKind.Torpedo);
             Intercept = gun.Kind is ShotKind.AntiMissile or ShotKind.AntiNuke or ShotKind.AntiTorpedo;
-            HighArc = gun.UsesHighArc(unit, Tape.CurrentVersion);
+            HighArc = gun.UsesHighArc(unit);
             bool missile = gun.Kind is ShotKind.Nuke or ShotKind.Tactical or ShotKind.AntiNuke;
             Flight = Ray ? Mathf.Clamp(FiringPose.Sustain(gun), .42f, 1.2f)
                 : HighArc || missile ? .93f : Water || gun.Kind == ShotKind.Bomb ? .78f : .48f;
@@ -28,7 +29,7 @@ namespace Tide
             Lead = Flight + (Shots - 1) * Interval * .5f;
             Release = BombingPass ? 1.12f : .76f;
             Duration = BombingPass ? 2 * (Release + Lead)
-                : Release + Flight + (Shots - 1) * Interval + (gun.Kind == ShotKind.Nuke ? 2.25f : 1.44f);
+                : Release + Flight + (Shots - 1) * Interval + (gun.Kind == ShotKind.Nuke ? NukePreview : 1.44f);
         }
     }
 

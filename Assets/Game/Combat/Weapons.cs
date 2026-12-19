@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Tide
@@ -11,14 +12,14 @@ namespace Tide
             {
                 case 0: return u.Has(Enhancement.Torpedo) ? combatCommanderTorpedo : null;
                 case 1: return u.Has(Enhancement.Missile) ? combatCommanderMissile : null;
-                case 2: return u.Def.Faction == 3 && u.Has(Enhancement.Special) ? combatCommanderDisruptor : null;
+                case 2: return u.Def.Faction == 3 && u.Has(Enhancement.Special) ? combatCommanderPulse : null;
                 default: return null;
             }
         }
 
         private Mount NewMount(Unit u, int slot)
         {
-            float pitch = recenterIdleMounts ? Mount.RestPitch(u.Role, slot) : 0f;
+            float pitch = Mount.RestPitch(u.Role, slot);
             float yaw = u.Facing + (CombatGunAt(u, slot)?.Bearing ?? 0);
             return new Mount { Yaw = yaw, PrevYaw = yaw, Pitch = pitch, PrevPitch = pitch };
         }
@@ -39,28 +40,21 @@ namespace Tide
         private static bool CombatIntercepts(Gun gun) => gun.Kind == ShotKind.AntiMissile ||
             gun.Kind == ShotKind.AntiTorpedo || gun.Kind == ShotKind.AntiNuke;
 
-        private bool useCombatProfiles;
-
-        private void ConfigureTrajectories(int replayVersion)
+        private void ConfigureTrajectories()
         {
-            useCombatProfiles = replayVersion >= 41;
-            if (useCombatProfiles)
-            {
-                Catalog.MatchCycle(combatCommanderTorpedo, 900, 4);
-                Catalog.MatchCycle(combatCommanderMissile, 6000, 5.1f);
-                Catalog.MatchCycle(combatCommanderDisruptor, 100, 1);
-                Catalog.MatchCycle(combatOvercharge, 1250, 3.3f);
-            }
-            if (replayVersion >= 33) ConfigureDirectFire(combatOvercharge);
-            if (replayVersion >= 35) ConfigureBeam(combatCommanderDisruptor);
+            Catalog.MatchCycle(combatCommanderTorpedo, 900, 4);
+            Catalog.MatchCycle(combatCommanderMissile, 6000, 5.1f);
+            Catalog.MatchCycle(combatCommanderPulse, 100, 1);
+            Catalog.MatchCycle(combatOvercharge, 1250, 3.3f);
+            ConfigureDirectFire(combatOvercharge);
+            ConfigureBeam(combatCommanderPulse);
             foreach (Spec spec in Specs.Values)
             {
                 foreach (Gun gun in spec.Guns)
                 {
-                    gun.HighArc = gun.UsesHighArc(spec, replayVersion);
-                    if (replayVersion < 33) continue;
-                    ConfigureDirectFire(gun, resetSpeed: replayVersion < Gun.AuthoredSpeedVersion);
-                    if (replayVersion >= 35) ConfigureBeam(gun);
+                    gun.HighArc = gun.UsesHighArc(spec);
+                    ConfigureDirectFire(gun, resetSpeed: false);
+                    ConfigureBeam(gun);
                 }
             }
         }
@@ -154,7 +148,7 @@ namespace Tide
                 bool cutting = live && gun.ContinuousBeam;
                 Unit target = null;
                 bool ground = directed && order.Target == 0 && (order.Kind == ActionKind.Ground || coordinate);
-                if (SiegeRules && ground && slot > 0 &&
+                if (ground && slot > 0 &&
                     !BombardMount(u, gun, slot, Map.Height(order.Pos) < 0 ? Targets.Sea : Targets.Ground)) ground = false;
                 if (directed && order.Target > 0)
                 {
@@ -162,15 +156,15 @@ namespace Tide
                     if (CombatCanAttack(u, gun, commanded, ignoreArc: gun.Deck.Main || cutting)) target = commanded;
                 }
 
-                bool covering = SiegeRules && coordinate && order.Target == 0 && !ground;
+                bool covering = coordinate && order.Target == 0 && !ground;
                 if (target == null && !ground && (synchronized || covering) && u.Stance != 2)
                 {
-                    int priorSlots = splitGunTargets && !runWeapon && !gun.Deck.Main && u.Target != 0 ? slot : 0;
+                    int priorSlots = !runWeapon && !gun.Deck.Main && u.Target != 0 ? slot : 0;
                     Unit previous = Get(priorSlots > 0 ? mount.Target :
                         flight != null && flight.Enemy != 0 ? flight.Enemy : run?.Enemy ?? mount.Target);
                     bool reconsider = priorSlots > 0 && previous != null && mount.Burst == 0 &&
                         (mount.Cooldown <= .001f || Tick % 6 == u.Id % 6) && CombatAssignedGuns(u, priorSlots, previous.Id) > 0;
-                    if (SiegeRules && gun.Battery && mount.Burst == 0)
+                    if (gun.Battery && mount.Burst == 0)
                     {
                         if (previous == null && Tick > u.Birth && Tick % 5 != u.Id % 5 &&
                             mount.BraceStart < 0) continue;
@@ -191,7 +185,7 @@ namespace Tide
                     mount.Target = 0;
                     mount.BraceStart = -1;
                     mount.Burst = 0;
-                    if (recenterIdleMounts && mount.Cooldown == 0f && gun.Kind is not (ShotKind.Bomb or ShotKind.Torpedo))
+                    if (mount.Cooldown == 0f && gun.Kind is not (ShotKind.Bomb or ShotKind.Torpedo))
                     {
                         float rest = Mount.RestPitch(u.Role, slot);
                         mount.Returning = mount.Pitch != rest || Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, u.PrevFacing + gun.Bearing)) > .001f;
@@ -206,7 +200,7 @@ namespace Tide
                 if (!tracking) point = default;
                 else if (target == null)
                 {
-                    Vector2 mark = SiegeRules && order.Kind == ActionKind.Ground && order.Value > 0
+                    Vector2 mark = order.Kind == ActionKind.Ground && order.Value > 0
                         ? BombardPoint(u, gun, mount, order, slot) : order.Pos;
                     if (!CombatGroundPoint(u, gun, mark, out point, ignoreArc: cutting))
                     {
@@ -232,7 +226,7 @@ namespace Tide
                     mount.Pitch = 0;
                 }
                 else aligned = tracking && AimAt(u, mount, gun, target, origin, point, slot == 0 ? index : -1);
-                if (SiegeRules && gun.Battery && mount.Burst == 0)
+                if (gun.Battery && mount.Burst == 0)
                 {
                     if (!aligned || (gun.Stationary && u.Velocity.sqrMagnitude > .25f) || mount.Cooldown > .61f)
                         mount.BraceStart = -1;
@@ -261,11 +255,8 @@ namespace Tide
                     if (mount.Burst <= 0) mount.Burst = volley;
                     mount.Burst--;
                     mount.Cooldown = mount.Burst > 0 ? Mathf.Max(Dt, gun.SalvoDelay) : CombatReload(u, gun);
-                    if (Doctrines && !FieldSupport && mount.Burst == 0 && u.Def.Faction == 2)
-                        mount.Cooldown = IskurReload(u, gun, target, target?.Pos ?? order.Pos, mount.Cooldown);
                     if (mount.Burst == 0 && Tick < u.SuppressedUntil) mount.Cooldown *= 1.2f;
                     float damage = gun.Damage * (u.Has(Enhancement.Damage) ? 1.35f : 1f);
-                    if (Doctrines && u.BrigadePack) damage *= 1.2f;
                     mount.BraceStart = -1;
                     if (aligned) CombatFire(u, gun, target, origin, point, damage, slot);
                     else sweepDamage = damage;
@@ -363,14 +354,11 @@ namespace Tide
             Vector2 diff = point - u.Pos;
             float distanceSquared = diff.sqrMagnitude;
             float range = CombatRange(u, gun);
-            if (Doctrines && u.Def.Faction == 2 && distanceSquared <= range * range)
-                range = IskurRange(u, gun, target, point, planning: false);
+            if (u.Def.Faction == 2 && distanceSquared <= range * range)
+                range = IskurRange(u, gun, target);
             return distanceSquared <= range * range && distanceSquared >= gun.Min * gun.Min &&
                 (ignoreArc || gun.Arc >= 360f || distanceSquared < .001f || CombatInArc(u, gun, Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg));
         }
-
-        private bool CombatHasContact(Gun gun, Visibility visible) =>
-            visible == Visibility.Visible || (TieredRanges || CombatKnownContact(gun)) && visible >= Visibility.Unknown;
 
         private bool CombatCanAttack(Unit u, Gun gun, Unit target, bool ignoreArc = false, bool ignoreTerrain = false)
         {
@@ -378,7 +366,7 @@ namespace Tide
                 target.Owner < 0 || Allies(u.Owner, target.Owner) || (gun.Hits & CombatCategory(target)) == 0 ||
                 !CombatInRange(u, gun, target.Pos, ignoreArc, target)) return false;
 
-            if (!CombatHasContact(gun, Seen(u.Owner, target))) return false;
+            if (Seen(u.Owner, target) < Visibility.Unknown) return false;
             if (ignoreTerrain) return true;
             if (MotionCanSeekShot(u)) return CombatShotPath(CombatMuzzle(u, gun), gun, target) == ShotPath.Clear;
             if (CombatKnownContact(gun)) return true;
@@ -402,7 +390,6 @@ namespace Tide
 
         private bool CombatAllowsAuto(Unit u, Unit target)
         {
-            if (Doctrines && !FieldSupport && target.Def.Building && u.Def.Id == "3.arty1") return false;
             return u.Stance == 0 || u.Stance == 1 && u.DamageBy.ContainsKey(target.Id);
         }
 
@@ -429,7 +416,7 @@ namespace Tide
                 if (candidate == u || !CombatAllowsAuto(u, candidate)) continue;
                 if (candidate.Owner < 0) continue;
                 float score = CombatPriority(u, candidate);
-                if (SiegeRules && gun.Battery)
+                if (gun.Battery)
                 {
                     if (assigningSalvos && CoveredBySalvo(u, candidate)) continue;
                     if (u.Priority == 0)
@@ -479,10 +466,47 @@ namespace Tide
             else if (!CombatGroundPoint(u, combatOvercharge, pos, out point)) return;
 
             Players[u.Owner].Energy -= cost;
-            float delay = useCombatProfiles ? (automatic ? 5f : combatOvercharge.Reload) : 4.5f;
+            float delay = (automatic ? 5f : combatOvercharge.Reload);
             u.Cooldown = enhanced ? 3.1f : delay;
             Vector3 origin = CombatMuzzle(u, combatOvercharge);
             CombatFire(u, combatOvercharge, target, origin, point, combatOvercharge.Damage * (enhanced ? 1.28f : 1f), 0);
+        }
+
+        // Orders commit ammunition and aim immediately. Moving launchers supply
+        // their actual muzzle position at liftoff five seconds later.
+        private readonly Queue<(int Tick, int Source, int Owner, int Slot, int Target, Vector3 Point)> pendingNukes = new();
+
+        internal const float NukeCountdown = 5f;
+
+        internal void CollectWarningSilos(List<Unit> silos)
+        {
+            silos.Clear();
+            foreach (var launch in pendingNukes)
+            {
+                Unit unit = Get(launch.Source);
+                if (unit != null && unit.Ready && unit.Owner == launch.Owner && unit.Role == Role.Silo)
+                    silos.Add(unit);
+            }
+        }
+
+        internal int NextNukeLaunch(Unit silo)
+        {
+            foreach (var launch in pendingNukes)
+                if (launch.Source == silo.Id && launch.Owner == silo.Owner) return launch.Tick;
+            return -1;
+        }
+
+        private void LaunchReadyNukes()
+        {
+            while (pendingNukes.Count > 0 && pendingNukes.Peek().Tick <= Tick)
+            {
+                var launch = pendingNukes.Dequeue();
+                Unit source = Get(launch.Source);
+                if (source == null || !source.Ready || source.Owner != launch.Owner) continue;
+                Gun gun = CombatGunAt(source, launch.Slot);
+                if (gun?.Kind != ShotKind.Nuke) continue;
+                CombatFire(source, gun, Get(launch.Target), CombatMuzzle(source, gun), launch.Point, gun.Damage, launch.Slot);
+            }
         }
 
         private void CombatLaunchMissile(Unit u, Command command) => CombatLaunchMissile(u, command.Target, command.Pos);
@@ -515,7 +539,10 @@ namespace Tide
                 mount.Pitch = Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
                 mount.Cooldown = CombatReload(u, gun);
                 u.Ammo--;
-                CombatFire(u, gun, target, origin, point, gun.Damage, i);
+                if (gun.Kind == ShotKind.Nuke)
+                    pendingNukes.Enqueue((Tick + Mathf.RoundToInt(NukeCountdown / Dt), u.Id, u.Owner, i, targetId, point));
+                else
+                    CombatFire(u, gun, target, origin, point, gun.Damage, i);
                 return true;
             }
             return false;

@@ -217,9 +217,9 @@ namespace Tide
             {
                 if (!W.Allowed(d)) return "Disabled by the match rules.";
                 if (lead.Def.Id == "1.cell") return "A Brood Cell can only train Latches and Needlebacks.";
-                if (train && !lead.Def.Building && W.FieldSupport) return "This unit is too large or too advanced for the mobile factory.";
-                if (train && lead.Def.Support) return $"Requires an allied {HudTier(d.Tier)} {d.MadeAt} HQ of the same faction.";
-                if (train) return $"Upgrade to a {HudTier(d.Tier)} {d.MadeAt} factory to train this unit.";
+                if (train && !lead.Def.Building) return "This unit is too large or too advanced for the mobile factory.";
+                if (train && lead.Def.Support) return $"Requires an allied {HudTier(d.Tier)} {lead.Def.Factory} HQ of the same faction.";
+                if (train) return $"Upgrade to a {HudTier(d.Tier)} {lead.Def.Factory} factory to train this unit.";
                 return "Choose a builder with access to this structure.";
             }
             if (sandbox) return "Click the map to spawn. Shift-click to place several.";

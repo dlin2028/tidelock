@@ -44,9 +44,7 @@ namespace Tide
             Reconnaissance();
         }
 
-        static World Fixture(params Deposit[] deposits) => FixtureAt(Tape.CurrentVersion, deposits);
-
-        static World FixtureAt(int version, params Deposit[] deposits)
+        static World Fixture(params Deposit[] deposits)
         {
             const int resolution = 145;
             var map = new CustomMap
@@ -65,7 +63,7 @@ namespace Tide
                 StartEnergy = 6000, StartMass = 1000, Share = false,
                 Seats = new[] { new Seat { Spawn = 0 }, new Seat { Spawn = 1, Team = 1, Faction = 1 },
                     new Seat { Spawn = 2 }, new Seat { Spawn = 3, Team = 2, Faction = 2 } }
-            }, version);
+            });
             foreach (Unit unit in world.Units) world.Remove(unit);
             world.Config.Fog = true;
             if (world.Map.Deposits.Count != deposits.Length)
@@ -155,8 +153,8 @@ namespace Tide
         static void MassedVision()
         {
             using World all = Fixture();
-            using World first = FixtureAt(30);
-            using World second = FixtureAt(30);
+            using World first = Fixture();
+            using World second = Fixture();
             var scout = new Spec { Role = Role.Scout, Vision = 58 };
             for (int i = 0; i < 130; i++)
             {

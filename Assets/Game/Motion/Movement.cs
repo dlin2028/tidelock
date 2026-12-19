@@ -46,7 +46,6 @@ namespace Tide
 
         void PlanMovement()
         {
-            if (Doctrines) IskurStep();
             MotionCollectPads();
             motionIntents.Clear();
             detoursRemaining = 4;
@@ -188,7 +187,7 @@ namespace Tide
                     Unit target = Get(order.Target);
                     if (target == null || !Allies(u.Owner, target.Owner))
                         return order.Target == 0 ? MotionPositionOrder(u, state, order.Pos) : MotionPop(u);
-                    float distance = mobileRepairs && RepairProvider(u) && RepairCompatible(u, target)
+                    float distance = RepairProvider(u) && RepairCompatible(u, target)
                         ? RepairReach(u, target) - RepairGap * .5f : u.Def.Radius + target.Def.Radius + 5;
                     return MotionTravel(u, state, target.Pos, distance);
                 }
@@ -310,7 +309,7 @@ namespace Tide
 
         private Unit MotionTurnTarget(Unit u)
         {
-            if (!turnForGuns || u.Paused || !u.Powered || u.Owner < 0 || u.Stance == 2 ||
+            if (u.Paused || !u.Powered || u.Owner < 0 || u.Stance == 2 ||
                 !CommandMobile(u) || u.Layer == Layer.Air || u.Def.Turn <= 0) return null;
 
             Unit primary = Get(u.Target);
@@ -441,8 +440,8 @@ namespace Tide
                 if (gun == null || (gun.Hits & mask) == 0 || CombatManual(gun) != manual || CombatIntercepts(gun) || !CombatCanUseGun(u, gun)
                     || (target == null && gun.Kind == ShotKind.Torpedo && height >= -.35f))
                     continue;
-                if (SiegeRules && target == null && !manual && !BombardMount(u, gun, slot, mask)) continue;
-                float range = Doctrines ? IskurRange(u, gun, target, point) : CombatRange(u, gun);
+                if (target == null && !manual && !BombardMount(u, gun, slot, mask)) continue;
+                float range = IskurRange(u, gun, target);
                 if (range > far)
                 {
                     near = gun.Min;
@@ -526,7 +525,7 @@ namespace Tide
             }
             if (u.Layer != Layer.Air && distance > .01f)
             {
-                if (SiegeRules && u.Def.MainBattery == null && u.Def.Guns.Length > 3 && u.Def.Guns[3].Bearing == 180 &&
+                if (u.Def.MainBattery == null && u.Def.Guns.Length > 3 && u.Def.Guns[3].Bearing == 180 &&
                     distance >= u.Def.Guns[3].Min && distance <= CombatRange(u, u.Def.Guns[3]))
                 {
                     heading = Vector2.Perpendicular(heading);
@@ -784,7 +783,7 @@ namespace Tide
                         if (distanceSquared >= required * required ||
                             Mathf.Abs(other.Y - u.Y) > Mathf.Max(1.6f, Mathf.Min(u.Def.Radius, other.Def.Radius)))
                             continue;
-                        if (landIdleAircraft && u.Layer == Layer.Air &&
+                        if (u.Layer == Layer.Air &&
                             (motionStates.TryGetValue(u.Id, out var own) && own.Dock == other.Id ||
                              motionStates.TryGetValue(other.Id, out var guest) && guest.Dock == u.Id)) continue;
                         bool shared = MotionCanShift(other);
@@ -856,7 +855,7 @@ namespace Tide
             && Map.Pass(Vector2.Lerp(origin, point, .5f), u.Layer, u.Def.Radius);
 
         float MotionAcceleration(Unit u) =>
-            Mathf.Max(SiegeRules && u.Def.Tier == 4 ? .1f : 1f, u.Def.Accel);
+            Mathf.Max(u.Def.Tier == 4 ? .1f : 1f, u.Def.Accel);
 
         private void MotionBrake(Unit u)
         {

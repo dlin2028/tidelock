@@ -34,7 +34,7 @@ namespace Tide
                     if (other == u || other.Dead || other.Carrier != 0) continue;
                     Vector2 obstacle = other.Pos;
                     if (other.Layer == Layer.Air &&
-                        !(landIdleAircraft && other.Progress < 1 && Map.BuildsAircraftOnGround(other.Def)))
+                        !(other.Progress < 1 && Map.BuildsAircraftOnGround(other.Def)))
                     {
                         if (!motionStates.TryGetValue(other.Id, out var state) || state.Dock != 0 || state.Flight == null)
                             continue;

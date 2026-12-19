@@ -10,8 +10,9 @@ namespace Tide
     [Flags] public enum Targets { None=0, Ground=1, Air=2, Sea=4, Sub=8, Surface=5, All=15 }
     public enum Debuff { None, Slow, Suppress, Expose, Corrode }
     public enum ShotKind { Bolt, Shell, Rocket, Torpedo, Bomb, Beam, Disruptor, Tractor, Tactical, Nuke, AntiMissile, AntiTorpedo, AntiNuke }
-    public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Teleport, Overcharge, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson, PrioritizeProduction, FinishProduction }
-    public enum Enhancement { None, Engineering, Industry, Range, Damage, Shield, Regen, Stealth, Cloak, Teleport, Resource, Missile, Torpedo, Special }
+    // Commands and enhancements keep their serialized IDs when entries are retired.
+    public enum ActionKind { Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Capture, Load, Unload, Ferry, Stop, Pause, SelfDestruct, Ground, Build, Train, Upgrade, Enhance, RemoveEnhancement, Missile, Ammo, Overcharge=24, AutoCharge, Toggle, Dive, Repeat, Stance, Priority, Edit, Delete, RemoveProduction, Gift, ShareMass, ShareEnergy, Ping, Chat, Resign, Spawn, Rally, AreaReclaim, Formation, Coordinate, Cloak, EndLesson, PrioritizeProduction, FinishProduction }
+    public enum Enhancement { None, Engineering, Industry, Range, Damage, Shield, Regen, Stealth, Resource=10, Missile, Torpedo, Special }
     public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
     public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Scenario=6 }
     public enum Inheritance { FullShare, UntilDeath, Destroy }
@@ -64,7 +65,6 @@ namespace Tide
         internal float ProfileRange => profileRange > 0 ? profileRange : Range;
         internal bool Battery => Kind == ShotKind.Shell && !DirectProjectile && ProfileRange >= 150;
         [SerializeField] internal float UpgradedRange;
-        internal void ExtendRange() => SetRange(Range * 2, Min);
         internal void SetRange(float max, float min = 0)
         {
             profileRange = ProfileRange;
@@ -74,14 +74,13 @@ namespace Tide
         internal int BeamTicks;
         internal bool ContinuousBeam => BeamTicks == int.MaxValue;
         internal bool TracksBeam => Sweeping || BeamTicks > 0;
-        internal const int AuthoredSpeedVersion = 47;
         internal const float DirectFireSpeed = 60f;
         internal bool DirectProjectile;
-        internal bool UsesHighArc(Spec emitter, int replayVersion) => emitter.Role switch
+        internal bool UsesHighArc(Spec emitter) => emitter.Role switch
         {
             Role.Artillery or Role.Supergun => (Kind is ShotKind.Shell or ShotKind.Rocket) && (Hits & Targets.Surface) != 0,
             Role.Behemoth when emitter.Factory == Branch.Land && this == emitter.Guns[0] && Kind == ShotKind.Shell => true,
-            Role.Battleship when replayVersion >= 33 && Kind == ShotKind.Shell => false,
+            Role.Battleship when Kind == ShotKind.Shell => false,
             _ => HighArc
         };
         internal ShotKind Trajectory => HighArc ? ShotKind.Shell : DirectProjectile ? ShotKind.Bolt : Kind;
@@ -97,6 +96,16 @@ namespace Tide
         public int Tier=1, Faction, Slots=1, Capacity, AmmoMax, Staging;
         public Layer Layer;
         public Branch Factory, MadeAt;
+        internal bool SharedEngineer => Role == Role.Engineer && MadeAt == Branch.Land;
+        // Float-equipped chassis use surface pathing, with no hover gap under their running gear.
+        internal bool Pontoons => SharedEngineer && Layer == Layer.Hover && Faction != 2;
+        internal const float PontoonDraft = .18f;
+        internal float HoverClearance => Pontoons ? 0 : .35f;
+        internal bool MadeAtBranch(Branch branch) => branch != Branch.None &&
+            (MadeAt == branch || SharedEngineer && branch is Branch.Air or Branch.Naval);
+        internal bool ProducedBy(Spec factory) => MadeAtBranch(factory.Factory) &&
+            (!SharedEngineer || factory.Factory != Branch.Air || factory.Building);
+        internal bool HasGroundRamp => Factory == Branch.Land || Factory == Branch.Air && Building;
         internal float FactoryRoof => (Factory == Branch.Air ? .421f : Factory == Branch.Naval ? .36f : .51f)
             + Mathf.Clamp(Tier, 1, 4) * .082f;
         internal float HullLength;
@@ -204,6 +213,7 @@ namespace Tide
     public class Player
     {
         public Seat Seat;
+        internal int LastNukeInterceptTick = -1;
         public int Id, Count, Commander, Lost, Kills;
         public bool Out;
         public float Mass, Energy, MassCap=1200, EnergyCap=6000, MassRate, EnergyRate, MassSpend, EnergySpend, MassDemand, EnergyDemand, Efficiency=1, OverflowMass, OverflowEnergy, Reclaimed, Built, Damage;

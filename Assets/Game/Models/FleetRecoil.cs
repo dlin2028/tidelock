@@ -14,7 +14,7 @@ namespace Tide
                 origin += Vector3.Cross(Vector3.up, point - origin).normalized *
                     (unit.Def.Radius * .48f * (index / (gun.Barrels - 1f) - .5f));
             }
-            if (!UseCenterAim) point += CombatAimOffset(tick, unit.Id, slot, gun, target, origin, point);
+            point += CombatAimOffset(tick, unit.Id, slot, gun, target, origin, point);
             if (CombatRay(gun)) return point;
             Vector3 velocity = CombatVelocity(gun, origin, point, target, false, out float duration);
             return origin + velocity * duration;

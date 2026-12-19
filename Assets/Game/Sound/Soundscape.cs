@@ -54,7 +54,11 @@ namespace Tide
         private const float CollapseWeight = .27f;
         private const float CrashImpactTime = .64f;
         private readonly GameObject host;
-        private readonly AudioSource score;
+        private readonly AudioSource score, siloSiren, announcer;
+        private readonly AudioClip launchVoice, interceptVoice;
+        private int announcedLaunch = -1, announcedIntercept = -1;
+        private int InterceptTick => world != null && (uint)viewer < (uint)world.Players.Length
+            ? world.Players[viewer].LastNukeInterceptTick : -1;
         private readonly Voice[] voices = new Voice[OrderVoices + FieldVoices];
         private readonly Dictionary<string, Cue> orders = new Dictionary<string, Cue>(StringComparer.Ordinal);
         private readonly Dictionary<string, Cue> field = new Dictionary<string, Cue>(StringComparer.Ordinal);
@@ -74,6 +78,9 @@ namespace Tide
             DefineCues();
             LoadSystems();
             LoadBeams();
+            siloSiren = Source(host);
+            siloSiren.loop = true;
+            siloSiren.clip = Clip("Silo warning", SoundSynthesis.SiloSiren(), 1);
             for (int i = 0; i < voices.Length; i++)
             {
                 if (i < OrderVoices)
@@ -89,6 +96,10 @@ namespace Tide
                 };
             }
 
+            announcer = Source(host);
+            launchVoice = Resources.Load<AudioClip>("StrategicLaunch");
+            interceptVoice = Resources.Load<AudioClip>("StrategicIntercept");
+            announcer.priority = 32;
             score = Source(host);
             score.clip = Clip("Estuary Watch", SoundSynthesis.Score(), 2);
             score.loop = true;
@@ -117,7 +128,9 @@ namespace Tide
             {
                 StopBattlefield();
                 world = current;
+                announcedLaunch = world?.LastNukeLaunchTick ?? -1;
                 viewer = game.Viewer;
+                announcedIntercept = InterceptTick;
                 worldTick = -1;
                 flashTick = int.MinValue;
                 flashCount = observedAtTick = 0;
@@ -128,6 +141,21 @@ namespace Tide
             Camera camera = world != null && game.Views.Count > 0 ? game.Views[0] : null;
             UpdateMotors(game, camera, now);
             UpdateBeams(game, camera, now);
+            UpdateSiloSiren(game, camera);
+            // Speak in event order, coalescing volleys while the previous call finishes.
+            if (world != null && (!announcer.isPlaying || Volume <= 0))
+            {
+                int launch = world.LastNukeLaunchTick, intercept = InterceptTick;
+                bool pendingLaunch = launch != announcedLaunch;
+                if (pendingLaunch || intercept != announcedIntercept)
+                {
+                    bool launching = pendingLaunch && (intercept == announcedIntercept || launch <= intercept);
+                    if (launching) announcedLaunch = launch;
+                    else announcedIntercept = intercept;
+                    announcer.clip = launching ? launchVoice : interceptVoice;
+                    if (Volume > 0) announcer.Play();
+                }
+            }
             if (world != null)
             {
                 if (camera != null && !game.Paused && worldTick != world.Tick && Volume > 0)
@@ -136,8 +164,9 @@ namespace Tide
             }
 
             float master = Mathf.Clamp01(Volume);
+            announcer.volume = master * .88f;
             float level = game.Menu ? .39f : .51f;
-            if (now < duckUntil) level *= .55f;
+            if (now < duckUntil || announcer.isPlaying) level *= .55f;
             float change = level < scoreLevel ? 2.4f : .6f;
             scoreLevel = Mathf.MoveTowards(scoreLevel, level, Time.unscaledDeltaTime * change);
             score.volume = master * scoreLevel;
@@ -153,6 +182,9 @@ namespace Tide
             if (host == null) return;
 
             score.Stop();
+            announcer.Stop();
+            siloSiren.Stop();
+            Destroy(siloSiren.clip);
             StopMotors();
             StopBeams();
             Destroy(beamLoop);
@@ -166,6 +198,32 @@ namespace Tide
             orders.Clear();
             field.Clear();
             scene.Clear();
+        }
+
+        private readonly List<Unit> warningSilos = new();
+
+        private void UpdateSiloSiren(Game game, Camera camera)
+        {
+            // Use the loudest visible silo so coordinated launches don't stack identical tones.
+            Heard best = default;
+            if (camera && !game.Paused && Volume > 0 && world.Winner == -1)
+            {
+                world.CollectWarningSilos(warningSilos);
+                foreach (Unit unit in warningSilos)
+                {
+                    if (world.Seen(viewer, unit) != Visibility.Visible) continue;
+                    Vector3 point = new Vector3(unit.Pos.x, unit.Y + .8f * unit.Def.Radius, unit.Pos.y);
+                    if (Listen(camera, point, out Heard sound) && sound.Gain > best.Gain) best = sound;
+                }
+            }
+            if (best.Gain <= 0)
+            {
+                if (siloSiren.isPlaying) siloSiren.Stop();
+                return;
+            }
+            siloSiren.panStereo = best.Pan;
+            siloSiren.volume = Mathf.Clamp01(Volume) * best.Gain * .32f;
+            if (!siloSiren.isPlaying) siloSiren.Play();
         }
 
         void Incoming(Camera camera, double now, float speed)
@@ -424,6 +482,9 @@ namespace Tide
         {
             StopMotors();
             StopBeams();
+            siloSiren.Stop();
+            warningSilos.Clear();
+            announcer.Stop();
             foreach (Voice voice in voices)
             {
                 if (!voice.Battlefield) continue;
@@ -568,13 +629,6 @@ namespace Tide
                 b.Noise(.02, .93, 42, 720, 1.55, .109, 2.4);
                 b.Strike(.174, 324, .54, 33);
                 b.Strike(.351, 116, .57, 19);
-            });
-            Define(field, "teleport", 1.17f, .65f, 2f, .24f, b =>
-            {
-                b.Noise(0, .33, 460, 4830, .94, .218, .7);
-                b.Strike(.259, 93, 1.16, 13);
-                b.Noise(.26, .85, 46, 1270, 1.43, .006, 5);
-                b.Noise(.26, .43, 1210, 6500, .8, .002, 11);
             });
             Define(field, "build", .63f, .49f, 1.15f, .24f, b =>
             {

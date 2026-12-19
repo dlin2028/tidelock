@@ -4,17 +4,14 @@ namespace Tide
 {
     internal static class BuildingGrid
     {
-        internal const int Version = 43;
-        internal const int CompactVersion = 50;
         internal const float Cell = 2f;
 
         internal static int Cells(float radius) => Mathf.Max(1, Mathf.RoundToInt(2 * radius / Cell));
 
         internal static float DepositRadius(DepositKind kind) => kind == DepositKind.Mass ? Cell : 1.5f * Cell;
 
-        internal static void SizeBuildings(System.Collections.Generic.IEnumerable<Spec> specs, int replayVersion)
+        internal static void SizeBuildings(System.Collections.Generic.IEnumerable<Spec> specs)
         {
-            bool compact = replayVersion >= CompactVersion;
             foreach (var spec in specs)
             {
                 if (!spec.Building) continue;
@@ -23,9 +20,9 @@ namespace Tide
                     Role.Extractor => DepositRadius(DepositKind.Mass),
                     Role.Hydro => DepositRadius(DepositKind.Hydro),
                     Role.Factory => 2 * Cell,
-                    Role.MassStorage or Role.EnergyStorage when compact => Cell,
-                    Role.Generator when compact => spec.Tier == 1 ? Cell : 2 * Cell,
-                    Role.Fabricator when compact && spec.Tier == 3 => 2 * Cell,
+                    Role.MassStorage or Role.EnergyStorage => Cell,
+                    Role.Generator => spec.Tier == 1 ? Cell : 2 * Cell,
+                    Role.Fabricator when spec.Tier == 3 => 2 * Cell,
                     _ => Cells(spec.Radius) * (.5f * Cell)
                 };
             }
@@ -44,9 +41,6 @@ namespace Tide
 
     public partial class World
     {
-        readonly bool reserveLanes;
-        readonly bool reserveBuildOrders;
-
         internal bool PlansOverlap(Spec a, Vector2 first, Spec b, Vector2 second)
         {
             Vector2 delta = first - second;
@@ -57,7 +51,6 @@ namespace Tide
 
         internal bool ConflictsWithBuild(int player, Spec spec, Vector2 point, Order editing = null)
         {
-            if (!reserveBuildOrders) return false;
             foreach (var unit in Units)
             {
                 if (unit.Dead || unit.Orders.Count == 0 || !Allies(player, unit.Owner)) continue;
@@ -72,18 +65,9 @@ namespace Tide
             return false;
         }
 
-        internal float SiteRadius(Spec spec)
-        {
-            if (!reserveLanes || !spec.Building || spec.Role == Role.Wall) return spec.Radius;
-            return spec.Radius + (IndustryDeposit(spec).HasValue ? 1 : 2) * BuildingGrid.Cell;
-        }
+        internal float SiteRadius(Spec spec) => spec.Radius;
 
-        internal float SiteSpacing(Spec a, Spec b)
-        {
-            if (!a.Building || !b.Building || IndustryDeposit(a).HasValue && IndustryDeposit(b).HasValue)
-                return a.Radius + b.Radius;
-            return SiteRadius(a) + SiteRadius(b);
-        }
+        internal float SiteSpacing(Spec a, Spec b) => a.Radius + b.Radius;
 
         bool TrySnapIndustryEdge(Spec spec, Vector2 point, out Vector2 edge)
         {

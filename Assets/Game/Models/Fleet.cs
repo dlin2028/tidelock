@@ -9,7 +9,7 @@ namespace Tide
     public sealed partial class Fleet : IDisposable
     {
         private enum Motion { Gun, Stride, Rotor, Sweep, Tool, Door, Wheel, Fan, Pulse, Flap, Aileron, Drive, Beacon, Indicator, Shin, Foot, Traverse, Torso,
-            Fabricator, Ramp, DockGate, Deflector, BrigadeLeg, Auger, Housing, Rammer, Hoist }
+            Fabricator, Ramp, DockGate, Deflector, BrigadeLeg, Pontoon, Housing, Rammer, Hoist }
 
         private readonly struct Part
         {
@@ -331,11 +331,15 @@ namespace Tide
         }
 
         private static void DrawConstruction(Camera camera, Design design, Matrix4x4 frame, Color tint, Vector4 state, bool small,
-            Vector4 plane = default, int unitId = 0)
+            Vector4 plane = default, int unitId = 0, float floats = 0)
         {
             design.Body.Add(camera, frame, tint, state, small, plane, unitId);
             foreach (Part part in design.Parts)
-                part.Batch.Add(camera, frame * Matrix4x4.Translate(part.Pivot), tint, state, small, plane, unitId);
+            {
+                Matrix4x4 local = Matrix4x4.Translate(part.Pivot);
+                if (part.Motion == Motion.Pontoon) local *= Matrix4x4.Rotate(FloatRotation(part, floats));
+                part.Batch.Add(camera, frame * local, tint, state, small, plane, unitId);
+            }
         }
 
         private bool InsideView(Vector3 position, float radius)
@@ -392,9 +396,10 @@ namespace Tide
                     case 3: XebyllDesign(design, d, tier, finish); break;
                 }
             }
-            if (world.FactoryLaunches && d.Factory != Branch.None) FactoryEquipment(design, d, finish);
+            if (d.Factory != Branch.None) FactoryEquipment(design, d, finish);
             if (!d.Debris && !surfaceShip && d.Role is not (Role.Commander or Role.Walker))
                 ModelDetails(design, d, design.Hull, finish);
+            if (d.Pontoons) EngineerFloats(design, d, finish);
             ApplyHullProfile(design);
             MeasureFixedOutlets(design);
             design.Body = Register(design.Hull, d.Role + " hull", design.Surface);
@@ -465,7 +470,7 @@ namespace Tide
             public Odometer() { }
             public float Last = float.NegativeInfinity, Distance, Heading;
             public Vector2 Position;
-            public float Speed, Pitch, Roll, Compression, Burrow;
+            public float Speed, Pitch, Roll, Compression, FloatExtension;
             public Vector3 SpringVelocity;
             public Stride Stride;
             public EstuaryGait Estuary;
@@ -506,10 +511,22 @@ namespace Tide
             }
             else
             {
-                if (continuous && elapsed > 0 && u.Ready && u.Layer != Layer.Hover &&
+                bool rolling = u.Layer != Layer.Hover;
+                if (u.Def.Pontoons)
+                {
+                    float bed = world.Map.Height(position);
+                    float release = 1;
+                    if (u.Launch?.Ramp is FactoryRamp ramp)
+                        release = Mathf.SmoothStep(0, 1, ramp.Along(position) / ramp.Run);
+                    else if (u.Launch != null && u.Launch.Deck > .15f)
+                        release = Mathf.SmoothStep(0, 1, (world.Tick - u.Birth - 1 + PoseAlpha) / u.Launch.Ticks);
+                    wheel.FloatExtension = release * FloatExtension(position, bed, scale);
+                    rolling = release < 1 || bed > -design.Draft * scale;
+                }
+                if (continuous && elapsed > 0 && u.Ready && rolling &&
                     !(u.Role == Role.Destroyer && world.Map.Height(position) < -design.Draft * scale))
                     RollChassis(design, wheel, (position - wheel.Position) / scale, heading, elapsed);
-                if (!continuous || u.Launch != null || u.Layer == Layer.Hover)
+                if (!continuous || u.Launch != null || !rolling)
                 {
                     wheel.Pitch = wheel.Roll = wheel.Compression = 0;
                     wheel.SpringVelocity = default;
@@ -517,11 +534,6 @@ namespace Tide
                 else if (elapsed > 0)
                 {
                     SpringChassis(wheel, u.Def, design, scale, heading, movement, elapsed);
-                }
-                if (u.Burrowed || wheel.Burrow > 0)
-                {
-                    float target = u.Burrowed ? .26f : 0;
-                    wheel.Burrow = !continuous ? target : Mathf.MoveTowards(wheel.Burrow, target, elapsed * (u.Burrowed ? .52f : 1.3f));
                 }
                 wheel.Speed = movement;
                 suspension = new Vector2(wheel.Pitch, wheel.Roll);
@@ -548,9 +560,9 @@ namespace Tide
         {
             pivot = part.Pivot;
             local = Quaternion.identity;
-            if (d.Factory != Branch.None && world.FactoryLaunches)
+            if (d.Factory != Branch.None)
             {
-                if (u == null) factoryCycle = FactoryCycle.Preview(time);
+                if (u == null) factoryCycle = FactoryCycle.Preview(time, d.Factory);
                 if (PoseFactory(part, factoryCycle, ref pivot, ref local)) return;
             }
             if (u != null && d.Building && u.Ready &&
@@ -558,7 +570,7 @@ namespace Tide
                 time = MachineryTime(u, time);
             else if (u != null && !u.Powered)
             {
-                if (!u.Ready || d.Building || part.Motion is not (Motion.Wheel or Motion.Drive or Motion.Auger
+                if (!u.Ready || d.Building || part.Motion is not (Motion.Wheel or Motion.Drive or Motion.Pontoon
                     or Motion.BrigadeLeg or Motion.Stride or Motion.Shin or Motion.Foot or Motion.Flap
                     or Motion.Aileron or Motion.Rotor or Motion.Fan)) return;
             }
@@ -597,9 +609,8 @@ namespace Tide
                 case Motion.Fan:
                     local = Quaternion.Euler(0, cycle * (part.Index > 0 ? 36 : -36), 0);
                     break;
-                case Motion.Auger:
-                    travel -= pivot.x * (drive?.Turn ?? 0);
-                    local = Quaternion.Euler(0, 0, travel * Mathf.Rad2Deg * part.Index * 5 / part.TravelScale);
+                case Motion.Pontoon:
+                    local = FloatRotation(part, drive?.FloatExtension ?? 0);
                     break;
                 case Motion.Wheel:
                     local = WheelPose(part, drive, travel, ref pivot);
@@ -615,7 +626,7 @@ namespace Tide
                     pivot.z += linkPitch * .5f - Mathf.Repeat(travel + linkPitch * .5f, linkPitch);
                     break;
                 case Motion.Pulse:
-                    bool idlePump = world.FieldSupport && u != null && !d.Building && d.Faction == 3 &&
+                    bool idlePump = u != null && !d.Building && d.Faction == 3 &&
                         d.Role is Role.Shield or Role.Jammer && u.ServiceTarget == 0;
                     pivot.y += (idlePump ? .009f : .047f) * Mathf.Sin(cycle * .47f + part.Index * Mathf.PI);
                     break;
@@ -662,6 +673,19 @@ namespace Tide
                 case Motion.Door:
                     float aperture;
                     if (u == null) aperture = .5f - .5f * Mathf.Cos(time * 1.65f);
+                    else if (d.Role == Role.Silo)
+                    {
+                        float now = world.Tick - 1 + PoseAlpha;
+                        int next = world.NextNukeLaunch(u);
+                        float elapsed = World.NukeCountdown - (next - now) * World.Dt;
+                        aperture = next < 0 ? 0 : Mathf.SmoothStep(0, 1, elapsed / 2.4f);
+                        int fired = u.Mounts[0].Fired;
+                        if (fired >= 0)
+                        {
+                            float age = (now - fired) * World.Dt;
+                            aperture = Mathf.Max(aperture, Mathf.SmoothStep(1, 0, (age - 1.5f) / 1.2f));
+                        }
+                    }
                     else if (d.Role is Role.Silo or Role.AntiNuke)
                     {
                         aperture = u.Ammo > 0 ? 1 : Mathf.SmoothStep(0, 1, (u.Project - .95f) / .05f);
@@ -711,10 +735,21 @@ namespace Tide
                 gear = PoseAircraft(u, time, scale, ref y, ref movement, out pitch, out roll);
             else if (!u.Def.Building && (u.Def.Layer is Layer.Naval or Layer.Sub || u.Role == Role.Destroyer))
                 PoseVessel(u, design, p, scale, time, movement, launch, ref y, ref pitch, ref roll);
+            else if (u.Def.Pontoons)
+            {
+                if (u.Launch?.Ramp == null)
+                    FloatAttitude(world.Map.Height(p), design.Draft * scale, time, movement, ref y, ref pitch, ref roll);
+            }
             else if (u.Def.Layer == Layer.Hover)
             {
                 if (u.Ready) y += .13f * scale + Mathf.Sin(phase * .25f) * .016f * scale;
                 pitch = movement * 4;
+                if (u.Def.SharedEngineer)
+                {
+                    float water = Mathf.SmoothStep(0, 1, -world.Map.Height(p) / scale);
+                    y += water * .07f * scale;
+                    pitch -= water * movement * 3;
+                }
             }
             else if (stride != null)
             {
@@ -739,8 +774,6 @@ namespace Tide
                 Quaternion slope = SurfaceTilt(p, scale * .75f, true);
                 orientation = Quaternion.RotateTowards(Quaternion.identity, slope, 14) * orientation;
             }
-            if (u.Role == Role.Scout && u.Def.Faction == 3 && tracks.TryGetValue(u, out var wheel))
-                position -= orientation * (Vector3.up * (wheel.Burrow * scale));
             if (u.Launch?.Ramp is FactoryRamp ramp) RideRamp(u, ramp, p, design.Length * scale, ref position, ref orientation);
             else if (u.Launch != null) LeaveDeck(u, launch, ref position, ref orientation);
             if (gear > 0) SettleAircraft(u, p, scale, gear, ref position, ref orientation);
@@ -778,7 +811,7 @@ namespace Tide
             }
             design.Body.Add(cam, Matrix4x4.TRS(position, orientation, size), livery, state, small, bodyPulse, u.Id,
                 medium: diameterPixels < 84);
-            if (world.FieldSupport && u.Layer == Layer.Air && u.Def.Capacity > 0)
+            if (u.Layer == Layer.Air && u.Def.Capacity > 0)
             {
                 if (u.Cargo.Count > 0) DrawSling(game, cam, u, position, orientation, scale, alpha, small);
                 if (!small && u.Ready && !world.AircraftGrounded(u)) Downwash(game, cam, u, position, scale, alpha);
@@ -787,7 +820,7 @@ namespace Tide
             HullPose last = close && !small && !u.Def.Building
                 ? RememberPose(u.Id, design, orientation, position.y, gear) : null;
             FactoryCycle cycle = default;
-            if (u.Def.Factory != Branch.None && world.FactoryLaunches && u.Ready)
+            if (u.Def.Factory != Branch.None && u.Ready)
             {
                 cycle = ProductionCycle(u);
                 var deck = new UnityEngine.Pose(position, orientation);
@@ -806,7 +839,7 @@ namespace Tide
                 Vector3 localPosition = position + orientation * (pivot * scale);
                 Quaternion rotation = orientation * local;
                 Vector3 partSize = size;
-                if (part.Motion == Motion.Ramp && world.LandRamps && u.Def.Factory == Branch.Land)
+                if (part.Motion == Motion.Ramp && u.Def.HasGroundRamp)
                     FitRamp(u, part, cycle, localPosition, orientation, ref rotation, ref partSize);
                 Vector4 pulse = close && part.Motion == Motion.Gun
                     ? Respond(u, part.Index, part.Barrel, part.Tip, part.Tips, Vector3.forward, localPosition, rotation, scale)

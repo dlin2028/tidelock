@@ -184,7 +184,6 @@ namespace Tide
             Vector3 local = motion switch
             {
                 Motion.Wheel => V(scale.x, scale.y, scale.y),
-                Motion.Auger => V(scale.y, scale.y, scale.z),
                 Motion.Gun or Motion.Housing or Motion.Rammer or Motion.Traverse or Motion.Fan or Motion.Sweep or Motion.Beacon =>
                     V(scale.x, scale.y, scale.x),
                 Motion.Rotor => Vector3.one * scale.x,

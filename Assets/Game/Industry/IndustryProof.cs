@@ -10,6 +10,7 @@ namespace Tide
             StreamingConstruction();
             ProductionAndTech();
             LandLaunches();
+            AirFactoryEngineers();
             RampTraffic();
             NavalLaunches();
             LayoutAndPower();
@@ -139,6 +140,67 @@ namespace Tide
             }
         }
 
+        static void AirFactoryEngineers()
+        {
+            for (int faction = 0; faction < 4; faction++)
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                using var w = TestWorld(slope: .04f);
+                var engineer = w.Find(faction, Role.Engineer, tier, Branch.Land);
+                var carrier = w.Add(w.Specs[$"{faction}.carrier3"], 0, new Vector2(45, 45));
+                Check(!w.CanMake(carrier, engineer), "a carrier has no ground ramp");
+                Unit support = null;
+                if (tier > 1)
+                {
+                    support = w.Add(w.Specs[$"{faction}.air{tier}support"], 0, new Vector2(60, 80));
+                    w.Add(w.Find(faction, Role.Factory, tier, Branch.Land), 0, new Vector2(60, 120));
+                    Check(!w.CanMake(support, engineer), "a land HQ cannot unlock an air support factory");
+                }
+                var yard = w.Add(w.Find(faction, Role.Factory, tier, Branch.Air), 0, new Vector2(100, 100));
+                if (support != null) Check(w.CanMake(support, engineer), "an air HQ unlocks shared engineers");
+                yard.Facing = yard.PrevFacing = 90;
+                Check(engineer == w.Find(faction, Role.Engineer, tier, Branch.Air) && w.CanMake(yard, engineer)
+                    && !w.CanMake(yard, w.Find(faction, Role.Tank)), "air factories share only the regular engineer");
+                var plane = w.Specs[$"{faction}.fighter1"];
+                Issue(w, yard, ActionKind.Train, text: engineer.Id);
+                Issue(w, yard, ActionKind.Train, text: plane.Id);
+                Issue(w, yard, ActionKind.Train, text: engineer.Id);
+                yard.Project = 1;
+                w.Step(null);
+                var worker = w.Get(yard.RampUnitId);
+                Check(worker?.Def == engineer && worker.Launch?.Ramp != null &&
+                    Mathf.Abs(worker.Y - yard.Y - FactoryRamp.Runway * yard.Def.Radius) < .001f,
+                    "the regular engineer starts flush with the runway");
+                var launch = worker.Launch;
+                var ramp = launch.Ramp.Value;
+                bool descended = false;
+                for (int i = 0; i < launch.Ticks; i++)
+                {
+                    w.Step(null);
+                    float along = ramp.Along(worker.Pos);
+                    if (along > 0 && along < ramp.Run) descended = true;
+                    float height = along >= ramp.Run ? w.Map.Height(worker.Pos) + worker.Def.HoverClearance :
+                        Mathf.Lerp(launch.Deck, ramp.Ground, along / ramp.Run);
+                    Check(yard.Queue.Count == 2 && yard.Project == 0 && Mathf.Abs(worker.Y - height) < .001f,
+                        "the engineer follows the ramp before aircraft assembly begins");
+                }
+                Check(descended && ramp.Along(worker.Pos) >= ramp.Run, "the engineer clears the ramp");
+                yard.Project = 1;
+                w.Step(null);
+                var fighter = w.Units.Find(u => u.Def == plane);
+                Check(worker.Launch == null && fighter?.Launch != null && fighter.Launch.Ramp == null &&
+                    fighter.Y > launch.Deck && yard.RampUnitId == 0, "aircraft retain takeoff clearance");
+                Step(w, fighter.Launch.Ticks);
+                Check(yard.Queue.Count == 1 && yard.Project == 0 && fighter.Y > launch.Deck,
+                    "ground construction waits for takeoff");
+                w.Remove(worker);
+                yard.Project = 1;
+                w.Step(null);
+                Check(w.Get(yard.RampUnitId)?.Def == engineer && yard.Queue.Count == 0,
+                    "the runway returns to ground production");
+            }
+        }
+
         static void RampTraffic()
         {
             using var w = TestWorld();
@@ -198,6 +260,26 @@ namespace Tide
 
         static void NavalLaunches()
         {
+            for (int faction = 0; faction < 4; faction++)
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                using var w = TestWorld(-20);
+                var engineer = w.Find(faction, Role.Engineer, tier, Branch.Land);
+                var yard = w.Add(w.Find(faction, Role.Factory, tier, Branch.Naval), 0, new Vector2(112, 90));
+                Check(w.Find(faction, Role.Engineer, tier, Branch.Naval) == engineer && w.CanMake(yard, engineer)
+                    && !w.CanMake(yard, w.Find(faction, Role.Tank)), "shipyards share the regular engineer");
+                Issue(w, yard, ActionKind.Train, text: engineer.Id);
+                yard.Project = 1;
+                w.Step(null);
+                var worker = w.Units.Find(u => u.Def == engineer);
+                Check(worker?.Launch != null && worker.Launch.Ramp == null && Mathf.Abs(worker.Y) < 1,
+                    "shipyard engineers launch at the surface");
+                Step(w, worker.Launch.Ticks + 1);
+                Check(worker.Launch == null && worker.Y >= 0 && worker.Y < 1 &&
+                    Vector2.Distance(yard.Pos, worker.Pos) >= yard.Def.Radius + engineer.Radius,
+                    "shipyard engineers clear the slipway and stay afloat in deep water");
+            }
+
             foreach (var (tier, id, length) in new[]
                      { (1, "frigate1", 2.6f), (2, "destroyer2", 7.8f), (3, "battleship3", 26f) })
             {

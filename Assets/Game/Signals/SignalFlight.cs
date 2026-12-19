@@ -426,7 +426,7 @@ namespace Tide
                     signature = true;
                 }
             }
-            if (world.SiegeRules && shot.Gun.Battery && launch is FreeFlight ballistic &&
+            if (shot.Gun.Battery && launch is FreeFlight ballistic &&
                 clearance > look.Length && fx.Count < 3200)
             {
                 float start = Mathf.Max(0, age - (length + SignatureSpan(kind, look)) / speed);
@@ -469,14 +469,39 @@ namespace Tide
             if (strategic)
             {
                 ShotKind kind = shot.Gun.Kind;
-                float size = kind == ShotKind.Nuke ? 7.6f : 5.7f;
+                if (kind == ShotKind.Nuke)
+                {
+                    DrawNukeMarker(canvas, p, Mathf.Lerp(8, 11, opacity), Mods.Effect(world, shot.Gun.Effect, Gold));
+                    return;
+                }
+                float size = 5.7f;
                 size = Mathf.Lerp(size, Mathf.Max(size, (radius + 1.5f) * Mathf.Sqrt(2)), opacity);
-                Color marker = kind == ShotKind.Nuke ? Gold : kind == ShotKind.AntiNuke ? Teal : Coral;
+                Color marker = kind == ShotKind.AntiNuke ? Teal : Coral;
                 marker = Mods.Effect(world, shot.Gun.Effect, marker);
                 canvas.Polygon(p, size, size, 4, 0, Opacity(NearBlack, .36f), Opacity(marker, .93f), 1.5f);
             }
             if (opacity > .03f)
                 canvas.Polygon(p, radius, radius, 12, 0, Opacity(Color.yellow, opacity), Opacity(NearBlack, .88f * opacity));
+        }
+
+        static void DrawNukeMarker(SignalCanvas canvas, Vector2 center, float radius, Color color)
+        {
+            canvas.Polygon(center, radius, radius, 24, 0, Opacity(color, .93f), NearBlack, 1.6f);
+            // Three 60-degree sectors with a clear gap around the central dot.
+            for (int blade = 0; blade < 3; blade++)
+            {
+                float start = (blade * 2 + 1) * Mathf.PI / 3;
+                Vector2 previous = new Vector2(Mathf.Cos(start), Mathf.Sin(start)) * radius;
+                for (int i = 1; i <= 4; i++)
+                {
+                    float angle = start + i * Mathf.PI / 12;
+                    Vector2 next = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    canvas.Quad(center + previous * .29f, center + previous * .77f,
+                        center + next * .77f, center + next * .29f, NearBlack);
+                    previous = next;
+                }
+            }
+            canvas.Polygon(center, radius * .17f, radius * .17f, 10, 0, NearBlack, Color.clear);
         }
 
         static float SignatureSpan(ShotKind kind, ProjectileLook look) => look.Length * (look.Cue switch

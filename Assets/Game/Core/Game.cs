@@ -313,7 +313,7 @@ namespace Tide
             bool blocked = (Paused || Menu || panel >= 0) && (!Connected || Observing);
             if (W.Winner != -1)
             {
-                aftermath = Mathf.Min(12, aftermath + unscaledDeltaTime);
+                aftermath = Mathf.Min(Spectacle.NukeDuration + World.Dt, aftermath + unscaledDeltaTime);
                 return;
             }
             if (!blocked)

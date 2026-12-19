@@ -12,7 +12,7 @@ namespace Tide
         readonly struct FactoryCycle
         {
             public readonly Spec Product;
-            public readonly float Open, Assembly, Work, Carriage, Release;
+            public readonly float Open, Assembly, Work, Carriage, Ramp, Deflector;
 
             public FactoryCycle(Spec product, float progress, float hold, float? ramp = null)
             {
@@ -22,14 +22,17 @@ namespace Tide
                 Work = Mathf.SmoothStep(0, 1, progress / .08f) *
                     Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.84f, .91f, progress));
                 Carriage = Assembly * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.91f, 1, progress));
-                Release = ramp ?? Mathf.Max(hold, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.78f, .98f, progress)));
+                float release = Mathf.Max(hold, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.78f, .98f, progress)));
+                Ramp = ramp ?? release;
+                Deflector = product != null && product.Layer != Layer.Air ? hold : release;
             }
 
-            public static FactoryCycle Preview(float time)
+            public static FactoryCycle Preview(float time, Branch branch)
             {
                 float t = Mathf.Repeat(time, 5.6f);
-                if (t < 4.4f) return new FactoryCycle(null, t / 4.4f, 0);
-                return new FactoryCycle(null, 0, Mathf.SmoothStep(1, 0, Mathf.InverseLerp(4.85f, 5.5f, t)));
+                float progress = t < 4.4f ? t / 4.4f : 0;
+                float hold = t < 4.4f ? 0 : Mathf.SmoothStep(1, 0, Mathf.InverseLerp(4.85f, 5.5f, t));
+                return new FactoryCycle(null, progress, hold, branch == Branch.Air ? 0 : null);
             }
         }
 
@@ -37,12 +40,13 @@ namespace Tide
         {
             float remaining = (factory.DoorOpenUntil - world.Tick + 1 - PoseAlpha) * World.Dt;
             float hold = factory.DoorOpenUntil > 0 ? Mathf.SmoothStep(1, 0, -remaining / .38f) : 0;
-            float? ramp = null;
-            if (world.LandRamps && factory.Def.Factory == Branch.Land)
+            float? ramp = factory.Def.HasGroundRamp ? 0 : null;
+            if (factory.RampUnitId != 0)
             {
                 // Only deploy after the exit is clear. The vehicle is still crossing the flat deck.
                 ramp = hold;
-                if (hold > 0 && world.Get(factory.RampUnitId) is Unit departing && departing.Launch != null)
+                if (factory.Def.Factory == Branch.Air) hold = 0;
+                if (ramp > 0 && world.Get(factory.RampUnitId) is Unit departing && departing.Launch != null)
                 {
                     float age = (world.Tick - 1 - departing.Birth + PoseAlpha) * World.Dt;
                     ramp = Mathf.SmoothStep(0, 1, age / .24f);
@@ -52,7 +56,7 @@ namespace Tide
             }
             if (factory.Project > 0 && factory.Upgrade.Length == 0 && factory.Enhancing == Enhancement.None &&
                 factory.Queue.Count > 0 && world.Specs.TryGetValue(factory.Queue[0], out var product) &&
-                product.MadeAt == factory.Def.Factory)
+                product.ProducedBy(factory.Def))
             {
                 float start = Mathf.Min(factory.PrevProject, factory.Project);
                 return new FactoryCycle(product, Mathf.Lerp(start, factory.Project, PoseAlpha), hold, ramp);
@@ -81,17 +85,17 @@ namespace Tide
                     local = Quaternion.Euler(8 + cycle.Work * 13, -Mathf.Sign(pivot.x) * sweep * cycle.Work, 0);
                     return true;
                 case Motion.Ramp:
-                    float extension = Mathf.SmoothStep(0, 1, cycle.Release / .55f);
+                    float extension = Mathf.SmoothStep(0, 1, cycle.Ramp / .55f);
                     pivot.z += part.Axis.z * extension;
                     pivot.y -= .045f * (1 - extension);
                     local = Quaternion.AngleAxis(part.Axis.x * Mathf.SmoothStep(0, 1,
-                        Mathf.InverseLerp(.55f, 1, cycle.Release)), Vector3.right);
+                        Mathf.InverseLerp(.55f, 1, cycle.Ramp)), Vector3.right);
                     return true;
                 case Motion.DockGate:
                     pivot.x += part.Index * .414f * cycle.Open;
                     return true;
                 case Motion.Deflector:
-                    local = Quaternion.AngleAxis(part.Index * cycle.Release * 69, Vector3.right);
+                    local = Quaternion.AngleAxis(part.Index * cycle.Deflector * 69, Vector3.right);
                     return true;
                 default:
                     return false;
@@ -130,7 +134,8 @@ namespace Tide
             tint.a = factory.Power > 0 ? 1 : 0;
             bool small = bay.Scale * camera.pixelHeight < 27 * camera.orthographicSize;
             Vector3 size = Vector3.one * bay.Scale;
-            DrawConstruction(camera, design, Matrix4x4.TRS(pose.position, pose.rotation, size), tint, state, small, plane);
+            DrawConstruction(camera, design, Matrix4x4.TRS(pose.position, pose.rotation, size), tint, state, small, plane,
+                floats: factory.Def.Factory == Branch.Naval && factory.Def.Building ? 1 : 0);
             if (!small && product.Layer == Layer.Air && !design.Skids)
                 DrawGear(camera, product, pose.position, pose.rotation, size, tint, state, 1, plane);
             if (assembling && factory.Power > 0 && !factory.Paused)
@@ -180,7 +185,7 @@ namespace Tide
         void FitRamp(Unit factory, Part part, FactoryCycle cycle, Vector3 hinge, Quaternion deck,
             ref Quaternion rotation, ref Vector3 size)
         {
-            float lowered = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1, cycle.Release));
+            float lowered = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1, cycle.Ramp));
             if (lowered <= 0) return;
             float sign = Mathf.Sign(part.Axis.z);
             if (world.Get(factory.RampUnitId)?.Launch?.Ramp is not FactoryRamp ramp)
@@ -216,6 +221,7 @@ namespace Tide
                 if (distance < ramp.Run) return Vector3.Lerp(hinge, foot, distance / ramp.Run);
                 Vector3 ground = foot + forward * (distance - ramp.Run);
                 ground.y = world.Map.Height(P(ground.x, ground.z));
+                if (unit.Def.Pontoons) ground.y = Mathf.Max(-Spec.PontoonDraft * unit.Def.Radius, ground.y);
                 return ground;
             }
 
@@ -227,7 +233,7 @@ namespace Tide
             position.y = Mathf.Max(position.y, (front.y + back.y) * .5f);
             orientation = Quaternion.LookRotation(front - back, up);
             float clear = Mathf.InverseLerp(ramp.Run, ramp.Run + axle, along);
-            if (unit.Layer == Layer.Hover)
+            if (unit.Layer == Layer.Hover && !unit.Def.Pontoons)
                 position.y = Mathf.Lerp(position.y, Mathf.Max(0, position.y) + .35f + unit.Def.Radius * .13f, clear);
             if (clear > 0)
             {
@@ -334,9 +340,10 @@ namespace Tide
                     plate.Box(j * width * .38f, z, width * .16f, .067f, .006f, .013f, Joint);
                     plate.Box(j * width * .38f, 1.8f * z, width * .14f, .012f, .013f, .019f, Warning);
                 }
-                float y = carrier ? World.AircraftDeckLevel(d) : .222f;
+                float y = carrier ? World.AircraftDeckLevel(d) : FactoryRamp.Runway;
                 Articulate(design, plate, V(lane, y + .018f, carrier ? -.66f : -.106f), Motion.Deflector, sign);
-                return;
+                if (carrier) return;
+                plate = new Forge();
             }
 
             float span = FactoryRamp.Span(rear);
@@ -366,7 +373,8 @@ namespace Tide
                 }
             }
             float hinge = FactoryRamp.Pivot(rear);
-            float hingeLevel = d.Factory == Branch.Land ? FactoryRamp.Level(rear) : .588f;
+            float hingeLevel = d.Factory == Branch.Air ? FactoryRamp.Runway :
+                d.Factory == Branch.Land ? FactoryRamp.Level(rear) : .588f;
             Articulate(design, plate, V(0, hingeLevel, hinge - length), Motion.Ramp,
                 axis: V(FactoryRamp.Angle(rear), 0, length));
         }

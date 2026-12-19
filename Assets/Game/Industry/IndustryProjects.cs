@@ -14,7 +14,6 @@ namespace Tide
             public Spec Product;
             public int Owner;
             public float Work, Mass, Energy, Power, Amount;
-            public bool Coastal;
             public readonly List<Unit> Workers = new List<Unit>(4);
         }
 
@@ -43,7 +42,7 @@ namespace Tide
         public void Industry()
         {
             IndustrySources();
-            if (Doctrines) BrigadeStep();
+            UpdateBroodCells();
             for (int i = 0; i < industryJobCount; i++)
             {
                 industryJobs[i].Workers.Clear();
@@ -159,21 +158,12 @@ namespace Tide
             job.Mass = Mathf.Max(0, mass);
             job.Energy = Mathf.Max(0, energy);
             job.Power = job.Amount = 0;
-            job.Coastal = Doctrines && !FieldSupport && kind == IndustryTask.Foundation && site.Def.Id == "1.cell" && BrigadeCutwater(site);
             return job;
-        }
-
-        static float IndustryCellPower(IndustryJob job, Unit worker, float power)
-        {
-            if (job.Coastal && worker.Role == Role.Engineer && worker.Def.Faction == 1 ||
-                job.Kind == IndustryTask.Train && worker == job.Site && worker.BrigadeRelay == 2)
-                return power * 1.5f;
-            return power;
         }
 
         void IndustryAssign(IndustryJob job, Unit worker, float power)
         {
-            job.Power += IndustryCellPower(job, worker, power);
+            job.Power += power;
             job.Workers.Add(worker);
             industryByActor[worker.Id] = job;
         }
@@ -314,7 +304,7 @@ namespace Tide
 
         void IndustryAssist(Unit u)
         {
-            if (Doctrines && u.Def.Id == "1.cell") return;
+            if (u.Def.Id == "1.cell") return;
             var first = u.First;
             if (first == null)
             {
@@ -395,18 +385,24 @@ namespace Tide
                 IndustryAssign(ammo, u, power > 0 ? power : 12);
                 return;
             }
-            if (!Specs.TryGetValue(id, out var d) || !Allowed(d) || u.Def.Factory == Branch.None
-                || d.MadeAt != u.Def.Factory || d.Faction != u.Def.Faction || d.Tier > u.Def.Tier)
+            if (!Specs.TryGetValue(id, out var d) || !Allowed(d)
+                || !d.ProducedBy(u.Def) || d.Faction != u.Def.Faction || d.Tier > u.Def.Tier)
             {
                 IndustryShiftProduction(u, false);
                 return;
             }
-            if (FieldSupport && !u.Def.Building && (u.Layer == Layer.Sub ||
+            // Clear the shared runway before switching between flight and ground operations.
+            if (u.Def.Factory == Branch.Air && RampInUse(u))
+            {
+                bool departingOnRamp = u.RampUnitId != 0;
+                if (departingOnRamp != d.SharedEngineer) return;
+            }
+            if (!u.Def.Building && (u.Layer == Layer.Sub ||
                 u.Def.Factory != Branch.Air && (u.Velocity.sqrMagnitude > .01f ||
                 u.Def.Id == "0.breakwater4" && Map.Height(u.Pos) < 0))) return;
             if (Players[u.Owner].Count >= Config.Cap || !CanMake(u, d))
                 return;
-            if (Doctrines && u.Def.Id == "1.cell" && u.BrigadeRelay == 0) return;
+            if (u.Def.Id == "1.cell" && !u.CellOperational) return;
             var train = IndustryNewJob(IndustryTask.Train, u, d, u.Owner, d.Work, d.Mass, d.Energy);
             IndustryAssign(train, u, Mathf.Max(1, power));
         }
@@ -552,7 +548,7 @@ namespace Tide
                     else if (power <= 0)
                         power = job.Kind == IndustryTask.Ammunition ? 12 : 1;
                 }
-                worker.Power = IndustryCellPower(job, worker, power) * fraction;
+                worker.Power = power * fraction;
             }
         }
 
@@ -588,8 +584,6 @@ namespace Tide
             {
                 IndustryTakeSalvage(target, fraction, out mass, out energy);
             }
-            else if (Doctrines && target.BroodExpiry != 0)
-                mass = energy = 0;
             else
             {
                 float construction = Mathf.Min(1, target.Progress);

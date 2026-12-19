@@ -13,10 +13,10 @@ namespace Tide
             public Vector2 Course, Crossing;
         }
 
-        private bool UsesBomberRuns(Unit u) => bomberRuns && u.Layer == Layer.Air &&
+        private bool UsesBomberRuns(Unit u) => u.Layer == Layer.Air &&
             (u.Role == Role.Bomber || u.Role == Role.TorpedoBomber);
 
-        private float BomberPassThrottle(Unit u) => bankedFlight && u.Role == Role.Bomber ? .84f : 1;
+        private float BomberPassThrottle(Unit u) => u.Role == Role.Bomber ? .84f : 1;
 
         private bool BomberKeepRun(Unit u, MotionState state)
         {
@@ -103,7 +103,7 @@ namespace Tide
             }
 
             u.Goal = Map.Clamp(run.Crossing + run.Course * (speed * BomberLegSeconds));
-            if (bankedFlight) state.Flight.Bank = 0;
+            state.Flight.Bank = 0;
             MotionAirAdvance(u, speed);
             return true;
         }

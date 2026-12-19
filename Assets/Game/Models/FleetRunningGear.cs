@@ -15,6 +15,63 @@ namespace Tide
             design.Hubs.Add(design.Parts[^1].Pivot);
         }
 
+        void EngineerFloats(Design design, Spec spec, Finish f)
+        {
+            // The runners fold up beside the chassis, leaving the tools and running gear free.
+            float span = f.Faction == 0 ? .71f : design.Width + .055f;
+            float length = .64f + .06f * spec.Tier;
+            design.Draft = Spec.PontoonDraft / design.Profile.y;
+            design.TwinKeels = P(0, span + .24f);
+            design.Width = span + .38f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 hinge = V(side * span, .445f, -.085f);
+                var pod = new Forge();
+                float x = side * .12f;
+                pod.Loft(x, Joint, f.Plate, .57f,
+                    (-length, .304f, .103f, .083f), (-.82f * length, .30f, .143f, .142f),
+                    (.63f * length, .30f, .143f, .142f), (.91f * length, .27f, .108f, .106f),
+                    (1.08f * length, .217f, .051f, .042f));
+                pod.Tube(V(x, .30f, -length), V(x, .30f, -length - .04f), .083f, .069f, Steel, 10, Dark);
+                pod.Box(x, 0, .067f, length * .62f, .435f, .45f, f.Stripe);
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    float z = end * length * .52f;
+                    var joint = V(0, 0, z);
+                    design.Hull.Tube(hinge + joint - V(side * .38f, 0, 0), hinge + joint, .066f, .051f, Steel, 8);
+                    pod.Tube(joint - Vector3.forward * .069f, joint + Vector3.forward * .069f, .072f, .072f, Joint, 10, f.Edge);
+                    pod.Tube(joint, V(x, .26f, z), .052f, .042f, f.Edge, 8);
+                    pod.Tube(V(x, .30f, z - .041f), V(x, .30f, z + .041f), .153f, .153f,
+                        end > 0 ? Warning : f.Edge, 10);
+                    pod.Box(x + side * .14f, z, .018f, .041f, .271f, .331f, end > 0 ? Lamp : Hot);
+                }
+                Articulate(design, pod, hinge, Motion.Pontoon, side);
+            }
+        }
+
+        static Quaternion FloatRotation(Part part, float extension) =>
+            Quaternion.AngleAxis(-part.Index * 110 * extension, Vector3.forward);
+
+        // Use the local grade so the hinges have room to swing on both steep and shallow banks.
+        float FloatExtension(Vector2 p, float bed, float scale)
+        {
+            if (bed >= 2 * scale) return 0;
+            if (bed <= -.15f * scale) return 1;
+            float relief = Mathf.Max(Mathf.Abs(world.Map.Height(p + Vector2.right * scale) - world.Map.Height(p - Vector2.right * scale)),
+                Mathf.Abs(world.Map.Height(p + Vector2.up * scale) - world.Map.Height(p - Vector2.up * scale)));
+            float start = Mathf.Max(.24f * scale, relief * .95f);
+            return Mathf.SmoothStep(0, 1, Mathf.InverseLerp(start, -.15f * scale, bed));
+        }
+
+        static void FloatAttitude(float bed, float draft, float time, float movement,
+            ref float y, ref float pitch, ref float roll)
+        {
+            float buoyancy = Mathf.SmoothStep(0, 1, -bed / draft);
+            y = Mathf.Max(-draft, bed) + buoyancy * draft * .14f * Mathf.Sin(time * 2.1f);
+            pitch = Mathf.Lerp(pitch, Mathf.Sin(time * 1.9f) * 1.45f - movement * 3, buoyancy);
+            roll = Mathf.Lerp(roll, Mathf.Cos(time * 2.35f) * 1.8f, buoyancy);
+        }
+
         struct TirePose
         {
             public float Steer, Distance;

@@ -41,7 +41,7 @@ namespace Tide
             Step(14);
             Test.Check("field.shop",tank.HP>50 && far.HP==50 && truck.ServiceTarget==tank.Id,
                 $"Stationary repair {tank.HP}, distant armor {far.HP}, tool {truck.ServiceTarget}.");
-            Test.Check("field.pack",!pack.BrigadePack && pack.BrigadeGuard==0 && nest.BrigadeRelay==1 &&
+            Test.Check("field.pack",nest.CellOperational && w.CanMake(nest,pack.Def) &&
                 ram.Def.Guns.Any(g=>g.Kind==ShotKind.AntiMissile),"Physical screen and autonomous production.");
             Test.Check("field.local",collector.Biomass>0 && nurse.Biomass==0 && nurse.ServiceTarget==0,
                 $"Collector holds {collector.Biomass}, remote nurse holds {nurse.Biomass}.");
@@ -52,7 +52,7 @@ namespace Tide
             Test.Check("field.delivery",delivery.Biomass<40 && patient.HP>before+5 && nurse.ServiceTarget==patient.Id,
                 $"Patient {before} to {patient.HP}, cargo {delivery.Biomass}.");
             var cmd=Add("2.commander",50,180);
-            Test.Check("field.optics",!w.CanEnhance(cmd,Enhancement.Teleport) && !w.CanEnhance(cmd,Enhancement.Cloak) &&
+            Test.Check("field.optics",!w.CanEnhance(cmd,Test.RetiredTeleport) && !w.CanEnhance(cmd,Test.RetiredCloak) &&
                 w.Specs["2.silo4"].Vision==100*500f/256 && w.Specs["2.heavy2"].Guns[0].Range==20*500f/256,"Optical coverage replaces instant relocation.");
             var flight=Add("0.airscout3",112,225);
             var plane=Add("0.airscout1",119,225);
@@ -87,17 +87,16 @@ namespace Tide
             MovingRepairs(map, "3.mobilejammer2", "3.heavy3");
             MovingRepairs(map, "0.mobileshield2", "0.heavy3", guard:false);
             MovingRepairs(map, "3.mobileshield2", "3.heavy3", guard:false);
-            MovingRepairs(map, "0.mobileshield2", "0.heavy3", version:43);
             map.Heights=Enumerable.Repeat(-12f,441).ToArray();
             MovingRepairs(map, "0.carrier3", "0.battleship3");
-            MovingRepairs(map, "0.navalengineer2", "0.battleship3");
+            MovingRepairs(map, "0.engineer2", "0.battleship3");
             MovingRepairs(map, "3.destroyer2", "3.battleship3");
         }
 
-        static void MovingRepairs(CustomMap map, string provider, string ally, int version=Tape.CurrentVersion, bool guard=true)
+        static void MovingRepairs(CustomMap map, string provider, string ally, bool guard=true)
         {
             using var w=new World(new Setup { Mode=Rule.Sandbox, Army=0, Map=MapKind.Custom,
-                Custom=JsonUtility.ToJson(map), Fog=false, Seats=new[]{new Seat(),new Seat{Team=1,Spawn=1}} }, version);
+                Custom=JsonUtility.ToJson(map), Fog=false, Seats=new[]{new Seat(),new Seat{Team=1,Spawn=1}} });
             foreach(var u in w.Units) w.Remove(u);
             var patient=w.Add(w.Specs[ally],0,new Vector2(120,100));
             float HalfLength(Spec d) => d.HullLength > 0 ? d.HullLength * .51f : d.Radius;
@@ -123,8 +122,8 @@ namespace Tide
                     healer.Velocity.sqrMagnitude>.01f && patient.Velocity.sqrMagnitude>.01f) moving++;
             }
             bool paid=!organic || Mathf.Abs((100-healer.Biomass)*8-healed)<.05f;
-            Test.Check("field.moving",paid && (version==43 ? healed==0 : moving>0),
-                $"v{version} {provider} {(guard ? "guarding" : "beside")} {ally}, {moving} moving heals under fire, {healed} HP restored, supply accounted {paid}.");
+            Test.Check("field.moving",paid && moving>0,
+                $"{provider} {(guard ? "guarding" : "beside")} {ally}, {moving} moving heals under fire, {healed} HP restored, supply accounted {paid}.");
             healer.Paused=true;
             float before=patient.HP;
             w.Step(null);

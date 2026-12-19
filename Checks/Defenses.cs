@@ -20,7 +20,7 @@ namespace Tide
             CoordinatedArsenal();
             SiegeBatteries();
             ExperimentalEconomy();
-            TeleportAndBombing();
+            Bombing();
             Assault();
         }
 
@@ -41,8 +41,8 @@ namespace Tide
 
         static void MobileShield()
         {
-            using var w = Arena(version: 23);
-            var escort = Place(w, "0.mobileshield2", 1, 90, 90);
+            using var w = Arena();
+            var escort = Place(w, "1.mobileshield2", 1, 90, 90);
             var first = Place(w, "0.tank1", 1, 88, 84);
             var second = Place(w, "0.tank1", 1, 92, 84);
             var west = Beam(w, 0, 88, 54, 100);
@@ -177,7 +177,7 @@ namespace Tide
 
         static void MissileDefense()
         {
-            using var w = Arena();
+            using var w = Arena(defenseAlly: true);
             var launcher = Place(w, "0.missile2", 0, 100, 65);
             var silo = Place(w, "0.silo3", 0, 114, 65);
             var defender = Place(w, "0.interceptor2", 1, 92, 123);
@@ -197,12 +197,36 @@ namespace Tide
                 $"Tactical missile held fire until designated target {objective.Id}, then an interceptor preserved its {objective.HP:F0} hull");
 
             w.Step(new[] { Order(0, ActionKind.Missile, objective.Pos, silo) });
-            bool warhead = w.Shots.Any(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
-            Step(w, 30);
-            bool countered = strategic.Ammo == 0 && Close(objective.HP, objective.MaxHP);
-            Step(w, 182);
+            Step(w, 49);
+            var announcement = Resources.Load<AudioClip>("StrategicLaunch");
+            bool silent = w.LastNukeLaunchTick == -1;
+            bool held = silo.Ammo == 1 && strategic.Ammo == 1 && !w.Shots.Any(s => s.Source == silo.Id);
+            w.Step(null);
+            Test.Check("17.04", silent && w.LastNukeLaunchTick == w.Tick - 1 && announcement && announcement.length > 1,
+                $"Global strategic announcement triggered on launch tick {w.LastNukeLaunchTick} with a {announcement?.length:F2}s voice clip");
+            bool warhead = held && w.Shots.Any(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
+            bool noEarlyCall = w.Players.All(p => p.LastNukeInterceptTick == -1);
+            Step(w, 100);
+            var voice = Resources.Load<AudioClip>("StrategicIntercept");
+            int intercepted = w.Players[1].LastNukeInterceptTick;
+            Test.Check("17.05", noEarlyCall && voice && voice.length > 1 && intercepted > w.LastNukeLaunchTick
+                && w.Players[2].LastNukeInterceptTick == intercepted && w.Players[0].LastNukeInterceptTick == -1,
+                $"Anti-nuke owner and ally received the interception call on tick {intercepted}, attacker excluded");
+            bool countered = !w.Shots.Any(s => s.Source == silo.Id) && strategic.Ammo == 0 && Close(objective.HP, objective.MaxHP);
+            Step(w, 62);
             w.Step(new[] { Order(0, ActionKind.Missile, objective.Pos, silo) });
-            Step(w, 30);
+            Step(w, 50);
+            var missile = w.Shots.Single(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
+            Step(w, 20);
+            bool rising = missile.Pos.y > missile.Origin.y && Close(missile.Pos.z, missile.Origin.z);
+            Step(w, 35);
+            bool cruising = missile.Pos.z > missile.Origin.z && missile.Pos.z < missile.Goal.z
+                && Close(missile.Velocity.y, 0f);
+            Step(w, 25);
+            bool diving = Close(missile.Pos.z, missile.Goal.z) && missile.Velocity.y < 0 && !objective.Dead;
+            Test.Check("17.04", rising && cruising && diving,
+                $"Strategic missile climbed vertically ({rising}), cruised level ({cruising}) and dived over the target ({diving})");
+            Step(w, 20);
             Test.Check("16.17 17.04 17.05", warhead && countered && silo.Ammo == 0 && objective.Dead,
                 $"Strategic round used the only defense round; a second launch exhausted the silo and destroyed the {objective.MaxHP:F0}-hull objective");
         }
@@ -297,13 +321,16 @@ namespace Tide
             Step(w, readyTick - w.Tick);
             bool waited = w.Shots.Count == 0 && north.Ammo == 2 && south.Ammo == 2;
             w.Step(null);
+            Step(w, 49);
+            waited &= w.Shots.Count == 0 && north.Ammo == 1 && south.Ammo == 1;
+            w.Step(null);
             var order = w.Shots.Where(s => s.Gun.Kind == ShotKind.Nuke && (s.Source == north.Id || s.Source == south.Id)).ToArray();
-            bool coordinated = order.Length == 2 && order.All(s => Close(s.Goal.x, target.x) && Close(s.Goal.z, target.y));
+            bool coordinated = w.LastNukeLaunchTick == readyTick + 50 && order.Length == 2 && order.All(s => Close(s.Goal.x, target.x) && Close(s.Goal.z, target.y));
             float drift = (south.Pos - firingPosition).magnitude;
             Step(w, 172);
             Test.Check("17.08 17.09", firingPosition.y - origin > 12 && drift < 5f && w.Map.Height(target) > 0
                 && waited && coordinated && north.Ammo == 1 && south.Ammo == 1,
-                $"Submarine advanced {firingPosition.y-origin:F1}, then held station for the allied inland volley of {order.Length} launches on tick {readyTick}, leaving {north.Ammo}/{south.Ammo} rounds");
+                $"Submarine advanced {firingPosition.y-origin:F1}, then held station for the allied inland volley of {order.Length} launches on tick {readyTick + 50}, leaving {north.Ammo}/{south.Ammo} rounds");
         }
 
         static void SiegeBatteries()
@@ -323,16 +350,16 @@ namespace Tide
             Test.Check("16.20 16.21 17.10", hidden && idle && sight >= Visibility.Unknown && fired && redoubt.HP < redoubt.MaxHP,
                 $"A powered radar detected the approach as {sight}; artillery damaged the redoubt 330 units beyond the battery");
 
-            using var siege = Arena(version: 23);
+            using var siege = Arena();
             var quick = Place(siege, "0.supergun4", 0, 125, 120);
             var longGun = Place(siege, "2.supergun4", 0, 290, 120);
-            var closeFort = siege.Add(Dummy("quick battery target", 10000), 1, new Vector2(125, 310));
+            var closeFort = siege.Add(Dummy("quick battery target", 10000), 1, new Vector2(125, 450));
             var remoteFort = siege.Add(Dummy("siege target", 10000), 1, new Vector2(290, 540));
             siege.Issue(Order(0, ActionKind.Attack, closeFort.Pos, quick, closeFort.Id));
             siege.Issue(Order(0, ActionKind.Attack, remoteFort.Pos, longGun, remoteFort.Id));
             var launchTicks = new System.Collections.Generic.List<int>();
             Shot prior = null;
-            for (int i = 0; i < 110; i++)
+            for (int i = 0; i < 200; i++)
             {
                 siege.Step(null);
                 Shot latest = siege.Shots.LastOrDefault(s => s.Source == quick.Id);
@@ -346,15 +373,10 @@ namespace Tide
                 && reload > 0 && reload < 40 && closeFort.HP < closeFort.MaxHP && longDamage > 0,
                 $"Rapid siege gun began its next salvo in {reload} ticks; experimental artillery dealt {longDamage:F0} damage across 420 units");
 
-            var silo = Place(siege, "2.silo4", 0, 370, 120);
-            var objective = siege.Add(Dummy("experimental strike target", 2300), 1, new Vector2(370, 490));
-            int capacity = siege.AmmoCapacity(silo);
-            silo.Ammo = capacity;
-            siege.Step(new[] { Order(0, ActionKind.Missile, objective.Pos, silo) });
-            bool nuke = siege.Shots.Any(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
-            Step(siege, Mathf.CeilToInt(370 / (silo.Def.Guns[0].Speed * World.Dt)) + 2);
-            Test.Check("17.13", silo.Def.Tier == 4 && nuke && capacity == 5 && silo.Ammo == 4 && objective.Dead,
-                $"Experimental launcher fired a strategic round with {silo.Ammo} of {capacity} remaining and destroyed the remote target");
+            var observatory = Place(siege, "2.silo4", 0, 370, 120);
+            siege.Step(new[] { Order(0, ActionKind.Missile, remoteFort.Pos, observatory) });
+            Test.Check("17.13", siege.AmmoCapacity(observatory) == 0 && observatory.Def.Guns.Length == 0 &&
+                !siege.Shots.Any(s => s.Source == observatory.Id), "The optical observatory cannot launch a missile.");
         }
 
         static void ExperimentalEconomy()
@@ -372,31 +394,20 @@ namespace Tide
             Test.Check("17.14", reactor.Def.Tier == 4 && mass >= 142 && energy >= 4800 && cap > 18000,
                 $"Experimental reactor produced {mass:F0} mass and {energy:F0} energy per second, increasing storage to {cap:F0}");
             Test.Check("17.15", array.Def.Tier == 4 && revealed == Visibility.Visible && w.Seen(0, raider) == Visibility.Hidden,
-                $"Experimental Omni identified a cloaked walker beyond visual range; contact changed from {revealed} to {w.Seen(0, raider)} when switched off");
+                $"Experimental Omni identified a stealth walker beyond visual range; contact changed from {revealed} to {w.Seen(0, raider)} when switched off");
         }
 
-        static void TeleportAndBombing()
+        static void Bombing()
         {
-            using var w = Arena(version: 23);
-            var commander = Place(w, "0.commander", 0, 150, 95);
-            Place(w, "0.gen3", 0, 88, 95);
-            w.Issue(new Command { Kind = ActionKind.Enhance, Ids = new[] { commander.Id }, Value = (int)Enhancement.Teleport });
-            bool installed = WaitFor(w, () => commander.Has(Enhancement.Teleport), 720);
-            var destination = new Vector2(205, 192);
-            float energy = w.Players[0].Energy;
-            w.Issue(Order(0, ActionKind.Teleport, destination, commander));
-            w.Issue(Order(0, ActionKind.Teleport, destination + Vector2.up * 50, commander));
-            Test.Check("17.16", installed && commander.Pos == destination && Close(energy - w.Players[0].Energy, 1500) && commander.Cooldown > 0,
-                $"Commander teleported to {commander.Pos.x:F0},{commander.Pos.y:F0} for {energy-w.Players[0].Energy:F0} energy and entered cooldown");
-
-            var bomber = Place(w, "0.bomber4", 0, 290, 275);
+            using var w = Arena();
+            var bomber = Place(w, "0.bomber3", 0, 290, 275);
             var power = Place(w, "0.gen2", 1, 290, 307);
             var factory = Place(w, "0.gen2", 1, 295, 307);
             w.Step(new[] { Order(0, ActionKind.Ground, power.Pos, bomber) });
             bool bomb = WaitFor(w, () => w.Shots.Any(s => s.Source == bomber.Id && s.Gun.Kind == ShotKind.Bomb), 17);
             Step(w, 30);
             Test.Check("17.17", bomb && power.HP < power.MaxHP && factory.HP < factory.MaxHP,
-                $"Experimental bomber struck an industrial district, damaging both generators by {power.MaxHP-power.HP:F0}/{factory.MaxHP-factory.HP:F0}");
+                $"T3 bomber struck an industrial district, damaging both generators by {power.MaxHP-power.HP:F0}/{factory.MaxHP-factory.HP:F0}");
         }
 
         static void Assault()
@@ -411,7 +422,7 @@ namespace Tide
         }
 
         static World Arena(float height = 2, bool fog = false, float energy = 6000, float mass = 1200,
-            bool allies = false, bool inland = false, int version = Tape.CurrentVersion)
+            bool allies = false, bool inland = false, bool defenseAlly = false)
         {
             const int res = 19;
             var map = new CustomMap
@@ -422,12 +433,18 @@ namespace Tide
                 Deposits = Array.Empty<Deposit>(), Rocks = Array.Empty<Vector2>(),
                 Trees = Array.Empty<Vector2>(), Ruins = Array.Empty<Vector2>()
             };
+            var seats = new[] { new Seat { Name = "West" }, new Seat { Name = "East", Spawn = 1, Team = allies ? 0 : 1 } };
+            if (defenseAlly)
+            {
+                map.Starts = map.Starts.Append(new Vector2(50, 600)).ToArray();
+                seats = seats.Append(new Seat { Name = "North", Spawn = 2, Team = 1 }).ToArray();
+            }
             var w = new World(new Setup
             {
                 Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Mode = Rule.Sandbox, Army = 0,
                 Fog = fog, StartEnergy = energy, StartMass = mass,
-                Seats = new[] { new Seat { Name = "West" }, new Seat { Name = "East", Spawn = 1, Team = allies ? 0 : 1 } }
-            }, version);
+                Seats = seats
+            });
             foreach (Unit u in w.Units) w.Remove(u);
             return w;
         }

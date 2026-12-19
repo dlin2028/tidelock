@@ -213,7 +213,7 @@ namespace Tide
             }
         }
 
-        static void EngineerOutfit(Design design, Spec d, Forge b, Finish f)
+        static void EngineerOutfit(Design design, Forge b, Finish f)
         {
             Vector3 scale = design.Profile;
             foreach (var part in design.Parts)
@@ -235,25 +235,10 @@ namespace Tide
                     b.Post(port, z, y + .03f, y + .042f, .023f, side < 0 ? Warning : f.Conduit);
                 }
 
-                if (d.MadeAt == Branch.Naval)
-                {
-                    b.Hull(Chamfer, x, z, .133f, .061f, y + .007f, y + .061f, Joint, f.Plate);
-                    b.Box(x, z - .054f, .024f, .012f, y - .014f, y + .065f, Warning);
-                }
-                else if (d.MadeAt == Branch.Air)
-                {
-                    b.Post(x, z, y + .01f, y + .023f, .049f, Steel);
-                    b.Post(x, z, y + .023f, y + .066f, .038f, Dark);
-                    b.Post(x, z, y + .066f, y + .076f, .049f, f.Plate);
-                    b.Post(x + .027f, z, y + .076f, y + .098f, .009f, Warning);
-                }
-                else
-                {
-                    for (int side = -1; side <= 1; side += 2)
-                        b.Post(x + side * .106f, z - .024f, y, y + .074f, .011f, Steel);
-                    b.Tube(V(x - .112f, y + .074f, z - .024f), V(x + .112f, y + .074f, z - .024f),
-                        .012f, .012f, Warning, 6);
-                }
+                for (int side = -1; side <= 1; side += 2)
+                    b.Post(x + side * .106f, z - .024f, y, y + .074f, .011f, Steel);
+                b.Tube(V(x - .112f, y + .074f, z - .024f), V(x + .112f, y + .074f, z - .024f),
+                    .012f, .012f, Warning, 6);
             }
         }
 

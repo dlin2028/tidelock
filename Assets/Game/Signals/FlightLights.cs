@@ -13,9 +13,22 @@ namespace Tide
             static readonly int RadianceId = Shader.PropertyToID("_FlightRadiance");
             readonly Vector4[] positions = new Vector4[Limit];
             readonly Vector4[] radiance = new Vector4[Limit];
-            int count;
+            static readonly int CloudCountId = Shader.PropertyToID("_BlastCloudCount");
+            static readonly int CloudsId = Shader.PropertyToID("_BlastClouds");
+            static readonly int DensitiesId = Shader.PropertyToID("_BlastDensities");
+            readonly Vector4[] clouds = new Vector4[Limit];
+            readonly float[] densities = new float[Limit];
+            int count, cloudCount;
 
-            public void Clear() => count = 0;
+            public void Clear() => count = cloudCount = 0;
+
+            // One soft shadow per cloud, independent of the short-lived light budget.
+            public void Cloud(Vector3 center, float radius, float density)
+            {
+                if (density < .01f || radius <= .001f || cloudCount == Limit) return;
+                clouds[cloudCount] = new Vector4(center.x, center.y, center.z, 1 / radius);
+                densities[cloudCount++] = density;
+            }
 
             public void Add(Vector3 point, Color color, float radius, float intensity)
             {
@@ -38,13 +51,23 @@ namespace Tide
 
             public void Bind()
             {
+                Shader.SetGlobalInt(CloudCountId, cloudCount);
+                if (cloudCount > 0)
+                {
+                    Shader.SetGlobalVectorArray(CloudsId, clouds);
+                    Shader.SetGlobalFloatArray(DensitiesId, densities);
+                }
                 Shader.SetGlobalInt(CountId, count);
                 if (count == 0) return;
                 Shader.SetGlobalVectorArray(PositionsId, positions);
                 Shader.SetGlobalVectorArray(RadianceId, radiance);
             }
 
-            public static void Disable() => Shader.SetGlobalInt(CountId, 0);
+            public static void Disable()
+            {
+                Shader.SetGlobalInt(CountId, 0);
+                Shader.SetGlobalInt(CloudCountId, 0);
+            }
         }
 
         void BindLights(ScriptableRenderContext context, Camera camera)

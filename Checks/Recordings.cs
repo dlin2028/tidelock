@@ -88,24 +88,19 @@ namespace Tide
 
                 var legacy = Records.Load(finish);
                 legacy.Version = 1;
-                legacy.Checksum = first.LegacyReplayChecksum();
-                using var legacyFile = new MemoryStream();
-                using (var gzip = new GZipStream(legacyFile, CompressionMode.Compress, leaveOpen: true))
+                bool rejected = false;
+                try { using var incompatible = new World(legacy.Setup, legacy.Version); }
+                catch (InvalidDataException e) { rejected = e.Message.Contains("Replay v1"); }
+                using var oldFile = new MemoryStream();
+                using (var gzip = new GZipStream(oldFile, CompressionMode.Compress, leaveOpen: true))
                 using (var writer = new StreamWriter(gzip, new UTF8Encoding(false)))
                     writer.Write(JsonUtility.ToJson(legacy));
-                legacyFile.Position = 0;
-                Tape historical = Records.Load(legacyFile);
-                Test.Check("29.21", historical.Version == 1 && historical.Matches(second),
-                    $"loaded a gzip version {historical.Version} document and verified its original digest {historical.Checksum}");
-
-                using var v3 = new World(loaded.Setup, 3);
-                Spec heavy = v3.Specs["0.heavy3"], foundry = v3.Specs["0.bastion4"];
-                Spec newHeavy = first.Specs[heavy.Id], newFoundry = first.Specs[foundry.Id];
-                Test.Check("29.21", heavy.HP == 2430 && heavy.Guns[0].Damage == 116 && heavy.Mass == 610 &&
-                    foundry.HP == 10500 && foundry.Guns[0].Damage == 522 && foundry.Mass == 4950 &&
-                    newHeavy.HP > heavy.HP && newHeavy.Guns[0].Damage > heavy.Guns[0].Damage && newHeavy.Mass > heavy.Mass &&
-                    newFoundry.HP > foundry.HP && newFoundry.Guns[0].Damage > foundry.Guns[0].Damage && newFoundry.Mass > foundry.Mass,
-                    $"T3 and T4 hull in version 3 was {heavy.HP} and {foundry.HP}. Version {loaded.Version} has {newHeavy.HP} and {newFoundry.HP}.");
+                oldFile.Position = 0;
+                bool loadRejected = false;
+                try { Records.Load(oldFile); }
+                catch (InvalidDataException e) { loadRejected = e.Message.Contains("Replay v1"); }
+                Test.Check("29.21", rejected && loadRejected && !legacy.Matches(second),
+                    "Retired rules are rejected before playback begins.");
 
                 var host = new GameObject("Recording checks");
                 host.SetActive(false);

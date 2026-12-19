@@ -247,58 +247,29 @@ namespace Tide
                             At(.162f, -.11f, -.81f), .188f, side);
                         break;
                     case Role.Engineer:
-                        IskurCaliper(b, d.MadeAt, tier, s, frame, f);
+                        IskurCaliper(b, tier, s, frame, f);
                         break;
                 }
             }
         }
 
-        private static void IskurCaliper(Forge b, Branch branch, int tier, int s, GroundFrame frame, Finish f)
+        private static void IskurCaliper(Forge b, int tier, int s, GroundFrame frame, Finish f)
         {
             Vector3 At(float x, float y, float z) => V(s * x, frame.Deck + y, frame.Length * z);
-            switch (branch)
+            if (tier == 1)
             {
-                case Branch.Naval:
-                    float z = tier == 1 ? .49f : tier == 2 ? -.21f : -.83f;
-                    float span = 1.02f + .092f * tier;
-                    IskurFork(b, f, At(.757f, .094f, .64f), At(span, -.061f, z),
-                        At(.737f, .11f, -.655f), .156f);
-                    if (tier >= 2)
-                    {
-                        float stern = tier == 3 ? -1.314f : -.738f;
-                        b.Loft(s * span, Joint, f.Plate, .735f, (stern, .31f, .056f, .081f),
-                            (z * frame.Length, .362f, .105f, .138f), (.246f, .36f, .084f, .124f),
-                            (tier == 3 ? .848f : .514f, .243f, .018f, .032f));
-                        if (tier == 3)
-                            IskurSpar(b, f, At(.831f, .11f, .534f), At(span, -.115f, .229f), .137f, .088f, .092f);
-                    }
-                    break;
-                case Branch.Air:
-                    Vector3 tip = tier switch
-                    {
-                        1 => At(1.286f, .405f, -.17f),
-                        2 => At(1.196f, .236f, .526f),
-                        _ => At(1.409f, .665f, -.818f)
-                    };
-                    IskurFork(b, f, At(.648f, .183f, -.463f), tip, At(.617f, .004f, .284f), .18f);
-                    break;
-                default:
-                    if (tier == 1)
-                    {
-                        IskurSpar(b, f, At(.542f, -.126f, .343f), At(.972f, -.108f, .84f), .193f, .117f, .103f);
-                        IskurSpar(b, f, At(.94f, -.115f, .785f), At(.669f, -.199f, 1.275f), .123f, .068f, .107f);
-                    }
-                    else if (tier == 2)
-                        IskurFork(b, f, At(.608f, .01f, -.468f), At(.991f, .337f, -.794f),
-                            At(.612f, -.139f, .531f), .169f);
-                    else
-                    {
-                        Vector3 elbow = At(1.285f, .464f, .188f);
-                        IskurFork(b, f, At(.647f, -.023f, -.615f), elbow,
-                            At(.66f, -.14f, .259f), .216f, Vector3.right * s);
-                        IskurSpar(b, f, elbow, At(1.153f, .101f, .793f), .122f, .057f, .127f);
-                    }
-                    break;
+                IskurSpar(b, f, At(.542f, -.126f, .343f), At(.972f, -.108f, .84f), .193f, .117f, .103f);
+                IskurSpar(b, f, At(.94f, -.115f, .785f), At(.669f, -.199f, 1.275f), .123f, .068f, .107f);
+            }
+            else if (tier == 2)
+                IskurFork(b, f, At(.608f, .01f, -.468f), At(.991f, .337f, -.794f),
+                    At(.612f, -.139f, .531f), .169f);
+            else
+            {
+                Vector3 elbow = At(1.285f, .464f, .188f);
+                IskurFork(b, f, At(.647f, -.023f, -.615f), elbow,
+                    At(.66f, -.14f, .259f), .216f, Vector3.right * s);
+                IskurSpar(b, f, elbow, At(1.153f, .101f, .793f), .122f, .057f, .127f);
             }
         }
     }

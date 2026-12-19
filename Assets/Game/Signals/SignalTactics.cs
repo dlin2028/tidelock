@@ -6,7 +6,6 @@ namespace Tide
     {
         void DrawTactical(Game game, Camera camera, float detail, CameraFrame frame)
         {
-            if (world.Doctrines) DrawSporePatches(game, frame, detail);
             DrawSelectedCues(game, frame);
             if (game.Sensors) DrawSensorNetwork(game, frame);
             DrawDeposits(game, detail, frame);
@@ -15,39 +14,6 @@ namespace Tide
             DrawUnits(game, detail, frame);
             DrawPings(game, frame);
             game.DrawConstructionGround(camera, frame.Canvas);
-        }
-
-        void DrawSporePatches(Game game, CameraFrame frame, float detail)
-        {
-            var canvas = frame.Canvas;
-            int wisps = 72;
-            foreach (var patch in world.SporePatches)
-            {
-                if (!world.Lit(game.Viewer, patch.Pos)) continue;
-                Vector3 center = Surface(patch.Pos);
-                if (!canvas.InView(center, World.SporeRadius)) continue;
-                float left = Mathf.Clamp01((patch.Until - world.Tick - game.Alpha) / World.SporeLifetime);
-                Color tint = Friendly(game.Viewer, patch.Owner) ? Gold : Coral;
-                DrawCoverage(canvas, patch.Pos, World.SporeRadius, Opacity(tint, .32f + .52f * left), 1.6f, true);
-                DrawCoverage(canvas, patch.Pos, World.SporeRadius * left, Opacity(tint, .44f * left), 1, false);
-                if (wisps <= 0 || detail <= .16f) continue;
-                float pixels = World.SporeRadius / Mathf.Max(.001f, canvas.UnitsPerPixel(center));
-                float density = detail * Mathf.InverseLerp(15, 49, pixels) * Mathf.Clamp01(left * 6);
-                if (density < .025f) continue;
-                int seed = (patch.Source * 31 + patch.Until) & 65535;
-                float elapsed = (1 - left) * World.SporeLifetime * World.Dt;
-                for (int i = 0; i < 5 && wisps > 0; i++, wisps--)
-                {
-                    float age = Mathf.Repeat(elapsed * .68f + Hash01(seed, i), 1);
-                    Vector2 delta = Xz(Radial(i * 2.4f + seed)) * (.21f + .32f * Hash01(seed + 9, i));
-                    delta += new Vector2(.21f, -.13f) * (age - .5f);
-                    Vector2 p = patch.Pos + delta * World.SporeRadius;
-                    if (!world.Lit(game.Viewer, p)) continue;
-                    var mist = new Color(.61f, .68f, .44f, .41f * density * Mathf.Sin(age * Mathf.PI));
-                    frame.Flight.Puff(Surface(p, .19f + .66f * age), World.SporeRadius * (.29f + age * .16f),
-                        mist, seed + i, age);
-                }
-            }
         }
 
         void DrawSelectedCues(Game game, CameraFrame frame)
@@ -83,8 +49,6 @@ namespace Tide
                     if (game.Ranges)
                     {
                         AddWeaponRanges(unit, origin, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, game.Alpha));
-                        if (world.Doctrines && friendly && unit.Def.Faction == 3)
-                            AddRange(origin, World.XebyllRange(unit), RangeInk.Xebyll, .75f, 1.35f, true);
                         if (unit.Shield > 0)
                             AddRange(origin, unit.Def.Bubble, RangeInk.Shield, .75f, 1.35f, true);
                     }
@@ -106,7 +70,7 @@ namespace Tide
                 Gun gun = world.CombatGunAt(unit, i);
                 if (gun == null) continue;
                 Color color = RangeInk.Weapon(gun);
-                bool sector = world.SiegeRules && gun.Arc < 360 && (gun.Battery || unit.Def.Tier == 4 || gun.Bearing != 0);
+                bool sector = gun.Arc < 360 && (gun.Battery || unit.Def.Tier == 4 || gun.Bearing != 0);
                 bool dashed = false;
                 for (int j = 0; j < i; j++)
                 {
@@ -192,7 +156,7 @@ namespace Tide
                         Opacity(NearBlack, .84f * alpha), Opacity(color, .95f * alpha), 1.35f);
                     if (i == 0 && !rally) canvas.Fill(p - Vector2.one, 2, 2, Opacity(color, alpha));
                 }
-                if (world.SiegeRules && order.Kind == ActionKind.Ground && order.Value > 0)
+                if (order.Kind == ActionKind.Ground && order.Value > 0)
                     DrawCoverage(canvas, ground, Mathf.Min(250, order.Value), Opacity(Coral, .7f * alpha), 1.25f, true);
                 if (order.Kind == ActionKind.AreaReclaim)
                     DrawCoverage(canvas, ground, order.Value > 0 ? order.Value : 25, Opacity(Gold, .58f * alpha), 1.1f, true);
@@ -252,7 +216,7 @@ namespace Tide
                 if (occupied && !game.Economy && !planning) continue;
                 float radius = Mathf.Lerp(6, 8.4f, detail);
                 float bottom = p.y + radius;
-                if (!hydro && game.Tool == ActionKind.Build && !game.Menu)
+                if (game.Tool == ActionKind.Build && !game.Menu)
                     bottom = Game.DrawSiteBox(canvas, Surface(deposit.Pos, .08f), BuildingGrid.DepositRadius(deposit.Kind),
                         color, .07f, radius + 4);
                 float alpha = planning ? 1 : occupied ? .46f : pulse;
@@ -408,21 +372,21 @@ namespace Tide
 
             float bottom = DrawFootprint(frame, unit, game.Alpha, position, p, radius + 6.5f, transition, team, selected);
             Vector2 status = new Vector2(p.x, bottom + 2);
-            float size = commander ? 34f : (selected || construction) ? 28f : 22f;
+            float size = commander ? 52f : (selected || construction) ? 42f : 32f;
             if (showHealth)
             {
                 Color health = remaining > .60f ? Green : remaining > .30f ? Gold : Coral;
-                DrawBar(canvas, ref status, size, fill, health, 2.7f);
+                DrawBar(canvas, ref status, size, fill, health, 4f);
                 if (shield)
                 {
                     float maximum = unit.Def.Shield + (unit.Has(Enhancement.Shield) ? 650 : 0);
-                    DrawBar(canvas, ref status, size, unit.Shield / Mathf.Max(maximum, 1), Blue, 1.4f);
+                    DrawBar(canvas, ref status, size, unit.Shield / Mathf.Max(maximum, 1), Blue, 3f);
                 }
             }
             if (showWork)
-                DrawBar(canvas, ref status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, construction ? 3 : 2);
+                DrawBar(canvas, ref status, size, unit.Progress < 1 ? unit.Progress : unit.Project, Gold, construction ? 4 : 3);
             if (selected && friendly && game.Health && unit.Def.Fuel > 0 && unit.Fuel < unit.Def.Fuel * .995f)
-                DrawBar(canvas, ref status, 20, unit.Fuel / unit.Def.Fuel, Teal, 1.6f);
+                DrawBar(canvas, ref status, size, unit.Fuel / unit.Def.Fuel, Teal, 3f);
             if (selected && friendly && game.Health && unit.Level > 0 && (showHealth || showWork || powerWarning))
                 DrawVeterancy(canvas, ref status, unit.Level);
             if (powerWarning) DrawPowerWarning(canvas, ref status, detail);
@@ -577,7 +541,7 @@ namespace Tide
                 frame.Canvas.Line(p + new Vector2(4, 9), tip, color, 1.5f);
                 status.y += 7;
                 if (unit.HP < unit.MaxHP)
-                    DrawBar(frame.Canvas, ref status, 20, unit.HP / unit.MaxHP, Gold, 2);
+                    DrawBar(frame.Canvas, ref status, 30, unit.HP / unit.MaxHP, Gold, 3);
             }
             if (!labels || (detail < .47f && value < 35) || !frame.SpaceFor(p)) return;
             int mass = Mathf.CeilToInt(unit.Salvage);

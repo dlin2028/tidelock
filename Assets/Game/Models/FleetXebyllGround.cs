@@ -20,7 +20,7 @@ namespace Tide
             design.Contact = (Plume.Tire, frame.Axle, frame.Belt);
             var b = design.Hull;
             bool scout = d.Role == Role.Scout;
-            int axles = d.Tier + (d.MadeAt == Branch.Air && d.Tier > 1 ? 0 : 1);
+            int axles = d.Tier + 1;
             float tire = scout ? .167f : d.Tier == 3 ? .206f : .181f;
             float y = tire + .012f;
             for (int i = 0; i < axles; i++)
@@ -219,119 +219,44 @@ namespace Tide
             }
         }
 
-        private void XebyllEngineer(Design design, Branch branch, int tier, Finish f, float deck, GroundFrame frame)
+        private void XebyllEngineer(Design design, int tier, Finish f, float deck, GroundFrame frame)
         {
             var b = design.Hull;
-            bool light = branch == Branch.Air;
-            bool shore = branch == Branch.Naval;
-            float width = (light ? .45f : shore ? .68f : .602f) * frame.Axle;
+            float width = .602f * frame.Axle;
             float length = frame.Length;
-            float roof = deck + (light ? .086f : .145f) + .034f * tier;
+            float roof = deck + .145f + .034f * tier;
             float z = -.428f * length;
             b.Shell(0, Joint, f.Plate, .547f,
                 (deck - .101f, z, width * .797f, .451f * length),
                 (deck + .056f, z, width * 1.114f, .486f * length),
                 (roof - .033f, z, width, .448f * length),
                 (roof, z, width * .832f, .405f * length));
-            float chamberLength = shore && tier == 3 ? .222f : length * .341f;
+            float chamberLength = length * .341f;
             BroodCell(b, V(0, roof + .028f, -.092f - chamberLength), width * .779f, chamberLength, .113f, f);
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * width;
                 XebyllBundle(b, V(x * .939f, deck + .104f, -.083f), V(s * .169f, deck + .09f, .285f), .017f);
-                if (shore)
+                for (int i = 0; i < tier; i++)
                 {
-                    float housing = s * (frame.Axle + .167f);
-                    float aft = tier == 1 ? -.178f : tier == 2 ? -.812f : -1.314f;
-                    float fore = tier == 1 ? .954f : 1.074f;
-                    float radius = tier == 1 ? .098f : .133f;
-                    float y = deck + .077f;
-                    design.Width = Mathf.Abs(housing) + radius;
-                    b.Loft(housing, Joint, f.Plate, .641f,
-                        (aft, y + .024f, .074f, .096f), (aft + .178f, y + .041f, radius, .153f),
-                        (fore - .327f, y + .024f, radius, .152f), (fore, y - .063f, .093f, .132f));
-                    for (int i = 0; i <= tier; i++)
-                    {
-                        float at = Mathf.Lerp(aft + .179f, fore - .321f, i / (float)tier);
-                        b.Tube(V(x * .842f, deck - .012f, at), V(housing, y, at), .052f, .065f, Joint);
-                        b.Hull(Circle12, housing, at, radius * .77f, .10f, y + .102f, y + .204f, Steel, FieldGlass);
-                    }
-                    b.Tube(V(housing, y - .048f, fore - .171f), V(housing, y - .066f, fore + .021f),
-                        .078f, .074f, Joint, 10, Glass);
+                    float at = -.163f - i * .315f;
+                    float half = tier == 1 ? .078f : tier == 2 ? .151f : .207f;
+                    float rack = x + s * (half - .037f);
+                    b.Shell(rack, Joint, f.Plate, .682f, (deck - .041f, at, half * .82f, .128f),
+                        (roof - .038f, at, half, .153f), (roof + .026f, at, half * .82f, .119f));
+                    b.Box(rack, at, half * .798f, .016f, roof + .018f, roof + .036f, i == 0 ? f.Stripe : BroodBronze);
+                    b.Panel(rack, at - .069f, half * .65f, .039f, roof + .031f, f);
+                    b.Post(rack, at + .067f, roof + .024f, roof + .043f, .022f, f.Carbon);
                 }
-                else if (light)
+                if (tier == 3)
                 {
-                    float rail = s * frame.Axle * .704f;
-                    float y = roof + (tier == 1 ? .322f : .243f);
-                    float aft = -.814f * length;
-                    float fore = tier == 1 ? -.072f : .165f;
-                    b.Tube(V(rail, deck - .076f, aft), V(rail, y, z), .049f, .036f, FieldBronze);
-                    b.Tube(V(rail, deck - .048f, fore), V(rail, y, z), .054f, .036f, Steel);
-                    b.Tube(V(rail, y, z), V(0, y, z), .045f, .045f, Joint);
-                    b.Hull(Chamfer, rail, z, .064f, .132f, y - .045f, y + .061f, Joint, f.Stripe);
-                    if (tier == 1)
-                    {
-                        b.Tube(V(rail, y, z), V(0, y + .149f, z), .035f, .039f, Steel);
-                        b.Tube(V(rail, deck - .063f, -.22f), V(s * frame.Axle, deck - .075f, -.655f),
-                            .067f, .052f, FieldBronze);
-                    }
-                    if (tier >= 2)
-                    {
-                        float mount = s * frame.Axle;
-                        b.Tube(V(mount, deck, aft), V(mount, roof, aft), .085f, .061f, Steel);
-                        b.Tube(V(mount, roof, aft), V(rail, y, z), .041f, .041f, Joint);
-                        b.Tube(V(mount, roof, aft), V(0, roof, aft), .056f, .056f, f.Plate);
-                        b.Hull(Carapace, mount, aft, .113f, .199f, roof - .083f, roof + .076f, Joint, f.Plate);
-                        b.Box(mount, aft, .087f, .024f, roof + .073f, roof + .08f, f.Stripe);
-                        for (int pin = -1; pin <= 1; pin += 2)
-                            b.Post(mount, aft + .108f * pin, roof + .065f, roof + .091f, .029f, BroodBronze);
-                    }
-                    if (tier == 3)
-                    {
-                        b.Loft(rail, Joint, f.Plate, .56f,
-                            (-.759f, deck, .136f, .105f), (-.411f, deck + .045f, .176f, .16f),
-                            (.161f, deck + .032f, .129f, .113f));
-                        XebyllHatch(b, V(rail, deck + .175f, -.324f), .112f, .213f, .054f, f);
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < tier; i++)
-                    {
-                        float at = -.163f - i * .315f;
-                        float half = tier == 1 ? .078f : tier == 2 ? .151f : .207f;
-                        float rack = x + s * (half - .037f);
-                        b.Shell(rack, Joint, f.Plate, .682f, (deck - .041f, at, half * .82f, .128f),
-                            (roof - .038f, at, half, .153f), (roof + .026f, at, half * .82f, .119f));
-                        b.Box(rack, at, half * .798f, .016f, roof + .018f, roof + .036f, i == 0 ? f.Stripe : BroodBronze);
-                        b.Panel(rack, at - .069f, half * .65f, .039f, roof + .031f, f);
-                        b.Post(rack, at + .067f, roof + .024f, roof + .043f, .022f, f.Carbon);
-                    }
-                    if (tier == 3)
-                    {
-                        b.Tube(V(x, .319f, .656f), V(s * .628f, .235f, 1.212f), .066f, .086f, Joint);
-                        b.Hull(Chamfer, s * .423f, 1.279f, .441f, .106f, .085f, .429f, FieldBronze, Steel, .148f, -s * 9);
-                        b.Box(s * .413f, 1.367f, .431f, .051f, .074f, .147f, Joint, -s * 9);
-                    }
-                }
-            }
-            if (shore && tier == 3)
-            {
-                b.Tube(V(-.493f, roof, -.978f), V(.493f, roof, -.978f), .248f, .248f, Joint, 12, Steel);
-                for (int i = -4; i <= 4; i++)
-                {
-                    float x = i * .096f;
-                    b.Tube(V(x - .039f, roof, -.978f), V(x + .039f, roof, -.978f), .261f, .261f, FieldRubber);
-                }
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    b.Tube(V(s * .393f, roof, -.978f), V(s * .498f, roof, -.978f),
-                        .292f, .295f, f.Plate, 12, FieldBronze);
-                    b.Hull(Carapace, s * .515f, -.978f, .096f, .336f, deck - .034f, roof + .076f, Joint, f.Plate);
+                    b.Tube(V(x, .319f, .656f), V(s * .628f, .235f, 1.212f), .066f, .086f, Joint);
+                    b.Hull(Chamfer, s * .423f, 1.279f, .441f, .106f, .085f, .429f, FieldBronze, Steel, .148f, -s * 9);
+                    b.Box(s * .413f, 1.367f, .431f, .051f, .074f, .147f, Joint, -s * 9);
                 }
             }
             b.Post(0, .291f, deck - .054f, deck + .134f, .194f, FieldBronze);
-            float reach = shore ? 1.157f : light ? .683f : .793f;
+            float reach = .793f;
             EngineerArm(design, V(0, deck + .141f, .291f), reach + (tier - 1) * .141f, f);
         }
 

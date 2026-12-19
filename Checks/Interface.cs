@@ -511,9 +511,9 @@ namespace Tide
                 }
             }
             CancelTool();
-            Test.Check("20.08 22.18", failures.Count == 0 && orders >= 4 * 3 * 21,
+            Test.Check("20.08 22.18", failures.Count == 0 && orders >= 4 * branches.Length * 21,
                 failures.Count > 0 ? string.Join(", ", failures) :
-                $"All three engineer branches across four factions placed {orders} T2 orders from Build, including supports after HQs.");
+                $"Engineers from all three factory branches across four factions placed {orders} T2 orders from Build, including supports after HQs.");
         }
 
         public void VerifyUpgradeAssistance(Camera camera)
@@ -603,8 +603,8 @@ namespace Tide
                 string[] opening = branch switch
                 {
                     Branch.Land => new[] { "engineer1", "scout1", "tank1", "aa1", "arty1" },
-                    Branch.Air => new[] { "airengineer1", "airscout1", "fighter1", "bomber1", "transport1" },
-                    _ => new[] { "navalengineer1", "submarine1", "frigate1" }
+                    Branch.Air => new[] { "engineer1", "airscout1", "fighter1", "bomber1", "transport1" },
+                    _ => new[] { "engineer1", "submarine1", "frigate1" }
                 };
                 if (!hudSpecs.Take(opening.Length).Select(d => d.Id).SequenceEqual(opening.Select(id => faction + "." + id)))
                     failures.Add(yard.Def.Id + " order " + string.Join(", ", hudSpecs.Select(d => d.Id)));
@@ -710,6 +710,8 @@ namespace Tide
                 => HandleFieldKeys(new FieldKeys(this, alt, shift, control, code => code == key));
             Keys.Clear();
             RegisterDeckKeys();
+            Test.Check("23.27", !Keys.ContainsKey("Toggle cloak") && ActionKey(ActionKind.Cloak) == "",
+                "The stock roster offers no cloak shortcut.");
             Select(commander);
             Press(KeyCode.Alpha1, control: true);
             Select(land);

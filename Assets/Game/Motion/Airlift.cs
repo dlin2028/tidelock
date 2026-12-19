@@ -50,7 +50,7 @@ namespace Tide
 
     public partial class World
     {
-        private bool UsesCargoHoist(Unit lift) => cargoHoists && lift.Layer == Layer.Air && lift.Def.Capacity > 0;
+        private bool UsesCargoHoist(Unit lift) => lift.Layer == Layer.Air && lift.Def.Capacity > 0;
 
         // Conservative hull envelopes in simulation units. Headless replays have no meshes.
         private static float CargoHeight(Unit passenger) => passenger.Def.Radius * (passenger.Role switch

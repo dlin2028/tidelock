@@ -53,7 +53,7 @@ namespace Tide
                     ShotKind.Bolt when look.Cue == PayloadCue.Overcharge => .5f,
                     ShotKind.Tractor => .42f,
                     ShotKind.Disruptor => .28f + .13f * Size,
-                    _ when explosive => .32f + .19f * Size + .3f * Pressure,
+                    _ when explosive => Mathf.Min(2, .48f + .26f * Size + .38f * Pressure),
                     _ => .19f + .14f * Size
                 };
             }
@@ -106,7 +106,7 @@ namespace Tide
             float pixel = 2 * camera.orthographicSize / Mathf.Max(1, camera.pixelHeight);
             bool close = detail > .24f && (heavy || fx.Count < 2048) && size > 4 * pixel;
             int count = close ? look.Lobes : 2;
-            float burst = age / Mathf.Min(impact.Duration, .33f + .12f * size);
+            float burst = age / Mathf.Min(impact.Duration, .33f + .12f * size + .38f * impact.Pressure);
             if (kind == ShotKind.Tractor)
             {
                 if (burst < 1) DrawRelease(fx, pos, size, burst, look, impact.Tint, count);
@@ -152,7 +152,7 @@ namespace Tide
             if (frame != guideFrame && heavy && impact.Pressure > .25f && age < .2f)
                 Impacts.Add((pos, age, .25f * impact.Pressure));
 
-            if (world.SiegeRules && hit.Gun?.Battery == true && heavy && burst < .9f &&
+            if (hit.Gun?.Battery == true && heavy && burst < .9f &&
                 ground > -.05f && pos.y - ground < size * 1.5f && fx.Count < 3000)
             {
                 float spread = Mathf.Sqrt(burst / .9f);
@@ -232,7 +232,7 @@ namespace Tide
                     DrawPayload(fx, pos, axis, side, size, age, t, seed, look, kind, ground, soil, dust, hot);
                 if (breach || shellBurst)
                     DrawBreach(frame, pos, axis, side, shellBurst ? size * .78f : size,
-                        shellBurst ? age * 1.45f : age, seed, cue, hot, close);
+                        shellBurst ? age : age * .68f, seed, cue, hot, close);
             }
             if (burst >= 1) return;
             if (energy && !water && !aerosol)

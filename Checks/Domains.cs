@@ -29,6 +29,7 @@ namespace Tide
             SiegeVictory();
             Sensors();
             Crossing();
+            EngineerCrossings();
             Reposition();
             Salvage();
             DeflectTorpedo();
@@ -92,6 +93,7 @@ namespace Tide
             var baseUnit = Add(w, "1.gen1", 1, 426, 311);
             sub.Ammo = 1;
             Order(w, sub, ActionKind.Missile, baseUnit.Pos);
+            Until(w, 51, () => w.Shots.Any(s=>s.Gun.Kind == ShotKind.Nuke));
             bool launched = w.Shots.Any(s=>s.Gun.Kind == ShotKind.Nuke);
             Until(w, 200, ()=>baseUnit.Dead);
             Test.Check("12.07 13.07", launched && sub.Layer == Layer.Sub && sub.Ammo == 0 && baseUnit.Dead,
@@ -185,13 +187,50 @@ namespace Tide
             }
         }
 
+        static void EngineerCrossings()
+        {
+            using var w = Channel();
+            using var fleet = new Fleet(w);
+            for (int faction = 0; faction < 4; faction++)
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                Spec spec = w.Find(faction, Role.Engineer, tier);
+                var unit = w.Add(spec, 0, new Vector2(49, 100));
+                unit.Facing = unit.PrevFacing = 90;
+                Order(w, unit, ActionKind.Move, new Vector2(198, 100));
+                bool deep = false, afloat = true, opening = false, closing = false;
+                float previous = 0;
+                for (int tick = 0; tick < 550 && unit.Pos.x < 194; tick++)
+                {
+                    w.Step(null);
+                    float bed = w.Map.Height(unit.Pos);
+                    float extension = fleet.SampleFloats(unit);
+                    if (bed < -8)
+                    {
+                        deep = true;
+                        afloat &= unit.Y >= 0 && unit.Y < .5f && (faction == 2 || extension == 1);
+                    }
+                    if (extension > 0 && extension < 1)
+                    {
+                        opening |= extension > previous;
+                        closing |= extension < previous;
+                    }
+                    previous = extension;
+                }
+                Test.Check("12.06", deep && afloat && unit.Pos.x >= 194 && previous == 0 &&
+                    (faction == 2 || opening && closing),
+                    $"{spec.Id} crossed the channel at the surface and reached the far bank with its floats stowed.");
+                w.Remove(unit);
+            }
+        }
+
         static void Salvage()
         {
             using var w = Channel();
             var victim = Add(w,"1.frigate1",1,120,120);
             w.Kill(victim);
             var wreck = w.Units.FirstOrDefault(u=>!u.Dead && u.Role==Role.Wreck);
-            var engineer = Add(w,"0.navalengineer1",0,122,130);
+            var engineer = Add(w,"0.engineer1",0,122,130);
             if (wreck != null) Order(w, engineer, ActionKind.Reclaim,wreck.Pos,wreck.Id);
             Until(w,400,()=>wreck==null || wreck.Dead);
             Test.Check("13.21", wreck != null && wreck.Y < 0 && wreck.Dead && w.Players[0].Reclaimed > 0,
@@ -313,13 +352,34 @@ namespace Tide
             var islandTank = w.Units.FirstOrDefault(u=>u.Def.Id=="0.tank1" && u.Ready);
             Test.Check("12.17",islandTank!=null && islandTank.Pos.x>180,
                 $"The new island factory produced {islandTank?.Def.Name} at x={islandTank?.Pos.x:F1}");
-            var diver=Add(w,"0.navalengineer2",0,120,128);
-            Order(w,diver,ActionKind.Build,new Vector2(120,138),text:"0.tidal2");
+            var builder=Add(w,"0.engineer2",0,120,128);
+            Order(w,builder,ActionKind.Build,new Vector2(120,138),text:"0.tidal2");
             Until(w,1100,()=>w.Units.Any(u=>u.Def.Id=="0.tidal2" && u.Ready));
             w.Step(null);
             var tidal=w.Units.FirstOrDefault(u=>u.Def.Id=="0.tidal2" && u.Ready);
             Test.Check("13.20",tidal!=null && tidal.Layer==Layer.Sub && tidal.Y<0 && w.Players[0].EnergyRate>200 && w.Players[0].EnergyCap>=7800,
                 $"Subsea plant at height {tidal?.Y:F1} brought generation to {w.Players[0].EnergyRate:F0} and storage to {w.Players[0].EnergyCap:F0}");
+        }
+    }
+
+    public sealed partial class Fleet
+    {
+        internal float SampleFloats(Unit unit)
+        {
+            var design = GetDesign(unit.Def, 0);
+            float movement = 1, heading = unit.Facing;
+            Travel(unit, design, unit.Pos, ScaleOf(unit), world.Tick * World.Dt, ref heading, ref movement,
+                out _, out _, out var drive);
+            var pair = design.Parts.FindAll(p => p.Motion == Motion.Pontoon);
+            if (pair.Count != (unit.Def.Faction == 2 ? 0 : 2))
+                throw new InvalidOperationException("Unexpected float assembly on " + unit.Def.Id);
+            foreach (var part in pair)
+            {
+                Pose(part, unit.Def, unit, Quaternion.identity, 0, 0, movement, 0, out _, out var local, drive: drive);
+                if (Mathf.Abs(Quaternion.Angle(Quaternion.identity, local) - 110 * drive.FloatExtension) > .05f)
+                    throw new InvalidOperationException("Float angle did not follow the shoreline on " + unit.Def.Id);
+            }
+            return drive.FloatExtension;
         }
     }
 }

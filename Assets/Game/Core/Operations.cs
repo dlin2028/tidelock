@@ -391,7 +391,10 @@ namespace Tide
             Row(ActionKey(ActionKind.Attack) + "  /  " + ActionKey(ActionKind.Advance) + "  /  " + ActionKey(ActionKind.Stop), "Attack, attack-move, stop");
             Row(ActionKey(ActionKind.Assist) + "  /  " + ActionKey(ActionKind.Repair) + "  /  " + ActionKey(ActionKind.AreaReclaim), "Assist, repair, area reclaim");
             Row(ActionKey(ActionKind.Stance) + "  /  " + ActionKey(ActionKind.Priority), "Cycle stance, choose targeting priority");
-            Row(ActionKey(ActionKind.Dive) + "  /  " + ActionKey(ActionKind.Cloak), "Dive or surface, toggle cloak");
+            if (cloakAvailable)
+                Row(ActionKey(ActionKind.Dive) + "  /  " + ActionKey(ActionKind.Cloak), "Dive or surface, toggle cloak");
+            else
+                Row(ActionKey(ActionKind.Dive), "Dive or surface");
             Heading("CAMERA AND MATCH");
             Row("Map beside Orders", "Drag to pan. Right-click to move units.");
             Row("Wheel  /  Middle drag", "Zoom to cursor, drag the map");

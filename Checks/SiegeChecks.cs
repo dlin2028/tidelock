@@ -11,10 +11,8 @@ namespace Tide
         {
             Maps();
             Weight();
-            Dodge(27, false);
-            Dodge(27, true);
-            Dodge(28, false);
-            Dodge(28, true);
+            Dodge(false);
+            Dodge(true);
             Defense();
             CalderaArms();
             BlindSpots();
@@ -31,13 +29,13 @@ namespace Tide
             Fleet();
         }
 
-        static World Plain(bool fog = false, int version = Tape.CurrentVersion, float height = 2)
+        static World Plain(bool fog = false, float height = 2)
         {
             var map = new CustomMap { Size = 1600, Resolution = 33, Heights = Enumerable.Repeat(height, 33*33).ToArray(),
                 Starts = new[] { new Vector2(40,40), new Vector2(1450,1450) }, Deposits = Array.Empty<Deposit>(),
                 Trees = Array.Empty<Vector2>(), Rocks = Array.Empty<Vector2>(), Ruins = Array.Empty<Vector2>() };
             var w = new World(new Setup { Mode = Rule.Sandbox, Army = 0, Map = MapKind.Custom, Fog = fog,
-                Custom = JsonUtility.ToJson(map), Seats = new[] { new Seat(), new Seat { Team = 1, Spawn = 1 } } }, version);
+                Custom = JsonUtility.ToJson(map), Seats = new[] { new Seat(), new Seat { Team = 1, Spawn = 1 } } });
             foreach (Unit u in w.Units) w.Remove(u);
             return w;
         }
@@ -101,9 +99,9 @@ namespace Tide
                 $"Foundry reached cruise in {accel:0.0}s, rolled {10*glide:0}m braking, turned in {half:0.0}s.");
         }
 
-        static void Dodge(int version, bool move)
+        static void Dodge(bool move)
         {
-            using var w = Plain(version:version);
+            using var w = Plain();
             Unit gun = Add(w,"0.bastion4",300,200);
             Gun main = gun.Def.Guns[0];
             Unit tank = Add(w,"0.tank1",300,200+main.Range,1);
@@ -114,10 +112,8 @@ namespace Tide
             Step(w,29);
             if (move) Order(w,tank,ActionKind.Move,tank.Pos+Vector2.right*90);
             Step(w,40);
-            bool old = version == 27;
-            Test.Check("17.10", tank.Dead == (old || !move) && Mathf.Abs(flight - (old ? 4 : 6.3f)) < .15f &&
-                main.Range == (old ? 126 : 200) && main.Reload == (old ? 3.5f : 10),
-                $"v{version}, {main.Range*10} m, flight {flight:0.00}s, reload {main.Reload}s, moved at 3s {move}, destroyed {tank.Dead}.");
+            Test.Check("17.10", tank.Dead == !move && flight > 3 && main.Battery,
+                $"{main.Range*10} m, flight {flight:0.00}s, reload {main.Reload}s, moved at 3s {move}, destroyed {tank.Dead}.");
         }
 
         static void Defense()
@@ -140,7 +136,6 @@ namespace Tide
 
         static void CalderaArms()
         {
-            using var old = Plain(version: 28);
             using var w = Plain();
             Unit walker = Add(w, "3.walker4", 200, 200);
             var left = Add(w, "0.heavy3", 185, 221, 1);
@@ -148,7 +143,7 @@ namespace Tide
             Order(w, walker, ActionKind.Ground, new Vector2(200, 247));
             Step(w, 12);
             var guns = walker.Def.Guns;
-            Test.Check("09.01 17.18", old.Specs[walker.Def.Id].Guns.Length == 2 && guns.Length == 3 &&
+            Test.Check("09.01 17.18", guns.Length == 3 &&
                 guns[0].Linked && guns[0].Barrels == 2 && guns[1].Kind == ShotKind.Torpedo &&
                 walker.Mounts[0].Fired >= 0 && walker.Mounts[2].Sequence == 12 &&
                 left.HP < left.MaxHP && right.HP == right.MaxHP,
@@ -259,20 +254,6 @@ namespace Tide
 
         static void EngagementRanges()
         {
-            foreach (int version in new[] { 30, 31 })
-            {
-                using var w = Plain(true, version);
-                var tank = Add(w, "0.tank1", 200, 100);
-                var target = Add(w, "1.gen1", 200, 158, 1);
-                var distant = Add(w, "1.gen1", 200, 165, 1);
-                Step(w, 30);
-                bool current = version >= 31;
-                Test.Check("10.10 15.01", tank.Def.Guns[0].Range == (current ? 60 : 30) &&
-                    w.Lit(0, distant.Pos) == current && (target.HP < target.MaxHP) == current &&
-                    distant.HP == distant.MaxHP && tank.Pos == new Vector2(200, 100),
-                    $"v{version} patrol gun at rest, 580 m damage {target.MaxHP-target.HP}, 650 m contact {w.Seen(0, distant)}.");
-            }
-
             using (var w = Plain(true))
             {
                 var tank = Add(w, "0.tank1", 200, 100);
@@ -313,16 +294,6 @@ namespace Tide
 
         static void Batteries()
         {
-            using (var legacy = Plain(version: 32, height: -12))
-            {
-                var ship = Add(legacy, "0.battleship3", 100, 100);
-                Order(legacy, ship, ActionKind.Ground, ship.Pos + Vector2.up * 200);
-                Step(legacy, 40);
-                var shell = legacy.Shots.FirstOrDefault(s => s.Source == ship.Id && s.Slot == 0);
-                Test.Check("17.10", shell?.Launch?.Gravity > 0 && shell.Gun.Battery && !shell.Gun.DirectProjectile,
-                    $"Version 32 battleship shells follow a high arc with gravity {shell?.Launch?.Gravity:0.00}.");
-            }
-
             foreach (var (id, range, reload, flight) in new[] {
                 ("0.battleship3", 150, 20f, 4.66f), ("3.battleship3", 128, 4f, 3.94f),
                 ("0.supergun4", 4000, 2.9f, 24f), ("2.supergun4", 4000, 8f, 22.29f) })

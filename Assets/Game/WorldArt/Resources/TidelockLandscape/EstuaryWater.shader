@@ -32,6 +32,7 @@ Shader "Tide/Estuary Water"
                 float4 _Deep, _Shelf;
             CBUFFER_END
             #include_with_pragmas "EstuaryCommon.hlsl"
+            #include "Assets/Game/Signals/FlightLights.hlsl"
 
             struct WaterInput
             {
@@ -86,7 +87,7 @@ Shader "Tide/Estuary Water"
                 float3 normal = normalize(float3(slope.x, 1, slope.y));
                 half3 view = GetWorldSpaceNormalizeViewDir(input.world);
                 Light light = EstuarySun(input.world, true);
-                half attenuation = light.shadowAttenuation;
+                half attenuation = light.shadowAttenuation * CloudTransmission(input.world, light.direction, basin.r);
 
                 half path = depth / max(.23, view.y);
                 half shallows = exp2(-path * .44);
@@ -143,6 +144,8 @@ Shader "Tide/Estuary Water"
                 half whitecap = smoothstep(1.12, 1.32, peak) * froth * ripples * shoal;
                 foam = saturate(lerp(.15 * margin, foam, waves) + whitecap * (.19 + .28 * windStrength));
                 color = lerp(color, half3(.784, .82, .798) * (.65 + attenuation * .35), foam);
+                // The flash catches the wave crests and breaks up in the ripples.
+                color += FlightLight(input.world, normal) * (.041 + .085 * foam + .09 * cap.g);
                 half alpha = min(.952, .839 - shallows * .47 + foam * .53 + glint * .27 + horizon * .49);
                 alpha *= smoothstep(0, .048, depth);
                 return half4(EstuaryFog(color, input.world, basin.g), alpha);

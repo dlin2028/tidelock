@@ -18,7 +18,7 @@ namespace Tide
             float time = clock + unit.Id * .1564f;
             var fx = frame.Flight;
             Color core = Color.Lerp(Fleet.PowerColor(d.Faction), Ivory, .71f);
-            if (d.Factory != Branch.None && world.FactoryLaunches && unit.Upgrade.Length == 0)
+            if (d.Factory != Branch.None && unit.Upgrade.Length == 0)
             {
                 if (fleet == null || !fleet.TryOutlet(unit.Id, Fleet.WeldPoint, out var seam) ||
                     !fleet.TryOutlet(unit.Id, Fleet.LeftWelder, out var left) ||

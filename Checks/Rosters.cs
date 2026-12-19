@@ -20,7 +20,7 @@ namespace Tide
             ForeignEngineers();
         }
 
-        static World Fixture(int terrain = 0, float size = 400, bool fog = false, bool allies = false, int version = Tape.CurrentVersion)
+        static World Fixture(int terrain = 0, float size = 400, bool fog = false, bool allies = false)
         {
             const int resolution = 21;
             var heights = new float[resolution * resolution];
@@ -43,7 +43,7 @@ namespace Tide
                     Name = "Roster " + i, Faction = i, Team = allies ? 0 : i, Spawn = i
                 }).ToArray()
             };
-            var w = new World(setup, version);
+            var w = new World(setup);
             foreach (Unit unit in w.Units) w.Remove(unit);
             return w;
         }
@@ -209,16 +209,6 @@ namespace Tide
                     $"Scoriac Crown damaged heavy armor by {Hit(victim):0.0} and regenerated {gunship.HP - before:0.0} hull in {w.Tick} ticks.");
             }
 
-            using (var w = Fixture(version: 23))
-            {
-                var bomber = Add(w, "0.bomber4", 124, 105);
-                var a = Add(w, "1.gen1", 124, 133);
-                var b = Add(w, "1.gen1", 128, 133);
-                bool released = Until(w, 30, () => w.Shots.Any(s => s.Source == bomber.Id && s.Gun.Kind == ShotKind.Bomb));
-                Step(w, 55);
-                Test.Check("18.10", released && a.Dead && b.Dead && bomber.Layer == Layer.Air,
-                    $"Kingspan released an aerial bomb and destroyed plants four units apart: {a.Dead} and {b.Dead}.");
-            }
         }
 
         static void SiegeExperimentals()
@@ -254,28 +244,13 @@ namespace Tide
 
         static void StrategicExperimentals()
         {
-            using (var w = Fixture(size: 800, version: 23))
+            using (var w = Fixture())
             {
-                var silo = Add(w, "2.silo4", 110, 105);
-                var old = Add(w, "0.silo3", 690, 105);
-                var actual = Add(w, "3.gen3", 110, 710);
-                Add(w, "2.gen3", 50, 50);
-                Add(w, "2.mex3", 65, 50);
-                Issue(w, silo, ActionKind.Ammo);
-                bool loaded = Until(w, 1280, () => silo.Ammo == 1);
-                Test.Check("18.15", loaded && w.AmmoCapacity(silo) == 5,
-                    $"Skyline Relay completed a strategic warhead in {w.Tick * World.Dt:0.0} seconds and holds {w.AmmoCapacity(silo)}.");
-                silo.Ammo = old.Ammo = 2;
-                Issue(w, silo, ActionKind.Missile, actual.Pos);
-                Issue(w, old, ActionKind.Missile, P(690, 710));
-                bool strategic = w.Shots.Any(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
-                Step(w, 45);
-                Issue(w, silo, ActionKind.Missile, actual.Pos);
-                Issue(w, old, ActionKind.Missile, P(690, 710));
-                int rapidAmmo = silo.Ammo, oldAmmo = old.Ammo;
-                Until(w, 125, () => actual.Dead);
-                Test.Check("18.13 18.15", strategic && rapidAmmo == 0 && oldAmmo == 1 && actual.Dead,
-                    $"Skyline Relay fired twice in 4.5 seconds versus once for a standard silo, and destroyed a target 605 units away: {actual.Dead}.");
+                var observatory = Add(w, "2.silo4", 110, 105);
+                Issue(w, observatory, ActionKind.Ammo);
+                Step(w, 1);
+                Test.Check("18.15", observatory.Role == Role.Radar && w.AmmoCapacity(observatory) == 0 &&
+                    observatory.Def.Guns.Length == 0 && observatory.Def.Omni > 0, "Skyline provides optical coverage only.");
             }
 
             using (var w = Fixture())
@@ -431,7 +406,7 @@ namespace Tide
             using (var w = Fixture(allies: true))
             {
                 var commanders = Enumerable.Range(0, 4).Select(i => Add(w, i + ".commander", 48 + i * 80, 70)).ToArray();
-                Enhancement[] excluded = { Enhancement.Cloak, Enhancement.Teleport, Enhancement.Torpedo, Enhancement.Missile };
+                Enhancement[] excluded = { Test.RetiredCloak, Test.RetiredTeleport, Enhancement.Torpedo, Enhancement.Missile };
                 bool distinct = true;
                 for (int i = 0; i < commanders.Length; i++)
                 {

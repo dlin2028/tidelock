@@ -92,7 +92,8 @@ namespace Tide
             Row(RangeInk.Direct, "Direct fire", RangeInk.Indirect, "Indirect fire");
             Row(RangeInk.Torpedo, "Torpedo", RangeInk.AntiAir, "Anti-air");
             Row(RangeInk.Interception, "Interception", RangeInk.Shield, "Shield", rightDashed: true);
-            Row(RangeInk.Construction, "Build reach", RangeInk.Xebyll, "Xebyll support", dashed: true);
+            Sample(r.x, RangeInk.Construction, "Build reach", dashed: true);
+            y += 19;
             Ink.Label(new Rect(r.x, y, r.width, 19), "Dashed inner rings show minimum range.", 11, hudMute);
             y += 25;
             Heading("INTEL", "Toggle intelligence ranges", KeyCode.F11);

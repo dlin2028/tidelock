@@ -100,12 +100,18 @@ namespace Tide
             Unit target = w.Add(Platform("proof-strategic-target"), 1, new Vector2(98f, 65f));
             var launch = new Command { Kind = ActionKind.Missile, Ids = new[] { launcher.Id }, Pos = target.Pos };
             w.Step(new[] { launch });
-            Check(launcher.Ammo == 1 && w.Shots.Count == 1, "a manual strategic launch spends one round");
-            Step(w, 32);
+            Check(launcher.Ammo == 1 && w.Shots.Count == 0, "a strategic order spends one round and starts the countdown");
+            const int countdownTicks = 50, flightTicks = 100;
+            Step(w, countdownTicks - 1);
+            Check(w.Shots.Count == 0 && defender.Ammo == 1, "the warhead stays in the silo during the countdown");
+            w.Step(null);
+            Check(w.Shots.Exists(s => s.Source == launcher.Id && s.Gun.Kind == ShotKind.Nuke),
+                "the warhead launches after five seconds");
+            Step(w, flightTicks);
             Check(defender.Ammo == 0 && !target.Dead && Near(target.HP, target.MaxHP),
                 $"a strategic interceptor consumes its round and protects the target (ammo {defender.Ammo}, hull {target.HP})");
             w.Step(new[] { launch });
-            Step(w, 32);
+            Step(w, countdownTicks + flightTicks);
             Check(launcher.Ammo == 0 && target.Dead,
                 $"an unopposed strategic missile detonates at the designated coordinates (ammo {launcher.Ammo}, hull {target.HP})");
         }

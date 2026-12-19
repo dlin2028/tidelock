@@ -29,7 +29,7 @@ namespace Tide
             TeamAirCover();
         }
 
-        private static World Fixture(bool fog = false, bool channel = false, bool ocean = false, int version = Tape.CurrentVersion)
+        private static World Fixture(bool fog = false, bool channel = false, bool ocean = false)
         {
             const int side = 31;
             var map = new CustomMap
@@ -52,7 +52,7 @@ namespace Tide
                     new Seat { Name = "Opposition", Faction = 1, Team = 1, Spawn = 1 },
                     new Seat { Name = "Team partner", Faction = 2, Team = 0, Spawn = 2 }
                 }
-            }, version);
+            });
             foreach (Unit unit in world.Units)
                 world.Remove(unit);
             return world;
@@ -383,7 +383,6 @@ namespace Tide
         private static void AirliftLimits()
         {
             using var world = Fixture();
-            using var legacy = Fixture(version: 51);
             var foundry = Add(world, "0.bastion4", 0, 80, 80);
             var sky = Add(world, "2.flyingcarrier4", 0, 80, 96);
             Test.Check("14.17", foundry.Def.Slots == 7 && world.CanCarry(sky, foundry),
@@ -397,8 +396,7 @@ namespace Tide
                 var tank = Add(world, $"{i}.heavy3", 0, x, 156);
                 Test.Check("14.16 14.17", light.Def.Capacity == 4 && heavy.Def.Capacity == 8 &&
                     medium.Def.Slots == 2 && tank.Def.Slots == 3 && world.CanCarry(light, medium) &&
-                    !world.CanCarry(light, tank) && world.CanCarry(heavy, tank) && !world.CanCarry(heavy, foundry) &&
-                    legacy.Specs[light.Def.Id].Capacity == 2 && legacy.Specs[heavy.Def.Id].Capacity == 5,
+                    !world.CanCarry(light, tank) && world.CanCarry(heavy, tank) && !world.CanCarry(heavy, foundry),
                     $"{light.Def.Name} accepts two-slot loads and {heavy.Def.Name} accepts three. Both reject experimentals.");
             }
         }
@@ -495,13 +493,6 @@ namespace Tide
             Test.Check("14.21", retained && tank.Ready && tank.Hoist == null && gap > tank.Def.Radius + blocker.Def.Radius && gap < 10,
                 $"An occupied landing site forced a retry and the vehicles finished {gap:0.00} units apart.");
 
-            using var legacy = Fixture(version: 48);
-            var oldLift = Add(legacy, "0.transport1", 0, 45, 50);
-            var oldTank = Add(legacy, "0.tank1", 0, 48, 50);
-            Send(legacy, oldLift, ActionKind.Load, target: oldTank.Id);
-            Wait(legacy, 80, () => oldTank.Carrier != 0);
-            Test.Check("29.21", oldTank.Carrier == oldLift.Id && oldTank.Hoist == null && oldLift.Pos.x == 45,
-                "Version 48 still boards at the original range without a winch delay.");
         }
 
         private static void CommanderLift()

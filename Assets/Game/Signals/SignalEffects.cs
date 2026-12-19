@@ -217,7 +217,7 @@ namespace Tide
                 Flash flash = world.Flashes[i];
                 if (flash.Kind == "fire" || flash.Kind == "launch") continue;
                 float linger = Spectacle.LargeBlastDuration(flash);
-                bool priority = linger > 0 && lingeringBlasts < 24;
+                bool priority = linger > 0 && (lingeringBlasts < 24 || flash.Kind == "nuke");
                 if (!priority && ordinaryFlashes >= FlashLimit)
                 {
                     int reserve = SalvoReserve(flash.Gun ?? flash.Flight?.Gun, flash.Emitter);
@@ -279,7 +279,8 @@ namespace Tide
                 if (flash.Kind == "crash" && flash.Ruin != null) continue;
                 bool contact = flash.Kind == "hit" || flash.Kind == "blast" && flash.Gun != null;
                 bool fixedContact = contact && flash.Source == 0 && flash.Ruin == null;
-                float margin = Mathf.Max(4, flash.Radius * 1.6f);
+                float margin = flash.Kind == "nuke" ? StrategicRadius(flash) * 2.6f
+                    : Mathf.Max(4, flash.Radius * 1.6f);
                 if (fixedContact && !frame.Canvas.InView(flash.Pos, margin)) continue;
                 var impact = contact ? Contact(flash) : default;
                 float fireSize = contact && detail > .2f ? NavalFireSize(flash, impact) : 0;
@@ -400,10 +401,19 @@ namespace Tide
                 if (unit.Def.Debris) continue;
                 bool smoke = damaged < 42 && zoom < 76 && unit.HP < .46f * unit.MaxHP;
                 bool working = unit.Powered && !unit.Paused && serviceView && activity < 64 && HasActivity(unit);
-                if (unit.ServiceTarget == 0 && !smoke && !working && (!unit.Powered || unit.Def.Bubble <= 0 && (!unit.Def.Builder || unit.Power <= .03f))) continue;
+                bool silo = unit.Role == Role.Silo && fleet != null && zoom < 100;
+                if (!silo && unit.ServiceTarget == 0 && !smoke && !working && (!unit.Powered || unit.Def.Bubble <= 0 && (!unit.Def.Builder || unit.Power <= .03f))) continue;
                 if (world.Seen(viewer, unit) != Visibility.Visible) continue;
                 Vector3 position = Pose(unit, game.Alpha);
                 if (!frame.Canvas.InView(position, Mathf.Max(16, unit.Def.Bubble))) continue;
+                if (silo && fleet.TryOutlet(unit.Id, 0, out var hatch))
+                {
+                    int next = world.NextNukeLaunch(unit);
+                    if (next >= 0)
+                        DrawSiloWarning(frame, unit, hatch.Point, next * World.Dt - clock, detail, game.Speed);
+                    DrawSiloVents(frame.Flight, unit, hatch.Point, next, clock, detail);
+                    DrawSiloVents(frame.Flight, unit, hatch.Point, unit.Mounts[0].Fired, clock, detail);
+                }
                 if (smoke)
                 {
                     DrawDamage(frame, unit, position, game.Alpha, clock, detail);
@@ -412,7 +422,7 @@ namespace Tide
                 if (!unit.Powered) continue;
                 if (working && DrawActivity(frame, camera, unit, position, clock, detail)) activity++;
                 if (unit.Def.Bubble > 0 && shields < 32 && (unit.Shield > 0 ||
-                    world.FieldSupport && unit.ShieldBreakTick >= 0 && world.Tick - unit.ShieldBreakTick < 5))
+                    unit.ShieldBreakTick >= 0 && world.Tick - unit.ShieldBreakTick < 5))
                 {
                     DrawShield(mesh, camera, position, unit, clock, detail);
                     shields++;
@@ -451,7 +461,6 @@ namespace Tide
                 case "shield": return .42f;
                 case "crash": return 1.6f;
                 case "build": return .73f;
-                case "teleport": return 1.05f;
                 default: return 1.05f;
             }
         }
@@ -487,21 +496,6 @@ namespace Tide
                     fx.Glow(seam, Mathf.Max(7 * pixel, radius * .61f), Opacity(Teal, .79f * brightness));
                     if (detail > .2f)
                         WeldingSparks(fx, seam, Mathf.Min(1.43f, radius * .61f), t, seed, detail);
-                    break;
-
-                case "teleport":
-                    fx.Glow(pos, Mathf.Max(pixel * 9, radius * .72f), Opacity(Violet, brightness));
-                    if (detail <= .16f) break;
-                    for (int i = 0; i < 6; i++)
-                    {
-                        var offset = Radial(i * 2.4f + Hash01(seed, i)) * radius;
-                        Vector3 basePoint = pos + offset * (.21f + .37f * t);
-                        float h = (.24f + Hash01(seed + 5, i)) * radius * (1 - t * t);
-                        fx.Streak(basePoint, basePoint + Vector3.up * h, .021f * radius, .009f * radius,
-                            Opacity(Violet, brightness * .64f), Opacity(Teal, 0));
-                        fx.Puff(basePoint + offset * (.42f * t), radius * (.16f + .32f * t),
-                            Opacity(Spindrift, .28f * Mathf.Sin(t * Mathf.PI)), seed + i, t);
-                    }
                     break;
 
                 case "crash":

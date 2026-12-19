@@ -266,6 +266,7 @@ Shader "Tide/Estuary Ground"
                 half3 normal = normalize(up + tangentRelief * lerp(1.32, 1.07, cliff));
 
                 Light light = EstuarySun(world, false);
+                light.shadowAttenuation *= CloudTransmission(world, light.direction, basin.r);
                 half sun = saturate(dot(normal, light.direction));
                 half skyAccess = (.515 + .485 * saturate(normal.y)) * (1 - saturate(hollow * .76) * .43);
                 half crevice = saturate(dot(tangentRelief, tangentRelief) * 1.8);

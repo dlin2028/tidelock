@@ -323,7 +323,7 @@ namespace Tide
                     identified++;
                 W.Remove(sample);
             }
-            Test.Check("01.04 01.05", chart.Camera.orthographicSize > 132 && identified == roster.Count && identified >= 412,
+            Test.Check("01.04 01.05", chart.Camera.orthographicSize > 132 && identified == roster.Count && identified == 389,
                 $"Pointed at each isolated visible icon without zooming in. The hover lookup returned the correct name, tier, role and role text for {identified}/{roster.Count} designs at half-span {chart.Camera.orthographicSize:F1}.");
 
             chart.DesiredZoom = 35;

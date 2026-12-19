@@ -18,6 +18,31 @@ namespace Tide
 
         private static float ArtilleryHorizontalSpeed(Gun gun) => Mathf.Max(1f, gun.Speed * .6f);
 
+        private const float NukeClimb = 5f, NukeDive = 3f, NukeTurn = 1f;
+
+        private static Vector3 NukePosition(Shot shot, float age)
+        {
+            // Overlap each vertical leg with a one-second turn. Integrating the
+            // speed ramps keeps the middle of the flight at the rated speed.
+            float cruise = shot.Life - NukeClimb - NukeDive + NukeTurn;
+            float t = Mathf.Clamp(age - NukeClimb + NukeTurn, 0f, cruise + NukeTurn);
+            float distance;
+            if (t < NukeTurn) distance = t * t / (2f * NukeTurn);
+            else if (t <= cruise) distance = t - .5f * NukeTurn;
+            else
+            {
+                float remaining = cruise + NukeTurn - t;
+                distance = cruise - remaining * remaining / (2f * NukeTurn);
+            }
+            Vector3 point = Vector3.Lerp(shot.Origin, shot.Goal, distance / cruise);
+            float altitude = Mathf.Max(shot.Origin.y, shot.Goal.y) + 96f;
+            float rise = Mathf.Clamp01(age / NukeClimb);
+            float fall = Mathf.Clamp01(1f - (shot.Life - age) / NukeDive);
+            point.y = Mathf.Lerp(shot.Origin.y, altitude, rise * rise * rise * (4f - 3f * rise));
+            point.y = Mathf.Lerp(point.y, shot.Goal.y, fall * fall);
+            return point;
+        }
+
         private float CombatGravity(Gun gun, float flight = 0f)
         {
             if (gun.HighArc && flight > 0f)
@@ -28,9 +53,9 @@ namespace Tide
             switch (gun.Kind)
             {
                 case ShotKind.Nuke:
-                    float gravity = scaledProjectiles ? 9f : 25f;
+                    float gravity = 9f;
                     return flight > 0f ? Mathf.Min(gravity, 1280f / (flight * flight)) : gravity;
-                case ShotKind.Tactical: return scaledProjectiles ? 6.7f : 19f;
+                case ShotKind.Tactical: return 6.7f;
                 case ShotKind.Shell: return gun.DirectProjectile ? 0f : 17f;
                 case ShotKind.Bomb: return 32f;
                 default: return 0f;
@@ -50,16 +75,19 @@ namespace Tide
             Vector3 offset = point - origin;
             float speed = gun.HighArc ? ArtilleryHorizontalSpeed(gun) : Mathf.Max(1f, gun.Speed);
             float minimumFlight = gun.HighArc ? .8f : .2f;
-            if (scaledProjectiles) minimumFlight *= 1.5f;
+            minimumFlight *= 1.5f;
             bool ballistic = CombatBallistic(gun);
             ShotKind trajectory = gun.Trajectory;
             switch (trajectory)
             {
                 case ShotKind.Nuke:
-                    flight = Mathf.Max(scaledProjectiles ? 2.5f : 1.5f, new Vector2(offset.x, offset.z).magnitude / speed);
-                    break;
+                    {
+                        float travel = new Vector2(offset.x, offset.z).magnitude / speed;
+                        flight = NukeClimb + NukeDive - NukeTurn + Mathf.Max(2f, travel);
+                        return Vector3.up;
+                    }
                 case ShotKind.Tactical:
-                    flight = Mathf.Max(scaledProjectiles ? 1f : .6f, new Vector2(offset.x, offset.z).magnitude / speed);
+                    flight = Mathf.Max(1f, new Vector2(offset.x, offset.z).magnitude / speed);
                     break;
                 case ShotKind.Bomb:
                     flight = BombFallTime(gun, -offset.y);
@@ -80,7 +108,7 @@ namespace Tide
                 float elapsed = free && !CombatManual(gun) ? Dt : 0f;
                 bool planar = trajectory is ShotKind.Shell or ShotKind.Tactical;
                 if (trajectory == ShotKind.Tactical) minimumFlight = 1f;
-                bool leadArc = scaledProjectiles && gun.HighArc;
+                bool leadArc = gun.HighArc;
                 float maxLead = free || leadArc ? Mathf.Max(4f, 2f * flight) : 4f;
                 if (planar || !ballistic)
                 {
@@ -147,7 +175,7 @@ namespace Tide
         private static bool CombatGuided(Gun gun) =>
             gun.Turn > 0f && (gun.Kind == ShotKind.Rocket || gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.Tactical);
 
-        private bool FreeProjectile(Gun gun) => freeProjectiles && !CombatRay(gun) &&
+        private bool FreeProjectile(Gun gun) => !CombatRay(gun) &&
             !CombatGuided(gun) && !CombatIntercepts(gun);
 
         private Vector3 CombatAimOffset(int tick, int source, int slot, Gun gun, Unit target, Vector3 origin, Vector3 point)
@@ -205,7 +233,7 @@ namespace Tide
                 target = null;
             }
             Vector3 nominal = point;
-            if (!UseCenterAim && target != null && gun.Kind != ShotKind.Nuke)
+            if (target != null && gun.Kind != ShotKind.Nuke)
             {
                 Vector3 offset = CombatAimOffset(Tick, u.Id, gun == combatOvercharge ? -1 : slot, gun, target, origin, point);
                 point += offset;
@@ -264,7 +292,7 @@ namespace Tide
             if (mount != null) FiringPose.Fire(mount, gun, Tick, velocity, origin + velocity * flight);
             float life = CombatBallistic(gun) ? flight : Mathf.Max(.2f, Mathf.Max(flight, CombatRange(u, gun) / Mathf.Max(1f, gun.Speed)) * 1.19f + .12f);
             FreeFlight? launch = null;
-            if (FreeProjectile(gun))
+            if (FreeProjectile(gun) && gun.Kind != ShotKind.Nuke)
             {
                 float gravity = CombatGravity(gun, flight);
                 var path = new FreeFlight(velocity, gravity, flight);
@@ -329,7 +357,7 @@ namespace Tide
                 if (!shot.Dead && CombatIntercepts(shot.Gun)) CombatAdvanceInterceptor(shot, flights[i], flights);
             }
             combatThreatFlights.Clear();
-            bool batch = wrecksTakeSplashOnly && count >= 512;
+            bool batch = count >= 512;
             if (batch) FindContacts(flights, count);
             for (int i = 0; i < count; i++)
             {
@@ -362,6 +390,15 @@ namespace Tide
             Gun gun = shot.Gun;
             float elapsed = Mathf.Min(Dt, shot.Life - shot.Age);
             if (elapsed <= 0f) return default;
+            if (gun.Kind == ShotKind.Nuke)
+            {
+                Vector3 end = NukePosition(shot, shot.Age + elapsed);
+                return new CombatFlight
+                {
+                    Position = CombatFloat(shot.Pos), Velocity = CombatFloat((end - shot.Pos) / elapsed),
+                    Seconds = elapsed
+                };
+            }
             if (shot.Launch is FreeFlight launch)
             {
                 return new CombatFlight
@@ -391,7 +428,7 @@ namespace Tide
                 if (target != null && target.Carrier == 0 && (gun.Hits & CombatCategory(target)) != 0)
                 {
                     shot.Goal = CombatTargetPoint(gun, target);
-                    if (!UseCenterAim) shot.Goal += Quaternion.AngleAxis(target.Facing, Vector3.up) * shot.TargetLocalOffset;
+                    shot.Goal += Quaternion.AngleAxis(target.Facing, Vector3.up) * shot.TargetLocalOffset;
                     flight.Course = CombatFloat(shot.Goal - shot.Pos);
                     flight.Turn = gun.Turn * Mathf.Deg2Rad * elapsed;
                     flight.Planar = gun.HighArc || gun.Kind == ShotKind.Tactical ? (byte)1 : (byte)0;
@@ -454,7 +491,7 @@ namespace Tide
             if (shot.Launch.HasValue) contact.Sweep = flight.Seconds / Dt;
             shot.Pos = CombatTrace(shot.Prev, end, gun, shot.Source, shot.Owner, ref shot.Damage,
                 out Unit victim, out float fraction, contact);
-            if (SiegeRules && gun.Battery && shot.Barrel == 0 && Config.Fog) ObserveShell(shot);
+            if (gun.Battery && shot.Barrel == 0 && Config.Fog) ObserveShell(shot);
             bool impacted = (shot.Pos - end).sqrMagnitude > .000001f || victim != null || shot.Damage <= 0f;
             bool expired = shot.Age >= shot.Life - .00001f;
             bool beyondMap = !CombatOnMap(new Vector2(shot.Pos.x, shot.Pos.z));
@@ -581,6 +618,9 @@ namespace Tide
                 fraction * interceptorPortion <= terrain)
             {
                 interceptor.Dead = threat.Dead = true;
+                if (interceptor.Gun.Kind == ShotKind.AntiNuke && threat.Gun.Kind == ShotKind.Nuke)
+                    foreach (Player player in Players)
+                        if (Allies(player.Id, interceptor.Owner)) player.LastNukeInterceptTick = Tick;
                 threat.Prev = threat.Pos;
                 threat.Pos = Vector3.Lerp(threat.Prev, threatEnd, fraction);
                 threat.Velocity = CombatVector(threatFlight.Velocity);
@@ -615,7 +655,7 @@ namespace Tide
                     if (gun.BeamTicks == 0) reach = Mathf.Max(reach, (point - origin).magnitude);
                     point = origin + direction * reach;
                 }
-                else if (!UseCenterAim && target != null)
+                else if (target != null)
                 {
                     Vector3 offset = CombatAimOffset(mount.Fired, source.Id, slot, gun, target, origin, point);
                     if (!gun.Deck.Active || DeckClear(source, gun, point + offset - origin)) point += offset;
@@ -663,7 +703,7 @@ namespace Tide
                 if (sweep > 0f) search += combatLargestStep;
                 foreach (Unit candidate in Nearby(center, search + combatLargestRadius + 2.6f))
                 {
-                    if (wrecksTakeSplashOnly && candidate.Role == Role.Wreck) continue;
+                    if (candidate.Role == Role.Wreck) continue;
                     if (candidate.Id == source || candidate.Dead || candidate.Carrier != 0 ||
                         !CombatDamageEligible(owner, candidate, gun.Hits, gun.FriendlyFire)) continue;
                     float radius = Mathf.Max(.35f, candidate.Def.Radius);
@@ -845,7 +885,7 @@ namespace Tide
             }
             else
             {
-                bool ship = !UseCenterAim && !target.Def.Building && (target.Def.Layer is Layer.Naval or Layer.Sub || target.Role == Role.Destroyer);
+                bool ship = !target.Def.Building && (target.Def.Layer is Layer.Naval or Layer.Sub || target.Role == Role.Destroyer);
                 local.x *= ship ? target.Role switch
                 {
                     Role.Carrier or Role.Battleship => .32f,
@@ -885,13 +925,6 @@ namespace Tide
             Vector3 contact = ImpactEffectPoint(victim, point);
             Spec emitter = flight?.Emitter ?? Get(source)?.Def;
             slot = flight?.Slot ?? slot;
-            if (Doctrines && !FieldSupport && emitter?.Id == "3.arty1" && gun == emitter.Guns[0])
-            {
-                Fx("blast", contact, gun.Splash, owner, flight: flight, gun: gun,
-                    slot: slot, emitter: emitter, terrainImpact: point);
-                SeedSpores(new Vector2(point.x, point.z), source, owner);
-                return;
-            }
             float shieldMultiplier = gun.Kind == ShotKind.Disruptor ? 2.8f : 1f;
             if (gun.Splash > 0f)
             {
@@ -909,7 +942,7 @@ namespace Tide
             }
             if (victim != null)
             {
-                if (useCombatProfiles && gun == combatOvercharge) damage = OverchargeLimit(victim, damage);
+                if (gun == combatOvercharge) damage = OverchargeLimit(victim, damage);
                 float remainder = CombatAbsorb(victim, damage, shieldMultiplier, point);
                 DamageAndDebuff(victim, remainder, source, owner, gun);
             }
@@ -931,14 +964,14 @@ namespace Tide
             foreach (Unit victim in Nearby(center, radius + combatLargestRadius + 2.5f))
             {
                 if (victim.Id == source && gun != null && gun.Deck.Active) continue;
-                if (victim.Role == Role.Wreck && (!wrecksTakeSplashOnly || victim.Id >= firstNewId)) continue;
+                if (victim.Role == Role.Wreck && (victim.Id >= firstNewId)) continue;
                 if (victim == excluded || victim.Dead || victim.Carrier != 0 ||
                     !CombatDamageEligible(owner, victim, hits, friendlyFire)) continue;
                 Vector3 body = CombatCenter(victim);
                 float distance = Mathf.Max(0f, (body - point).magnitude - victim.Def.Radius * .7f);
                 if (distance >= radius) continue;
                 float power = damage * (1f - .78f * distance / radius);
-                if (useCombatProfiles && gun == combatOvercharge) power = OverchargeLimit(victim, power);
+                if (gun == combatOvercharge) power = OverchargeLimit(victim, power);
                 float previous = -1f;
                 while (power > .001f)
                 {

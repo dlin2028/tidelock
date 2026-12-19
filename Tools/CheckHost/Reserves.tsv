@@ -5,7 +5,7 @@ Viridia	3	1	2*heavy3 6*tank1 2*heavy2 3*arty2 2*aa2 1*airscout3 2*fighter3 1*mob
 Viridia	4	2	1*flyingcarrier4 2*heavy3 2*mobileshield2 2*airscout3 3*fighter3 1*aa3 2*arty1 1*engineer3
 Ares	1	1	2*scout1 1*engineer1 9*tank1 2*aa1
 Ares	2	1	4*tank2 1*mobileshield2 3*scout1 2*heavy2 6*tank1 1*mobilejammer2 1*aa2 1*engineer2
-Pelagos	1	2	1*navalengineer1 2*frigate1 2*submarine1 1*airscout1 1*fighter1
-Pelagos	2	2	2*destroyer2 1*mobilesonar2 2*submarine2 1*cruiser2 1*fighter2 1*navalengineer1
-Pelagos	3	2	1*battleship3 1*mobilesonar2 3*submarine2 1*cruiser2 2*destroyer2 1*airscout3 2*fighter3 1*navalengineer2
-Pelagos	4	0	1*breakwater4 1*battleship3 1*destroyer2 1*cruiser2 3*submarine2 1*mobilesonar2 1*fighter3 1*navalengineer1
+Pelagos	1	2	1*engineer1 2*frigate1 2*submarine1 1*airscout1 1*fighter1
+Pelagos	2	2	2*destroyer2 1*mobilesonar2 2*submarine2 1*cruiser2 1*fighter2 1*engineer1
+Pelagos	3	2	1*battleship3 1*mobilesonar2 3*submarine2 1*cruiser2 2*destroyer2 1*airscout3 2*fighter3 1*engineer2
+Pelagos	4	0	1*breakwater4 1*battleship3 1*destroyer2 1*cruiser2 3*submarine2 1*mobilesonar2 1*fighter3 1*engineer1

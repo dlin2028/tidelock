@@ -28,8 +28,6 @@ namespace Tide
 
         static void OpeningTimes()
         {
-            var legacy = new System.Collections.Generic.Dictionary<string, Spec>();
-            Catalog.Fill(legacy, new System.Collections.Generic.List<string>(), 52);
             CheckTime("mex1", 61, 6);
             CheckTime("gen1", 83, 12.5f);
             CheckTime("land1", 190, 30);
@@ -51,8 +49,8 @@ namespace Tide
                 while (!Ready() && w.Tick * World.Dt < seconds + 1) w.Step(null);
                 float elapsed = w.Tick * World.Dt;
                 Test.Check("03.05", Ready() && Mathf.Abs(elapsed - seconds) <= World.Dt + .001f
-                    && legacy[product.Id].Work == original && product.ServiceWork == original,
-                    $"{product.Name} with {producer.Name} at {N(elapsed)}s, ready {Ready()}, version 52 work {legacy[product.Id].Work}, service work {product.ServiceWork}");
+                    && product.ServiceWork == original,
+                    $"{product.Name} with {producer.Name} at {N(elapsed)}s, ready {Ready()}, service work {product.ServiceWork}");
             }
         }
 
@@ -382,11 +380,6 @@ namespace Tide
                 if (expected > 0) correct &= BuildingGrid.Cells(w.SiteRadius(d)) == expected;
             }
             Test.Check("07.05", correct, "Factory, storage, extractor, generator and fabricator sizes across all factions and tiers.");
-            using var legacy = new World(w.Config, 49);
-            Test.Check("07.05", BuildingGrid.Cells(legacy.SiteRadius(legacy.Specs["0.land1"])) == 8
-                && BuildingGrid.Cells(legacy.SiteRadius(legacy.Specs["0.gen1"])) == 6
-                && BuildingGrid.Cells(legacy.SiteRadius(legacy.Specs["0.mex1"])) == 4,
-                "Version 49 replays retain the original construction lanes.");
         }
 
         static void FactoryLayout()

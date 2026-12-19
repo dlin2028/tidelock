@@ -9,32 +9,7 @@ namespace Tide
         public const float Dt = .1f;
         public int Tick, Winner = -1;
         public bool Coaching { get; private set; }
-        const int SandboxSidesVersion = 27;
-        readonly bool sandboxSides;
-        internal bool Doctrines { get; }
-        internal bool FieldSupport { get; }
-        readonly bool mobileRepairs;
-        internal bool SiegeRules { get; }
-        internal bool TieredRanges { get; }
-        internal bool UnitClasses { get; }
-        internal bool UseCenterAim { get; }
-        readonly bool directTier2HQsAndExtractors;
-        readonly bool bomberRuns;
-        readonly bool allTier2Structures;
-        readonly bool splitGunTargets;
-        readonly bool turnForGuns;
-        readonly bool wrecksTakeSplashOnly;
-        readonly bool seekFiringPositions;
-        readonly bool landIdleAircraft;
-        readonly bool recenterIdleMounts;
-        readonly bool bankedFlight;
-        readonly bool scaledProjectiles;
-        readonly bool freeProjectiles;
-        readonly bool adaptiveStrategy;
         readonly bool tutorialOpponent;
-        internal bool FactoryLaunches { get; }
-        internal bool LandRamps { get; }
-        readonly bool cargoHoists;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -55,74 +30,34 @@ namespace Tide
 
         public World(Setup config, int replayVersion = Tape.CurrentVersion)
         {
-            UseCenterAim = replayVersion < 3;
-            directTier2HQsAndExtractors = replayVersion >= 5;
-            bomberRuns = replayVersion >= 7;
-            allTier2Structures = replayVersion >= 8;
-            splitGunTargets = replayVersion >= 9;
-            turnForGuns = replayVersion >= 10;
-            wrecksTakeSplashOnly = replayVersion >= 11;
-            seekFiringPositions = replayVersion >= 14;
-            landIdleAircraft = replayVersion >= 16;
-            recenterIdleMounts = replayVersion >= 17;
-            bankedFlight = replayVersion >= 18;
-            scaledProjectiles = replayVersion >= 19;
-            freeProjectiles = replayVersion >= 20;
-            FactoryLaunches = replayVersion >= 21;
-            LandRamps = replayVersion >= 48;
-            cargoHoists = replayVersion >= 49;
-            reserveBuildOrders = replayVersion >= 51;
-            reserveLanes = replayVersion >= 45 && replayVersion < BuildingGrid.CompactVersion;
-            adaptiveStrategy = replayVersion >= 23;
-            tutorialOpponent = replayVersion >= 46 && config.Guided;
-            Doctrines = replayVersion >= 24;
-            UnitClasses = replayVersion >= 25;
-            FieldSupport = replayVersion >= 26;
-            mobileRepairs = replayVersion >= 44;
-            SiegeRules = replayVersion >= 28;
-            TieredRanges = replayVersion >= 32;
-            intelTileThreshold = replayVersion >= 31 ? 1 : 100;
-            sandboxSides = replayVersion >= SandboxSidesVersion;
+            Tape.RequireCurrentVersion(replayVersion);
+            tutorialOpponent = config.Guided;
             Config = config;
             Coaching = config.Guided;
             ValidateSetup(config);
             randomState = ((uint)config.Seed ^ 0x9e3779b9u) | 1;
-            Catalog.Fill(Specs, Factions, replayVersion);
-            Catalog.ConfigureGunMotion(combatCommanderTorpedo, Role.Commander, replayVersion);
-            Catalog.ConfigureGunMotion(combatCommanderMissile, Role.Commander, replayVersion);
-            if (FieldSupport) Catalog.PulsePair(combatCommanderDisruptor);
-            Catalog.ConfigureGunMotion(combatCommanderDisruptor, Role.Commander, replayVersion);
-            Catalog.ConfigureGunMotion(combatOvercharge, Role.Commander, replayVersion);
-            if (TieredRanges)
-            {
-                combatCommanderTorpedo.SetRange(60 * Catalog.MapScale);
-                combatCommanderMissile.SetRange(256 * Catalog.MapScale, 20 * Catalog.MapScale);
-                combatCommanderDisruptor.SetRange(35 * Catalog.MapScale);
-                combatOvercharge.SetRange(22 * Catalog.MapScale);
-                combatOvercharge.UpgradedRange = 30 * Catalog.MapScale;
-                combatCommanderTorpedo.UpgradedRange = combatCommanderTorpedo.Range;
-                combatCommanderMissile.UpgradedRange = combatCommanderMissile.Range;
-                combatCommanderDisruptor.UpgradedRange = combatCommanderDisruptor.Range;
-            }
-            else if (replayVersion == 31)
-            {
-                combatCommanderTorpedo.ExtendRange();
-                combatCommanderMissile.ExtendRange();
-                combatCommanderDisruptor.ExtendRange();
-                combatOvercharge.ExtendRange();
-            }
+            Catalog.Fill(Specs, Factions);
+            Catalog.ConfigureGunMotion(combatCommanderTorpedo, Role.Commander);
+            Catalog.ConfigureGunMotion(combatCommanderMissile, Role.Commander);
+            Catalog.ConfigureGunMotion(combatCommanderPulse, Role.Commander);
+            Catalog.ConfigureGunMotion(combatOvercharge, Role.Commander);
+            combatCommanderTorpedo.SetRange(60 * Catalog.MapScale);
+            combatCommanderMissile.SetRange(256 * Catalog.MapScale, 20 * Catalog.MapScale);
+            combatCommanderPulse.SetRange(35 * Catalog.MapScale);
+            combatOvercharge.SetRange(22 * Catalog.MapScale);
+            combatOvercharge.UpgradedRange = 30 * Catalog.MapScale;
+            combatCommanderTorpedo.UpgradedRange = combatCommanderTorpedo.Range;
+            combatCommanderMissile.UpgradedRange = combatCommanderMissile.Range;
+            combatCommanderPulse.UpgradedRange = combatCommanderPulse.Range;
             Mods.Apply(this);
-            if (mobileRepairs)
-                foreach (var d in Specs.Values)
-                    if (!d.Building && !d.Debris) largestRepairRadius = Mathf.Max(largestRepairRadius, MotionRadius(d));
-            if (replayVersion >= 12) ConfigureTrajectories(replayVersion);
-            bool gridPlacement = replayVersion >= BuildingGrid.Version;
-            if (gridPlacement && !string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values, replayVersion);
-            Map = new Field(config, groundAircraftConstruction: replayVersion >= 6, strategic: SiegeRules,
-                gridPlacement: gridPlacement);
+            foreach (var d in Specs.Values)
+                if (!d.Building && !d.Debris) largestRepairRadius = Mathf.Max(largestRepairRadius, MotionRadius(d));
+            ConfigureTrajectories();
+            if (!string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values);
+            Map = new Field(config);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];
-            Players = new Player[PlayerCount(config, replayVersion)];
+            Players = new Player[PlayerCount(config)];
             for (int i = 0; i < Players.Length; i++)
             {
                 Seat s = i < config.Seats.Length ? config.Seats[i] : new Seat
@@ -142,10 +77,10 @@ namespace Tide
             UpdateIntel();
         }
 
-        internal static int PlayerCount(Setup config, int replayVersion)
+        internal static int PlayerCount(Setup config)
         {
             var seats = config.Seats;
-            bool solo = replayVersion >= SandboxSidesVersion && config.Mode == Rule.Sandbox && seats.Length < 16 &&
+            bool solo = config.Mode == Rule.Sandbox && seats.Length < 16 &&
                 Array.TrueForAll(seats, seat => seat.Team == seats[0].Team);
             return solo ? seats.Length + 1 : seats.Length;
         }
@@ -195,8 +130,8 @@ namespace Tide
         {
             foreach (var d in Specs.Values)
                 if (d.Faction == faction && d.Role == role && (d.Tier == tier || d.Debris) &&
-                    !(Doctrines && branch == Branch.None && role == Role.Radar && d.Id == "2.arty1") &&
-                    (branch == Branch.None || d.Factory == branch || d.MadeAt == branch)) return d;
+                    !(branch == Branch.None && role == Role.Radar && d.Id == "2.arty1") &&
+                    (branch == Branch.None || d.Factory == branch || d.MadeAtBranch(branch))) return d;
             return null;
         }
 
@@ -279,7 +214,7 @@ namespace Tide
             CancelPreparation();
             if (d == null) throw new ArgumentNullException(nameof(d));
             pos = Map.Clamp(pos);
-            if (d.Building && Map.GridPlacement) pos = Snap(d, pos);
+            if (d.Building) pos = Snap(d, pos);
             Unit u = new Unit
             {
                 Id = nextId++, Owner = owner, OriginalOwner = owner, Birth = Tick,
@@ -344,11 +279,13 @@ namespace Tide
             foreach (var m in u.Mounts) m.Target = 0;
         }
 
+        internal int LastNukeLaunchTick { get; private set; } = -1;
         internal int LastLargeFlash { get; private set; } = -1;
 
         public void Fx(string kind, Vector3 pos, float radius, int owner = -1, Vector3 end = default, int source = 0, int slot = 0, Shot flight = null, Gun gun = null,
             Spec emitter = null, Ruin ruin = null, Unit[] arcTargets = null, Vector3? terrainImpact = null, int barrel = 0)
         {
+            if (kind == "launch" && gun?.Kind == ShotKind.Nuke) LastNukeLaunchTick = Tick;
             if (kind == "nuke" || kind == "blast" && radius >= 8) LastLargeFlash = Flashes.Count;
             Flashes.Add(new Flash
             {
@@ -410,13 +347,7 @@ namespace Tide
             }
             Rebuild();
             Industry();
-            if (FieldSupport) ServiceStep();
-            else if (Doctrines)
-            {
-                GeuStep();
-                IskurStep();
-                XebyllStep();
-            }
+            ServiceStep();
             Combat();
             Victory();
             Units.RemoveAll(u => u.Dead);
@@ -432,24 +363,5 @@ namespace Tide
         }
 
         public int Checksum() => ReplayChecksum();
-
-        internal int LegacyReplayChecksum()
-        {
-            unchecked
-            {
-                int h = Tick ^ (int)randomState;
-                foreach (Player p in Players)
-                    h = ((h * 31 + (int)(p.Mass * 100)) * 31 + (int)(p.Energy * 100)) * 31 + p.Count;
-                foreach (Unit u in Units)
-                {
-                    h = (h * 31 + u.Id) * 31 + u.Owner;
-                    h = (h * 31 + (int)(u.Pos.x * 100)) * 31 + (int)(u.Pos.y * 100);
-                    h = ((h * 31 + (int)(u.HP * 10)) * 31 + (int)(u.Progress * 1000)) * 31 + u.Orders.Count;
-                    h = (h * 31 + u.Queue.Count) * 31 + u.Ammo;
-                    foreach (char c in u.Def.Id) h = h * 31 + c;
-                }
-                return h * 31 + Shots.Count;
-            }
-        }
     }
 }

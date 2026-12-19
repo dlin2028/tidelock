@@ -23,7 +23,7 @@ namespace Tide
             return Array.IndexOf(bans, key) >= 0 || key != factions[index] && Array.IndexOf(bans, factions[index]) >= 0;
         }
 
-        public static void Fill(Dictionary<string, Spec> specs, List<string> factions, int replayVersion = Tape.CurrentVersion)
+        public static void Fill(Dictionary<string, Spec> specs, List<string> factions)
         {
             for (int i = 0; i < CoalitionNames.Length; i++)
             {
@@ -31,80 +31,60 @@ namespace Tide
                 new Roster(i, specs).Fill();
             }
 
-            if (replayVersion >= 4)
-                foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
-            if (replayVersion >= 24)
-            {
-                GeuDoctrine(specs);
-                BrigadeDoctrine(specs);
-                IskurDoctrine(specs);
-                XebyllDoctrine(specs);
-            }
-            if (replayVersion >= 10)
-                foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
-            if (replayVersion >= 13)
-                foreach (Spec spec in specs.Values) WidenBlasts(spec, replayVersion);
-            if (replayVersion >= 18)
-                foreach (Spec spec in specs.Values)
-                    if (spec.FixedWing) ConfigurePlane(spec);
-            if (replayVersion >= 25)
-            {
-                GeuClasses(specs);
-                BrigadeClasses(specs);
-                IskurClasses(specs);
-                XebyllClasses(specs);
-                if (replayVersion >= 26) FieldProfiles(specs);
-            }
+            foreach (Spec spec in specs.Values) ApplyCombatTier(spec);
+            GeuDoctrine(specs);
+            BrigadeDoctrine(specs);
+            IskurDoctrine(specs);
+            XebyllDoctrine(specs);
+            foreach (Spec spec in specs.Values) ApplyMountArcs(spec);
+            foreach (Spec spec in specs.Values) WidenBlasts(spec);
+            foreach (Spec spec in specs.Values)
+                if (spec.FixedWing) ConfigurePlane(spec);
+            GeuClasses(specs);
+            BrigadeClasses(specs);
+            IskurClasses(specs);
+            XebyllClasses(specs);
+            FieldProfiles(specs);
             foreach (Spec spec in specs.Values)
                 foreach (Gun gun in spec.Guns)
-                    ConfigureGunMotion(gun, spec.Role, replayVersion);
+                    ConfigureGunMotion(gun, spec.Role);
 
-            if (replayVersion >= 28) SiegeProfiles(specs);
-            if (replayVersion >= 29) CalderaAutocannon(specs["3.walker4"]);
-            if (replayVersion >= 30) SizeFleets(specs.Values);
-            if (replayVersion >= 32)
-                foreach (Spec spec in specs.Values) ApplyRanges(spec);
-            else if (replayVersion == 31) ExtendRanges(specs);
+            SiegeProfiles(specs);
+            CalderaAutocannon(specs["3.walker4"]);
+            SizeFleets(specs.Values);
+            foreach (Spec spec in specs.Values) ApplyRanges(spec);
 
-            if (replayVersion >= 34)
-                foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec, replayVersion);
-            if (replayVersion >= 35)
-                foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
-            if (replayVersion >= 41)
-                foreach (Spec spec in specs.Values) ApplyCombatProfile(spec, replayVersion);
-            if (replayVersion >= Gun.AuthoredSpeedVersion)
-                foreach (Spec spec in specs.Values)
-                    foreach (Gun gun in spec.Guns)
-                        if (gun.Kind is (ShotKind.Bolt or ShotKind.Shell) && !gun.UsesHighArc(spec, replayVersion))
-                            gun.Speed = Gun.DirectFireSpeed;
-            if (replayVersion >= BuildingGrid.Version) BuildingGrid.SizeBuildings(specs.Values, replayVersion);
+            foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec);
+            foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
+            foreach (Spec spec in specs.Values) ApplyCombatProfile(spec);
+            foreach (Spec spec in specs.Values)
+                foreach (Gun gun in spec.Guns)
+                    if (gun.Kind is (ShotKind.Bolt or ShotKind.Shell) && !gun.UsesHighArc(spec))
+                        gun.Speed = Gun.DirectFireSpeed;
+            BuildingGrid.SizeBuildings(specs.Values);
 
-            if (replayVersion >= 52)
+            for (int i = 0; i < CoalitionNames.Length; i++)
             {
-                for (int i = 0; i < CoalitionNames.Length; i++)
+                Spec light = specs[$"{i}.transport1"], heavy = specs[$"{i}.transport2"];
+                light.Capacity = 4;
+                light.MaxPassengerSlots = 2;
+                heavy.Capacity = 8;
+                heavy.MaxPassengerSlots = 3;
+                light.Description = "Carries four light units or two medium vehicles. " + (i switch
                 {
-                    Spec light = specs[$"{i}.transport1"], heavy = specs[$"{i}.transport2"];
-                    light.Capacity = 4;
-                    light.MaxPassengerSlots = 2;
-                    heavy.Capacity = 8;
-                    heavy.MaxPassengerSlots = 3;
-                    light.Description = "Carries four light units or two medium vehicles. " + (i switch
-                    {
-                        1 => "Four lift fans carry workers over cliffs or water.",
-                        2 => "Its optical sensors scout the landing site.",
-                        _ => "Use Ferry for repeat crossings over cliffs or water."
-                    });
-                    heavy.Description = "Eight slots. A commander or T3 heavy tank uses three. " + (i switch
-                    {
-                        2 => "A personal shield protects the approach.",
-                        3 => "Sonar checks the landing area during ferry runs.",
-                        _ => "Use Ferry for repeat crossings."
-                    });
-                }
+                    1 => "Four lift fans carry workers over cliffs or water.",
+                    2 => "Its optical sensors scout the landing site.",
+                    _ => "Use Ferry for repeat crossings over cliffs or water."
+                });
+                heavy.Description = "Eight slots. A commander or T3 heavy tank uses three. " + (i switch
+                {
+                    2 => "A personal shield protects the approach.",
+                    3 => "Sonar checks the landing area during ferry runs.",
+                    _ => "Use Ferry for repeat crossings."
+                });
             }
 
-            if (replayVersion >= 53)
-                foreach (Spec spec in specs.Values) ApplyBuildTimes(spec);
+            foreach (Spec spec in specs.Values) ApplyBuildTimes(spec);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
@@ -121,32 +101,6 @@ namespace Tide
             }
         }
 
-        private static void ExtendRanges(Dictionary<string, Spec> specs)
-        {
-            foreach (var d in specs.Values)
-            {
-                d.Vision *= 2;
-                d.Omni *= 2;
-                d.Radar *= 3;
-                d.Sonar *= 3;
-                d.Veil *= 2;
-                d.Jamming *= 2;
-
-                if (d.Role is Role.Supergun or Role.Bomber or Role.TorpedoBomber) continue;
-                foreach (var gun in d.Guns)
-                    if (gun.Hits != Targets.None && gun.Kind is not (ShotKind.Nuke or ShotKind.Bomb))
-                        gun.ExtendRange();
-            }
-
-            specs["0.bastion4"].Description = "Stop to assemble vehicles. Twin siege guns cover 200 m to 4 km. Side autocannons leave the stern exposed.";
-            specs["2.silo4"].Description = "Identifies targets for precision batteries out to 2.2 km and detects stealth at closer range.";
-            specs["2.arty1"].Description = "Identifies targets out to 1.36 km for precision batteries. Fires tracking darts at surface groups.";
-            specs["2.heavy2"].Description = "A long pulse slows fleeing targets. Optical identification extends its reach beyond 980 m.";
-            specs["2.mobileradar2"].Description = "Tracks contacts up to 2.73 km away. Move closer for visual identification to extend precision fire.";
-            specs["2.airradar2"].Description = "Searches for distant contacts. Its optical array identifies targets within 1.22 km.";
-            specs["2.airscout3"].Description = "A long-endurance observer with a small radar signature and 1.72 km of direct sight.";
-        }
-
         private static void ApplyBuildTimes(Spec spec)
         {
             // Preserve repair, reclaim and capture rates. The opening targets use
@@ -158,7 +112,7 @@ namespace Tide
                 (1, Role.Factory) => spec.Work * (30 * 22 / 190f),
                 (1, Role.Generator) => 12.5f * 22,
                 (1, Role.Extractor) => 6 * 22,
-                (1, Role.Engineer) => 13 * 14 * (spec.MadeAt == Branch.Naval ? 1.1f : 1),
+                (1, Role.Engineer) => 13 * 14,
                 (1, Role.Tank) => 15 * 14,
                 (1, Role.Scout) when spec.MadeAt == Branch.Land => 3 * 14,
                 // Higher tiers already carry extra work from combat scaling.
@@ -175,7 +129,7 @@ namespace Tide
             foreach (Gun gun in spec.Guns)
             {
                 if ((gun.Hits & Targets.Surface) == 0 || gun.Kind is not
-                    (ShotKind.Bolt or ShotKind.Shell or ShotKind.Rocket or ShotKind.Bomb or ShotKind.Beam or ShotKind.Disruptor))
+                    (ShotKind.Bolt or ShotKind.Shell or ShotKind.Rocket or ShotKind.Bomb or ShotKind.Beam))
                     continue;
                 bool heavy = spec.Role switch
                 {
@@ -194,7 +148,7 @@ namespace Tide
                 float output = gun.Damage * gun.Salvo / Cycle();
                 gun.Splash = MathF.Max(gun.Splash * 1.25f, spec.Tier == 2 ? 2 : spec.Tier == 3 ? 3 : 5);
                 gun.Reload *= gun.Reload >= 5 ? 1.25f : 1.6f;
-                if (gun.Kind is ShotKind.Beam or ShotKind.Disruptor)
+                if (gun.Kind == ShotKind.Beam)
                 {
                     gun.Sweeping = true;
                     gun.Salvo = spec.Tier == 2 ? 4 : spec.Tier == 3 ? 6 : 8;
@@ -289,7 +243,7 @@ namespace Tide
 
             foreach (Gun gun in spec.Guns)
             {
-                if (gun.Hits == Targets.None || gun.Kind is ShotKind.Tractor or ShotKind.Nuke or ShotKind.Tactical) continue;
+                if (gun.Hits == Targets.None || gun.Kind is ShotKind.Nuke or ShotKind.Tactical) continue;
                 gun.Damage = MathF.Min(6500f, MathF.Round(gun.Damage * damage));
                 gun.Reload = MathF.Max(.35f, gun.Reload * reload);
                 float area = gun.Hits == Targets.Air ? radius * .55f : radius;
@@ -297,14 +251,12 @@ namespace Tide
             }
         }
 
-        private static void WidenBlasts(Spec spec, int replayVersion)
+        private static void WidenBlasts(Spec spec)
         {
             if (spec.Tier < 3) return;
-            float scale = replayVersion >= 15
-                ? (spec.Tier == 4 ? 1.5f : 1.35f)
-                : (spec.Tier == 4 ? 1.35f : 1.25f);
+            float scale = spec.Tier == 4 ? 1.5f : 1.35f;
             foreach (Gun gun in spec.Guns)
-                if (gun.Hits != Targets.None && gun.Kind is not (ShotKind.Nuke or ShotKind.Tractor))
+                if (gun.Hits != Targets.None && gun.Kind != ShotKind.Nuke)
                     gun.Splash *= scale;
         }
 
@@ -328,26 +280,14 @@ namespace Tide
             };
         }
 
-        internal static void ConfigureGunMotion(Gun gun, Role role, int replayVersion)
+        internal static void ConfigureGunMotion(Gun gun, Role role)
         {
-            bool legacy = replayVersion < 17;
             bool air = gun.Hits == Targets.Air;
-            float legacyRate = gun.Kind switch
-            {
-                ShotKind.Bolt or ShotKind.Shell when legacy => 1.65f,
-                ShotKind.Bolt => air ? 1.4f : 1.25f,
-                ShotKind.Shell => 1.2f,
-                ShotKind.Rocket when !legacy => air ? 1.35f : 1.2f,
-                ShotKind.Rocket or ShotKind.Torpedo or ShotKind.AntiMissile or ShotKind.AntiTorpedo => 1.5f,
-                ShotKind.Tactical => 1.35f,
-                ShotKind.Nuke or ShotKind.AntiNuke => 1.2f,
-                _ => 1f
-            };
-            gun.Speed = replayVersion >= 19 ? BattlefieldSpeed(gun, role) : gun.Speed * legacyRate;
+            gun.Speed = BattlefieldSpeed(gun, role);
 
             if (gun.Kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke)
-                gun.Traverse *= legacyRate;
-            else if (!legacy && gun.Kind is not (ShotKind.Torpedo or ShotKind.Bomb or ShotKind.Tactical or ShotKind.Nuke))
+                gun.Traverse *= gun.Kind == ShotKind.AntiNuke ? 1.2f : 1.5f;
+            else if (gun.Kind is not (ShotKind.Torpedo or ShotKind.Bomb or ShotKind.Tactical or ShotKind.Nuke))
             {
                 float degreesPerSecond = air ? 150f : role switch
                 {
@@ -512,20 +452,12 @@ namespace Tide
                     float mass = 32 * tier * tier, energy = 160 * tier * tier, work = 44 * tier * tier;
                     float power = tier == 1 ? 10 : (tier == 2 ? 18 : 30) * F(1.15f, 1f, .98f, .94f);
                     string name = F("Rivet", "Threader", "Caliper", "Kilnback") + " " + TierMark(tier);
-                    Layer ground = F(Layer.Land, Layer.Amphibious, Layer.Hover, Layer.Amphibious);
-                    Spec engineer = Mobile("engineer" + tier, name, Role.Engineer, tier, Branch.Land, ground,
+                    Spec engineer = Mobile("engineer" + tier, name, Role.Engineer, tier, Branch.Land, Layer.Hover,
                         radius, hp, speed, mass, energy, work, "Builds, assists, repairs and reclaims on the front line.");
-                    Spec airEngineer = Mobile("airengineer" + tier, name + " Airworks", Role.Engineer, tier, Branch.Air,
-                        ground, radius, hp, speed, mass, energy, work,
-                        "An engineering rover supplied by air factories. Deploy it by transport.");
-                    Spec fleetEngineer = Mobile("navalengineer" + tier, name + " Littoral", Role.Engineer, tier,
-                        Branch.Naval, Layer.Amphibious, radius, hp * 1.12f, speed * .94f, mass * 1.1f,
-                        energy * 1.15f, work * 1.1f, "An amphibious engineer for docks and island bases.");
-                    engineer.Power = airEngineer.Power = fleetEngineer.Power = power;
+                    engineer.Power = power;
                     float reach = tier == 1 ? 0 : F(0f, 0f, 2f, 0f);
-                    engineer.Reach = airEngineer.Reach = 13 + tier + reach;
-                    fleetEngineer.Reach = 16 + tier + reach;
-                    engineer.Vision = airEngineer.Vision = fleetEngineer.Vision = 27;
+                    engineer.Reach = 13 + tier + reach;
+                    engineer.Vision = 27;
                 }
             }
 

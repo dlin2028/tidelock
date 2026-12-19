@@ -7,12 +7,12 @@ namespace Tide
         string GuideAcquire(Spec d)
         {
             if (d.Role == Role.Commander) return "Deploys at the start of the match.";
-            if (W.Doctrines && d.Id == "1.cell") return "Built by a Threader on land.";
+            if (d.Id == "1.cell") return "Built by a Threader on land.";
             if (d.MadeAt != Branch.None)
             {
-                string factory = d.MadeAt.ToString().ToLowerInvariant();
+                string factory = d.SharedEngineer ? "land, air or naval" : d.MadeAt.ToString().ToLowerInvariant();
                 string source = $"T{d.Tier}+ {factory} factory  ·  Build  ›  {HudCategory(d)}";
-                if (W.Doctrines && d.Id is "1.scout1" or "1.tank1") source += "  ·  Also produced by the Brood Cell";
+                if (d.Id is "1.scout1" or "1.tank1") source += "  ·  Also produced by the Brood Cell";
                 if (d.Tier > 1) source += $"  ·  Support factories use a matching allied T{d.Tier}+ HQ.";
                 return source;
             }
@@ -69,17 +69,13 @@ namespace Tide
                 if ((hits & Targets.Sub) != 0) targets.Add("submarines");
                 facts.Insert(0, "Attacks " + string.Join(", ", targets));
             }
-            if (W.FieldSupport)
-            {
-                if (d.Id == "0.mobileshield2" || d.Faction == 0 && d.Role == Role.Engineer && d.MadeAt != Branch.Naval)
-                    facts.Add("Automatic armor repair");
-                if (d.Id == "0.carrier3" || d.Faction == 0 && d.Role == Role.Engineer && d.MadeAt == Branch.Naval)
-                    facts.Add("Automatic ship repair");
-                if (d.Id is "3.tank2" or "3.fighter2") facts.Add("Collects and transports salvage");
-                if (d.Id is "3.mobilejammer2" or "3.mobileshield2" or "3.destroyer2") facts.Add("Repairs with salvage");
-                if (World.PrecisionBattery(d)) facts.Add("Extended range against visible targets");
-                if (d.Id == "1.cell") facts.Add("Produces Latches and Needlebacks");
-            }
+            if (d.Id == "0.mobileshield2") facts.Add("Automatic armor repair");
+            if (d.Id == "0.carrier3") facts.Add("Automatic ship repair");
+            if (d.Faction == 0 && d.Role == Role.Engineer) facts.Add("Repairs armor on land and ships afloat");
+            if (d.Id is "3.tank2" or "3.fighter2") facts.Add("Collects and transports salvage");
+            if (d.Id is "3.mobilejammer2" or "3.mobileshield2" or "3.destroyer2") facts.Add("Repairs with salvage");
+            if (World.PrecisionBattery(d)) facts.Add("Extended range against visible targets");
+            if (d.Id == "1.cell") facts.Add("Produces Latches and Needlebacks");
             if (d.AmmoMax > 0) facts.Add($"Holds {d.AmmoMax} rounds");
             if (d.Capacity > 0) facts.Add($"{d.Capacity} cargo slots");
             if (d.Staging > 0) facts.Add($"Services {d.Staging} aircraft");
