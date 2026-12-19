@@ -103,6 +103,7 @@ Shader "Tide/Fleet Armor"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
+            AlphaToMask On
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex ArtVertex
@@ -151,7 +152,7 @@ Shader "Tide/Fleet Armor"
                 accent *= lerp(.8, 1, tactical);
                 half3 enamel = lerp(team * half3(.643,.524,.555) + half3(.093,.059,.045), team, tactical * .66);
                 o.coat = half4(lerp(v.color.rgb, enamel, accent), v.color.a);
-                if (o.state.z > 1.5) o.coat.rgb = lerp(team, v.color.rgb, .25);
+                if (o.state.z > 1.5) o.coat.rgb = team;
                 o.finish = v.texcoord1;
                 o.finish.x = marking;
                 o.uv = v.texcoord;
@@ -254,17 +255,32 @@ Shader "Tide/Fleet Armor"
                 return lerp(lit, color, smoothstep(.055,.31,pixel));
             }
 
+            half4 Blueprint(Varying i, half3 n, half3 view)
+            {
+                // Forge UVs outline the panel perimeter without the triangulation diagonals.
+                float2 pixel = max(fwidth(i.uv), .00001);
+                float2 margin = min(i.uv, 1 - i.uv) / pixel;
+                float2 edge = (1 - smoothstep(.14, 1.16, margin)) * (1 - smoothstep(.16, .59, pixel));
+                half wire = i.uv.x > 1.5 ? 0 : max(edge.x, edge.y);
+                half rim = 1 - saturate(dot(n,view));
+                wire = max(wire, rim * rim * rim);
+
+                // Slice lines keep smooth housings and curved roofs legible between panel seams.
+                float level = i.state.y * 6 / max(.001, i.blendScale.w);
+                float width = max(fwidth(level), .00001);
+                half contour = (1 - smoothstep(.01, .95, abs(frac(level + .5) - .5) / width))
+                    * (1 - smoothstep(.09, .32, width)) * (1 - abs(n.y));
+                half light = .18 + .25 * saturate(dot(n, half3(.53,.81,.25))) + .16 * rim;
+                half coverage = lerp(i.state.x, 1, max(wire, .5 * contour));
+                return half4(lerp(i.coat.rgb * (light + .42 * contour), i.coat.rgb + .19, wire), coverage);
+            }
+
             half4 ArtFragment(Varying i) : SV_Target
             {
-                half assembly = Coverage(i.pos.xy, i.state);
                 half3 n = normalize(i.n);
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
-                if (i.state.z > 1.5)
-                {
-                    half light = .48 + .61 * saturate(dot(n, half3(.53,.81,.25)));
-                    half rim = 1 - saturate(dot(n,view));
-                    return half4(i.coat.rgb * light + rim * rim * .32, 1);
-                }
+                if (i.state.z > 1.5) return Blueprint(i, n, view);
+                half assembly = Coverage(i.pos.xy, i.state);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.world, false);
                 Light mainLight = GetMainLight(shadowCoord, i.world, half4(1,1,1,1), true, false);
                 half3 sun = normalize(lerp(mainLight.direction, float3(.53,.81,.32), _Studio));

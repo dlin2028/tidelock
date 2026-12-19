@@ -45,7 +45,6 @@ namespace Tide
     public sealed partial class Fleet
     {
         readonly Dictionary<ProjectileForm, Batch> flightBodies = new();
-        readonly HashSet<Batch> activeFlightBodies = new();
 
         static void MeasureFixedOutlets(Design design)
         {
@@ -131,7 +130,7 @@ namespace Tide
         {
             if (disposed || form.RadiusPerLength <= 0 || visibleLength < .002f || direction.sqrMagnitude < .0001f) return;
             var batch = FlightBody(form);
-            activeFlightBodies.Add(batch);
+            signalModels.Add(batch);
             direction.Normalize();
             var rotation = Quaternion.LookRotation(direction, Mathf.Abs(direction.y) > .98f ? Vector3.right : Vector3.up);
             Vector4 state = new Vector4(1, 0, 1, 1);
@@ -155,16 +154,9 @@ namespace Tide
             return batch;
         }
 
-        internal void FlushFlightBodies(Camera camera)
-        {
-            foreach (var batch in activeFlightBodies) batch.Flush(camera);
-            activeFlightBodies.Clear();
-        }
-
         void DisposeFlightBodies()
         {
             foreach (var batch in flightBodies.Values) batch.Dispose();
-            activeFlightBodies.Clear();
             flightBodies.Clear();
         }
 

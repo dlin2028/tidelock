@@ -618,22 +618,8 @@ namespace Tide
             return focus;
         }
 
-        float FootprintRadius(Camera camera, Spec spec) =>
-            spec.Radius * camera.pixelHeight / (2 * camera.orthographicSize * UiScale);
-
-        bool ShowConstructionModel(Camera camera, Spec spec) =>
-            camera.orthographicSize <= 100 && FootprintRadius(camera, spec) >= 7;
-
         bool PreviewingConstruction(Camera camera) =>
             Tool == ActionKind.Build && !Menu && !OrdersBlocked && fieldPointerInWorld && fieldPointerCamera == camera;
-
-        internal void QueueConstructionModels(Fleet renderer, Camera camera)
-        {
-            if (!PreviewingConstruction(camera)) return;
-            foreach (ConstructionSite site in constructionSites)
-                if (ShowConstructionModel(camera, site.Spec))
-                    renderer.QueueConstructionModel(camera, site.Spec, site.Position, site.Valid ? PlacementGreen : Ink.Red);
-        }
 
         void DrawConstructionPreview(Camera camera, Rect clip, Vector2 pointer)
         {

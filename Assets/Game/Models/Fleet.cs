@@ -222,6 +222,7 @@ namespace Tide
         private readonly Dictionary<int, UnityEngine.Pose?> selectionPoses = new();
         private readonly Texture2D weather;
         private readonly List<Batch> batches = new List<Batch>(192);
+        private readonly HashSet<Batch> signalModels = new();
         private bool disposed;
 
         public Fleet(World w)
@@ -309,9 +310,14 @@ namespace Tide
             }
             DrawBreakingHulls(game, cam, detail);
             DrawInfrastructure(game, cam, detail);
-            game.QueueConstructionModels(this, cam);
             foreach (Batch batch in batches) batch.Flush(cam);
             FlushTrails(cam);
+        }
+
+        internal void FlushSignalModels(Camera camera)
+        {
+            foreach (var batch in signalModels) batch.Flush(camera);
+            signalModels.Clear();
         }
 
         internal void QueueConstructionModel(Camera camera, Spec spec, Vector2 point, Color tint)
@@ -326,7 +332,9 @@ namespace Tide
             var rotation = Quaternion.Euler(0, world.FactoryFacing(spec, point), 0);
             Matrix4x4 frame = Matrix4x4.TRS(position, rotation, Vector3.one * scale);
             bool small = scale * camera.pixelHeight < 27 * camera.orthographicSize;
-            var state = new Vector4(.78f, 0, 2, 0);
+            var state = new Vector4(.56f, y, 2, 0);
+            signalModels.Add(design.Body);
+            foreach (Part part in design.Parts) signalModels.Add(part.Batch);
             DrawConstruction(camera, design, frame, tint, state, small);
         }
 
@@ -933,6 +941,7 @@ namespace Tide
             DisposeTrails();
             DisposePortraits();
             DisposeFlightBodies();
+            signalModels.Clear();
             foreach (Batch batch in batches) batch.Dispose();
             batches.Clear();
             designs.Clear();

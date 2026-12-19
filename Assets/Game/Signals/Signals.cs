@@ -195,7 +195,7 @@ namespace Tide
             DrawTactical(game, cam, detail, frame);
 
             frame.Effects.Draw(worldInk, cam, Matrix4x4.identity);
-            fleet?.FlushFlightBodies(cam);
+            fleet?.FlushSignalModels(cam);
             frame.Submerged.Draw(submergedInk);
             frame.Flight.Draw(flightInk);
             foreach (GlyphBatch batch in frame.Corners.Values) batch.Flush(cam);
