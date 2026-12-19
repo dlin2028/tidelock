@@ -98,6 +98,7 @@ namespace Tide
             var fx = frame.Flight;
             bool breach = cue is PayloadCue.CopperRain or PayloadCue.MeridianDriver or PayloadCue.FoundrySiege
                 or PayloadCue.Caldera or PayloadCue.Furnace or PayloadCue.EstuarySalvo or PayloadCue.Scoriac;
+            bool shellBurst = kind == ShotKind.Shell && hit.Emitter?.Role != Role.Battleship && !breach;
             float size = breach ? Mathf.Clamp(.74f * Mathf.Sqrt(impact.Size * hit.Radius), impact.Size, 1.84f * impact.Size)
                 : impact.Size * .8f;
             if (frame == guideFrame) size = Mathf.Max(size, .135f * guideSpan);
@@ -189,13 +190,13 @@ namespace Tide
                     pos += outward * .16f + Vector3.up * .12f;
                 }
                 float heat = 1 - Mathf.Clamp01(age / (.046f + .016f * size));
-                if (heat > 0 && !aerosol && !breach)
+                if (heat > 0 && !aerosol && !breach && !shellBurst)
                 {
                     float glint = hull ? Mathf.Min(.34f, 4.5f * pixel) : 0;
                     frame.Lights.Add(pos, hot, Mathf.Max(glint, size * 1.22f), heat * (.26f + .26f * impact.Pressure));
                     if (!energy) fx.Glow(pos, Mathf.Max(glint, size * (explosive ? .61f : .39f)), Opacity(hot, .76f * heat));
                 }
-                if (!breach && (explosive || aerosol && kind == ShotKind.Bomb) && burst < .28f)
+                if (!breach && !shellBurst && (explosive || aerosol && kind == ShotKind.Bomb) && burst < .28f)
                 {
                     float flame = burst / .28f;
                     Vector3 tongue = axis * .25f + side * (Hash01(seed, 21) - .5f) * .5f
@@ -226,10 +227,12 @@ namespace Tide
                         fx.Puff(center + (axis * .35f + Vector3.up * .54f) * (radius * t),
                             radius * (.18f + .62f * t), Opacity(Soot, .45f * (1 - t)), seed + 35, t);
                 }
-                if (close && (cue != PayloadCue.Standard || kind is ShotKind.Tactical or ShotKind.AntiNuke
+                if (close && (cue != PayloadCue.Standard || shellBurst || kind is ShotKind.Tactical or ShotKind.AntiNuke
                     or ShotKind.Bomb or ShotKind.Disruptor))
                     DrawPayload(fx, pos, axis, side, size, age, t, seed, look, kind, ground, soil, dust, hot);
-                if (breach) DrawBreach(frame, pos, axis, side, size, age, seed, cue, hot, close);
+                if (breach || shellBurst)
+                    DrawBreach(frame, pos, axis, side, shellBurst ? size * .78f : size,
+                        shellBurst ? age * 1.45f : age, seed, cue, hot, close);
             }
             if (burst >= 1) return;
             if (energy && !water && !aerosol)
@@ -351,8 +354,8 @@ namespace Tide
             bool driver = cue == PayloadCue.MeridianDriver;
             bool siege = driver || cue is PayloadCue.CopperRain or PayloadCue.FoundrySiege
                 || kind == ShotKind.Tactical || kind == ShotKind.Bomb && size > 1.4f;
-            bool heavyShell = cue is PayloadCue.Caldera or PayloadCue.Furnace or PayloadCue.Broadside;
-            if (!siege && !heavyShell && cue != PayloadCue.EstuarySalvo) return;
+            bool shell = kind == ShotKind.Shell;
+            if (!siege && !shell && cue != PayloadCue.EstuarySalvo) return;
             var material = soil ? dust : Soot;
             if (ground < -.05f && pos.y < size + .6f)
             {

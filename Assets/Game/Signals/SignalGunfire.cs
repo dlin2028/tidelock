@@ -28,7 +28,10 @@ namespace Tide
                 if (!shell && shot.Gun.Kind != ShotKind.Bolt) return default;
 
                 GunBlast Burst(float length, float ms, float life, int puffs, Discharge style = Discharge.Cannon) =>
-                    new GunBlast(style, length * size, ms * .001f, life, puffs);
+                    shell
+                        ? new GunBlast(style, Mathf.Min(3.8f, length * size * 1.45f),
+                            Mathf.Clamp(ms * .0012f, .065f, .095f), life, Mathf.Max(3, puffs))
+                        : new GunBlast(style, length * size, ms * .001f, life, puffs);
                 GunBlast Auto(float length, float ms = 40, float life = .25f) =>
                     Burst(length, ms, life, 1, Discharge.Automatic);
 
@@ -91,11 +94,11 @@ namespace Tide
             float length = gun.Length * (.93f + .14f * Hash01(shot.Seed, 29));
             float t = age / gun.Life;
             float pulse = age / gun.Flash;
-            bool naval = gun.Style == Discharge.Broadside;
-            bool light = gun.Style is Discharge.Automatic or Discharge.Airborne;
+            bool shell = shot.Kind == ShotKind.Shell;
+            bool light = !shell && gun.Style is (Discharge.Automatic or Discharge.Airborne);
             bool mist = gun.Style == Discharge.Mist;
             bool submerged = port.Point.y < -.05f && (frame == guideFrame ? guideWater : world.Map.Height(Xz(port.Point)) < 0);
-            bool visible = close || naval && pixel < length * .11f;
+            bool visible = close || shell && pixel < length * .11f;
             var fx = submerged ? frame.Submerged : frame.Flight;
             if (visible && length > pixel * 2 && fx.Count < 4096)
             {
@@ -106,7 +109,7 @@ namespace Tide
                 float roll = Hash01(shot.Seed, 13) * Mathf.PI * 2;
                 float expansion = Mathf.Sqrt(t);
                 float travel = 1 - 1 / (1 + 13 * t);
-                float opacity = (light ? .29f : mist ? .35f : naval ? .62f : .54f)
+                float opacity = (light ? .29f : mist ? .35f : shell ? .62f : .54f)
                     * Mathf.Clamp01(age * 43) * (1 - t) * (1 - t);
                 Color gas = submerged ? Spindrift : mist ? new Color(.68f, .75f, .55f) : new Color(.72f, .73f, .74f);
                 Vector3 drift = (submerged ? Vector3.up : new Vector3(.7f, 0, -.45f)) * age;
@@ -122,10 +125,10 @@ namespace Tide
                     if (submerged) p.y = Mathf.Min(-.03f, p.y);
                     float width = length * (.15f + expansion * .64f + travel * .26f) * (.71f + .43f * spread);
                     Color tone = mist || submerged ? gas : Color.Lerp(gas, Soot, .56f * (1 - spread) * (1 - t));
-                    if (naval) tone = Color.Lerp(tone, Fire, Mathf.Max(0, 1 - pulse * .61f) * .74f);
+                    if (shell && !mist) tone = Color.Lerp(tone, Fire, Mathf.Max(0, 1 - pulse * .61f) * .74f);
                     fx.Puff(p, width, Opacity(tone, opacity), shot.Seed + i, t);
                 }
-                if (naval && !submerged && age < .55f)
+                if (gun.Style == Discharge.Broadside && !submerged && age < .55f)
                     DrawGunSpray(fx, port, length, age / .55f, shot.Seed, detailed);
             }
 
@@ -135,7 +138,7 @@ namespace Tide
             Vector3 forward = muzzle.Direction;
             float heat = 1 - Mathf.SmoothStep(0, 1, (pulse - .36f) / .64f);
             float reach = length * (.77f + .62f * Mathf.Sqrt(pulse));
-            float widthScale = naval ? .86f : light ? .28f : gun.Style == Discharge.Mortar ? .66f : .49f;
+            float widthScale = shell ? .86f : light ? .28f : gun.Style == Discharge.Mortar ? .66f : .49f;
             float widthFlash = Mathf.Max(pixel * 1.33f, length * widthScale);
             Color flame = gun.Style switch
             {
@@ -151,23 +154,23 @@ namespace Tide
                 Opacity(Ivory, heat), Opacity(flame, 0));
             fx.Glow(core, widthFlash * 1.22f, Opacity(Ivory, heat * .84f));
             if (lightsMount)
-                frame.Lights.Add(core, flame, length * (naval ? 2.4f : 3.2f),
-                    (naval ? 2.7f : light ? .59f : 1.36f) * heat);
-            if (!detailed || light || mist || length < pixel * 6) return;
+                frame.Lights.Add(core, flame, length * (shell ? 2.4f : 3.2f),
+                    (gun.Style == Discharge.Broadside ? 2.7f : shell ? 1.95f : light ? .59f : 1.36f) * heat);
+            if (!detailed || light || (mist && !shell) || length < pixel * 6) return;
 
             Vector3 lateral = WakeNormal(forward);
             Vector3 vertical = Vector3.Cross(lateral, forward);
-            int lobes = naval ? 5 : 2;
+            int lobes = shell ? 5 : 2;
             for (int i = 0; i < lobes; i++)
             {
-                float angle = i * (2 * Mathf.PI / lobes) + (naval ? Hash01(shot.Seed, 9) : 0);
+                float angle = i * (2 * Mathf.PI / lobes) + (shell ? Hash01(shot.Seed, 9) : 0);
                 Vector3 outwards = lateral * Mathf.Cos(angle) + vertical * Mathf.Sin(angle);
                 float r = Hash01(shot.Seed, i + 73);
-                Vector3 plume = naval ? forward * (.87f + .55f * r) + outwards * (.3f + .42f * r)
+                Vector3 plume = shell ? forward * (.87f + .55f * r) + outwards * (.3f + .42f * r)
                     : forward * .2f + outwards * (.31f + .22f * r);
-                Vector3 lip = start + forward * (reach * (naval ? .21f : .055f));
-                fx.Flame(lip, lip + plume * reach, widthFlash * (naval ? .97f : .4f),
-                    Opacity(flame, heat * (naval ? .72f : .51f)), shot.Seed + i + 3, pulse);
+                Vector3 lip = start + forward * (reach * (shell ? .21f : .055f));
+                fx.Flame(lip, lip + plume * reach, widthFlash * (shell ? .97f : .4f),
+                    Opacity(flame, heat * (shell ? .72f : .51f)), shot.Seed + i + 3, pulse);
             }
         }
 
