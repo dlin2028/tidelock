@@ -321,6 +321,33 @@ namespace Tide
                 opacity * (hover ? .93f : .78f), (V(.36f, .24f, -.19f) - ahead * .19f) * scale);
         }
 
+        void Downwash(Game game, Camera camera, Unit u, Vector3 position, float scale, float alpha)
+        {
+            if (trailVisibility <= 0 || u.Cloaked && !world.Allies(trailViewer, u.Owner)) return;
+            var center = P(position.x, position.z);
+            float clearance = (position.y - Mathf.Max(0, game.SurfaceHeight(center))) / scale;
+            float strength = Mathf.SmoothStep(1, 0, (clearance - 2.4f) / 2.7f) * trailVisibility * alpha;
+            if (strength <= .01f) return;
+            var billboard = camera.transform.rotation * Quaternion.AngleAxis(-90, Vector3.right);
+            for (int i = 0; i < 24 && trailBudget > 0; i++)
+            {
+                float phase = trailClock * 1.28f + i * .618034f;
+                float age = Mathf.Repeat(phase, 1);
+                float angle = i * 2.4f + Mathf.Floor(phase) * .73f + u.Id;
+                Vector2 point = center + P(Mathf.Cos(angle), Mathf.Sin(angle)) * ((.6f + 1.65f * age) * scale);
+                float ground = game.SurfaceHeight(point);
+                bool water = ground < 0;
+                float width = scale * (.44f + .74f * age);
+                float opacity = strength * Mathf.Sin(age * Mathf.PI) * (water ? .49f : .79f);
+                var at = V(point.x, water ? .055f : ground + (.14f + .22f * age) * width, point.y);
+                var rotation = water ? Quaternion.Euler(0, -angle * Mathf.Rad2Deg, 0) : billboard;
+                var size = V(width, 1, width * (water ? 1.63f : .67f));
+                trailBatch.Add(camera, Matrix4x4.TRS(at, rotation, size), Vector4.zero,
+                    new Vector4((int)(water ? Plume.Wash : Plume.Dust), opacity, age, i * .173f));
+                trailBudget--;
+            }
+        }
+
         void Exhaust(Camera camera, Unit u, Design design, Vector3 position, Quaternion orientation, float scale, Color drive, float alpha)
         {
             Vector3 axis = orientation * Vector3.forward;

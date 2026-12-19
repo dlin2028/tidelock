@@ -85,6 +85,12 @@ namespace Tide
                 return true;
             }
 
+            // An underslung load needs clearance even when there are no more orders.
+            if (idle && cargoHoists && u.Cargo.Count > 0)
+            {
+                flight.Mode = FlightMode.Cruise;
+                return false;
+            }
             if (idle)
             {
                 if (flight.Mode != FlightMode.Approach && flight.Mode != FlightMode.Parked)

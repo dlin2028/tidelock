@@ -18,17 +18,6 @@ namespace Tide
             return string.Join(" ", tags);
         }
 
-        static string ClassRisk(Spec d)
-        {
-            if (d.Role == Role.Scout && d.Layer != Layer.Air)
-                return "Avoid dead ends. Leave a clear path back to your line so you can draw pursuers into range of your guns.";
-            if (d.Capacity > 0) return "Carried units cannot fire or escape if their transport is destroyed.";
-            if (d.Builder) return "Construction draws from the same reserves as your production queues. Watch income when several builders are active.";
-            if (d.Drain > 0) return "Keep a reserve of energy. A shortage can interrupt support while the army is moving.";
-            if (d.Layer == Layer.Air) return "Watch fuel and leave a safe route back to a service pad.";
-            return "Keep an escort nearby. This unit can be lost quickly if the rest of the formation pulls ahead.";
-        }
-
         static string WeaponFacts(Gun gun)
         {
             string barrels = gun.Barrels <= 1 ? "" : gun.Linked ? $"{gun.Barrels} linked · " : $"{gun.Barrels} alternating · ";

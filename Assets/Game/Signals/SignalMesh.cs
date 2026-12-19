@@ -90,11 +90,16 @@ namespace Tide
         public void Draw(Material material, Camera camera, Matrix4x4 matrix)
         {
             if (vertices.Count == 0 || material == null) return;
+            Graphics.DrawMesh(Upload(), matrix, material, 0, camera, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+        }
+
+        internal Mesh Upload()
+        {
             mesh.Clear(true);
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0, true);
-            Graphics.DrawMesh(mesh, matrix, material, 0, camera, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+            return mesh;
         }
 
         public void Dispose()

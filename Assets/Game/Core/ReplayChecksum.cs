@@ -26,6 +26,11 @@ namespace Tide
             foreach (Unit unit in Units)
             {
                 hash.Add(unit);
+                if (cargoHoists && unit.Hoist is CargoHoist hoist)
+                {
+                    hash.Add(hoist.Start); hash.Add(hoist.Site); hash.Add(hoist.Facing); hash.Add(hoist.Lowering);
+                }
+                if (LandRamps && unit.Def.Factory == Branch.Land) hash.Add(unit.DoorOpenUntil);
                 if (UnitClasses && !unit.Def.Debris)
                 {
                     hash.Add(unit.SlowedUntil); hash.Add(unit.SuppressedUntil); hash.Add(unit.ExposedUntil);
@@ -192,6 +197,10 @@ namespace Tide
                 if (u.Launch is FactoryLaunch launch)
                 {
                     Add(launch.Start); Add(launch.Gate); Add(launch.Deck); Add(launch.Ticks);
+                    if (launch.Ramp is FactoryRamp ramp)
+                    {
+                        Add(launch.FactoryId); Add(u.LaunchStep); Add(ramp.Foot); Add(ramp.Ground);
+                    }
                 }
                 Add(u.HP); Add(u.MaxHP); Add(u.Shield); Add(u.Fuel); Add(u.Experience);
                 Add(u.Progress); Add(u.Capture); Add(u.Project); Add(u.Power); Add(u.Cooldown);

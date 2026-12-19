@@ -113,10 +113,63 @@ namespace Tide
             {
                 guideQuery = query;
                 guideDirty = true;
-                GuideFind(9);
+                GuideFind();
                 Test.Check("01.05", guideResults.Any(e => e.Spec == scout && e.Role == "Land scout"),
                     $"The guide finds the same land scout by '{query}'.");
             }
+            GuideResetFilters();
+            GuideFind();
+            float height = LayoutRoster(1154, out float cell, out float width);
+            var listed = new HashSet<Spec>();
+            bool unique = true;
+            foreach (var block in guideLayout)
+            {
+                foreach (var group in block.Cells)
+                    if (group != null) foreach (var entry in group) unique &= listed.Add(entry.Spec);
+                unique &= block.Bounds.xMin >= 0 && block.Bounds.xMax <= width && block.Bounds.yMax <= height;
+            }
+            Test.Check("01.05", unique && width == 1154 && cell >= 44 &&
+                listed.SetEquals(W.Specs.Values.Where(d => !d.Debris)),
+                "The narrow guide places every playable blueprint in one visible group.");
+            guideFaction = 2;
+            guideTier = 2;
+            guideCategory = 3;
+            guideDirty = true;
+            GuideFind();
+            Test.Check("01.05", guideResults.Count > 0 && guideResults.All(e => e.Category == 3 && e.Spec.Tier == 2 && e.Spec.Faction == 2),
+                "Naval, faction and tier filters combine.");
+            var vessel = guideResults[0];
+            ToggleGuidePin(vessel);
+            InspectEntry(vessel);
+            bool preview = inspecting && guideMode == GuideMode.Movement && guideTarget == null && !demoPaused && demoTime == 0;
+            GuideBack();
+            Test.Check("01.05", preview && !inspecting && guidePins.Contains(vessel) && guideFaction == 2 && guideTier == 2,
+                "A portrait opens the demo and returning retains filters and comparisons.");
+            ToggleGuidePin(vessel);
+            bool tabs = true, targets = true;
+            foreach (var entry in guideEntries)
+            {
+                InspectEntry(entry);
+                var d = entry.Spec;
+                for (int i = 0; i < d.Guns.Length; i++)
+                {
+                    SelectGuideTab(GuideMode.Weapon, i);
+                    tabs &= guideMode == GuideMode.Weapon && entry.MountIndex == i && demoTime == 0;
+                    targets &= guideTarget != null && guideTarget.Faction != d.Faction;
+                }
+                if (d.Layer == Layer.Air && d.Capacity > 0)
+                {
+                    SelectGuideTab(GuideMode.Lift);
+                    tabs &= guidePassenger?.Faction == d.Faction && guidePassenger.Slots <= d.Capacity &&
+                        guideTarget == null && demoTime == 0;
+                }
+                SelectGuideTab(GuideMode.Movement);
+                tabs &= guideMode == GuideMode.Movement && guideTarget == null && guidePassenger == null;
+                entry.MountIndex = 0;
+            }
+            Test.Check("01.05", tabs, "Each mount has its own preview, airlifts carry an allied tank and movement clears both previews.");
+            Test.Check("01.05", targets, "Every weapon preview has an opposing unit.");
+            GuideBack();
             GuideResetFilters();
             CheckPreviewPlacement();
         }

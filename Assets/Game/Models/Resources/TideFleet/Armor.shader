@@ -381,7 +381,7 @@ Shader "Tide/Fleet Armor"
                 half pulse = .88 + .12 * sin(lerp(_FleetClock, _StudioTime, _Studio) * 3.8 + i.local.y * 3);
                 half power = saturate(i.state.w);
                 color *= lerp(.59, 1, power);
-                color += FlightLight(i.world, n) * (.18 + paint * .94) * (1 - _Studio);
+                color += FlightLight(i.world, n) * (.18 + paint * .94);
                 if (i.state.w < 0)
                 {
                     half heat = saturate(-i.state.w - .125);

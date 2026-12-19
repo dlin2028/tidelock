@@ -1361,12 +1361,13 @@ namespace Tide
                 && colors[0].a > 0 && colors[0].a < opacity;
             frame.Begin(camera, view);
             DrawWakes(camera, frame, 1.5f, 0, 1);
-            Test.Check("09.06", single && turned && lingering && vertices.Count == 0 && wakes.Count == 0,
+            Test.Check("09.06", single && turned && lingering && vertices.Count == 0 && TrailsFor(frame).Wakes.Count == 0,
                 $"Torpedo wake retained its first leg after turning {turned}, single emission across views {single}, faded after contact {lingering}, expired to {vertices.Count} vertices.");
             camera.orthographicSize = .02f * Mathf.Max(1, camera.pixelHeight);
             shot = new Shot { Gun = new Gun { Kind = ShotKind.Rocket }, Origin = start, Prev = corner,
                 Age = .3f, Velocity = Vector3.forward * 40, Life = 3 };
             Show(shot.Age, end);
+            var exhaust = TrailsFor(frame).Exhausts;
             int emitted = exhaust.Count;
             Show(shot.Age, end);
             bool once = emitted > 0 && emitted == exhaust.Count;

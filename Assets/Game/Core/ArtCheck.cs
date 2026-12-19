@@ -70,33 +70,125 @@ namespace Tide
             Frame(patch + Vector2.left * 10, 11, 26, 84);
             yield return Capture(directory, "line-side");
             Frame(patch, 16, 35, 169);
-            OpenGuide(home.Def);
+            OpenGuide();
+            for (int i = 0; i < 24; i++) yield return null;
             yield return Capture(directory, "directory");
-            inspecting = true;
-            ResetModelView();
+            foreach (var (unit, slot, seconds) in new[] {
+                ("0.tank1", 0, .78f), ("0.arty1", 0, 1.23f), ("1.tank1", 0, 1.05f),
+                ("2.tank1", 0, .91f), ("3.bomber1", 0, 1.73f), ("0.turret1", 0, .96f),
+                ("1.navalbomber2", 0, 1.77f), ("2.torpedobomber2", 0, 1.40f),
+                ("3.torpedobomber2", 0, 1.73f), ("0.torpedobomber2", 0, 1.96f),
+                ("0.destroyer2", 1, 1.63f), ("0.scout1", 0, 1.1f), ("0.commander", 0, 1.01f),
+                ("0.bastion4", 0, 1.83f), ("2.carrier3", 0, 1.02f), ("1.walker4", 0, 1.05f),
+                ("0.silo3", 0, 1.99f), ("0.interceptor2", 0, 1.02f), ("0.aa1", 0, 1.01f),
+                ("0.cruiser2", 2, 1.13f), ("0.battleship3", 0, .82f)
+            })
+            {
+                GuideFocus(W.Specs[unit]);
+                if (guideSelected.Spec.Guns.Length > 0) SelectGuideTab(GuideMode.Weapon, slot);
+                demoTime = seconds;
+                demoPaused = true;
+                yield return Capture(directory, "demo-" + unit);
+            }
+            GuideFocus(W.Specs["0.bomber3"]);
+            SelectGuideTab(GuideMode.Weapon);
+            demoPaused = true;
+            var pass = new DemoCycle(guideSelected.Spec, guideSelected.Spec.Guns[0]);
+            foreach (var (phase, seconds) in new[] {
+                ("approach", pass.Release - .07f), ("drop", pass.Release + pass.Flight * .81f),
+                ("impact", pass.Impact + .16f), ("exit", pass.Impact + 1.02f)
+            })
+            {
+                demoTime = seconds;
+                yield return Capture(directory, "bomber-" + phase);
+            }
+            int weapons = 0, passes = 0, drops = 0;
+            int shots = W.Shots.Count, flashes = W.Flashes.Count;
+            foreach (var entry in guideEntries)
+            {
+                Spec spec = entry.Spec;
+                if (spec.Guns.Length == 0) continue;
+                InspectEntry(entry);
+                for (int i = 0; i < spec.Guns.Length; i++)
+                {
+                    SelectGuideTab(GuideMode.Weapon, i);
+                    demoPaused = true;
+                    var timing = new DemoCycle(spec, spec.Guns[i]);
+                    demoTime = timing.Release + timing.Flight * .5f;
+                    UpdateInspection(Team(0));
+                    if (!timing.Ray && signals.GuideRounds.Count == 0)
+                        throw new System.Exception($"Missing projectile in preview of {spec.Id} mount {i + 1}");
+                    if (spec.Layer == Layer.Air && spec.Guns[i].Kind == ShotKind.Torpedo)
+                    {
+                        var middle = signals.GuideRounds[0].Point;
+                        demoTime = timing.Release + .22f;
+                        UpdateInspection(Team(0));
+                        var falling = signals.GuideRounds[0].Point;
+                        demoTime = timing.Release + timing.Flight * .85f;
+                        UpdateInspection(Team(0));
+                        var submerged = signals.GuideRounds[0].Point;
+                        if (falling.y <= 0 || falling.y <= middle.y || submerged.y >= 0 || submerged.z <= falling.z)
+                        {
+                            Debug.LogError($"Invalid air-to-water transition for {spec.Id} mount {i + 1}");
+                            Application.Quit(2);
+                            yield break;
+                        }
+                        drops++;
+                        demoTime = timing.Release + timing.Flight * .5f;
+                        UpdateInspection(Team(0));
+                    }
+                    if (spec.Role is Role.Bomber or Role.TorpedoBomber)
+                    {
+                        float before = fleet.GuideOffset;
+                        var first = signals.GuideRounds[0].Point;
+                        demoTime = timing.Release + timing.Flight * .85f;
+                        UpdateInspection(Team(0));
+                        var later = signals.GuideRounds[0].Point;
+                        bool falling = timing.Water ? later.y <= 0 : later.y < first.y &&
+                            Mathf.Abs((later.z - first.z) - (fleet.GuideOffset - before)) < .001f;
+                        demoTime = timing.Impact + .72f;
+                        UpdateInspection(Team(0));
+                        if (before >= 0 || fleet.GuideOffset <= 0 || later.z <= first.z || !falling)
+                        {
+                            Debug.LogError($"Invalid bombing pass for {spec.Id} mount {i + 1}");
+                            Application.Quit(2);
+                            yield break;
+                        }
+                        passes++;
+                    }
+                    demoTime = timing.Impact + .04f;
+                    UpdateInspection(Team(0));
+                    if (W.Shots.Count != shots || W.Flashes.Count != flashes)
+                        throw new System.Exception("Guide affected the paused battle");
+                    if (++weapons % 8 == 0) yield return null;
+                }
+                entry.MountIndex = 0;
+            }
+            Debug.Log($"TIDE PASS Guide flight and impact for {weapons} mounts");
+            Debug.Log($"TIDE PASS Guide bombing runs for {passes} mounts");
+            Debug.Log($"TIDE PASS Guide torpedo drops for {drops} mounts");
+            GuideBack();
+            for (int i = 0; i < 4; i++) ToggleGuidePin(guideEntries.Find(e => e.Spec == W.Specs[i + ".tank1"]));
+            guideComparing = true;
+            yield return Capture(directory, "guide-compare");
+            guidePins.Clear();
+            GuideFocus(home.Def);
+            SelectGuideTab(GuideMode.CloseUp);
             yield return Capture(directory, "inspect");
             viewYaw = 218;
             viewTilt = 34;
             yield return Capture(directory, "rotate");
-            GuideFocus(W.Specs["0.bastion4"]);
-            inspecting = comparing = true;
-            ResetModelView();
-            yield return Capture(directory, "shared-scale");
             GuideFocus(W.Specs["1.walker4"]);
-            inspecting = true;
-            ResetModelView();
+            SelectGuideTab(GuideMode.CloseUp);
             yield return Capture(directory, "walker");
             GuideFocus(W.Specs["3.gunship4"]);
-            inspecting = true;
-            ResetModelView();
+            SelectGuideTab(GuideMode.CloseUp);
             yield return Capture(directory, "flight");
             GuideFocus(W.Specs["2.carrier3"]);
-            inspecting = true;
-            ResetModelView();
+            SelectGuideTab(GuideMode.CloseUp);
             yield return Capture(directory, "carrier");
             GuideFocus(W.Specs["2.heavy3"]);
-            inspecting = true;
-            ResetModelView();
+            SelectGuideTab(GuideMode.CloseUp);
             yield return Capture(directory, "clockwork");
             inspecting = false;
             var roster = W.Specs.Values.Where(d => !d.Debris).OrderBy(d => d.Id).ToArray();
@@ -247,6 +339,8 @@ namespace Tide
 
     public sealed partial class Fleet
     {
+        internal float GuideOffset => rangeDemo.Root.z - rangeDemo.OpponentRoot.z;
+
         internal bool CheckFinishes(string directory, Color team)
         {
             const int side = 1024;

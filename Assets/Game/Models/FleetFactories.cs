@@ -14,7 +14,7 @@ namespace Tide
             public readonly Spec Product;
             public readonly float Open, Assembly, Work, Carriage, Release;
 
-            public FactoryCycle(Spec product, float progress, float hold)
+            public FactoryCycle(Spec product, float progress, float hold, float? ramp = null)
             {
                 Product = product;
                 Open = Mathf.Max(hold, Mathf.SmoothStep(0, 1, progress / .14f));
@@ -22,7 +22,7 @@ namespace Tide
                 Work = Mathf.SmoothStep(0, 1, progress / .08f) *
                     Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.84f, .91f, progress));
                 Carriage = Assembly * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.91f, 1, progress));
-                Release = Mathf.Max(hold, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.78f, .98f, progress)));
+                Release = ramp ?? Mathf.Max(hold, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.78f, .98f, progress)));
             }
 
             public static FactoryCycle Preview(float time)
@@ -37,14 +37,27 @@ namespace Tide
         {
             float remaining = (factory.DoorOpenUntil - world.Tick + 1 - PoseAlpha) * World.Dt;
             float hold = factory.DoorOpenUntil > 0 ? Mathf.SmoothStep(1, 0, -remaining / .38f) : 0;
+            float? ramp = null;
+            if (world.LandRamps && factory.Def.Factory == Branch.Land)
+            {
+                // Only deploy after the exit is clear. The vehicle is still crossing the flat deck.
+                ramp = hold;
+                if (hold > 0 && world.Get(factory.RampUnitId) is Unit departing && departing.Launch != null)
+                {
+                    float age = (world.Tick - 1 - departing.Birth + PoseAlpha) * World.Dt;
+                    ramp = Mathf.SmoothStep(0, 1, age / .24f);
+                    if (Vector2.Distance(departing.Pos, departing.Launch.Start) < 2 * departing.Def.Radius)
+                        return new FactoryCycle(null, 0, hold, ramp);
+                }
+            }
             if (factory.Project > 0 && factory.Upgrade.Length == 0 && factory.Enhancing == Enhancement.None &&
                 factory.Queue.Count > 0 && world.Specs.TryGetValue(factory.Queue[0], out var product) &&
                 product.MadeAt == factory.Def.Factory)
             {
                 float start = Mathf.Min(factory.PrevProject, factory.Project);
-                return new FactoryCycle(product, Mathf.Lerp(start, factory.Project, PoseAlpha), hold);
+                return new FactoryCycle(product, Mathf.Lerp(start, factory.Project, PoseAlpha), hold, ramp);
             }
-            return new FactoryCycle(null, 0, hold);
+            return new FactoryCycle(null, 0, hold, ramp);
         }
 
         static bool PoseFactory(Part part, FactoryCycle cycle, ref Vector3 pivot, ref Quaternion local)
@@ -163,6 +176,66 @@ namespace Tide
             orientation = Quaternion.Slerp(orientation, cradle.rotation, contact);
         }
 
+        // Keep the outer edge on the terrain even if the factory sits on a slope.
+        void FitRamp(Unit factory, Part part, FactoryCycle cycle, Vector3 hinge, Quaternion deck,
+            ref Quaternion rotation, ref Vector3 size)
+        {
+            float lowered = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1, cycle.Release));
+            if (lowered <= 0) return;
+            float sign = Mathf.Sign(part.Axis.z);
+            if (world.Get(factory.RampUnitId)?.Launch?.Ramp is not FactoryRamp ramp)
+            {
+                Vector3 axis = deck * Vector3.forward * sign;
+                ramp = new FactoryRamp(factory, P(axis.x, axis.z).normalized, world.Map);
+            }
+            Vector3 slope = V(ramp.Foot.x, ramp.Ground, ramp.Foot.y) - hinge;
+            rotation = Quaternion.Slerp(deck, Quaternion.LookRotation(slope * sign, deck * Vector3.up), lowered);
+            size.z = Mathf.Lerp(size.z, slope.magnitude / Mathf.Abs(part.Axis.z), lowered);
+        }
+
+        void RideRamp(Unit unit, FactoryRamp ramp, Vector2 point, float halfLength,
+            ref Vector3 position, ref Quaternion orientation)
+        {
+            var launch = unit.Launch;
+            Vector3 hinge = V(ramp.Hinge.x, launch.Deck, ramp.Hinge.y);
+            Vector3 foot = V(ramp.Foot.x, ramp.Ground, ramp.Foot.y);
+            Vector3 forward = V(ramp.Forward.x, 0, ramp.Forward.y);
+            Vector3 deckForward = forward, up = Vector3.up;
+            if (deckPoses.TryGetValue(launch.FactoryId, out var deck))
+            {
+                float radius = world.Get(launch.FactoryId).Def.Radius;
+                deckForward = deck.rotation * Vector3.back;
+                up = deck.rotation * Vector3.up;
+                hinge = deck.position + radius * (up * FactoryRamp.Level(true) -
+                    deckForward * (FactoryRamp.Pivot(true) * FactoryRamp.FoundryProfile.z));
+            }
+
+            Vector3 Contact(float distance)
+            {
+                if (distance <= 0) return hinge + distance * deckForward;
+                if (distance < ramp.Run) return Vector3.Lerp(hinge, foot, distance / ramp.Run);
+                Vector3 ground = foot + forward * (distance - ramp.Run);
+                ground.y = world.Map.Height(P(ground.x, ground.z));
+                return ground;
+            }
+
+            // Sample both ends of the tracks. Pivot over the crest and bridge the inside corner at the foot.
+            float along = ramp.Along(point);
+            float axle = halfLength * .72f;
+            Vector3 front = Contact(along + axle), back = Contact(along - axle);
+            position = Contact(along);
+            position.y = Mathf.Max(position.y, (front.y + back.y) * .5f);
+            orientation = Quaternion.LookRotation(front - back, up);
+            float clear = Mathf.InverseLerp(ramp.Run, ramp.Run + axle, along);
+            if (unit.Layer == Layer.Hover)
+                position.y = Mathf.Lerp(position.y, Mathf.Max(0, position.y) + .35f + unit.Def.Radius * .13f, clear);
+            if (clear > 0)
+            {
+                Quaternion ground = SurfaceTilt(point, Mathf.Max(.42f, unit.Def.Radius * .65f), unit.Layer == Layer.Hover);
+                orientation = Quaternion.Slerp(orientation, ground * Quaternion.LookRotation(forward), clear);
+            }
+        }
+
         void FoundryHoist(Design design, Finish f)
         {
             var b = new Forge();
@@ -266,8 +339,8 @@ namespace Tide
                 return;
             }
 
-            float span = rear ? .259f : .391f;
-            float length = rear ? -.87f : .49f;
+            float span = FactoryRamp.Span(rear);
+            float length = FactoryRamp.Length(rear);
             plate.Box(0, length * .5f, span, Mathf.Abs(length) * .5f, -.043f, -.012f, Joint);
             const int treads = 14;
             for (int i = 0; i < treads; ++i)
@@ -292,9 +365,10 @@ namespace Tide
                     }
                 }
             }
-            float hinge = rear ? -1.33f : .918f;
-            Articulate(design, plate, V(0, rear ? .588f : .202f, hinge - length), Motion.Ramp,
-                axis: V(rear ? -39 : 25, 0, length));
+            float hinge = FactoryRamp.Pivot(rear);
+            float hingeLevel = d.Factory == Branch.Land ? FactoryRamp.Level(rear) : .588f;
+            Articulate(design, plate, V(0, hingeLevel, hinge - length), Motion.Ramp,
+                axis: V(FactoryRamp.Angle(rear), 0, length));
         }
     }
 }

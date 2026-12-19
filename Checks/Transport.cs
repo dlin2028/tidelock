@@ -21,13 +21,14 @@ namespace Tide
             AircraftWeapons();
             AirIntelligence();
             CargoAndExpansion();
+            SlingTransfers();
             CommanderLift();
             Ferry();
             Crash();
             TeamAirCover();
         }
 
-        private static World Fixture(bool fog = false, bool channel = false, bool ocean = false)
+        private static World Fixture(bool fog = false, bool channel = false, bool ocean = false, int version = Tape.CurrentVersion)
         {
             const int side = 31;
             var map = new CustomMap
@@ -50,7 +51,7 @@ namespace Tide
                     new Seat { Name = "Opposition", Faction = 1, Team = 1, Spawn = 1 },
                     new Seat { Name = "Team partner", Faction = 2, Team = 0, Spawn = 2 }
                 }
-            });
+            }, version);
             foreach (Unit unit in world.Units)
                 world.Remove(unit);
             return world;
@@ -428,6 +429,48 @@ namespace Tide
                 $"The dropped engineer founded an expansion with generator progress {(built?.Progress ?? 0):P0} at X {site.x:0} within {ticks} ticks");
         }
 
+        private static void SlingTransfers()
+        {
+            using var world = Fixture();
+            var lift = Add(world, "0.transport1", 0, 45, 50);
+            var tank = Add(world, "0.tank1", 0, 53, 50);
+            Vector2 pickup = tank.Pos, destination = new Vector2(98, 50);
+            Send(world, lift, ActionKind.Load, target: tank.Id);
+            Send(world, lift, ActionKind.Unload, destination, append: true);
+            Wait(world, 100, () => tank.Carrier != 0);
+            Vector2 hover = lift.Pos;
+            Step(world, 7);
+            Test.Check("14.16", tank.Hoist?.Site == pickup && !tank.Hoist.Lowering && lift.Pos == hover &&
+                Vector2.Distance(hover, pickup) < 1 && lift.Y > world.Map.Height(hover) + 3,
+                $"The pilot held over the pickup while the tank rose from {pickup}.");
+
+            Wait(world, 160, () => tank.Hoist?.Lowering == true);
+            Step(world, 6);
+            Vector2 other = new Vector2(126, 55);
+            Send(world, lift, ActionKind.Unload, other);
+            world.Step(null);
+            bool reversed = tank.Carrier == lift.Id && tank.Hoist?.Lowering == false;
+            Wait(world, 160, () => tank.Hoist?.Lowering == true);
+            Test.Check("14.20", reversed && tank.Hoist?.Site == other,
+                $"Redirecting an active drop reeled the tank back in before lowering it at {other}.");
+
+            var blocker = Add(world, "0.tank1", 0, other.x, other.y);
+            Step(world, 16);
+            bool retained = tank.Carrier == lift.Id;
+            Wait(world, 100, () => tank.Ready);
+            float gap = Vector2.Distance(tank.Pos, blocker.Pos);
+            Test.Check("14.21", retained && tank.Ready && tank.Hoist == null && gap > tank.Def.Radius + blocker.Def.Radius && gap < 10,
+                $"An occupied landing site forced a retry and the vehicles finished {gap:0.00} units apart.");
+
+            using var legacy = Fixture(version: 48);
+            var oldLift = Add(legacy, "0.transport1", 0, 45, 50);
+            var oldTank = Add(legacy, "0.tank1", 0, 48, 50);
+            Send(legacy, oldLift, ActionKind.Load, target: oldTank.Id);
+            Wait(legacy, 80, () => oldTank.Carrier != 0);
+            Test.Check("29.21", oldTank.Carrier == oldLift.Id && oldTank.Hoist == null && oldLift.Pos.x == 45,
+                "Version 48 still boards at the original range without a winch delay.");
+        }
+
         private static void CommanderLift()
         {
             using var world = Fixture();
@@ -443,7 +486,7 @@ namespace Tide
             Send(world, heavy, ActionKind.Stop);
             Send(world, commander, ActionKind.Load, target: heavy.Id);
             Wait(world, 210, () => commander.Carrier != 0);
-            bool boarded = commander.Carrier == heavy.Id && heavy.Cargo.Count == 1;
+            bool boarded = commander.Carrier == heavy.Id && heavy.Cargo.Count == 1 && heavy.Y - world.Map.Height(heavy.Pos) > 8;
             Send(world, heavy, ActionKind.Unload, new Vector2(115, 78));
             Wait(world, 260, () => commander.Carrier == 0);
             Test.Check("14.22", deniedLight && ignoredIdle && boarded && !commander.Dead

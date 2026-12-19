@@ -51,7 +51,9 @@ namespace Tide
         void DrawPanel()
         {
             Box(new Rect(0, 0, Width, Height), Fade(Navy, .76f));
-            Rect frame = new Rect((Width - 1120) / 2, (Height - 740) / 2, 1120, 740);
+            float width = panel == 6 ? Mathf.Min(Width - 48, 1600) : 1120;
+            float height = panel == 6 ? Mathf.Min(Height - 48, 1050) : 740;
+            Rect frame = new Rect((Width - width) / 2, (Height - height) / 2, width, height);
             Box(frame, Panel);
             Border(frame, Line);
             Box(new Rect(frame.x, frame.y, frame.width, 3), Cyan);
@@ -74,7 +76,7 @@ namespace Tide
                 case 3: DrawBindings(r); break;
                 case 4: DrawSystem(r); break;
                 case 5: DrawAnalysis(r); break;
-                case 6: DrawUnitGuide(r); break;
+                case 6: DrawUnitGuide(new Rect(frame.x + 20, frame.y + 73, width - 40, height - 92)); break;
             }
         }
 

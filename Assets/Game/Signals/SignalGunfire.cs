@@ -94,7 +94,7 @@ namespace Tide
             bool naval = gun.Style == Discharge.Broadside;
             bool light = gun.Style is Discharge.Automatic or Discharge.Airborne;
             bool mist = gun.Style == Discharge.Mist;
-            bool submerged = port.Point.y < -.05f && world.Map.Height(Xz(port.Point)) < 0;
+            bool submerged = port.Point.y < -.05f && (frame == guideFrame ? guideWater : world.Map.Height(Xz(port.Point)) < 0);
             bool visible = close || naval && pixel < length * .11f;
             var fx = submerged ? frame.Submerged : frame.Flight;
             if (visible && length > pixel * 2 && fx.Count < 4096)
@@ -186,7 +186,7 @@ namespace Tide
             {
                 float side = 2f * i / (count - 1) - 1;
                 Vector3 p = center + length * travel * (across * side * .71f - forward * (.36f * side * side));
-                if (world.Map.Height(Xz(p)) >= 0) continue;
+                if (fx != guideFrame?.Flight && world.Map.Height(Xz(p)) >= 0) continue;
                 float lift = Hash01(seed + 47, i) * .13f;
                 float width = length * (.11f + .21f * travel);
                 fx.Wake(p - forward * width, p + forward * width, width, width * .73f,

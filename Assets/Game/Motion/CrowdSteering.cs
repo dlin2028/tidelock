@@ -114,6 +114,18 @@ namespace Tide
                 int2 cell = MotionCrowdCell(body.Position);
                 bodies.Add(MotionCrowdKey(cell.x, cell.y), body);
                 largestBody = math.max(largestBody, body.SweptRadius);
+                // Cross traffic can see the end of the lowered ramp before the vehicle reaches it.
+                if (u.Launch?.Ramp is FactoryRamp ramp)
+                {
+                    var foot = new MotionBody
+                    {
+                        Position = MotionXY(ramp.Foot), Height = ramp.Ground, Id = u.Id,
+                        Radius = ramp.HalfWidth, HalfWidth = ramp.HalfWidth, SweptRadius = ramp.HalfWidth + ramp.Run
+                    };
+                    cell = MotionCrowdCell(foot.Position);
+                    bodies.Add(MotionCrowdKey(cell.x, cell.y), foot);
+                    largestBody = math.max(largestBody, foot.SweptRadius);
+                }
             }
             for (int i = 0; i < count; i++)
             {

@@ -231,7 +231,7 @@ namespace Tide
             rebind = null;
             if (tab == 1) RefreshHistory();
             if (tab == 3 && panel != 3) guidePage = 0;
-            if (tab == 6) GuideFocus(Lead?.Def);
+            if (tab == 6) GuideFocus(null);
             panel = tab;
             chatOpen = false;
         }
@@ -255,7 +255,7 @@ namespace Tide
                 if (rebind != null) rebind = null;
                 else if (chatOpen) chatOpen = false;
                 else if (panel == 3 && editingHot != "") editingHot = "";
-                else if (panel == 6 && inspecting) inspecting = false;
+                else if (panel == 6 && (inspecting || guideComparing)) GuideBack();
                 else if (panel >= 0) panel = -1;
                 else if (Menu) { if (!DismissLobbyEditor()) ResumeMatch(); }
                 else if (Hot && ChartShift && FieldHasAuthority && Lead != null && Lead.Def.Factory != Branch.None)
@@ -277,7 +277,7 @@ namespace Tide
                     bool preview = previewSpec != null && hudLastWorld == W && previewSource.Contains(Pointer) &&
                         panel < 0 && !Menu && !BroadcastView;
                     OpenGuide(preview ? previewSpec :
-                        u != null && !u.Def.Debris && W.Seen(Viewer, u) == Visibility.Visible ? u.Def : Lead?.Def);
+                        u != null && !u.Def.Debris && W.Seen(Viewer, u) == Visibility.Visible ? u.Def : null);
                 }
             }
             if (Input.GetKeyDown(KeyCode.F1) && !chatOpen && rebind == null) { if (panel == 3) panel = -1; else ServicePanel(3); }
@@ -380,6 +380,7 @@ namespace Tide
             if (W == null || landscape == null) return;
             Shader.SetGlobalFloat("_FleetClock", VisualTime);
             var livery = Team(Mathf.Max(0, Local));
+            if (InspectedUnit != null) fleet.Portrait(InspectedUnit);
             fleet.RenderPortraits(livery);
             UpdateInspection(livery);
             landscape.Draw(Viewer, VisualTime, signals);

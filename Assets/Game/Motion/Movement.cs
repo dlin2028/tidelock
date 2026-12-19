@@ -54,7 +54,7 @@ namespace Tide
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (!u.Ready || u.Def.Speed <= 0 || u.Def.Debris)
+                if (!u.Ready || u.Def.Speed <= 0 || u.Def.Debris || RampInUse(u))
                 {
                     u.Velocity = Vector2.zero;
                     continue;
@@ -66,7 +66,8 @@ namespace Tide
                     state = new MotionState { Layer = u.Layer, Origin = u.Pos, Orbit = u.Pos };
                     motionStates.Add(u.Id, state);
                 }
-                if (state.Order != u.First || state.Layer != u.Layer)
+                bool orderChanged = state.Order != u.First || state.Layer != u.Layer;
+                if (orderChanged)
                 {
                     if (state.Flight != null && state.Dock != 0 && u.First != null &&
                         (u.Def.Fuel <= 0 || u.Fuel >= u.Def.Fuel * .24f)) MotionReleasePad(state);
@@ -102,6 +103,8 @@ namespace Tide
                     if (moving || u.Paused) state.Run = null;
                     else moving = BomberStep(u, state);
                 }
+                if (!moving && u.Cargo.Count > 0 && UsesCargoHoist(u) && UpdateHoists(u, state, orderChanged))
+                    continue;
                 if (!moving && !u.Paused && u.First != null)
                     moving = MotionOrder(u, state, u.First);
                 else if (!moving && !u.Paused && motionLoadRequests.TryGetValue(u.Id, out Unit passenger))
@@ -738,9 +741,10 @@ namespace Tide
         }
 
         private static bool MotionSolid(Unit u) =>
-            !u.Dead && u.Launch == null && u.Carrier == 0 && (!u.Def.Debris || u.Role == Role.Rock);
+            !u.Dead && (u.Launch == null || u.Launch.Ramp.HasValue) && u.Carrier == 0 &&
+            (!u.Def.Debris || u.Role == Role.Rock);
 
-        private bool MotionCanShift(Unit u) => u.Ready && u.Launch == null && CommandMobile(u) &&
+        private bool MotionCanShift(Unit u) => u.Ready && u.Launch == null && CommandMobile(u) && !RampInUse(u) &&
             !(u.Layer == Layer.Air && motionStates.TryGetValue(u.Id, out var state) && (state.Docked || state.Flight?.Mode == FlightMode.Parked));
 
         private void ResolveContacts()
@@ -817,7 +821,8 @@ namespace Tide
             foreach (Unit other in Nearby(u.Pos, distance))
             {
                 if (other != u && MotionSolid(other) && other.Layer != Layer.Air
-                    && Mathf.Abs(other.Y - u.Y) <= Mathf.Max(1.6f, Mathf.Min(other.Def.Radius, u.Def.Radius)))
+                    && (other.Launch?.Ramp != null ||
+                        Mathf.Abs(other.Y - u.Y) <= Mathf.Max(1.6f, Mathf.Min(other.Def.Radius, u.Def.Radius))))
                     motionObstacles.Add(other);
             }
         }
@@ -834,6 +839,7 @@ namespace Tide
             float reach = body.Radius + Mathf.Sqrt(lengthSquared) + .01f;
             foreach (Unit other in motionObstacles)
             {
+                if (other.Launch?.Ramp is FactoryRamp ramp && ramp.Blocks(origin, point, body.Radius)) return false;
                 Vector2 relative = other.Pos - origin;
                 float range = reach + MotionRadius(other);
                 if (relative.sqrMagnitude > range * range) continue;

@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 namespace Tide
 {
@@ -17,7 +16,6 @@ namespace Tide
             Vector3.Cross(direction, Mathf.Abs(direction.y) > .96f ? Vector3.right : Vector3.up).normalized;
 
         const int WakeLimit = 4096;
-        readonly List<Wake> wakes = new List<Wake>(256);
 
         readonly struct Wake
         {
@@ -55,6 +53,7 @@ namespace Tide
 
         void DrawWakes(Camera camera, CameraFrame frame, float clock, int viewer, float detail)
         {
+            var wakes = TrailsFor(frame).Wakes;
             int kept = 0;
             int drawn = 0;
             float pixel = camera.orthographicSize * 2 / Mathf.Max(1, camera.pixelHeight);
@@ -167,10 +166,9 @@ namespace Tide
             }
         }
 
-        readonly List<Exhaust> exhaust = new List<Exhaust>(512);
-
         void DrawExhaust(Camera camera, CameraFrame frame, float clock, int viewer)
         {
+            var exhaust = TrailsFor(frame).Exhausts;
             int kept = 0;
             int drawn = 0;
             for (int i = 0; i < exhaust.Count; i++)
@@ -196,6 +194,7 @@ namespace Tide
 
         Fleet.Outlet LiveMuzzle(FlightPath launch)
         {
+            if (launch.Source == 0) return launch.Port;
             int slot = launch.Port.Slot;
             var mounts = world.Get(launch.Source)?.Mounts;
             if (mounts != null && (uint)slot < (uint)mounts.Length && mounts[slot]?.Fired == launch.Fired &&
@@ -205,6 +204,7 @@ namespace Tide
 
         void DrawDepartures(Camera camera, CameraFrame frame, float clock, float detail, int viewer)
         {
+            var smoke = TrailsFor(frame).Smoke;
             DrawExhaust(camera, frame, clock, viewer);
             bool close = detail > .2f && camera.orthographicSize < 60;
             float pixel = camera.orthographicSize * 2 / Mathf.Max(1, camera.pixelHeight);

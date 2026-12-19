@@ -475,7 +475,7 @@ namespace Tide
             Test.Check("20.02",oldLocked && experimental!=null,$"T3 engineer built {experimental?.Def.Name ?? "no experimental"} and T1 eligibility was {!oldLocked}");
             var scout=w.Find(0,Role.Scout,1,Branch.Land);
             Give(w,land,ActionKind.Train,scout.Id);
-            Until(w,()=>w.Units.Any(u=>u.Def==scout && u.Ready));
+            FundAndStep(w,()=>w.Units.Any(u=>u.Def==scout && u.Ready),2300);
             var recon=w.Units.FirstOrDefault(u=>u.Def==scout && u.Ready);
             w.Config.Fog=true;
             var enemy=w.Add(w.Find(0,Role.Tank),1,new Vector2(202,265));

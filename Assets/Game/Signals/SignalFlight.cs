@@ -10,7 +10,22 @@ namespace Tide
         internal static float ContactDelay(Shot shot) => shot.Launch.HasValue ? shot.ContactSeconds : ContactTime;
         const float PlumeLife = .49f;
         ConditionalWeakTable<Shot, FlightPath> paths = new ConditionalWeakTable<Shot, FlightPath>();
-        readonly List<FlightPath> smoke = new List<FlightPath>(64);
+        sealed class FlightTrails
+        {
+            public readonly List<FlightPath> Smoke = new(64);
+            public readonly List<Wake> Wakes = new(256);
+            public readonly List<Exhaust> Exhausts = new(512);
+
+            public void Clear()
+            {
+                Smoke.Clear();
+                Wakes.Clear();
+                Exhausts.Clear();
+            }
+        }
+
+        readonly FlightTrails matchTrails = new();
+        FlightTrails TrailsFor(CameraFrame frame) => frame == guideFrame ? guideTrails : matchTrails;
 
         int trailViewer;
         float trailClock;
@@ -20,9 +35,7 @@ namespace Tide
             if (trailViewer != viewer || clock < trailClock)
             {
                 paths = new ConditionalWeakTable<Shot, FlightPath>();
-                smoke.Clear();
-                exhaust.Clear();
-                wakes.Clear();
+                matchTrails.Clear();
             }
             trailViewer = viewer;
             trailClock = clock;
@@ -228,13 +241,13 @@ namespace Tide
             float departure = look.Scale * .46f + look.Radius * 3.1f;
             path = new FlightPath(shot, port, clock - age, world.Tick, departure, aligned, look);
             paths.Add(shot, path);
-            if (aligned && !torpedo && path.Kind != ShotKind.Bomb) smoke.Add(path);
+            if (aligned && !torpedo && path.Kind != ShotKind.Bomb) matchTrails.Smoke.Add(path);
             return path;
         }
 
-        float TorpedoHeight(Vector3 point, float launchHeight, float time, float radius)
+        float TorpedoHeight(Vector3 point, float launchHeight, float time, float radius, float? seabed = null)
         {
-            float bed = world.Map.Height(Xz(point));
+            float bed = seabed ?? world.Map.Height(Xz(point));
             if (bed >= 0) return point.y;
             float floor = bed + Mathf.Min(1.5f * radius, -.5f * bed);
             float ceiling = -.55f - 1.6f * radius;
@@ -246,24 +259,32 @@ namespace Tide
         }
 
         void DrawProjectile(Camera camera, CameraFrame frame, Shot shot, Vector3 raw, float age, float clock,
-            float detail, bool friendly, int viewer, float finalFraction)
+            float detail, bool friendly, int viewer, float finalFraction, FlightPath preview = null)
         {
+            var trails = TrailsFor(frame);
+            var wakes = trails.Wakes;
+            var exhaust = trails.Exhausts;
             ShotKind kind = shot.Gun.Kind;
             bool torpedo = kind == ShotKind.Torpedo || kind == ShotKind.AntiTorpedo;
             bool strategic = kind == ShotKind.Nuke || kind == ShotKind.AntiNuke || kind == ShotKind.Tactical;
             bool rocket = Motor(kind);
             bool drop = kind == ShotKind.Bomb || torpedo;
-            var look = Projectile(shot.Emitter, shot.Gun, shot.Slot);
+            var native = Projectile(shot.Emitter, shot.Gun, shot.Slot);
+            var look = preview == null ? native : GuideRound(native);
             float scale = look.Scale;
             float pixel = camera.orthographicSize * 2 / Mathf.Max(camera.pixelHeight, 1);
             int step = Mathf.Max(0, Mathf.FloorToInt((shot.Age - .0001f) / World.Dt));
             float startTime = step * World.Dt;
-            var path = FindFlight(shot, clock, age, look);
+            var path = preview ?? FindFlight(shot, clock, age, look);
             if (path?.NoClearance == true) return;
             float muzzleTime = path?.MuzzleTime ?? 0f;
             if (age < muzzleTime) return;
             FreeFlight? launch = path?.Launch ?? shot.Launch;
             Vector3 origin = path != null && (path.Launch.HasValue || !launch.HasValue) ? path.Port.Point : shot.Origin;
+            // The guide compresses flight altitude to fit the camera. Sample the
+            // dive at cruise altitude, then project it back into the preview.
+            float heightScale = preview != null && torpedo && shot.Emitter.Layer == Layer.Air && origin.y > 0
+                ? origin.y / Mathf.Max(3, shot.Emitter.Altitude) : 1;
             if (!launch.HasValue) path?.Remember(step, shot.Prev);
             bool final = finalFraction >= 0;
             float duration = final ? ContactTime : World.Dt;
@@ -284,12 +305,17 @@ namespace Tide
             Vector3 At(float time)
             {
                 Vector3 p = Trajectory(time);
-                if (torpedo) p.y = TorpedoHeight(p, origin.y, time, look.Radius);
+                if (torpedo)
+                {
+                    p.y /= heightScale;
+                    p.y = heightScale * TorpedoHeight(p, origin.y / heightScale, time, native.Radius,
+                        preview == null ? null : -1f);
+                }
                 return p;
             }
             Vector3 point = At(age);
             if (!friendly && !world.Lit(viewer, Xz(point))) return;
-            if (finalFraction < 1 && (strategic || detail < 1))
+            if (preview == null && finalFraction < 1 && (strategic || detail < 1))
                 DrawProjectileMarker(frame.Canvas, point, shot, strategic, detail);
             var fx = frame.Flight;
             bool submerged = torpedo && point.y <= 0;
@@ -297,7 +323,7 @@ namespace Tide
             {
                 if (detail <= .03f) return;
                 const float spacing = World.Dt * .25f;
-                float from = Mathf.Max(path.NextPuff, age - World.Dt);
+                float from = preview == null ? Mathf.Max(path.NextPuff, age - World.Dt) : 0;
                 bool impact = finalFraction >= 1;
                 while (from < age && wakes.Count < WakeLimit)
                 {
@@ -328,7 +354,7 @@ namespace Tide
             {
                 float spacing = .27f * scale * Mathf.Max(.73f, look.Width);
                 float interval = Mathf.Clamp(spacing / speed, .002f, .016f);
-                path.NextPuff = Mathf.Max(path.NextPuff, age - World.Dt);
+                path.NextPuff = preview == null ? Mathf.Max(path.NextPuff, age - World.Dt) : 0;
                 while (path.NextPuff < age && exhaust.Count < 2400)
                 {
                     float time = path.NextPuff;
@@ -358,7 +384,13 @@ namespace Tide
             }
             bool close = fleet != null && detail > .18f && pixel < radius * 2.3f;
             Color body = submerged ? Color.Lerp(look.Tint, Spindrift, .74f) : look.Tint;
-            if (close)
+            if (preview != null)
+            {
+                if (length > .001f)
+                    GuideRounds.Add((look.Form, point, Quaternion.LookRotation(direction), length, body));
+                close = true;
+            }
+            else if (close)
                 fleet.DrawFlightBody(camera, look.Form, point, direction, look.Length, length, body);
             if (submerged)
             {

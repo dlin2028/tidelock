@@ -49,7 +49,8 @@ namespace Tide
 
         void BindLights(ScriptableRenderContext context, Camera camera)
         {
-            if (lastFrame == Time.frameCount && cameras.TryGetValue(camera, out var frame)) frame.Lights.Bind();
+            if (camera == guideCamera) guideFrame.Lights.Bind();
+            else if (lastFrame == Time.frameCount && cameras.TryGetValue(camera, out var frame)) frame.Lights.Bind();
             else FlightLights.Disable();
         }
     }

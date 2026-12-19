@@ -10,7 +10,7 @@ namespace Tide
         private readonly List<Unit> yieldingUnits = new List<Unit>();
 
         private static bool MotionYieldable(Unit u) =>
-            u.Ready && CommandMobile(u) && u.Layer != Layer.Air && !u.Paused &&
+            u.Ready && CommandMobile(u) && u.Layer != Layer.Air && !u.Paused && u.Launch?.Ramp == null &&
             u.First == null && u.Enhancing == Enhancement.None && u.Cargo.Count == 0;
 
         private bool MotionParkingSlot(Unit u, Vector2 goal, out Vector2 slot)
@@ -60,7 +60,7 @@ namespace Tide
                 Unit u = yieldingUnits[i];
                 float limit = MotionRadius(u) * 5;
                 if (!motionStates.TryGetValue(u.Id, out var state) || Tick >= state.ResumeUntil ||
-                    !MotionYieldable(u) || motionLoadRequests.ContainsKey(u.Id) ||
+                    !MotionYieldable(u) || RampInUse(u) || motionLoadRequests.ContainsKey(u.Id) ||
                     (u.Pos - state.Stand).sqrMagnitude < .01f ||
                     (u.Pos - state.Stand).sqrMagnitude > limit * limit)
                 {
@@ -156,7 +156,7 @@ namespace Tide
 
         private bool MotionYield(Unit u, Unit mover, Vector2 outward, Vector2 forward, int depth, ref int budget)
         {
-            if (depth >= 6 || budget <= 0 || !motionStates.TryGetValue(u.Id, out var state)) return false;
+            if (depth >= 6 || budget <= 0 || RampInUse(u) || !motionStates.TryGetValue(u.Id, out var state)) return false;
             if (state.Shifting) return false;
             if (state.ShiftTick == Tick) return true;
             float distance = Mathf.Min(u.Def.Radius * .25f, u.Def.Speed * Dt * .76f);
@@ -206,6 +206,7 @@ namespace Tide
                 foreach (Unit other in cell)
                 {
                     if (other == u || !MotionSolid(other) || other.Layer == Layer.Air) continue;
+                    if (other.Launch?.Ramp is FactoryRamp ramp && ramp.Blocks(u.Pos, dest, body.Radius)) return false;
                     Vector2 delta = other.Pos - u.Pos;
                     float t = Vector2.Dot(delta, step);
                     if (t <= 0 || Mathf.Abs(other.Y - u.Y) > Mathf.Max(1.6f, Mathf.Min(u.Def.Radius, other.Def.Radius))) continue;

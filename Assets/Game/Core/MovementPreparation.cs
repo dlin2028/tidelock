@@ -31,6 +31,8 @@ namespace Tide
             Config = source.Config;
             Map = source.Map;
             reserveLanes = source.reserveLanes;
+            LandRamps = source.LandRamps;
+            cargoHoists = source.cargoHoists;
             Specs = source.Specs;
             Players = source.Players;
             across = source.across;
@@ -126,6 +128,10 @@ namespace Tide
             yieldingUnits.Clear();
             foreach (Unit u in preview.yieldingUnits)
                 if (Get(u.Id) is Unit active) yieldingUnits.Add(active);
+            // Factory exits use the same right-of-way decisions in the industry phase.
+            motionLoadRequests.Clear();
+            foreach (var request in preview.motionLoadRequests)
+                motionLoadRequests.Add(request.Key, Get(request.Value.Id));
             MotionSyncCargo();
             RetireMovement();
             preview.RetireMovement();
@@ -171,6 +177,8 @@ namespace Tide
             to.BroodExpiry = u.BroodExpiry;
             to.Burrowed = u.Burrowed;
             to.Launch = u.Launch;
+            to.LaunchStep = u.LaunchStep;
+            to.DoorOpenUntil = u.DoorOpenUntil;
             to.Prev = u.Prev;
             to.PrevFacing = u.PrevFacing;
             to.PrevHeight = u.PrevHeight;
@@ -184,6 +192,7 @@ namespace Tide
             to.Goal = u.Goal;
             to.NextPath = u.NextPath;
             to.Carrier = u.Carrier;
+            to.Hoist = u.Hoist;
             CopyList(u.Cargo, to.Cargo);
             CopyList(u.Orders, to.Orders);
             CopyList(u.Route, to.Route);

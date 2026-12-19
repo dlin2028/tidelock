@@ -323,7 +323,7 @@ namespace Tide
                 HudToggleDrawer(HudDrawer.Team);
             if (Button(7, HudIcon.Formation, hudTeal, "Selection filters  •  Alt+" + BindingLabel("Selection filters", KeyCode.N),
                 hudDrawer == HudDrawer.Selection)) HudToggleDrawer(HudDrawer.Selection);
-            if (Button(8, HudIcon.Label, hudText, "Unit guide  •  /")) OpenGuide(Lead?.Def);
+            if (Button(8, HudIcon.Label, hudText, "Unit guide  •  /")) OpenGuide();
             if (HudPill(Cell(9), "F1", false, true, "Controls, key labels and bindings")) ServicePanel(3);
         }
 

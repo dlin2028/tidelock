@@ -217,7 +217,6 @@ namespace Tide
         private readonly Material armorMaterial;
         private readonly Material shadowMaterial;
         private readonly Batch groundShadow;
-        private Batch sling;
         private readonly Plane[] view = new Plane[6];
         private readonly Dictionary<(Spec, int), Design> designs = new Dictionary<(Spec, int), Design>();
         private readonly Dictionary<int, UnityEngine.Pose?> selectionPoses = new();
@@ -300,7 +299,10 @@ namespace Tide
                 float scale = ScaleOf(u);
                 var center = V(p.x, u.Y + scale * .42f, p.y);
                 if (d.Debris && scale * cam.pixelHeight < 1.5f * cam.orthographicSize) continue;
-                if (!InsideView(center, scale * 2.9f)) continue;
+                float extent = scale * 2.9f;
+                if (u.Cargo.Count > 0 && u.Layer == Layer.Air)
+                    extent = Mathf.Max(extent, u.Y - world.Map.Height(p) + scale);
+                if (!InsideView(center, extent)) continue;
                 if (world.Seen(game.Viewer, u) != Visibility.Visible) continue;
                 Design design = GetDesign(d, u.Id);
                 DrawUnit(game, cam, u, design, p, scale, alpha, visualTime);
@@ -310,50 +312,6 @@ namespace Tide
             game.QueueConstructionModels(this, cam);
             foreach (Batch batch in batches) batch.Flush(cam);
             FlushTrails(cam);
-        }
-
-        void DrawSling(Game game, Camera camera, Unit lift, Vector3 origin, Quaternion rotation,
-            float scale, float alpha, bool small)
-        {
-            if (sling == null)
-            {
-                var bar = new Forge();
-                bar.Box(0, 0, .055f, .055f, 0, 1, Dark);
-                sling = Register(bar, "Cargo sling");
-            }
-            int count = lift.Cargo.Count;
-            int columns = Mathf.CeilToInt(Mathf.Sqrt(count));
-            int rows = (count + columns - 1) / columns;
-            float pitch = scale * 1.95f / columns;
-            foreach (int id in lift.Cargo)
-                if (world.Get(id) is Unit load) pitch = Mathf.Max(pitch, 2.05f * ScaleOf(load));
-            for (int i = 0; i < count; i++)
-            {
-                var passenger = world.Get(lift.Cargo[i]);
-                if (passenger == null || passenger.Carrier != lift.Id) continue;
-                var design = GetDesign(passenger.Def, passenger.Id);
-                var tint = game.Team(passenger.Owner);
-                int row = i / columns;
-                int across = Mathf.Min(columns, count - row * columns);
-                float x = (i % columns - (across - 1) * .5f) * pitch;
-                float z = (row - (rows - 1) * .5f) * pitch;
-                float size = ScaleOf(passenger);
-                Vector3 anchor = origin + rotation * V(Mathf.Clamp(x, -.65f * scale, .65f * scale), 0, Mathf.Clamp(z, -.65f * scale, .65f * scale));
-                Vector3 basePoint = origin + rotation * V(x, 0, z) - Vector3.up * (size * design.Height + .46f);
-                basePoint.y = Mathf.Max(basePoint.y, world.Map.Height(new Vector2(basePoint.x, basePoint.z)));
-                var state = new Vector4(alpha, basePoint.y + size * design.Height, 1, 0);
-                DrawConstruction(camera, design, Matrix4x4.TRS(basePoint, rotation, Vector3.one * size), tint, state, small,
-                    unitId: passenger.Id);
-                if (small) continue;
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    Vector3 foot = basePoint + rotation * V(side * .4f * size, .25f * size, 0);
-                    Vector3 cable = anchor - foot;
-                    if (cable.y <= .01f) continue;
-                    sling.Add(camera, Matrix4x4.TRS(foot, Quaternion.FromToRotation(Vector3.up, cable),
-                        V(1, cable.magnitude, 1)), tint, state);
-                }
-            }
         }
 
         internal void QueueConstructionModel(Camera camera, Spec spec, Vector2 point, Color tint)
@@ -767,7 +725,7 @@ namespace Tide
 
             if (drive != null && u.Launch == null && y > .02f)
                 y -= drive.Compression * scale;
-            if (u.Launch != null) DepartureAttitude(u, launch, ref y, ref pitch, ref roll, ref gear);
+            if (u.Launch != null && !u.Launch.Ramp.HasValue) DepartureAttitude(u, launch, ref y, ref pitch, ref roll, ref gear);
             var position = V(p.x, y, p.y);
             Quaternion orientation = Quaternion.Euler(pitch, yaw, roll);
             if (u.Launch == null && !neutral && !u.Def.Building && (u.Layer == Layer.Land || u.Layer == Layer.Amphibious)
@@ -783,7 +741,8 @@ namespace Tide
             }
             if (u.Role == Role.Scout && u.Def.Faction == 3 && tracks.TryGetValue(u, out var wheel))
                 position -= orientation * (Vector3.up * (wheel.Burrow * scale));
-            if (u.Launch != null) LeaveDeck(u, launch, ref position, ref orientation);
+            if (u.Launch?.Ramp is FactoryRamp ramp) RideRamp(u, ramp, p, design.Length * scale, ref position, ref orientation);
+            else if (u.Launch != null) LeaveDeck(u, launch, ref position, ref orientation);
             if (gear > 0) SettleAircraft(u, p, scale, gear, ref position, ref orientation);
             if (!neutral) ReactToFire(u, scale, ref position, ref orientation);
             if (stride != null)
@@ -819,8 +778,11 @@ namespace Tide
             }
             design.Body.Add(cam, Matrix4x4.TRS(position, orientation, size), livery, state, small, bodyPulse, u.Id,
                 medium: diameterPixels < 84);
-            if (world.FieldSupport && u.Layer == Layer.Air && u.Cargo.Count > 0)
-                DrawSling(game, cam, u, position, orientation, scale, alpha, small);
+            if (world.FieldSupport && u.Layer == Layer.Air && u.Def.Capacity > 0)
+            {
+                if (u.Cargo.Count > 0) DrawSling(game, cam, u, position, orientation, scale, alpha, small);
+                if (!small && u.Ready && !world.AircraftGrounded(u)) Downwash(game, cam, u, position, scale, alpha);
+            }
             if (gear > 0 && !small && !design.Skids) DrawGear(cam, u.Def, position, orientation, size, livery, state, gear);
             HullPose last = close && !small && !u.Def.Building
                 ? RememberPose(u.Id, design, orientation, position.y, gear) : null;
@@ -843,10 +805,13 @@ namespace Tide
                 if (last != null) last.Parts[index++] = new UnityEngine.Pose(pivot, local);
                 Vector3 localPosition = position + orientation * (pivot * scale);
                 Quaternion rotation = orientation * local;
+                Vector3 partSize = size;
+                if (part.Motion == Motion.Ramp && world.LandRamps && u.Def.Factory == Branch.Land)
+                    FitRamp(u, part, cycle, localPosition, orientation, ref rotation, ref partSize);
                 Vector4 pulse = close && part.Motion == Motion.Gun
                     ? Respond(u, part.Index, part.Barrel, part.Tip, part.Tips, Vector3.forward, localPosition, rotation, scale)
                     : default;
-                part.Batch.Add(cam, Matrix4x4.TRS(localPosition, rotation, size), livery, state, small, pulse, u.Id);
+                part.Batch.Add(cam, Matrix4x4.TRS(localPosition, rotation, partSize), livery, state, small, pulse, u.Id);
                 if (part.Motion == Motion.Torso && u.Role == Role.Commander)
                     AttachCommanderUpgrades(u, part, localPosition, rotation, scale, close);
                 if (part.Motion == Motion.Fabricator && cycle.Work > 0)
@@ -894,12 +859,12 @@ namespace Tide
             return Quaternion.FromToRotation(Vector3.up, V(-dx, 2 * radius, -dz));
         }
 
-        private void DrawContact(Camera cam, Unit u, Design design, Vector2 p, float scale, float yaw, float alpha)
+        private void DrawContact(Camera cam, Unit u, Design design, Vector2 p, float scale, float yaw, float alpha, float? height = null)
         {
             Field field = world.Map;
             float ground = field.Height(p);
             if (ground < -.2f) return;
-            float gap = Mathf.Max(0, u.Y - ground);
+            float gap = Mathf.Max(0, (height ?? u.Y) - ground);
             float opacity = Mathf.Lerp(.62f, .22f, Mathf.Clamp01(gap / 18)) * alpha;
             if (u.Role == Role.Tree) opacity *= .80f;
             bool wreck = u.Role == Role.Wreck;

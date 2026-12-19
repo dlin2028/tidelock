@@ -33,6 +33,8 @@ namespace Tide
         readonly bool adaptiveStrategy;
         readonly bool tutorialOpponent;
         internal bool FactoryLaunches { get; }
+        internal bool LandRamps { get; }
+        readonly bool cargoHoists;
         public float Size => Map.Size;
         public readonly Setup Config;
         public readonly Player[] Players;
@@ -67,6 +69,8 @@ namespace Tide
             scaledProjectiles = replayVersion >= 19;
             freeProjectiles = replayVersion >= 20;
             FactoryLaunches = replayVersion >= 21;
+            LandRamps = replayVersion >= 48;
+            cargoHoists = replayVersion >= 49;
             reserveLanes = replayVersion >= 45;
             adaptiveStrategy = replayVersion >= 23;
             tutorialOpponent = replayVersion >= 46 && config.Guided;

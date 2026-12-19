@@ -40,7 +40,7 @@ namespace Tide
             if (age >= duration) return;
             float front = age / burst;
             float t = age / duration;
-            float ground = world.Map.Height(Xz(pos));
+            float ground = frame == guideFrame ? 0 : world.Map.Height(Xz(pos));
             bool surface = pos.y - Mathf.Max(0, ground) < size * .75f + 1.2f;
             bool water = surface && ground < -.05f;
             bool submerged = water && !strategic && (ruin?.Impact.y ?? flash.Pos.y) < -.35f;
@@ -179,7 +179,7 @@ namespace Tide
                 if (u <= 0 || u >= 1) continue;
                 float distance = reach * (.34f + .67f * Hash01(seed + 7, i)) * u * (2 - u);
                 Vector3 p = origin + skid * Hash01(seed + 22, i) + Radial(seed + i * 2.4f + Hash01(seed, i)) * distance;
-                float ground = world.Map.Height(Xz(p));
+                float ground = fx == guideFrame?.Flight ? 0 : world.Map.Height(Xz(p));
                 bool water = ground < -.05f;
                 float w = reach * (.091f + .187f * u + .064f * Hash01(seed + 9, i));
                 float strength = Mathf.Min(1, u * 8) * (1 - u);

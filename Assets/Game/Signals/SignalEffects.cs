@@ -39,7 +39,7 @@ namespace Tide
 
         void DrawNavalFire(CameraFrame frame, Vector3 pos, in Flash hit, float size, float age, float duration)
         {
-            bool submerged = hit.Pos.y < -.65f && world.Map.Height(Xz(hit.Pos)) < -.05f;
+            bool submerged = hit.Pos.y < -.65f && (frame == guideFrame ? guideWater : world.Map.Height(Xz(hit.Pos)) < -.05f);
             var fx = submerged ? frame.Submerged : frame.Flight;
             if (fx.Count >= 2048) return;
 
@@ -111,7 +111,7 @@ namespace Tide
             bool surface = hit.TerrainImpact is Vector3 point &&
                 (hit.Kind == "hit" || (point - hit.Pos).sqrMagnitude < .001f);
             bool water = (torpedo || hit.Pos.y <= .15f || surface && hit.Pos.y < .4f)
-                && world.Map.Height(Xz(pos)) < -.05f;
+                && (frame == guideFrame ? guideWater : world.Map.Height(Xz(pos)) < -.05f);
             bool deep = water && torpedo && hit.Pos.y < -.65f;
             var fx = deep ? frame.Submerged : frame.Flight;
             if (fx.Count >= 2048) return;

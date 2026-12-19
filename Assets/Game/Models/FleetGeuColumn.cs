@@ -23,7 +23,7 @@ namespace Tide
                 Role.Carrier or Role.Battleship => V(.642f, .597f, 1.196f),
                 Role.Sonar => V(.81f, .77f, 1.075f),
                 _ when d.Layer == Layer.Naval => V(.718f, .654f, 1.157f),
-                Role.Ark or Role.Behemoth => V(.834f, 1, 1.091f),
+                Role.Ark or Role.Behemoth => FactoryRamp.FoundryProfile,
                 Role.Scout => V(.849f, .874f, 1.083f),
                 Role.Engineer when d.MadeAt == Branch.Naval => V(.788f, .826f, 1.151f),
                 Role.Engineer => V(.793f, .831f, 1.12f),

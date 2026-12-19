@@ -89,7 +89,7 @@ namespace Tide
         };
 
         void DrawImpact(CameraFrame frame, Camera camera, Vector3 pos, in Flash hit, in Impact impact,
-            float age, float detail, bool heavy)
+            float age, float detail, bool heavy, float? floor = null)
         {
             var look = impact.Look;
             var cue = look.Cue;
@@ -100,6 +100,7 @@ namespace Tide
                 or PayloadCue.Caldera or PayloadCue.Furnace or PayloadCue.EstuarySalvo or PayloadCue.Scoriac;
             float size = breach ? Mathf.Clamp(.74f * Mathf.Sqrt(impact.Size * hit.Radius), impact.Size, 1.84f * impact.Size)
                 : impact.Size * .8f;
+            if (frame == guideFrame) size = Mathf.Max(size, .135f * guideSpan);
             float t = age / impact.Duration;
             float pixel = 2 * camera.orthographicSize / Mathf.Max(1, camera.pixelHeight);
             bool close = detail > .24f && (heavy || fx.Count < 2048) && size > 4 * pixel;
@@ -118,7 +119,7 @@ namespace Tide
             Vector3 axis = incoming.sqrMagnitude > .0001f ? incoming.normalized : Radial(Hash01(seed, 73) * 2 * Mathf.PI);
             Vector3 side = Vector3.Cross(Vector3.up, axis);
 
-            float ground = world.Map.Height(Xz(pos));
+            float ground = floor ?? world.Map.Height(Xz(pos));
             bool contact = hit.TerrainImpact is Vector3 point && (hit.Kind == "hit" || (point - hit.Pos).sqrMagnitude < .001f);
             bool water = ground < -.05f && (hit.Pos.y <= .15f || contact && hit.Pos.y < .4f
                 || hit.Gun?.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo);
@@ -147,7 +148,7 @@ namespace Tide
                 _ => impact.Tint
             };
 
-            if (heavy && impact.Pressure > .25f && age < .2f)
+            if (frame != guideFrame && heavy && impact.Pressure > .25f && age < .2f)
                 Impacts.Add((pos, age, .25f * impact.Pressure));
 
             if (world.SiegeRules && hit.Gun?.Battery == true && heavy && burst < .9f &&
@@ -161,7 +162,8 @@ namespace Tide
                 for (int i = 0; i <= 32; i++)
                 {
                     Vector2 p = Xz(pos + Radial(i * Mathf.PI / 16) * reach);
-                    Vector3 next = Surface(p, .09f + size * .026f);
+                    float height = .09f + size * .026f;
+                    Vector3 next = floor.HasValue ? new Vector3(p.x, height, p.y) : Surface(p, height);
                     if (i > 0) fx.Streak(last, next, size * .053f, size * .053f, rim, rim);
                     if ((i & 1) != 0)
                         fx.Puff(next, size * (.22f + .56f * spread) * (.75f + .5f * Hash01(seed, i)),
@@ -178,7 +180,10 @@ namespace Tide
             else
             {
                 bool hull = !contact && hit.Flight != null && hit.Gun?.Hits is not (Targets.Air or Targets.None);
-                if (hull)
+                // Lift the contact toward the studio camera without moving it on screen.
+                if (hull && frame == guideFrame)
+                    pos -= camera.transform.forward * (.12f * guideSpan);
+                else if (hull)
                 {
                     var outward = incoming.sqrMagnitude > .0001f ? -axis : Vector3.zero;
                     pos += outward * .16f + Vector3.up * .12f;

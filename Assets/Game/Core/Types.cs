@@ -177,7 +177,8 @@ namespace Tide
         public bool Dead, Paused, Off, Repeat, Diving, AutoCharge, Cloaked, Active=true;
         internal bool PowerStarved;
         internal FactoryLaunch Launch;
-        internal int DoorOpenUntil;
+        internal CargoHoist Hoist;
+        internal int DoorOpenUntil, LaunchStep, RampUnitId;
         public string Upgrade="";
         public Enhancement Enhancing;
         public readonly List<Enhancement> Enhancements=new List<Enhancement>();

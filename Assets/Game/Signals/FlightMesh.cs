@@ -140,13 +140,18 @@ namespace Tide
         public void Draw(Material material)
         {
             if (positions.Count == 0 || material == null || view == null) return;
+            Graphics.DrawMesh(Upload(), Matrix4x4.identity, material, 0, view, 0, null,
+                ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+        }
+
+        internal Mesh Upload()
+        {
             mesh.Clear(true);
             mesh.SetVertices(positions);
             mesh.SetColors(colors);
             mesh.SetUVs(0, parameters);
             mesh.SetTriangles(indices, 0, positions.Count / 4 * 6, 0, true);
-            Graphics.DrawMesh(mesh, Matrix4x4.identity, material, 0, view, 0, null,
-                ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+            return mesh;
         }
 
         public void Dispose() => UnityEngine.Object.Destroy(mesh);

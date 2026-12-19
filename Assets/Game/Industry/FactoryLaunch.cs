@@ -2,13 +2,57 @@ using UnityEngine;
 
 namespace Tide
 {
+    // Distances are in factory radii before the mobile foundry's hull profile is applied.
+    internal readonly struct FactoryRamp
+    {
+        internal static readonly Vector3 FoundryProfile = new Vector3(.834f, 1, 1.091f);
+        internal static float Level(bool rear) => rear ? .594f : .218f;
+        internal static float Pivot(bool rear) => rear ? -1.33f : .918f;
+        internal static float Length(bool rear) => rear ? -.87f : .49f;
+        internal static float Angle(bool rear) => rear ? -39 : 25;
+        internal static float Span(bool rear) => rear ? .259f : .391f;
+
+        internal readonly Vector2 Forward, Hinge, Foot;
+        internal readonly float Run, Ground, HalfWidth;
+
+        internal FactoryRamp(Unit factory, Vector2 forward, Field map)
+        {
+            bool rear = !factory.Def.Building;
+            float scale = factory.Def.Radius * (rear ? FoundryProfile.z : 1);
+            HalfWidth = Span(rear) * factory.Def.Radius * (rear ? FoundryProfile.x : 1);
+            Forward = forward;
+            Hinge = factory.Pos + forward * (Mathf.Abs(Pivot(rear)) * scale);
+            Run = Mathf.Abs(Length(rear)) * scale * Mathf.Cos(Angle(rear) * Mathf.Deg2Rad);
+            Foot = Hinge + forward * Run;
+            Ground = map.Height(Foot);
+        }
+
+        internal float Along(Vector2 point) => Vector2.Dot(point - Hinge, Forward);
+
+        internal float DistanceSquared(Vector2 point)
+        {
+            Vector2 offset = point - Hinge;
+            float across = Mathf.Abs(offset.x * Forward.y - offset.y * Forward.x);
+            float dx = Mathf.Max(0, across - HalfWidth);
+            float dz = Mathf.Max(0, Mathf.Abs(Along(point) - Run * .5f) - Run * .5f);
+            return dx * dx + dz * dz;
+        }
+
+        internal bool Blocks(Vector2 from, Vector2 to, float radius)
+        {
+            float distance = DistanceSquared(to);
+            return distance < radius * radius && distance < DistanceSquared(from);
+        }
+    }
+
     internal sealed class FactoryLaunch
     {
         internal readonly Vector2 Start, Gate;
         internal readonly float Deck, Scale;
         internal readonly int Ticks, FactoryId;
+        internal readonly FactoryRamp? Ramp;
 
-        internal FactoryLaunch(World.FactoryBay bay, Vector2 gate, int ticks, int factoryId)
+        internal FactoryLaunch(World.FactoryBay bay, Vector2 gate, int ticks, int factoryId, FactoryRamp? ramp)
         {
             Start = bay.Position;
             Gate = gate;
@@ -16,6 +60,7 @@ namespace Tide
             Scale = bay.Scale;
             Ticks = ticks;
             FactoryId = factoryId;
+            Ramp = ramp;
         }
 
         internal static Vector2 Position(Vector2 start, Vector2 gate, Vector2 end, float t) =>
@@ -46,7 +91,7 @@ namespace Tide
                     Branch.Air when factory.Def.Building => baseY + .222f * radius + product.Radius * .32f,
                     Branch.Air => baseY + (AircraftDeckHeight(product, factory) - factory.Y),
                     Branch.Naval when !rear => .12f,
-                    _ => baseY + radius * (rear ? .594f : .218f)
+                    _ => baseY + radius * FactoryRamp.Level(rear)
                 };
                 Scale = product.MadeAt == Branch.Naval ? Mathf.Min(product.Radius, .51f * radius) : product.Radius;
             }
@@ -81,14 +126,28 @@ namespace Tide
                 return IndustryExit(factory, d, out var position) ? Add(d, factory.Owner, position) : null;
 
             var bay = new FactoryBay(factory, d, 1);
-            if (!FindLaunchRoute(factory, d, bay, out Vector2 gate, out Vector2 end)) return null;
+            FactoryRamp? ramp = null;
+            Vector2 gate, end;
+            if (LandRamps && factory.Def.Factory == Branch.Land)
+            {
+                if (RampInUse(factory)) return null;
+                var track = new FactoryRamp(factory, bay.Forward, Map);
+                ramp = track;
+                gate = track.Hinge;
+                end = track.Foot + bay.Forward * (MotionRadius(d) + .1f);
+                int steps = Mathf.CeilToInt(Vector2.Distance(gate, end));
+                for (int i = 0; i <= steps; i++)
+                    if (!Map.Pass(Vector2.Lerp(gate, end, i / (float)steps), d.Layer, d.Radius)) return null;
+                if (!RampClear(factory, d, bay.Position, end, track)) return null;
+            }
+            else if (!FindLaunchRoute(factory, d, bay, out gate, out end)) return null;
 
             float distance = Vector2.Distance(bay.Position, gate) + Vector2.Distance(gate, end);
             float seconds = d.Layer == Layer.Air ? Mathf.Sqrt(2 * distance / Mathf.Max(1, d.Accel))
                 : distance * 1.4f / d.Speed;
             int ticks = Mathf.CeilToInt(Mathf.Max(.7f, seconds) / Dt);
             Unit product = Add(d, factory.Owner, bay.Position);
-            product.Launch = new FactoryLaunch(bay, gate, ticks, factory.Id);
+            product.Launch = new FactoryLaunch(bay, gate, ticks, factory.Id, ramp);
             product.Goal = end;
             product.Facing = bay.Facing;
             product.Y = bay.Height;
@@ -98,7 +157,50 @@ namespace Tide
             product.PrevHeight = previous.Height;
             foreach (var mount in product.Mounts) mount.Yaw = mount.PrevYaw = bay.Facing;
             factory.DoorOpenUntil = Tick + ticks;
+            if (ramp.HasValue) factory.RampUnitId = product.Id;
             return product;
+        }
+
+        bool RampInUse(Unit factory) => LandRamps && factory.Def.Factory == Branch.Land &&
+            factory.DoorOpenUntil > 0 && factory.DoorOpenUntil >= Tick;
+
+        bool RampClear(Unit mover, Spec product, Vector2 start, Vector2 end, FactoryRamp ramp)
+        {
+            Vector2 forward = ramp.Forward;
+            float radius = MotionRadius(product);
+            float length = Vector2.Distance(start, end);
+            Vector2 right = new Vector2(forward.y, -forward.x);
+            bool clear = true, deploying = mover.Launch == null;
+            foreach (Unit other in Nearby(start, length + radius + 18))
+            {
+                if (other == mover || other.Id == mover.Launch?.FactoryId ||
+                    other.Layer == Layer.Air || !MotionSolid(other)) continue;
+                Vector2 offset = other.Pos - start;
+                float along = Vector2.Dot(offset, forward);
+                Vector2 closest = start + forward * Mathf.Clamp(along, 0, length);
+                float otherRadius = MotionRadius(other);
+                float gap = radius + otherRadius;
+                if (deploying && other.Launch?.Ramp != null && (other.Goal - end).sqrMagnitude < gap * gap)
+                    return false;
+                if ((other.Pos - closest).sqrMagnitude >= gap * gap && !IndustryOverlap(product, closest, other) &&
+                    (!deploying || ramp.DistanceSquared(other.Pos) >= otherRadius * otherRadius)) continue;
+                clear = false;
+                if (!MotionYieldable(other) || !Allies(mover.Owner, other.Owner) ||
+                    motionLoadRequests.ContainsKey(other.Id)) continue;
+
+                // A parked unit should stay beside the exit instead of returning to the next vehicle's path.
+                float side = Vector2.Dot(offset, right);
+                bool goRight = Mathf.Abs(side) < .01f ? other.Id % 2 == 0 : side > 0;
+                Vector2 outward = goRight ? right : -right;
+                int budget = 14;
+                if (MotionYield(other, mover, outward, forward, 0, ref budget))
+                {
+                    var state = motionStates[other.Id];
+                    state.Stand = other.Pos;
+                    if (deploying) MotionHeight(other, state);
+                }
+            }
+            return clear;
         }
 
         bool FindLaunchRoute(Unit factory, Spec d, FactoryBay bay, out Vector2 gate, out Vector2 end)
@@ -151,6 +253,29 @@ namespace Tide
         bool AdvanceLaunch(Unit u)
         {
             FactoryLaunch launch = u.Launch;
+            if (launch.Ramp is FactoryRamp ramp)
+            {
+                if (u.LaunchStep >= launch.Ticks)
+                {
+                    u.Launch = null;
+                    return false;
+                }
+                float progress = Mathf.SmoothStep(0, 1, (u.LaunchStep + 1f) / launch.Ticks);
+                Vector2 point = Vector2.Lerp(launch.Start, u.Goal, progress);
+                if (!RampClear(u, u.Def, u.Pos, point, ramp))
+                {
+                    u.Velocity = Vector2.zero;
+                    if (Get(launch.FactoryId) is Unit factory) factory.DoorOpenUntil++;
+                    return true;
+                }
+                u.LaunchStep++;
+                u.Velocity = (point - u.Pos) / Dt;
+                u.Pos = point;
+                float along = ramp.Along(point);
+                u.Y = along < ramp.Run ? Mathf.Lerp(launch.Deck, ramp.Ground, along / ramp.Run)
+                    : MotionSurfaceHeight(u, point);
+                return true;
+            }
             int age = Tick - u.Birth;
             if (age > launch.Ticks)
             {

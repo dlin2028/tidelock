@@ -130,12 +130,7 @@ namespace Tide
             float length, float visibleLength, Color tint)
         {
             if (disposed || form.RadiusPerLength <= 0 || visibleLength < .002f || direction.sqrMagnitude < .0001f) return;
-            if (!flightBodies.TryGetValue(form, out var batch))
-            {
-                var mesh = FlightModel(form).Finish($"{form.Faction} {form.Shape} {form.Cap}");
-                batch = new Batch(mesh, armorMaterial, ShadowCastingMode.Off);
-                flightBodies.Add(form, batch);
-            }
+            var batch = FlightBody(form);
             activeFlightBodies.Add(batch);
             direction.Normalize();
             var rotation = Quaternion.LookRotation(direction, Mathf.Abs(direction.y) > .98f ? Vector3.right : Vector3.up);
@@ -147,6 +142,17 @@ namespace Tide
                 state = new Vector4(1, visibleLength - Vector3.Dot(direction, head), -2, 1);
             }
             batch.Add(camera, Matrix4x4.TRS(head, rotation, Vector3.one * length), tint, state, pulse: plane);
+        }
+
+        Batch FlightBody(ProjectileForm form)
+        {
+            if (!flightBodies.TryGetValue(form, out var batch))
+            {
+                var mesh = FlightModel(form).Finish($"{form.Faction} {form.Shape} {form.Cap}");
+                batch = new Batch(mesh, armorMaterial, ShadowCastingMode.Off);
+                flightBodies.Add(form, batch);
+            }
+            return batch;
         }
 
         internal void FlushFlightBodies(Camera camera)

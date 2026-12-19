@@ -45,6 +45,9 @@ namespace Tide
         public ProjectileLook WithTint(Color tint) =>
             new ProjectileLook(Form, Trail, Scale, Length, Radius, Reach, Width, tint, Impact);
 
+        public ProjectileLook ScaledBy(float factor) =>
+            new ProjectileLook(Form, Trail, Scale * factor, Length * factor, Radius * factor, Reach, Width, Tint, Impact);
+
         internal static PayloadCue CueFor(Spec emitter, Gun gun)
         {
             if (gun?.Debuff == Debuff.Corrode) return PayloadCue.Corrosive;

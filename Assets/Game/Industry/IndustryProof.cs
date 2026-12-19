@@ -9,6 +9,8 @@ namespace Tide
         {
             StreamingConstruction();
             ProductionAndTech();
+            LandLaunches();
+            RampTraffic();
             NavalLaunches();
             LayoutAndPower();
             SalvageAndCapture();
@@ -94,6 +96,101 @@ namespace Tide
             Step(w, 4);
             Check(!w.CanMake(support, engineer) && w.CanMake(support, tank)
                 && support.Project == paid && support.Queue.Count == 1, "HQ destruction stalls high-tier queue and preserves work");
+        }
+
+        static void LandLaunches()
+        {
+            foreach (bool rear in new[] { false, true })
+            {
+                using var w = TestWorld(slope: rear ? .05f : 0);
+                var yard = w.Add(rear ? w.Specs["0.bastion4"] : w.Specs["0.land1"], 0, new Vector2(100, 100));
+                yard.Facing = yard.PrevFacing = 90;
+                Vector2 forward = rear ? Vector2.left : Vector2.right;
+                var tank = w.Specs["0.tank1"];
+                var rally = yard.Pos + Vector2.up * 25;
+                Issue(w, yard, ActionKind.Rally, pos: rally);
+                Issue(w, yard, ActionKind.Train, text: tank.Id);
+                yard.Project = 1;
+                w.Step(null);
+                var unit = w.Units.Find(u => u.Def == tank);
+                Check(unit?.Launch?.Ramp != null, "a vehicle starts on the factory deck");
+                var launch = unit.Launch;
+                var ramp = launch.Ramp.Value;
+                if (rear) Issue(w, yard, ActionKind.Move, pos: yard.Pos + Vector2.up * 35);
+                bool crossed = false;
+                for (int i = 0; i < launch.Ticks; i++)
+                {
+                    w.Step(null);
+                    Vector2 offset = unit.Pos - yard.Pos;
+                    float along = ramp.Along(unit.Pos);
+                    if (along > 0 && along < ramp.Run) crossed = true;
+                    float expected = along >= ramp.Run ? w.Map.Height(unit.Pos) :
+                        Mathf.Lerp(launch.Deck, w.Map.Height(ramp.Foot), along / ramp.Run);
+                    Check(Mathf.Abs(offset.y) < .001f && Vector2.Dot(unit.Pos - unit.Prev, forward) > 0 &&
+                        Mathf.Abs(unit.Y - expected) < .001f, "the vehicle follows the deck and ramp centerline through touchdown");
+                }
+                Check(crossed && ramp.Along(unit.Pos) >= ramp.Run + tank.Radius && unit.First?.Pos == rally,
+                    "the entire vehicle clears the ramp before turning toward its rally point");
+                w.Step(null);
+                Check(unit.Launch == null, "normal steering resumes once the vehicle is clear");
+            }
+        }
+
+        static void RampTraffic()
+        {
+            using var w = TestWorld();
+            var yard = w.Add(w.Specs["0.land1"], 0, new Vector2(100, 100));
+            var tank = w.Specs["0.tank1"];
+            var blocker = w.Add(w.Specs["0.scout1"], 0, yard.Pos + Vector2.up * 5.6f);
+            blocker.Paused = true;
+            Issue(w, yard, ActionKind.Train, text: tank.Id);
+            yard.Project = 1;
+            Step(w, 12);
+            Check(yard.Project == 1 && yard.Queue.Count == 1 && !w.Units.Exists(u => u.Def == tank),
+                "a blocked ramp holds paid production instead of sending it out through a wall");
+            blocker.Paused = false;
+            for (int i = 0; i < 40 && yard.Queue.Count > 0; i++) w.Step(null);
+            Unit unit = w.Units.Find(u => u.Def == tank);
+            Check(unit?.Launch?.Ramp is FactoryRamp track && track.DistanceSquared(blocker.Pos) >=
+                blocker.Def.Radius * blocker.Def.Radius,
+                "idle friendly traffic yields beside the ramp");
+
+            var cross = w.Add(tank, 0, unit.Goal);
+            cross.Paused = true;
+            Step(w, unit.Launch.Ticks + 3);
+            Check(unit.Launch != null && unit.Pos == unit.Prev && unit.Velocity == Vector2.zero &&
+                yard.DoorOpenUntil >= w.Tick && Vector2.Distance(unit.Pos, cross.Pos) >= 2 * tank.Radius,
+                "new traffic stops a departure without overlap or ramp retraction");
+            w.Remove(cross);
+            var first = unit.Pos;
+            w.Step(null);
+            Check(unit.Pos.y > first.y && (unit.Pos - first).magnitude < tank.Speed * World.Dt * 1.1f,
+                "a stopped vehicle resumes from its position without jumping ahead");
+            Step(w, 40);
+            Check(unit.Launch == null && yard.Queue.Count == 0, "the cleared exit completes exactly one launch");
+
+            w.Remove(blocker);
+            for (int i = 0; i < 4; i++)
+            {
+                Issue(w, yard, ActionKind.Train, text: tank.Id);
+                yard.Project = 1;
+                for (int j = 0; j < 100 && yard.Queue.Count > 0; j++) w.Step(null);
+                Check(yard.Queue.Count == 0, "successive vehicles without rally orders make room for the next one");
+            }
+            Unit last = w.Get(yard.RampUnitId);
+            var ramp = last.Launch.Ramp.Value;
+            var scout = w.Add(w.Specs["0.scout1"], 0, ramp.Foot + Vector2.left * 7);
+            scout.Facing = scout.PrevFacing = 90;
+            Issue(w, scout, ActionKind.Move, pos: ramp.Foot + Vector2.right * 7);
+            for (int i = 0; i < last.Launch.Ticks; i++)
+            {
+                w.Step(null);
+                Check(ramp.DistanceSquared(scout.Pos) >= scout.Def.Radius * scout.Def.Radius &&
+                    Vector2.Distance(last.Pos, scout.Pos) >= tank.Radius + scout.Def.Radius,
+                    "cross traffic stays clear of the ramp and departing vehicle");
+            }
+            Step(w, 90);
+            Check(last.Launch == null && scout.Pos.x > yard.Pos.x, "traffic passes the factory after rollout");
         }
 
         static void NavalLaunches()
@@ -205,7 +302,7 @@ namespace Tide
             Check(commander.Ammo == 1 && commander.Queue.Count == 0, "ammunition takes work and enters ordnance inventory");
         }
 
-        static World TestWorld(float elevation = 2)
+        static World TestWorld(float elevation = 2, float slope = 0)
         {
             const int resolution = 21;
             var map = new CustomMap
@@ -216,7 +313,7 @@ namespace Tide
                 Rocks = Array.Empty<Vector2>(), Trees = Array.Empty<Vector2>(), Ruins = Array.Empty<Vector2>()
             };
             for (int i = 0; i < map.Heights.Length; i++)
-                map.Heights[i] = elevation;
+                map.Heights[i] = elevation + slope * (i % resolution) * map.Size / (resolution - 1);
             var w = new World(new Setup
             {
                 Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Army = 0, Mode = Rule.Sandbox,

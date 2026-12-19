@@ -17,6 +17,7 @@ namespace Tide
             motionLandings.Clear();
             foreach (Unit u in Units)
             {
+                if (u.Hoist?.Lowering == true) motionLandings.Add(u);
                 if (u.Def.Staging > 0 && u.Powered && u.Layer != Layer.Sub)
                     motionPadList.Add(u);
                 if (u.Ready && u.Layer == Layer.Air && motionStates.TryGetValue(u.Id, out MotionState state) && state.Dock != 0)
@@ -277,7 +278,13 @@ namespace Tide
                     }
                     float altitude = state?.Landing ?? cruise;
                     float clearance = landIdleAircraft && state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;
-                    u.Y = Mathf.Max(terrain + clearance, Mathf.MoveTowards(u.Y, altitude, Mathf.Max(4, u.Def.Speed * .36f) * Dt));
+                    float verticalSpeed = Mathf.Max(4, u.Def.Speed * .36f);
+                    if (UsesCargoHoist(u) && (u.Cargo.Count > 0 || state?.Landing != null && state.Dock == 0))
+                    {
+                        if (u.Cargo.Count > 0) altitude = Mathf.Max(altitude, HoverHeight(u));
+                        verticalSpeed = Mathf.Min(verticalSpeed, Mathf.Sqrt(12 * Mathf.Abs(altitude - u.Y)));
+                    }
+                    u.Y = Mathf.Max(terrain + clearance, Mathf.MoveTowards(u.Y, altitude, verticalSpeed * Dt));
                     break;
                 case Layer.Naval:
                     u.Y = Mathf.MoveTowards(u.Y, .4f, 1.7f * Dt);
@@ -348,13 +355,22 @@ namespace Tide
             if (!MotionCanCarry(transport, passenger) || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
                 return MotionPop(actor);
 
-            float distance = Vector2.Distance(transport.Pos, passenger.Pos);
-            float boarding = MotionBoardingRange(transport, passenger);
-            if (transport == actor && transport.Layer == Layer.Air && distance <= boarding + 4)
-                state.Landing = MotionDropHeight(transport.Pos);
-            if (distance > boarding)
-                return MotionTravel(actor, state, target.Pos, boarding - .2f);
-            if (!MotionGroundAccess(transport))
+            if (transport == actor && UsesCargoHoist(transport))
+            {
+                if (ApproachLift(transport, state, passenger.Pos, passenger)) return true;
+            }
+            else
+            {
+                float distance = Vector2.Distance(transport.Pos, passenger.Pos);
+                float boarding = MotionBoardingRange(transport, passenger);
+                if (transport == actor && transport.Layer == Layer.Air && distance <= boarding + 4)
+                    state.Landing = MotionDropHeight(transport.Pos);
+                if (distance > boarding)
+                    return MotionTravel(actor, state, target.Pos, boarding - .2f);
+                // MotionMeetPassenger lets the pilot line up before hooking the requesting unit.
+                if (UsesCargoHoist(transport)) return false;
+            }
+            if (!MotionGroundAccess(transport, passenger))
                 return false;
 
             MotionBoard(transport, passenger);
@@ -369,23 +385,37 @@ namespace Tide
                 || passenger.First.Target != transport.Id || MotionFreeSlots(transport) < Mathf.Max(1, passenger.Def.Slots))
                 return false;
 
-            float boarding = MotionBoardingRange(transport, passenger);
-            if (transport.Layer == Layer.Air && (transport.Pos - passenger.Pos).sqrMagnitude < (boarding + 4) * (boarding + 4))
-                state.Landing = MotionDropHeight(transport.Pos);
-            if (MotionTravel(transport, state, passenger.Pos, boarding))
-                return true;
-            if (MotionGroundAccess(transport))
+            if (UsesCargoHoist(transport))
+            {
+                if (ApproachLift(transport, state, passenger.Pos, passenger)) return true;
+            }
+            else
+            {
+                float boarding = MotionBoardingRange(transport, passenger);
+                if (transport.Layer == Layer.Air && (transport.Pos - passenger.Pos).sqrMagnitude < (boarding + 4) * (boarding + 4))
+                    state.Landing = MotionDropHeight(transport.Pos);
+                if (MotionTravel(transport, state, passenger.Pos, boarding))
+                    return true;
+            }
+            if (MotionGroundAccess(transport, passenger))
                 MotionBoard(transport, passenger);
             return false;
         }
 
-        private static void MotionBoard(Unit transport, Unit passenger)
+        private void MotionBoard(Unit transport, Unit passenger)
         {
             passenger.Launch = null;
             if (passenger.First?.Kind == ActionKind.Load && passenger.First.Target == transport.Id)
                 passenger.Orders.RemoveAt(0);
             else if (transport.Def.Id == "0.mobileshield2" && passenger.Owner == transport.Owner)
                 passenger.Orders.Clear();
+            if (UsesCargoHoist(transport))
+            {
+                int delay = 0;
+                foreach (int id in transport.Cargo)
+                    if (Get(id)?.Hoist != null) delay += 2;
+                passenger.Hoist = new CargoHoist(Tick + delay, passenger.Pos, passenger.Facing, false);
+            }
             transport.Cargo.Add(passenger.Id);
             passenger.Carrier = transport.Id;
             passenger.Velocity = Vector2.zero;
@@ -468,12 +498,15 @@ namespace Tide
 
         private float MotionDropHeight(Vector2 position) => Mathf.Max(0, Map.Height(position)) + 1.4f;
 
-        private bool MotionGroundAccess(Unit transport) => transport.Layer != Layer.Air || transport.Y < MotionDropHeight(transport.Pos) + 1.8f;
+        private bool MotionGroundAccess(Unit transport, Unit pickup = null) => UsesCargoHoist(transport)
+            ? Mathf.Abs(transport.Y - HoverHeight(transport, pickup)) < .12f && transport.Velocity.sqrMagnitude < .16f
+            : transport.Layer != Layer.Air || transport.Y < MotionDropHeight(transport.Pos) + 1.8f;
 
         private bool MotionTouchdownTravel(Unit transport, MotionState state, Vector2 point)
         {
             if (transport.Layer != Layer.Air)
                 return MotionTravel(transport, state, point, transport.Layer == Layer.Naval ? 9 : 4);
+            if (UsesCargoHoist(transport)) return ApproachLift(transport, state, point);
             float approach = Mathf.Max(10, transport.Def.Speed);
             if (transport.Layer == Layer.Air && (transport.Pos - point).sqrMagnitude <= approach * approach)
                 state.Landing = MotionDropHeight(transport.Pos);
@@ -483,6 +516,8 @@ namespace Tide
         private bool MotionDeployCargo(Unit transport, MotionState state, Vector2 goal, bool ferry)
         {
             bool placed = false;
+            bool hoist = UsesCargoHoist(transport);
+            var layout = hoist ? new SlingLayout(this, transport) : default;
             for (int i = 0; i < transport.Cargo.Count;)
             {
                 Unit passenger = Get(transport.Cargo[i]);
@@ -492,33 +527,50 @@ namespace Tide
                     continue;
                 }
 
-                if (!MotionFindDrop(passenger, transport, goal, out Vector2 point))
+                Vector2 aim = goal;
+                if (hoist)
+                {
+                    Vector2 offset = layout.Station(i);
+                    aim += MotionDirection(transport.Facing) * offset.y + MotionDirection(transport.Facing + 90) * offset.x;
+                }
+                if (!MotionFindDrop(passenger, transport, aim, out Vector2 point))
                 {
                     i++;
                     continue;
                 }
 
-                transport.Cargo.RemoveAt(i);
-                passenger.Carrier = 0;
-                passenger.Pos = point;
-                passenger.Prev = point;
-                passenger.Y = passenger.Layer == Layer.Hover ? Mathf.Max(0, Map.Height(point)) + .35f : Map.Height(point);
-                passenger.PrevHeight = passenger.Y;
-                passenger.PrevVelocity = passenger.Velocity;
-                passenger.Facing = passenger.PrevFacing = transport.Facing;
-                passenger.Route.Clear();
-                passenger.NextPath = 0;
-                motionLandings.Add(passenger);
-                if (motionStates.TryGetValue(passenger.Id, out MotionState passengerState))
-                    MotionResetRoute(passenger, passengerState);
-                if (ferry)
-                    state.Delivered.Add(passenger.Id);
+                if (hoist)
+                {
+                    passenger.Hoist = new CargoHoist(Tick + i * 2, point, transport.Facing, true);
+                    motionLandings.Add(passenger);
+                    i++;
+                }
+                else ReleasePassenger(transport, state, passenger, i, point, ferry);
                 placed = true;
             }
             return placed;
         }
 
-        private bool MotionFindDrop(Unit passenger, Unit transport, Vector2 goal, out Vector2 point)
+        private void ReleasePassenger(Unit transport, MotionState state, Unit passenger, int i, Vector2 point, bool ferry)
+        {
+            transport.Cargo.RemoveAt(i);
+            passenger.Carrier = 0;
+            passenger.Pos = point;
+            passenger.Prev = point;
+            passenger.Y = passenger.Layer == Layer.Hover ? Mathf.Max(0, Map.Height(point)) + .35f : Map.Height(point);
+            passenger.PrevHeight = passenger.Y;
+            passenger.PrevVelocity = passenger.Velocity;
+            passenger.Facing = passenger.PrevFacing = transport.Facing;
+            passenger.Route.Clear();
+            passenger.NextPath = 0;
+            motionLandings.Add(passenger);
+            if (motionStates.TryGetValue(passenger.Id, out MotionState passengerState))
+                MotionResetRoute(passenger, passengerState);
+            if (ferry)
+                state.Delivered.Add(passenger.Id);
+        }
+
+        private bool MotionFindDrop(Unit passenger, Unit transport, Vector2 goal, out Vector2 point, bool exact = false)
         {
             Vector2 center = Map.Clamp(goal);
             float step = Mathf.Max(2.2f, passenger.Def.Radius * 1.6f);
@@ -531,9 +583,9 @@ namespace Tide
                     motionObstacles.Add(other);
             }
             foreach (Unit other in motionLandings)
-                if ((other.Pos - center).sqrMagnitude <= (span + 18) * (span + 18))
+                if (other != passenger && ((other.Hoist?.Site ?? other.Pos) - center).sqrMagnitude <= (span + 18) * (span + 18))
                     motionObstacles.Add(other);
-            for (float radius = 0; radius <= span; radius += step)
+            for (float radius = 0; radius <= (exact ? 0 : span); radius += step)
             {
                 int samples = radius <= 0 ? 1 : Mathf.CeilToInt(radius * 5 / step);
                 for (int i = 0; i < samples; i++)
@@ -553,7 +605,7 @@ namespace Tide
                     foreach (Unit other in motionObstacles)
                     {
                         float radii = passenger.Def.Radius + other.Def.Radius + .15f;
-                        if ((probe - other.Pos).sqrMagnitude < radii * radii)
+                        if ((probe - (other.Hoist?.Site ?? other.Pos)).sqrMagnitude < radii * radii)
                         {
                             clear = false;
                             break;

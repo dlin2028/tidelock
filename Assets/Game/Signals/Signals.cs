@@ -274,6 +274,7 @@ namespace Tide
             hudGlyphs.Clear();
             foreach (var mask in orderGlyphs.Values) UnityEngine.Object.Destroy(mask);
             orderGlyphs.Clear();
+            guideFrame?.Dispose();
             foreach (CameraFrame frame in cameras.Values) frame.Dispose();
             RenderPipelineManager.beginCameraRendering -= BindLights;
             FlightLights.Disable();
