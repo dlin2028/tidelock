@@ -178,7 +178,6 @@ namespace Tide
             if (hudTab != HudTab.Equipment) throw new Exception("Main action key ignored");
             var site = LessonDeposit(commander);
             var extractor = W.Find(0, Role.Extractor);
-            KeyCode firstSlot = Binding(deckSlots[0].Name, deckSlots[0].Key);
             CollectDeckSpecs(commander);
             int extractorSlot = hudSpecs.IndexOf(extractor);
             if (extractorSlot < 0 || extractorSlot >= DeckSize) throw new Exception("Extractor missing from opening grid");
@@ -207,8 +206,9 @@ namespace Tide
             Selected.Add(yard.Id);
             yield return null;
             yield return Capture(directory, "factory");
-            if (lessonStep != 2 || hudTab != HudTab.Equipment || hudSpecs[0] != W.Specs["0.tank1"])
-                throw new Exception("The factory did not open Build on its first available unit");
+            int tankSlot = hudSpecs.IndexOf(W.Specs["0.tank1"]);
+            if (lessonStep != 2 || hudTab != HudTab.Equipment || tankSlot != 2 || hudSpecs[0].Role != Role.Engineer)
+                throw new Exception("Expected engineer first and tank third in the land factory");
             int scoutSlot = hudSpecs.IndexOf(W.Specs["0.scout1"]);
             yield return Capture(directory, "scout-hover", PlanPoint(scoutSlot));
             if (previewSpec != W.Specs["0.scout1"] || RoleTitle(previewSpec) != "Land scout" || Lead != yard || yard.Queue.Count != 0)
@@ -227,8 +227,9 @@ namespace Tide
             yield return Capture(directory, "unit-hover", new Vector2(HudDrawerRect.x + 60, HudDrawerRect.y + 44));
             DismissHudDrawer();
             if (previewSpec != yard.Def || Lead != yard) throw new Exception("Selected factory preview missing");
-            Press(Hot ? chords["Frontline"].key : firstSlot, alt: !DirectKeys, shift: true);
-            if (DirectKeys && !Hot) Press(firstSlot, control: true);
+            KeyCode tankKey = Binding(deckSlots[tankSlot].Name, deckSlots[tankSlot].Key);
+            Press(Hot ? chords["Frontline"].key : tankKey, alt: !DirectKeys, shift: true);
+            if (DirectKeys && !Hot) Press(tankKey, control: true);
             else HudSend(ActionKind.RemoveProduction, text: W.Find(0, Role.Tank).Id);
             yield return new WaitForSecondsRealtime(.3f);
             if (lessonStep != 3) throw new Exception("Training did not advance the lesson");

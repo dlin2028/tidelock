@@ -197,7 +197,7 @@ namespace Tide
                 OpenDeckTab(HudTab.Equipment);
                 CollectDeckSpecs(producer);
                 Spec[] all = hudSpecs.ToArray();
-                sorted &= all.SequenceEqual(all.OrderBy(HudCategory).ThenBy(d => d.Tier));
+                sorted &= all.SequenceEqual(all.OrderBy(d => d.Tier));
                 if (source == Role.Engineer)
                 {
                     var plans = W.Specs.Values.Where(d => W.CanMake(producer, d)).ToArray();
@@ -215,7 +215,7 @@ namespace Tide
                     if (category != BuildCategory.All) filtered &= categoryAvailable[(int)category] == (hudSpecs.Count != 0);
                 }
             }
-            Test.Check("22.18", sorted, "All four factions list categories before tech tiers across catalog pages.");
+            Test.Check("22.18", sorted, "All four factions group plans by tier across catalog pages.");
             Test.Check("22.20", filtered, "Category tabs reset pagination and filter both engineers and factories without losing plans.");
 
             var yard = W.Add(W.Find(0, Role.Factory, 1, Branch.Land), Local, home);
@@ -563,6 +563,12 @@ namespace Tide
 
             Select(commander);
             CollectDeckSpecs(commander);
+            Test.Check("22.18", hudSpecs.Select(d => d.Role).SequenceEqual(new[]
+            {
+                Role.Factory, Role.Factory, Role.Factory, Role.Extractor, Role.MassStorage,
+                Role.Generator, Role.Hydro, Role.EnergyStorage, Role.Turret, Role.AA,
+                Role.Torpedo, Role.Wall, Role.Staging, Role.Radar, Role.Sonar
+            }), "Commander construction order: " + string.Join(", ", hudSpecs.Select(d => d.Id)));
             bool builds = true;
             for (int i = 0; i < DeckSize; i++)
             {
@@ -593,6 +599,14 @@ namespace Tide
                 var expected = W.Specs.Values.Where(d => W.CanMake(yard, d)).ToHashSet();
                 if (hudTab != HudTab.Equipment || hudSpecs.Count != expected.Count || !expected.SetEquals(hudSpecs))
                     failures.Add(yard.Def.Id + " full catalog");
+                string[] opening = branch switch
+                {
+                    Branch.Land => new[] { "engineer1", "scout1", "tank1", "aa1", "arty1" },
+                    Branch.Air => new[] { "airengineer1", "airscout1", "fighter1", "bomber1", "transport1" },
+                    _ => new[] { "navalengineer1", "submarine1", "frigate1" }
+                };
+                if (!hudSpecs.Take(opening.Length).Select(d => d.Id).SequenceEqual(opening.Select(id => faction + "." + id)))
+                    failures.Add(yard.Def.Id + " order " + string.Join(", ", hudSpecs.Select(d => d.Id)));
                 for (int page = 0; page < pages; page++)
                 {
                     hudPage = page;
@@ -664,7 +678,7 @@ namespace Tide
                 "A factory's filtered Build grid queues and removes the displayed scout. Escape clears filters, returns from Orders and exits at the main grid.");
             Selected.Add(other.Id);
             Selected.Add(tank.Id);
-            ActivateSlot(SyncDeckSelection(), 0, true);
+            ActivateSlot(SyncDeckSelection(), 2, true);
             ActivateSlot(land, hudSpecs.FindIndex(d => d.Role == Role.Engineer), false);
             HudSend(ActionKind.RemoveProduction, text: tank.Def.Id);
             HudSend(ActionKind.RemoveProduction, text: tank.Def.Id);
@@ -703,7 +717,7 @@ namespace Tide
             Press(KeyCode.X, alt: true);
             bool extractor = Lead == commander && Tool == ActionKind.Build && Blueprint?.Role == Role.Extractor;
             Press(KeyCode.Alpha2);
-            Press(KeyCode.Q, alt: true, shift: true);
+            Press(KeyCode.E, alt: true, shift: true);
             bool batch = Lead == land && pending.Count == 5 && pending.All(c => c.Kind == ActionKind.Train &&
                 c.Text == tank.Def.Id && c.Ids.SequenceEqual(new[] { land.Id }));
             pending.Clear();
@@ -825,8 +839,8 @@ namespace Tide
             Tap(KeyCode.X);
             bool land = Lead.Def.Factory == Branch.Land && Selected.Contains(yard.Id) && Selected.Contains(second.Id);
             Tap(KeyCode.Alpha1, ctrl: true);
-            Tap(KeyCode.Q, shift: true);
-            Tap(KeyCode.Q, ctrl: true);
+            Tap(KeyCode.E, shift: true);
+            Tap(KeyCode.E, ctrl: true);
             Tap(KeyCode.N);
             Tap(KeyCode.M);
             Tap(KeyCode.V);
@@ -834,7 +848,7 @@ namespace Tide
             foreach (var command in pending) W.Issue(command);
             pending.Clear();
             Test.Check("22.16 21.30", land && rally && yard.Queue.Count == 4 && second.Queue.Count == 4 && yard.Paused && yard.Repeat,
-                $"X selected land factories. Shift+Q then Ctrl+Q left {yard.Queue.Count} and {second.Queue.Count} tanks. N M V controlled repeat, pause and rally");
+                $"X selected land factories. Shift+E then Ctrl+E left {yard.Queue.Count} and {second.Queue.Count} tanks. N M V controlled repeat, pause and rally");
             Tap(KeyCode.X);
             bool branches = Selected.Contains(air.Id) && Lead.Def.Factory == Branch.Air;
             Tap(KeyCode.X);
@@ -864,11 +878,11 @@ namespace Tide
                 "N then R picked the fourth priority without arming a ground order");
             pending.Clear();
             Tap(KeyCode.Alpha1);
-            Tap(KeyCode.Q, shift: true, ctrl: true);
+            Tap(KeyCode.E, shift: true, ctrl: true);
             foreach (var command in pending) W.Issue(command);
             pending.Clear();
             Test.Check("22.16 23.02", Lead.Def.Factory == Branch.Land && yard.Queue.Count == 0 && second.Queue.Count == 0,
-                "Group 1 restored land factories. Ctrl+Shift+Q removed up to five matching entries per queue");
+                "Group 1 restored land factories. Ctrl+Shift+E removed up to five matching entries per queue");
 
             Tap(KeyCode.C);
             Cursor = commander.Pos + Vector2.right * 20;
@@ -881,7 +895,7 @@ namespace Tide
             for (; cycles < 100; cycles++)
             {
                 Tap(KeyCode.X);
-                Tap(KeyCode.Q, shift: true);
+                Tap(KeyCode.E, shift: true);
                 Tap(KeyCode.C);
                 Tap(KeyCode.A);
                 if (Tool != ActionKind.Advance) break;
@@ -891,7 +905,7 @@ namespace Tide
                     tank.Orders.Count != 1 || tank.Orders[0].Kind != ActionKind.Advance || commander.Orders.Count != 0) break;
                 Tap(KeyCode.S);
                 Tap(KeyCode.Alpha1);
-                Tap(KeyCode.Q, shift: true, ctrl: true);
+                Tap(KeyCode.E, shift: true, ctrl: true);
                 Tap(KeyCode.C);
                 SubmitPending();
                 if (yard.Queue.Count != 0 || second.Queue.Count != 0 || tank.Orders.Count != 0 ||

@@ -92,12 +92,13 @@ namespace Tide
             }
             else if (lessonStep <= 2)
             {
+                int slot = hudSpecs.IndexOf(first) - hudPage * DeckSize;
                 title = lessonStep == 1 ? "Choose your factory" : "Build your first unit";
                 body = lead?.Def.Factory != Branch.Land ?
                     (DirectKeys ? "Press " + QuickKey(QuickPick.Factory) + " to cycle factories or click the marked land factory." :
                         "Click the marked land factory to see which units it can produce.") :
-                    hudTab == HudTab.Equipment && hudPage == 0 && hudSpecs.Count > 0 && hudSpecs[0] == first ?
-                    "Click " + firstClass + " or press " + (Hot ? FamilyLabel(first,true) : SlotLabel(0)) + " to train one. Hold Shift to queue five." :
+                    hudTab == HudTab.Equipment && slot >= 0 && slot < DeckSize ?
+                    "Click " + firstClass + " or press " + (Hot ? FamilyLabel(first,true) : SlotLabel(slot)) + " to train one. Hold Shift to queue five." :
                     "Press " + DeckTabKey(HudTab.Equipment) + " to show all units in Build, then click " + firstClass + ".";
                 action = "Find factory";
             }

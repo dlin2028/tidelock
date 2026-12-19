@@ -41,10 +41,59 @@ namespace Tide
             };
         }
 
+        // Forged Alliance groups structures by construction, economy, defense,
+        // strategic and intel. Keep these slots independent of the role filters.
+        static readonly Role[] structureOrder =
+        {
+            Role.Factory, Role.Station,
+            Role.Extractor, Role.Fabricator, Role.MassStorage, Role.Generator, Role.Hydro, Role.EnergyStorage,
+            Role.Turret, Role.AA, Role.Torpedo, Role.Wall, Role.Interceptor, Role.AntiNuke, Role.Shield,
+            Role.Artillery, Role.Missile, Role.Silo, Role.Staging,
+            Role.Radar, Role.Sonar, Role.Jammer, Role.Stealth, Role.Omni
+        };
+
+        static readonly Role[] landOrder =
+        {
+            Role.Engineer, Role.Scout, Role.Heavy, Role.Tank, Role.AA, Role.Artillery,
+            Role.Shield, Role.Radar, Role.Jammer
+        };
+        static readonly Role[] airOrder =
+        {
+            Role.Engineer, Role.Scout, Role.Fighter, Role.TorpedoBomber, Role.Gunship,
+            Role.Bomber, Role.Transport, Role.Radar
+        };
+        static readonly Role[] navalOrder =
+        {
+            Role.Engineer, Role.MissileSub, Role.Submarine, Role.Frigate, Role.Destroyer,
+            Role.Cruiser, Role.Battleship, Role.Battlecruiser, Role.Carrier, Role.Sonar
+        };
+        static readonly Role[] experimentalOrder =
+        {
+            Role.Walker, Role.Behemoth, Role.Ark, Role.Carrier, Role.FlyingCarrier, Role.Bomber,
+            Role.Gunship, Role.Supergun, Role.Missile, Role.Silo, Role.Omni, Role.Reactor
+        };
+
+        static int BuildSlot(Spec d)
+        {
+            var order = d.MadeAt switch
+            {
+                Branch.Land => landOrder,
+                Branch.Air => airOrder,
+                Branch.Naval => navalOrder,
+                _ => d.Tier >= 4 ? experimentalOrder : structureOrder
+            };
+            int index = Array.IndexOf(order, d.Role);
+            return index < 0 ? order.Length : index;
+        }
+
         static int CompareCatalogPlans(Spec a, Spec b)
         {
-            int group = HudCategory(a).CompareTo(HudCategory(b));
-            return group != 0 ? group : ComparePlansByTier(a, b);
+            int tier = a.Tier.CompareTo(b.Tier);
+            if (tier != 0) return tier;
+            int branch = a.MadeAt.CompareTo(b.MadeAt);
+            if (branch != 0) return branch;
+            int slot = BuildSlot(a).CompareTo(BuildSlot(b));
+            return slot != 0 ? slot : ComparePlansByTier(a, b);
         }
 
         static int ComparePlansByTier(Spec a, Spec b)
