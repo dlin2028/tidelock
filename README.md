@@ -26,3 +26,7 @@ For multiplayer, use the same release as the other players. The ZIP includes an 
 ## Build from source
 
 Open the repository in Unity 6000.7.0f1 with the build support module for your platform. Choose **Tidelock → Verify** to run the simulation checks, then **Tidelock → Build Mac** or **Tidelock → Build Windows**. The game goes into `Build/`.
+
+## License
+
+Tidelock is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
