@@ -83,7 +83,7 @@ namespace Tide
             float zoom, float time, bool fixedLight = false, bool fitPose = false, RangeDemo demo = null)
         {
             // The raised muzzle can extend well outside the unposed model bounds.
-            if (spec.HasLongGun && time >= 0) fitPose = true;
+            if (spec.HasLongGun && time >= 0 || spec.Role == Role.Commander && time < 0) fitPose = true;
             if (!studio)
             {
                 studio = new GameObject("Unit portraits").AddComponent<Camera>();
@@ -142,12 +142,16 @@ namespace Tide
                 studioProperties.SetColor("_FleetLivery", tint);
                 studioProperties.SetFloat("_StudioScale", demo != null ? scale : ScaleOf(unit));
                 Attach(design.Body, Vector3.zero, facing, Vector3.zero);
+                // Static commander thumbnails use the same planted guard as a stationary unit.
+                bool guard = unit.Role == Role.Commander && time < 0;
+                if (guard) movement = travel = 0;
                 float phase = GaitPhase(unit, time, travel);
                 foreach (var part in design.Parts)
                 {
                     Vector3 pivot = part.Pivot;
                     Quaternion local = Quaternion.identity;
-                    if (time >= 0) Pose(part, unit, null, Quaternion.identity, time, phase, movement, travel, out pivot, out local);
+                    if (time >= 0 || guard)
+                        Pose(part, unit, null, Quaternion.identity, guard ? 0 : time, phase, movement, travel, out pivot, out local);
                     if (primary) demo?.Aim(part, ref pivot, ref local);
                     Attach(part.Batch, facing * pivot, facing * local, part.Pivot);
                 }

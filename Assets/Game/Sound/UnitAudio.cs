@@ -62,11 +62,10 @@ namespace Tide
                 string path = "UnitSystems/" + family.ToString().ToLowerInvariant();
                 var sound = new Signature
                 {
-                    Select = Resources.Load<AudioClip>(path + "Select"),
-                    Order = Resources.Load<AudioClip>(path + "Order"),
-                    Drive = Resources.Load<AudioClip>(path + "Drive")
+                    Select = LoadSound(path + "Select"),
+                    Order = LoadSound(path + "Order"),
+                    Drive = LoadSound(path + "Drive")
                 };
-                if (!sound.Select || !sound.Order || !sound.Drive) Debug.LogWarning("Incomplete unit sound bank at " + path);
                 signatures[(int)family] = sound;
             }
             for (int i = 0; i < motors.Length; i++)

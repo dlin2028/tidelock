@@ -104,6 +104,9 @@ namespace Tide
 
             public readonly Spec Spec;
             public bool Strider => Spec.Role is Role.Commander or Role.Walker || Spec.Deputy || Spec.Id == "2.assault3";
+            public bool Vessel => !Spec.Building && (Spec.Layer is Layer.Naval or Layer.Sub || Spec.Role == Role.Destroyer);
+            public bool HasTurrets;
+            public bool KeepWreckPose => Vessel || HasTurrets;
             public int JointCount;
 
             public Design(Spec spec)
@@ -499,6 +502,7 @@ namespace Tide
             Batch batch = Register(geometry, motion.ToString(), design.Surface, design.Parts.Count + 1);
             Gimbal gimbal = motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer
                 or Motion.Equilibrator or Motion.EquilibratorRod ? Gimbal.For(design, index, pivot - axis) : null;
+            if (gimbal != null && !Biped(design.Spec)) design.HasTurrets = true;
             if (motion == Motion.Gun) gimbal.Add(axis, tip, tips, barrel);
             float travelScale = motion == Motion.Wheel ? profile.y : motion == Motion.Door ? profile.x : profile.z;
             design.Parts.Add(new Part(design, batch, pivot, motion, index, axis, tip, tips, barrel, gimbal, travelScale));
@@ -604,7 +608,7 @@ namespace Tide
             Quaternion torso = Quaternion.identity;
             if (upper)
             {
-                torso = history?.Waist ?? WaistRotation(u, orientation, time, phase, movement);
+                torso = history?.Waist ?? WaistRotation(u, orientation, time, phase, movement, d);
                 if (u != null) position += orientation * ((Vector3.up * Hip - torso * (Vector3.up * Hip)) * ScaleOf(u));
                 orientation *= torso;
             }
@@ -650,7 +654,7 @@ namespace Tide
                 case Motion.Rammer:
                 case Motion.Gun:
                     if (part.Forearm)
-                        local = ForearmRotation(u, orientation, time, phase, movement, position, part, ref pivot);
+                        local = ForearmRotation(d, u, orientation, time, phase, movement, position, part, ref pivot);
                     else
                         PoseMount(part, d, u, orientation, time, position, ref pivot, out local, history);
                     break;
@@ -660,7 +664,7 @@ namespace Tide
                 case Motion.Stride:
                 case Motion.Shin:
                 case Motion.Foot:
-                    PoseStrider(part, stride, phase, movement, d.Faction, ref pivot, out local);
+                    PoseStrider(part, stride, phase, movement, d, ref pivot, out local);
                     break;
                 case Motion.Fan:
                     local = Quaternion.Euler(0, cycle * (part.Index > 0 ? 36 : -36), 0);
@@ -723,7 +727,7 @@ namespace Tide
                     break;
                 case Motion.Tool:
                     local = ToolRotation(part, u, orientation, time, upper, d);
-                    if (upper && u != null && !ToolEngaged(u))
+                    if (upper && d.Role != Role.Commander && u != null && !ToolEngaged(u))
                         local *= Quaternion.AngleAxis(8 * movement * Mathf.Sin(phase * StriderGait(d.Faction).Cadence), Vector3.right);
                     break;
                 case Motion.Door:
@@ -784,7 +788,7 @@ namespace Tide
             float gear = 0;
             if (u.Layer == Layer.Air)
                 gear = PoseAircraft(u, time, scale, ref y, ref movement, out pitch, out roll);
-            else if (!u.Def.Building && (u.Def.Layer is Layer.Naval or Layer.Sub || u.Role == Role.Destroyer))
+            else if (design.Vessel)
                 PoseVessel(u, design, p, scale, time, movement, launch, ref y, ref pitch, ref roll);
             else if (u.Def.Pontoons)
             {
@@ -805,6 +809,11 @@ namespace Tide
             else if (stride != null)
             {
                 StrideBody(gait, phase, movement, scale, out float rise, out float sway);
+                if (u.Role == Role.Commander)
+                {
+                    rise = rise * .63f - CommanderDrop(u.Def) * scale;
+                    sway *= .42f;
+                }
                 y += rise;
                 roll += sway;
             }
@@ -869,7 +878,7 @@ namespace Tide
                 if (!small && u.Ready && !world.AircraftGrounded(u)) Downwash(game, cam, u, position, scale, alpha);
             }
             if (gear > 0 && !small && !design.Skids) DrawGear(cam, u.Def, position, orientation, size, livery, state, gear);
-            HullPose last = close && !small && !u.Def.Building
+            HullPose last = u.Ready && (design.KeepWreckPose || close && !small && !u.Def.Building)
                 ? RememberPose(u.Id, design, orientation, position.y, gear) : null;
             FactoryCycle cycle = default;
             if (u.Def.Factory != Branch.None && u.Ready)

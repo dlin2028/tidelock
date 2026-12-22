@@ -1,270 +1,1059 @@
 #!/usr/bin/env python3
+"""Master the ElevenLabs source archive into the offline Unity sound bank.
 
+Usage: Tools/render-sounds [source-archive] [--out directory]
+Requires numpy, scipy and soundfile (libsndfile with MP3 support).
+The source archive maps each labelled take to its ElevenLabs generation ID.
+No network requests, tokens or generation charges are involved.
+"""
+
+import argparse
+import io
+import json
+import math
+from functools import lru_cache
 from pathlib import Path
-import wave
-from zlib import crc32
+from zipfile import ZipFile
 
 import numpy as np
+import soundfile as sf
+from scipy import signal
 
 RATE = 48000
-BANK = Path(__file__).resolve().parents[1] / 'Assets/Game/Sound/Resources'
+BANK = Path(__file__).resolve().parents[1] / "Assets/Game/Sound/Resources"
 COMBAT = {
-    'bolt': (.45, .155), 'heavybolt': (.75, .175), 'shell': (1.04, .18),
-    'siege': (1.72, .19), 'colossus': (1.96, .21), 'antimissile': (.48, .17),
-    'rocket': (.83, .19), 'tactical': (1.15, .20), 'strategic': (1.95, .20),
-    'antinuke': (1, .18), 'cascade': (1.49, .21), 'bomb': (.94, .175),
-    'beam': (.60, .16), 'heavybeam': (.88, .18), 'lance': (1.4, .20),
-    'disruptor': (.78, .17), 'overcharge': (1.16, .20), 'tractor': (.90, .18),
-    'shield': (.65, .15), 'scorch': (.45, .14), 'hit': (.45, .145),
-    'blast': (.96, .18), 'eruption': (2.16, .21), 'detonation': (2.9, .215),
-    'collapse': (2.24, .21), 'fall': (2.24, .21), 'splash': (1.1, .18),
-    'torpedo': (.97, .17), 'antitorpedo': (.58, .17),
+    "bolt": (0.75, 0.155),
+    "heavybolt": (1.1, 0.175),
+    "shell": (1.52, 0.18),
+    "siege": (2.52, 0.19),
+    "colossus": (3.18, 0.21),
+    "antimissile": (0.91, 0.17),
+    "rocket": (1.56, 0.19),
+    "tactical": (2.35, 0.20),
+    "strategic": (3.75, 0.20),
+    "antinuke": (1.87, 0.18),
+    "cascade": (1.96, 0.21),
+    "bomb": (1.1, 0.175),
+    "beam": (0.72, 0.16),
+    "heavybeam": (1.12, 0.18),
+    "lance": (1.92, 0.20),
+    "disruptor": (1.01, 0.17),
+    "overcharge": (1.46, 0.20),
+    "tractor": (1.03, 0.18),
+    "shield": (0.9, 0.15),
+    "scorch": (0.58, 0.14),
+    "hit": (0.65, 0.145),
+    "blast": (1.41, 0.18),
+    "eruption": (2.7, 0.21),
+    "detonation": (5.64, 0.215),
+    "collapse": (2.61, 0.21),
+    "fall": (2.1, 0.21),
+    "splash": (1.88, 0.18),
+    "torpedo": (1.37, 0.17),
+    "antitorpedo": (0.95, 0.17),
 }
 SYSTEMS = {
-    'command': (3.811, .485, .262, 39, 179), 'armor': (3.136, .395, .219, 54, 257),
-    'scout': (2.788, .309, .164, 114, 622), 'engineer': (3.587, .386, .227, 77, 395),
-    'support': (3.417, .466, .223, 88, 528), 'wing': (2.943, .368, .177, 151, 742),
-    'lift': (3.382, .408, .233, 17, 308), 'hull': (3.970, .465, .264, 26, 153),
-    'deep': (3.754, .469, .259, 11, 216), 'factory': (3.533, .446, .253, 46, 343),
-    'grid': (3.217, .424, .188, 60, 466), 'bastion': (3.290, .384, .197, 65, 282),
+    "command": (3.811, 0.485, 0.262, 39, 179),
+    "armor": (3.136, 0.395, 0.219, 54, 257),
+    "scout": (2.788, 0.309, 0.164, 114, 622),
+    "engineer": (3.587, 0.386, 0.227, 77, 395),
+    "support": (3.417, 0.466, 0.223, 88, 528),
+    "wing": (2.943, 0.368, 0.177, 151, 742),
+    "lift": (3.382, 0.408, 0.233, 17, 308),
+    "hull": (3.970, 0.465, 0.264, 26, 153),
+    "deep": (3.754, 0.469, 0.259, 11, 216),
+    "factory": (3.533, 0.446, 0.253, 46, 343),
+    "grid": (3.217, 0.424, 0.188, 60, 466),
+    "bastion": (3.290, 0.384, 0.197, 65, 282),
+}
+
+# Target duration and loudest 100 ms RMS before the game applies distance,
+# priority and the battlefield mix budget.
+ORDERS = {
+    "ui": (0.14, 0.097),
+    "select": (0.17, 0.121),
+    "order": (0.24, 0.126),
+    "build": (0.33, 0.137),
+    "error": (0.38, 0.13),
+    "ping": (0.69, 0.133),
+    "victory": (2.55, 0.16),
+    "defeat": (2.7, 0.155),
+}
+FIELD = {
+    "beamStart": (0.32, 0.16),
+    "beamEnd": (0.46, 0.13),
+    "meridianStart": (0.38, 0.19),
+    "meridianEnd": (0.56, 0.15),
+    "build": (0.63, 0.15),
+    "incoming": (1.24, 0.18),
+    "crash": (1.24, 0.19),
 }
 
 
-def band(signal, low, high):
-    freq = np.fft.rfftfreq(len(signal), 1 / RATE)
-    response = ((1 + (low / (freq + .01))**6) * (1 + (freq / high)**6))**-.5
-    return np.fft.irfft(np.fft.rfft(signal) * response, n=len(signal))
+def band(x, low=38, high=12100):
+    sos = signal.butter(2, [low, high], btype="bandpass", output="sos", fs=RATE)
+    return signal.sosfilt(sos, x, axis=0)
 
 
-def envelope(t, attack, decay, hold=0):
-    return -np.expm1(-t / attack) * np.exp(-np.maximum(t - hold, 0) / decay)
+def normalize(x, level=1):
+    frames = min(len(x), RATE // 10)
+    power = np.r_[0, np.cumsum(np.mean(x * x, axis=1))]
+    peak = np.sqrt((power[frames:] - power[:-frames]).max() / frames)
+    if not np.isfinite(peak) or peak < 1e-6:
+        raise ValueError("Silent or invalid audio")
+    return x * (level / peak)
 
 
-class Take:
-    def __init__(self, name, seconds):
-        self.name = name
-        self.seconds = seconds
-        self.t = np.arange(round(RATE * seconds)) / RATE
-        self.dry = np.zeros_like(self.t)
-        self.random = np.random.default_rng(crc32(name.encode()))
-        self.vary = self.random.uniform
-        self.loop = name.endswith('Drive')
+def source(key, speed=1):
+    with io.BytesIO(archive.read(key + ".mp3")) as data:
+        x, rate = sf.read(data, always_2d=True)
+    rate = round(rate * speed)
+    divisor = math.gcd(rate, RATE)
+    x = signal.resample_poly(x, RATE // divisor, rate // divisor, axis=0)
+    return x if x.shape[1] == 2 else x.repeat(2, axis=1)
 
-    def noise(self, low, high, frames=None):
-        x = band(self.random.standard_normal(frames or len(self.t)), low, high)
-        return x / np.sqrt(np.mean(x * x))
 
-    def add(self, at, x):
-        start = round(at * RATE)
-        count = min(len(self.dry) - start, len(x))
-        if count > 0:
-            self.dry[start:start + count] += x[:count]
-        if self.loop and count < len(x):
-            self.dry[:len(x) - count] += x[count:]
+def trim(x, threshold=0.055):
+    # Discard encoder padding and room tone, keeping the leading transient.
+    block = RATE // 500
+    rms = np.std(x[: len(x) // block * block].reshape(-1, block * 2), axis=1)
+    first = np.flatnonzero(rms >= threshold * rms.max())[0]
+    return x[max(0, first - 1) * block :]
 
-    def burst(self, at, gain, low, high, decay, attack=.0004, hold=0):
-        t = self.t[:round((hold + 6 * decay) * RATE)]
-        noise = self.noise(low, high, len(t))
-        if decay > .03:
-            noise *= np.clip(1 + .21 * self.noise(6, 39, len(t)), .2, 2)
-        self.add(at, gain * noise * envelope(t, attack, decay, hold))
 
-    def strike(self, at, gain, body, decay):
-        self.burst(at, gain, body * .6, body * 4, .009)
-        self.burst(at, gain * .8, 1100, 7600, .003, .0001)
-        t = self.t[:round(6 * decay * RATE)]
-        modes = np.zeros_like(t)
-        for ratio in (1, 1.58, 2.61, 3.72, 5.4, 8.46, 12.7):
-            hz = body * ratio * self.vary(.94, 1.06)
-            if hz > 11500:
-                break
-            life = decay * self.vary(.73, 1.19) / ratio**.45
-            modes += np.sin(2 * np.pi * hz * t) * envelope(t, .00018, life) / ratio**.45
-        self.add(at, .58 * gain * modes)
+def place(x, layer, gain, at=0):
+    start = round(at * RATE)
+    if start >= len(x):
+        return
+    n = min(len(layer), len(x) - start)
+    x[start : start + n] += gain * layer[:n]
 
-    def report(self, at, gain, size):
-        t = self.t[:round(.05 * RATE)]
-        u = t / (.00165 * size)
-        self.add(at, gain * 3 * (1 - u) * np.exp(-u))
-        self.burst(at, gain, 1170, 10400, .004 * size, .0001)
-        self.burst(at + .001, gain, 320, 2700, .023 * size)
-        self.burst(at + .002, gain * .94, 132 / size, 640 / size, .051 * size, .001)
-        self.burst(at + .004, gain * 1.07, max(36, 59 / size), 183 / size, .105 * size, .004)
 
-    def scatter(self, at, gain, span, count, low=420, high=7200):
-        for age in self.random.power(.69, count):
-            hz = self.vary(low, high)
-            self.burst(at + age * span, gain * (1 - age) * self.vary(.2, 1),
-                       hz * .41, hz, self.vary(.0015, .012), .0001)
+def sound(key, seconds, speed=1):
+    x = np.zeros((round(seconds * RATE), 2))
+    place(x, normalize(trim(band(source(key, speed)))), 1)
+    return x
 
-    def combat(self, cue):
-        size = self.vary(.92, 1.08)
-        if cue in ('bolt', 'heavybolt', 'shell', 'siege', 'colossus', 'antimissile'):
-            size *= dict(bolt=.50, heavybolt=.78, shell=1, siege=1.37,
-                         colossus=1.66, antimissile=.37)[cue]
-            self.report(0, 1, size)
-            self.strike(.002, .47, 258 / size, .042 * size)
-            latch = self.vary(.094, .14) * size
-            self.strike(latch, .39, 455 / size, .024 * size)
-            self.strike(latch + .017 * size, .27, 296 / size, .036 * size)
-            if cue in ('siege', 'colossus'):
-                self.report(self.vary(.036, .067), .65, size)
-                self.burst(.082, .44, 38, 320, .28 * size, .038)
-            if cue == 'antimissile':
-                self.report(.061, .74, size)
-        elif cue in ('rocket', 'tactical', 'strategic', 'antinuke', 'cascade'):
-            start = dict(rocket=.029, tactical=.14, strategic=.09, antinuke=.01, cascade=.053)[cue]
-            self.report(0, .93, size * self.seconds * .67)
-            self.strike(.011, .39, 325 / size, .055)
-            for i in range(5 if cue == 'cascade' else 1):
-                self.report(start + i * .073, .61, .52 * size)
-            self.burst(start, .59, 118, 1220, .16 * self.seconds, .018, .145 * self.seconds)
-            self.burst(start, .37, 870, 6700, .12 * self.seconds, .012, .08 * self.seconds)
-            self.burst(start, .67, 52, 217, .21 * self.seconds, .04, .14 * self.seconds)
-        elif cue == 'bomb':
-            self.strike(0, 1, 414 * size, .041)
-            self.strike(.038, .67, 195 * size, .044)
-            self.burst(.016, .53, 83, 650, .175, .021)
-            self.burst(.018, .25, 650, 3470, .118, .031)
-        elif cue in ('beam', 'heavybeam', 'lance', 'overcharge', 'disruptor', 'tractor', 'scorch'):
-            body = dict(beam=212, heavybeam=128, lance=94, overcharge=78,
-                        disruptor=290, tractor=108, scorch=467)[cue] * size
-            duration = self.seconds * .31
-            self.strike(0, .83, body, .057)
-            for at in np.arange(0, duration, .052 if cue == 'disruptor' else .013):
-                self.burst(at, self.vary(.35, .83), body, body * 4, .013)
-                self.burst(at, self.vary(.14, .50), 1820, 7940, .006)
-            self.scatter(0, .56, duration * 1.26, 75)
-            self.burst(.003, .52, body * .58, body * 1.3, duration * .32, .008, duration * .64)
-            if cue in ('lance', 'overcharge'):
-                self.report(.064, .85, size)
-            if cue == 'tractor':
-                self.strike(duration, 1, 124, .08)
-        elif cue in ('hit', 'shield'):
-            self.strike(0, 1, self.vary(285, 518), .052 if cue == 'hit' else .123)
-            self.strike(.004, .54, self.vary(880, 1620), .03)
-            self.burst(.002, .58, 106, 341, .041)
-            self.scatter(.017, .41, .25, 18)
-        elif cue in ('blast', 'eruption', 'detonation', 'collapse', 'fall'):
-            at = .64 if cue == 'fall' else .33 if cue == 'collapse' else 0
-            if at:
-                self.burst(0, .36, 115, 2020, .1, .018, at * .76)
-                for _ in range(11):
-                    self.strike(self.vary(0, at), .23, self.vary(130, 476), .062)
-            size *= dict(blast=.84, eruption=1.31, detonation=1.75, collapse=1.19, fall=1.06)[cue]
-            self.report(at, 1, size)
-            self.burst(at + .022, .62, 38, 206, .21 * size, .019)
-            self.burst(at + .009, .53, 210, 1460, .113 * size, .012)
-            self.scatter(at + .024, .41, .63 * size, 109, 207, 4900)
-            for i in range(1 if cue == 'blast' else 5):
-                delay = self.vary(.076, .13) * (i + 1) * size
-                self.report(at + delay, .41 / (i + 1)**.6, self.vary(.41, .91))
-            if at:
-                for _ in range(15):
-                    delay = self.vary(.02, .63)
-                    self.strike(at + delay, .45 * (1 - delay), self.vary(104, 651), .084)
-        elif cue in ('torpedo', 'antitorpedo', 'splash'):
-            self.burst(0, 1, 53, 218, .104, .002)
-            self.burst(.01, .53, 285, 1850, .17, .022)
-            self.scatter(.04, .44, .56, 112, 310, 4300)
-            if cue == 'splash':
-                self.burst(0, .65, 580, 9200, .089)
-                self.burst(.18, .3, 217, 2380, .118, .044)
-            else:
-                self.strike(0, .82, 215, .058)
-                if cue == 'antitorpedo':
-                    self.strike(.093, .66, 271, .041)
+
+def tone(t, hz, decay, at=0, end=None):
+    u = np.maximum(t - at, 0)
+    end = hz if end is None else end
+    phase = end * u + (hz - end) * 0.035 * (1 - np.exp(-u / 0.035))
+    return (np.sin(2 * np.pi * phase) * (1 - np.exp(-u / 0.002)) * np.exp(-u / decay))[:, None]
+
+
+def save(name, x, level, loop=False):
+    if not loop:
+        fade = min(len(x) // 5, round(0.046 * RATE))
+        x[:18] *= np.linspace(0, 1, 18)[:, None]
+        x[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
+    x = normalize(x, level)
+    # Soft knee only on transients. Leave quieter layers uncompressed.
+    extra = np.maximum(abs(x) - 0.56, 0)
+    x += np.sign(x) * (0.30 * np.tanh(extra / 0.30) - extra)
+    if loop and abs(x[0] - x[-1]).max() > 0.08:
+        raise ValueError("Loop discontinuity in " + name)
+    path = output / (name + ".wav")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(path, x, RATE, subtype="PCM_16")
+
+
+def looped(x, seconds, overlap=0.12):
+    # Overlap the tail over the head, then rotate the seam into steady audio.
+    n, fade = round(seconds * RATE), round(overlap * RATE)
+    if len(x) != n + fade:
+        x = signal.resample(x, n + fade, axis=0)
+    a = np.linspace(0, np.pi / 2, fade)[:, None]
+    x[:fade] = x[:fade] * np.sin(a) + x[n:] * np.cos(a)
+    # Place the file boundary on a shallow slope in both channels.
+    start = fade + np.argmin(np.max(np.abs(np.diff(x[fade - 1 : fade + 96], axis=0)), axis=1))
+    return np.roll(x[:n], -start, axis=0)
+
+
+def stem(name, speed=1, start=0, low=35, high=12800):
+    x = band(source("Layers/" + name, speed), low, high)
+    return normalize(trim(x[round(start * RATE) :]))
+
+
+def release(x, sustain, decay):
+    """Control the density of a barrage without chopping off the decay."""
+    time = np.arange(len(x)) / RATE
+    return x * np.exp(-np.maximum(0, time - sustain) / decay)[:, None]
+
+
+def outdoors(x, seed, size, amount):
+    """Early reflections followed by a darker, diffuse stereo tail."""
+    rng = np.random.default_rng(seed)
+    dry = x.mean(axis=1)
+    air = band(dry, 65, 3100)
+    count = min(round(1.65 * size * RATE), len(x))
+    t = np.arange(count) / RATE
+    spread = (1 - np.exp(-np.maximum(0, t - 0.035) / 0.05)) * np.exp(-t / (size * 0.31))
+    for channel in range(2):
+        ir = rng.normal(size=count) * spread
+        ir *= 0.74 / np.linalg.norm(ir)
+        for delay, strength in ((0.044, 0.46), (0.093, -0.36), (0.161, 0.32), (0.27, 0.18)):
+            i = round((delay * rng.uniform(0.89, 1.12) + 0.009 * channel) * RATE)
+            if i < count:
+                ir[i] += strength
+        x[:, channel] += amount * signal.fftconvolve(air, ir)[: len(x)]
+    return x
+
+
+# Motor speed, ignition weight, exhaust hold, exhaust decay, backblast gain.
+# Each launch is a single event. Salvo spacing belongs to the simulation.
+ROCKETS = {
+    "antimissile": (1.80, 0.49, 0.058, 0.110, 0.32),
+    "rocket": (1.21, 0.58, 0.17, 0.275, 0.64),
+    "cascade": (0.99, 0.77, 0.19, 0.30, 0.83),
+    "antinuke": (1.18, 0.86, 0.295, 0.39, 0.59),
+    "tactical": (0.87, 0.98, 0.39, 0.51, 0.82),
+    "strategic": (0.68, 1.14, 0.80, 0.83, 1.05),
+}
+
+
+def wind_down(x, duration, initial, final):
+    # Integrate a smooth falling playback rate. A single pitch sweep over
+    # the whole launch would bend the stationary sound of the launcher too.
+    u = np.minimum(1, np.arange(len(x)) / (duration * RATE))
+    rate = initial + (final - initial) * u * u * (3 - 2 * u)
+    index = np.cumsum(rate) - initial
+    return np.stack([np.interp(index, np.arange(len(x)), ch, right=0) for ch in x.T], axis=1)
+
+
+def launch(cue, take, seconds):
+    speed, ignition, hold, decay, pressure = ROCKETS[cue]
+    speed *= (1.00, 0.953, 1.043)[take]
+    x = np.zeros((round(seconds * RATE), 2))
+    # A short, hard exhaust pulse at the tube precedes the sustained roar.
+    place(x, release(stem("cannon" + str(take), speed * 1.23), 0.018, 0.058), ignition)
+    place(x, release(stem("tube" + str(take), speed), 0.045, 0.115), pressure, 0.006)
+    if cue in ("antimissile", "antinuke"):
+        place(x, release(stem("switch0", speed * 1.12), 0.016, 0.033), 0.48, 0.007)
+    delay = {"strategic": 0.118, "tactical": 0.068, "antinuke": 0.035}.get(cue, 0.014)
+    motor = stem("booster" + str(take), speed, high=9100)
+    motor = wind_down(motor, hold + decay, 1.15, 0.71)
+    place(x, release(motor, hold, decay), 0.96, delay)
+    # The jet recedes and loses top end as it clears the launch site.
+    wash = stem("depart0", speed * 1.22, 0.48 / speed + 0.13 * take, high=5200)
+    wash = wind_down(wash, hold + decay, 1.32, 0.62)
+    wash *= np.minimum(1, np.arange(len(wash)) / (RATE * 0.062))[:, None]
+    place(x, release(wash, hold, decay * 1.14), 0.86, delay + 0.018)
+    if cue not in ("antimissile", "antinuke"):
+        jet = stem("flyby0", speed * 1.25, 0.41 / speed + 0.05 * take, low=165, high=7300)
+        jet = wind_down(jet, hold + decay, 1.35, 0.66)
+        place(x, release(jet, hold, decay), 0.53, delay + 0.04)
+    else:
+        place(x, release(stem("arc0", speed, high=6900), 0.036, 0.10), 0.32, delay)
+    plume = stem("thrust0", speed, 0.41 * take, low=43, high=1880)
+    place(x, release(plume, hold, decay * 1.17), 0.69, delay)
+    place(x, release(stem("launch" + str(take), speed), hold, decay * 1.82), 0.50, delay + 0.017)
+    return x
+
+
+def combat(cue, take, seconds, level):
+    key = "Combat/" + cue + str(take)
+    # Independent material for the three consecutive takes, with a small
+    # speed change for shared mechanical layers.
+    rate = (1, 0.956, 1.052)[take]
+    x = np.zeros((round(seconds * RATE), 2))
+
+    def add(layer, gain, speed=1, at=0, *, decay=None, start=0, high=11600):
+        if layer in ("impact", "cannon", "launch", "howitzer", "tube", "booster"):
+            layer += str(take)
         else:
-            raise ValueError(cue)
+            layer += "0"
+        y = stem(layer, speed * rate, start, high=high)
+        if decay:
+            y = release(y, 0.025, decay)
+        place(x, y, gain, at)
 
-    def drive(self, family, rate, body):
-        phase = 2 * np.pi * round(rate * self.seconds) * self.t / self.seconds
-        phase += .42 * self.noise(.3, 3)
-        pulses = (.5 + .5 * np.cos(phase))**4
-        air = self.noise(265, 1480)
-        breath = 1 + .13 * self.noise(.45, 3.4)
-        rumble = self.noise(39, 142) + .52 * self.noise(146, 405)
-        self.dry += rumble * (.72 + pulses) * breath
-        self.dry += .31 * self.noise(body * .83, body * 1.16) * (1 + pulses)
-        if family in ('wing', 'scout', 'lift'):
-            self.dry += (.81 * air + .33 * self.noise(1510, 7900)) * breath
-            self.dry += pulses * (1.42 if family == 'lift' else .45) * (air + .7 * rumble)
-        elif family in ('hull', 'deep'):
-            self.dry += .21 * air + .81 * self.noise(49, 88) * pulses
-            if family == 'hull':
-                self.dry += .37 * self.noise(630, 5300) * breath**3
-        elif family in ('grid', 'support'):
-            self.dry += .34 * air + .33 * np.sin(phase) + .21 * np.sin(phase * 2)
-            self.dry += .15 * self.noise(1320, 4800) * breath
+    if cue in ROCKETS:
+        x = launch(cue, take, seconds)
+    elif cue in ("bolt", "heavybolt", "shell", "siege", "colossus"):
+        speed = {"bolt": 1.55, "heavybolt": 1.15, "shell": 0.97, "siege": 0.86, "colossus": 0.70}[cue]
+        add("cannon", 1.0, speed)
+        if cue in ("bolt", "heavybolt"):
+            place(x, sound(key, seconds), 0.25, 0.013)
+            add("shrapnel", 0.16, speed * 1.6, 0.012, decay=0.035)
         else:
-            self.dry += .26 * air + .46 * np.sin(phase) + .16 * np.sin(phase * 3)
-            links = dict(command=7, armor=32, engineer=11, factory=4, bastion=3)[family]
-            for i in range(links):
-                at = (i + self.vary(.01, .17)) * self.seconds / links
-                self.strike(at, self.vary(.86, 1.62), body, .037)
-                self.strike(at + .025, .63, body * 2.78, .018)
-                if family != 'armor':
-                    self.burst(at + .067, .72, 530, 4100, .079, .023)
-        mid = band(self.dry, 32, 1060 if family == 'deep' else 9200)
-        side = .17 * self.noise(210, 1120 if family == 'deep' else 4290)
-        stereo = np.column_stack((mid + side, mid - side))
-        return .48 * np.tanh(stereo * .237 / stereo.std())
+            add("howitzer", 0.89, speed, 0.002)
+            add("distant", 0.5, speed, 0.063)
+            if cue == "colossus":
+                add("impact", 0.69, 0.85, 0.035)
+    elif cue in ("blast", "eruption", "detonation"):
+        speed = {"blast": 1.43, "eruption": 1.0, "detonation": 0.66}[cue]
+        add("impact", 1, speed)
+        add("howitzer", 0.52, speed * 1.15, 0.006, decay=0.09)
+        add("debris", 0.28, speed, 0.14, start=0.12)
+        add("distant", 0.58, speed, 0.032)
+        if cue == "detonation":
+            place(x, sound(key, seconds, 0.77), 0.9, 0.108)
+            add("thrust", 0.51, 0.65, 0.27, decay=1.5)
+            add("launch", 0.46, 0.59, 0.59)
+        elif cue == "blast":
+            x = release(x, 0.11, 0.26)
+    elif cue in ("collapse", "fall"):
+        place(x, sound(key, seconds, 0.94), 0.65)
+        add("rupture", 1, 0.86 if cue == "collapse" else 1.14, 0.027)
+        add("impact", 0.74, 1.11)
+        add("debris", 0.54, 0.89, 0.21)
+    elif cue in ("torpedo", "antitorpedo", "splash"):
+        speed = {"torpedo": 1.1, "antitorpedo": 1.55, "splash": 0.9}[cue]
+        add("spray", 1 if cue == "splash" else 0.52, speed)
+        add("subsurface", 0.82, speed, 0.012, decay=0.34)
+        if cue != "splash":
+            place(x, sound(key, seconds, 0.88), 0.49)
+            add("tube", 0.43, speed)
+    elif cue == "hit":
+        add("shrapnel", 0.65, 1.38, decay=0.07)
+        add("debris", 0.73, 1.37, decay=0.14)
+        add("switch", 0.34, 1.25, decay=0.06)
+    elif cue == "bomb":
+        place(x, sound(key, seconds), 0.73)
+        add("switch", 0.43, 1.13, decay=0.072)
+        add("flyby", 0.32, 1.55, 0.025, start=0.53, decay=0.25)
+    elif cue == "shield":
+        add("subsurface", 0.90, 1.48, decay=0.155)
+        add("arc", 0.31, 1.1, 0.013, decay=0.145)
+        place(x, sound(key, seconds, 0.82), 0.28)
+    elif cue == "scorch":
+        add("arc", 0.91, 1.3, decay=0.1)
+        add("steel", 0.48, 1.41, start=0.61, decay=0.075)
+        add("debris", 0.36, 1.38, decay=0.063)
+    else:
+        # Electrical discharges keep a separate signature from ballistics.
+        speed = {
+            "beam": 1.46,
+            "heavybeam": 1.03,
+            "lance": 0.78,
+            "tractor": 0.73,
+            "disruptor": 1.25,
+            "overcharge": 0.91,
+        }[cue]
+        add("switch", 0.36 if cue in ("tractor", "disruptor") else 0.74, speed, decay=0.155)
+        add("arc", 0.60, speed, 0.006, decay=0.22 / speed, high=8400)
+        place(x, sound(key, seconds, 0.86), 0.22)
+        if cue in ("overcharge", "lance"):
+            add("impact", 0.71, 1.17, 0.014)
+        if cue == "tractor":
+            add("tube", 0.96, 0.78)
+            place(x, release(stem("depart0", 1.95, 0.36)[::-1], 0.29, 0.25), 0.54)
+        if cue == "disruptor":
+            add("steel", 0.59, 1.43, start=0.38, decay=0.16)
 
-    def response(self, body, order):
-        release = self.seconds * (.45 if order else .33)
-        self.strike(0, .83 if order else 1, body, .027)
-        self.strike(.012, .41, body * 2.2, .015)
-        self.burst(.003, .32, 404, 2770, .012, .005, release)
-        self.burst(.006, .22, body * 1.3, body * 2.1, .028, .01, release * .7)
-        self.strike(release, 1 if order else .57, body * .8, .032)
-        if not order:
-            self.burst(release, .24, 173, 1080, .061)
-            self.strike(release + .027, .34, body * 1.69, .025)
+    # Keep a narrow direct image for positional panning, then let the
+    # reflections spread. Quieter tails leave space for subsequent shots.
+    x = 0.6 * x + 0.4 * x.mean(axis=1, keepdims=True)
+    x = outdoors(x, 709 + take, min(seconds * 0.87, 2.6), 0.22)
+    fade = min(len(x) // 3, round(0.42 * RATE))
+    x[-fade:] *= np.linspace(1, 0, fade)[:, None]
+    save(key, band(x, 32, 13200), level)
 
-    def reflections(self, level):
-        close = self.name.endswith(('Select', 'Order'))
-        life = self.seconds * (.064 if close else .113)
-        dry = band(self.dry, 77 if close else 35, 12400)
-        size = 1 << (2 * len(dry) - 1).bit_length()
-        source = np.fft.rfft(band(dry, 94, 4460), size)
-        stereo = np.empty((len(dry), 2))
-        for channel in range(2):
-            impulse = self.random.standard_normal(len(dry)) * envelope(self.t, life * .38, life)
-            impulse *= (.12 if close else .36) / np.linalg.norm(impulse)
-            for delay, gain in ((.27, .21), (.51, -.17), (.86, .13), (1.37, .09)):
-                frame = round(delay * life * RATE * self.vary(.86, 1.15))
-                impulse[frame] += gain * (.48 if close else 1)
-            wet = np.fft.irfft(source * np.fft.rfft(impulse, size), size)
-            stereo[:, channel] = dry + wet[:len(dry)]
-        fade = np.minimum(1, self.t / .00023) * np.minimum(1, self.t[::-1] / (life * .79))
-        if self.name.startswith('fall'):
-            fade *= np.minimum(1, abs(self.t - .64) / .00023)
-        stereo *= fade[:, None]
-        window = RATE // 10
-        energy = np.cumsum(np.mean(stereo**2, axis=1))
-        loudest = np.sqrt(np.max(energy[window:] - energy[:-window]) / window)
-        return .84 * np.tanh(stereo * (level / .84) / loudest)
 
-    def save(self, folder, stereo):
-        with wave.open(str(BANK / folder / (self.name + '.wav')), 'wb') as wav:
-            wav.setparams((2, 2, RATE, len(stereo), 'NONE', 'PCM'))
-            wav.writeframes(np.rint(stereo * 32767).astype('<i2').tobytes())
+def systems(family, drive, select, order, pulse, hz):
+    path = "UnitSystems/" + family
+    # Keep electronic machinery unobtrusive under prolonged, close zoom.
+    speed = {"support": 0.54, "engineer": 0.83, "deep": 0.75, "grid": 0.83}.get(family, 1)
+    motor = source(path + "Drive0", speed)
+    motor = motor[: round((drive + 0.12) * RATE)]
+    cutoff = {"support": 1350, "grid": 1650, "engineer": 2350, "deep": 920}.get(family, 4700)
+    x = normalize(band(motor, 39, cutoff))
+    t = np.arange(len(x)) / RATE
+    if family in ("support", "grid", "engineer", "deep"):
+        base = source("UnitSystems/factoryDrive0", 0.8)[: len(x)]
+        x = (0.24 if family == "support" else 0.53) * x + 0.75 * normalize(band(base, 45, 440))
+    ripple = (1 + 0.09 * np.sin(2 * np.pi * pulse * t))[:, None]
+    x = looped(x * ripple, drive)
+    beds = {
+        "armor": ("tracks0", 1.15, 0.75),
+        "command": ("tracks0", 0.81, 0.54),
+        "scout": ("tracks0", 1.28, 0.35),
+        "lift": ("turboshaft0", 1.0, 1.56),
+        "wing": ("depart0", 1.0, 0.61),
+        "hull": ("thrust0", 0.84, 0.34),
+        "support": ("tracks0", 0.92, 0.58),
+        "engineer": ("tracks0", 1.05, 0.46),
+    }
+    if family in beds:
+        name, speed, gain = beds[family]
+        bed = stem(name, speed, high=3800)[: round((drive + 0.20) * RATE)]
+        bed = looped(bed, drive, 0.20)
+        x = x + gain * bed
+    save(path + "Drive", x, 0.078 if family in ("support", "grid", "engineer") else 0.098, True)
+    for action, length in [("Select", select), ("Order", order)]:
+        # The original engineer selection take contained speech. Use the
+        # service ratchet, an actuator and the engineer's motor instead.
+        if family == "engineer" and action == "Select":
+            y = sound(path + "Order0", length, 0.75)
+            place(y, sound("Field/build0", length, 1.25), 0.51, 0.09)
+        else:
+            y = sound(path + action + "0", length)
+        t = np.arange(len(y)) / RATE
+        y = normalize(band(y, 82, 5900))
+        if action == "Select":
+            y += 0.31 * x[: len(y)] * np.exp(-t[:, None] / 0.14)
+            y += 0.44 * tone(t, hz, 0.044) + 0.53 * tone(t, hz * 1.5, 0.063, length * 0.26)
+        else:
+            y += 0.58 * tone(t, hz * 1.5, 0.033, 0.012, hz * 1.58)
+        save(path + action, y, 0.135 if action == "Select" else 0.124)
+
+
+def field(name, seconds, level):
+    key = "Field/" + name
+    x = sound(key + "0", seconds)
+    t = np.arange(len(x)) / RATE
+    if name == "incoming":
+        # A swelling shell in flight. The simulation supplies the impact.
+        rush = stem("flyby0", 0.89, low=140, high=6100)
+        x = wind_down(rush, seconds, 1.32, 0.55)[: len(t)]
+        x *= (0.09 + 0.91 * (t / seconds) ** 2)[:, None]
+        x += 0.27 * normalize(band(sound(key + "0", seconds)[::-1], 300, 7200))
+    elif name == "crash":
+        y = stem("turbine0", 1.45, 0.74, high=6900)
+        x = wind_down(0.38 * x + y[: len(x)], 0.88, 1.32, 0.48)
+        place(x, release(stem("rupture0", 1.32), 0.028, 0.092), 0.42)
+        x *= np.exp(-2 * t[:, None] ** 3)
+    elif name != "build":
+        start = name.endswith("Start")
+        speed = 0.83 if name.startswith("meridian") else 1.12
+        if start:
+            x *= 0.32
+            place(x, release(stem("switch0", speed), 0.035, 0.14), 0.79)
+            place(x, release(stem("arc0", speed, high=6650), 0.055, 0.095), 0.64, 0.01)
+        else:
+            x = 0.32 * (x[::-1] if name.startswith("meridian") else x)
+            place(x, release(stem("switch0", speed * 0.68), 0.022, 0.075), 0.39)
+            place(x, release(stem("arc0", speed * 0.80, 0.24, high=4900), 0.03, 0.13), 0.49)
+        x = outdoors(x, 89, 0.54, 0.14)
+    save(key, x, level)
+
+
+# Each loss is a separate mono point source. The chassis sets the sequence
+# of failures. The installed system, cladding and moving parts color it.
+# The unit inventory lives in manifest.json alongside the source takes.
+# Values are duration at light mass, then (source, gain, onset, rate).
+FRAMES = {
+    "open workshop": (
+        1.8,
+        ("truss", 1, 0, 1.4),
+        ("rattle", 0.5, 0.14, 1.23),
+        ("plates", 0.85, 0.18, 1.02),
+        ("debris", 0.58, 0.31, 1.04),
+    ),
+    "light tool": (
+        1.18,
+        ("switch", 0.96, 0, 1.27),
+        ("rattle", 0.83, 0.022, 1.29),
+        ("hydraulic", 0.48, 0.08, 1.46),
+    ),
+    "heavy tool": (
+        2.02,
+        ("hydraulic", 0.87, 0, 0.77),
+        ("plates", 0.92, 0.09, 0.78),
+        ("axle", 0.61, 0.21, 0.77),
+        ("rupture", 0.85, 0.40, 0.93),
+    ),
+    "skimmer": (
+        1.31,
+        ("coil", 0.81, 0, 1.56),
+        ("rotor", 0.88, 0.03, 1.5),
+        ("switch", 0.94, 0.16, 1.63),
+        ("debris", 0.52, 0.29, 1.54),
+    ),
+    "hover workshop": (
+        1.69,
+        ("rotor", 0.7, 0, 1.46),
+        ("switch", 0.85, 0.01, 1.23),
+        ("plates", 0.84, 0.17, 1.33),
+        ("rattle", 0.63, 0.37, 1.19),
+    ),
+    "train": (
+        2.05,
+        ("tube", 0.89, 0, 1.18),
+        ("plates", 0.91, 0.09, 1.24),
+        ("launcher", 0.74, 0.21, 0.85),
+        ("ordnance", 0.68, 0.46, 0.85),
+    ),
+    "wheels": (1.23, ("flak", 0.77, 0, 0.9), ("axle", 0.94, 0.03, 1.3), ("plates", 0.64, 0.18, 1.4)),
+    "tracks": (1.73, ("impact", 0.95, 0, 1.24), ("plates", 1, 0.055, 0.93), ("tracks", 0.54, 0.19, 1.21)),
+    "tracked battery": (
+        1.86,
+        ("tube", 0.91, 0, 1),
+        ("plates", 0.88, 0.07, 0.86),
+        ("ordnance", 0.76, 0.35, 1.25),
+    ),
+    "dozer": (1.49, ("switch", 1, 0, 0.93), ("tracks", 0.72, 0.06, 1.33), ("plates", 1, 0.24, 1.02)),
+    "claw": (1.66, ("fracture", 0.67, 0, 0.71), ("hydraulic", 1, 0.014, 0.88), ("steel", 1, 0.22, 0.67)),
+    "walker": (
+        2.17,
+        ("plates", 1, 0, 1.04),
+        ("hydraulic", 0.72, 0.15, 0.78),
+        ("rupture", 1, 0.49, 0.87),
+        ("slab", 0.49, 0.59, 1.13),
+    ),
+    "mobile factory": (
+        3.12,
+        ("fuel", 1, 0, 0.99),
+        ("truss", 0.76, 0.18, 0.73),
+        ("plates", 1, 0.48, 0.79),
+        ("ordnance", 0.47, 0.83, 0.95),
+    ),
+    "lift fans": (1.58, ("relay", 0.72, 0, 1.32), ("rotor", 0.8, 0.01, 1.41), ("rupture", 0.94, 0.26, 1.32)),
+    "hover dock": (
+        3.18,
+        ("lightning", 0.8, 0, 0.88),
+        ("rotor", 0.7, 0.07, 0.59),
+        ("truss", 0.66, 0.34, 0.81),
+        ("impact", 1, 0.48, 0.89),
+    ),
+    "helicopter": (1.8, ("rupture", 1, 0, 1), ("rotor", 0.93, 0.04, 0.94), ("axle", 0.79, 0.16, 1.12)),
+    "ducted fans": (
+        1.69,
+        ("tube", 0.74, 0, 0.87),
+        ("steel", 0.76, 0.02, 0.95),
+        ("rotor", 0.94, 0.05, 1.55),
+        ("plates", 0.64, 0.24, 1.23),
+    ),
+    "bomb bay": (
+        2.14,
+        ("fuel", 1, 0, 1.31),
+        ("steel", 0.64, 0.04, 0.9),
+        ("impact", 0.82, 0.21, 0.95),
+        ("ordnance", 0.52, 0.42, 0.89),
+    ),
+    "jet": (1.61, ("impact", 0.9, 0, 1.17), ("steel", 0.92, 0.03, 1.07), ("axle", 0.77, 0.085, 1.23)),
+    "recon wing": (1.24, ("flak", 0.8, 0, 0.85), ("truss", 0.75, 0.03, 1.56), ("debris", 0.78, 0.2, 1.54)),
+    "pressure hull": (
+        2.61,
+        ("implosion", 1, 0, 1.03),
+        ("hull", 0.52, 0.075, 1.32),
+        ("subsurface", 0.92, 0.29, 1.1),
+    ),
+    "cutter": (
+        2.61,
+        ("tube", 0.82, 0, 1.07),
+        ("steel", 0.77, 0.04, 0.79),
+        ("hull", 0.7, 0.19, 1.72),
+        ("spray", 1, 0.74, 1.19),
+    ),
+    "warship": (
+        3.73,
+        ("impact", 0.95, 0, 0.9),
+        ("hull", 1, 0.13, 1.04),
+        ("plates", 0.73, 0.54, 1),
+        ("spray", 0.92, 0.93, 0.87),
+    ),
+    "flight deck": (
+        4.12,
+        ("fuel", 1, 0, 1.14),
+        ("truss", 0.7, 0.14, 0.83),
+        ("hull", 0.86, 0.42, 0.85),
+        ("spray", 1, 1.1, 0.73),
+    ),
+    "dock": (2.47, ("truss", 0.98, 0, 0.81), ("slab", 0.79, 0.12, 1.2), ("spray", 1, 0.38, 0.96)),
+    "pontoon": (1.91, ("rupture", 0.84, 0, 1.35), ("spray", 1, 0.13, 1.27), ("subsurface", 0.67, 0.32, 1.38)),
+    "assembly hall": (2.42, ("impact", 0.89, 0, 1.36), ("truss", 0.94, 0.15, 0.82), ("slab", 1, 0.39, 0.87)),
+    "hangar": (2.27, ("truss", 0.92, 0, 0.96), ("axle", 0.69, 0.11, 0.86), ("slab", 1, 0.28, 1.09)),
+    "pad": (1.48, ("switch", 0.78, 0, 0.91), ("slab", 1, 0.12, 1.21)),
+    "reactor": (2.92, ("pressure", 1, 0, 1.2), ("fuel", 1.1, 0.22, 0.93), ("slab", 0.79, 0.45, 0.91)),
+    "brigade reactor": (
+        2.92,
+        ("fuel", 1, 0, 1.1),
+        ("impact", 0.89, 0.24, 1.12),
+        ("ordnance", 0.66, 0.41, 1.25),
+        ("truss", 0.61, 0.58, 0.85),
+    ),
+    "iskur reactor": (
+        2.92,
+        ("coil", 0.9, 0, 1.12),
+        ("lightning", 1.2, 0.21, 0.92),
+        ("implosion", 1, 0.25, 0.84),
+        ("slab", 0.72, 0.48, 1),
+    ),
+    "xebyll reactor": (
+        2.92,
+        ("vents", 0.61, 0, 0.78),
+        ("fuel", 1, 0.14, 0.78),
+        ("vortex", 0.69, 0.24, 1.37),
+        ("fracture", 0.54, 0.35, 0.68),
+    ),
+    "brigade wheels": (
+        1.23,
+        ("launcher", 1, 0, 1.24),
+        ("plates", 0.77, 0.17, 0.81),
+        ("ordnance", 0.84, 0.34, 1.05),
+        ("axle", 0.52, 0.12, 1.1),
+    ),
+    "tank farm": (2.09, ("tube", 0.91, 0, 0.85), ("vents", 0.85, 0.067, 1), ("truss", 0.8, 0.24, 1.12)),
+    "storage vault": (1.69, ("plates", 0.95, 0, 0.93), ("slab", 1, 0.15, 0.89)),
+    "antenna": (1.56, ("switch", 0.91, 0, 1.21), ("steel", 0.65, 0.08, 0.94), ("truss", 0.9, 0.31, 1.13)),
+    "launch cell": (2.34, ("tube", 1, 0, 0.82), ("fuel", 0.8, 0.12, 1.25), ("slab", 0.86, 0.28, 1.03)),
+    "gun tower": (1.87, ("cannon", 0.91, 0, 0.96), ("plates", 0.91, 0.08, 0.89), ("slab", 0.91, 0.28, 1.2)),
+    "machinery": (1.82, ("rupture", 0.87, 0, 1.02), ("axle", 0.63, 0.06, 1.04), ("slab", 0.81, 0.26, 1.11)),
+    "shield generator": (
+        2.05,
+        ("lightning", 0.84, 0, 1.21),
+        ("arc", 0.61, 0.06, 0.91),
+        ("slab", 1, 0.26, 1.08),
+    ),
+    "barricade": (1.35, ("slab", 1, 0, 1.18), ("debris", 0.88, 0.13, 1.11)),
+}
+
+
+@lru_cache(maxsize=96)
+def material(name):
+    return stem(name)
+
+
+def layer(name, take, rate=1):
+    # Use integer resampling ratios to bound filter sizes across the roster.
+    choices = materials[name]
+    src = material(choices[take % len(choices)])
+    return signal.resample_poly(src, 100, round(rate * 100), axis=0)
+
+
+def loss(key, unit):
+    faction = int(key[0])
+    rng = np.random.default_rng(list(key.encode()))
+    weight = min(1, 0.075 * unit["radius"] + 0.0065 * math.sqrt(unit["mass"]))
+    speed = (1.17 - weight * 0.44) * rng.uniform(0.95, 1.05)
+    frame = unit["frame"]
+    if (frame == "reactor" and faction != 0) or (frame == "wheels" and faction == 1):
+        frame = FACTIONS[faction] + " " + frame
+    tier = unit["tier"]
+    # Chassis revisions change the order parts come loose, even for units
+    # with the same assigned role and roughly the same footprint.
+    if frame == "dozer" and tier != 2:
+        frame = "light tool" if tier == 1 else "heavy tool"
+    if frame == "lift fans" and unit["system"] == "hydraulic":
+        frame = "hover workshop"
+    frame = {
+        "1.cell": "open workshop",
+        "0.arty2": "train",
+        "2.raider1": "skimmer",
+        "2.scout1": "skimmer",
+    }.get(key, frame)
+    duration, *parts = FRAMES[frame]
+    speed *= (1.09, 1, 0.92, 0.91)[tier - 1]
+    if tier >= 2 and frame in ("pad", "assembly hall", "hangar", "machinery", "dock", "storage vault"):
+        # The upper platform hits the base after its supports give way.
+        parts.append(("truss" if tier == 2 else "slab", 0.85, 0.36 + 0.11 * tier, 0.94))
+    if tier >= 3 and frame in ("tracked battery", "tracks", "heavy tool", "gun tower", "walker"):
+        parts.append(("plates", 0.78, 0.55, 0.81))
+    duration *= (0.89 + 0.42 * weight) * rng.uniform(0.94, 1.07)
+    x = np.zeros((round(duration * RATE), 2))
+    underwater = frame == "pressure hull"
+    # The secondary break reflects the cladding and machinery of each faction.
+    skin = ("steel", "shrapnel", "fracture", "vents")[faction]
+    at = rng.uniform(0.03, 0.17)
+    if not frame.endswith("reactor") and frame != "brigade wheels":
+        parts.append((skin, 0.29, at, 1))
+        if not underwater:
+            fracture = ("plates", "ordnance", "lightning", "boil")[faction]
+            parts.append(
+                (fracture, 0.67, (0.08, 0.21, 0.01, 0.12)[faction], (0.83, 1.15, 1.63, 0.72)[faction])
+            )
+    parts.append((unit["system"], 0.73, rng.uniform(0.02, 0.27), 1))
+    # The larger articulated assemblies shed extra pieces as they settle.
+    for i in range(min(4, unit["parts"] // 5)):
+        parts.append((rng.choice(("plates", "switch", "fracture", "debris")), 0.32, 0.28 + i * 0.14, 1.17))
+    for source_name, gain, at, rate in parts:
+        y = layer(source_name, int(rng.integers(12)), rate * speed * rng.uniform(0.92, 1.08))
+        if source_name in ("steel", "axle"):
+            y = release(y, 0.1, 0.24)
+        if source_name in ("rotor", "tracks", "vents", "coil", "ordnance", "arc", "hydraulic"):
+            y = wind_down(y, 0.78, 1.08, 0.5)
+            y = release(y, 0.10, 0.23 + 0.24 * weight)
+        place(
+            x,
+            y,
+            gain * rng.uniform(0.72, 1.21),
+            at * (0.61 + 0.103 * tier + 0.48 * weight) * rng.uniform(0.84, 1.15),
+        )
+    if underwater:
+        x = band(x, 32, 1080)
+    x = outdoors(x, unit["parts"] + faction, duration * 0.65, 0.15)
+    fade = round(0.31 * len(x))
+    x[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
+    save("Loss/" + key, x.mean(axis=1, keepdims=True), 0.165 + 0.04 * weight)
+
+
+FACTIONS = ("geu", "brigade", "iskur", "xebyll")
+
+
+def critical(faction, core, take):
+    duration = 6.0 if core else 8.4
+    x = np.zeros((round(duration * RATE), 2))
+    # front in SignalRupture occupies the first 30% of the effect.
+    life = 18 if core else 24
+    speed = (1.08 if core else 0.88) * (1, 0.94, 1.07)[take]
+
+    def add(name, gain, at=0, rate=1, offset=0, pan=0):
+        y = layer(name, take + offset + int(core), rate * speed)
+        place(x, y * np.sqrt([1 - pan, 1 + pan]), gain, at)
+
+    if core:
+        add("plates", 0.86, 0, 0.82)
+        add("rupture", 0.79, 0.21, 0.93)
+        add("shrapnel", 0.29, 0.26, 0.73)
+    if faction == "geu":
+        add("pressure", 1.15, 0, 0.84)
+        add("impact", 0.94, 0.024, 0.71)
+        add("fuel", 0.84, 0.12, 0.85)
+        add("thrust", 0.5, 0.23, 0.8)
+        add("distant", 0.76, 0.57, 0.78)
+        add("vortex", 0.33, 1.04, 0.86)
+    elif faction == "brigade":
+        add("fuel", 1)
+        add("impact", 0.91, 0.013, 0.86)
+        add("ordnance", 0.27, 0.38, 0.8)
+        # Staggered secondary fuel vents track the six or eight lobes.
+        vents = 6 if core else 8
+        rng = np.random.default_rng(427 + take)
+        for i in range(1, vents):
+            at = life * (0.014 + 0.167 * (i - 1 + rng.uniform(0.05, 0.95)) / (vents - 1))
+            add(
+                "fuel" if i % 2 else "impact",
+                0.91 - i * 0.064,
+                at,
+                0.83 + 0.13 * (i % 3),
+                i,
+                (-1) ** i * 0.54,
+            )
+            add("vortex", 0.14, at + 0.044, 1.3, i)
+        add("distant", 0.53, 0.75, 0.69)
+    elif faction == "iskur":
+        # DrawIskurBlast pulls inward until the polar discharge.
+        pinch = 0.30 * life * (0.11 if core else 0.16)
+        pull = layer("flyby", 0, 0.8)
+        pull = signal.resample(pull, round(pinch * RATE), axis=0)
+        place(x, pull[::-1] * np.linspace(0.18, 1, len(pull))[:, None], 0.86)
+        add("coil", 0.6, 0, 1.08)
+        add("lightning", 1.12, pinch, 0.78)
+        add("pressure", 0.89, pinch, 0.82)
+        add("implosion", 0.91, pinch, 0.76)
+        add("arc", 0.61, pinch + 0.06, 0.69)
+        for i, dt in enumerate((0.34, 1.02, 1.31, 2.34)):
+            add("lightning", 0.56 - 0.094 * i, pinch + dt, 0.93 + 0.18 * i, i + 1, (-1) ** i * 0.64)
+        add("distant", 0.65, pinch + 0.38, 0.88)
+    else:
+        add("fuel", 0.92, 0, 0.9)
+        add("implosion", 1, 0.045, 0.78)
+        add("boil", 0.51, 0.21, 0.64)
+        add("hydraulic", 0.39, 0.16, 0.75)
+        # Three tendrils rotate with the crown. Keep bass in the center.
+        for i in range(3):
+            y = layer("vortex", take + i, 0.78 * speed)
+            t = (np.arange(len(y)) / RATE + 0.52 * i) / life
+            spin = 16 * t / (1 + 1.2 * t)
+            pan = 0.78 * np.sin(3 * spin + i * 2.09)
+            gain = (0.47 + 0.42 * np.cos(3 * spin + i * 2.09))[:, None]
+            place(x, y * gain * np.sqrt(np.stack([1 - pan, 1 + pan], axis=1)), 1.13, 0.52 * i)
+            add("vents", 0.14, 0.65 + 0.83 * i, 0.78 + i * 0.18, i)
+        add("distant", 0.38, 0.74, 0.77)
+    x = outdoors(x, 63 + take, duration * 0.66, 0.33)
+    fade = round(RATE * duration * 0.31)
+    x[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
+    key = faction + ("Core" if core else "Warhead")
+    save(f"Combat/{key}{take}", band(x, 29, 13200), 0.22)
+
+
+# The signature weapons use ProjectileLook.CueFor in Soundscape. Each
+# recipe is one discharge or contact, never a pre-recorded full salvo.
+# Duration, level, then (material, gain, onset, playback rate).
+WEAPONS = {
+    "copperRain": (
+        3.57,
+        0.215,
+        ("naval", 0.97, 0, 0.75),
+        ("howitzer", 1, 0.009, 0.74),
+        ("pressure", 0.73, 0.075, 0.92),
+        ("distant", 0.71, 0.27, 0.84),
+    ),
+    "driver": (
+        3.31,
+        0.214,
+        ("lightning", 1, 0, 0.83),
+        ("dart", 0.66, 0, 1.15),
+        ("impact", 0.98, 0.016, 0.68),
+        ("coil", 0.69, 0.08, 0.76),
+        ("distant", 0.76, 0.17, 1),
+    ),
+    "foundry": (
+        3.06,
+        0.21,
+        ("cannon", 1, 0, 0.72),
+        ("hydraulic", 0.6, 0.012, 0.85),
+        ("howitzer", 0.78, 0.032, 0.89),
+        ("rattle", 0.83, 0.18, 0.64),
+        ("plates", 0.47, 0.3, 0.83),
+    ),
+    "breakwater": (
+        1.58,
+        0.197,
+        ("switch", 0.83, 0, 0.91),
+        ("naval", 0.75, 0.009, 1.27),
+        ("coil", 0.63, 0.021, 1.42),
+        ("dart", 0.38, 0.012, 1.6),
+    ),
+    "broadside": (
+        2.37,
+        0.2,
+        ("naval", 1, 0, 0.86),
+        ("cannon", 0.79, 0.022, 0.84),
+        ("distant", 0.7, 0.12, 1.08),
+        ("spray", 0.28, 0.23, 1.1),
+    ),
+    "estuary": (
+        1.84,
+        0.2,
+        ("launcher", 1, 0, 0.87),
+        ("tube", 0.81, 0.009, 0.89),
+        ("booster", 0.87, 0.043, 0.86),
+        ("hydraulic", 0.29, 0.071, 1.33),
+    ),
+    "hive": (
+        1.68,
+        0.185,
+        ("implosion", 1, 0, 1.51),
+        ("switch", 0.72, 0.012, 1.21),
+        ("spray", 0.68, 0.055, 1.49),
+        ("subsurface", 0.61, 0.18, 1.4),
+    ),
+    "deepTube": (
+        2.21,
+        0.19,
+        ("tube", 0.8, 0, 0.73),
+        ("implosion", 1, 0.035, 0.89),
+        ("hull", 0.49, 0.12, 1.27),
+        ("subsurface", 0.94, 0.21, 0.98),
+    ),
+    "furnace": (
+        1.95,
+        0.202,
+        ("cannon", 0.91, 0, 0.84),
+        ("fuel", 0.85, 0.022, 1.27),
+        ("vents", 0.6, 0.047, 1.35),
+        ("rattle", 0.51, 0.19, 0.82),
+    ),
+    "caldera": (
+        3.23,
+        0.217,
+        ("howitzer", 1, 0, 0.72),
+        ("fuel", 1, 0.061, 0.76),
+        ("vortex", 0.66, 0.09, 1.47),
+        ("boil", 0.46, 0.16, 0.87),
+    ),
+    "spore": (
+        1.48,
+        0.184,
+        ("tube", 1, 0, 1.02),
+        ("hydraulic", 0.65, 0.008, 1.22),
+        ("vents", 0.44, 0.06, 1.47),
+        ("boil", 0.31, 0.087, 1.23),
+    ),
+    "spine": (
+        1.39,
+        0.184,
+        ("launcher", 0.91, 0, 1.22),
+        ("booster", 1, 0.038, 1.32),
+        ("boil", 0.6, 0.07, 1.27),
+        ("flyby", 0.49, 0.04, 1.6),
+    ),
+    "scoriac": (
+        2.17,
+        0.211,
+        ("tube", 0.87, 0, 0.76),
+        ("fuel", 0.71, 0.018, 1.5),
+        ("booster", 0.85, 0.057, 0.82),
+        ("boil", 0.52, 0.091, 0.8),
+    ),
+    "acidImpact": (
+        1.71,
+        0.18,
+        ("impact", 0.91, 0, 1.38),
+        ("fracture", 0.55, 0.013, 1.09),
+        ("boil", 1, 0.055, 0.88),
+        ("vents", 0.52, 0.1, 1.17),
+    ),
+    "incendiary": (
+        2.6,
+        0.205,
+        ("impact", 0.93, 0, 0.96),
+        ("fuel", 1, 0.077, 1.21),
+        ("vents", 0.67, 0.14, 1.18),
+        ("debris", 0.57, 0.25, 1.1),
+    ),
+    "cluster": (
+        1.72,
+        0.187,
+        ("impact", 1, 0, 1.24),
+        ("flak", 0.69, 0.077, 1.2),
+        ("flak", 0.51, 0.13, 1.08),
+        ("ordnance", 0.45, 0.16, 1.33),
+    ),
+    "penetrator": (
+        2.67,
+        0.21,
+        ("lightning", 0.73, 0, 0.73),
+        ("impact", 1, 0.014, 0.76),
+        ("slab", 0.82, 0.096, 0.91),
+        ("debris", 0.66, 0.26, 1.22),
+    ),
+    "flak": (0.76, 0.163, ("flak", 1, 0, 1.17), ("cannon", 0.51, 0.005, 1.73), ("rattle", 0.71, 0.023, 1.71)),
+    "airburst": (
+        0.84,
+        0.155,
+        ("flak", 1, 0, 0.87),
+        ("shrapnel", 0.31, 0.022, 1.31),
+        ("distant", 0.36, 0.029, 1.8),
+    ),
+    "seeker": (
+        1.24,
+        0.177,
+        ("launcher", 1, 0, 1.4),
+        ("booster", 0.88, 0.014, 1.54),
+        ("dart", 0.43, 0.049, 1.78),
+    ),
+    "pod": (
+        1.28,
+        0.175,
+        ("tube", 0.92, 0, 1.38),
+        ("launch", 0.84, 0.016, 1.37),
+        ("booster", 0.79, 0.026, 1.39),
+        ("switch", 0.32, 0.002, 1.35),
+    ),
+    "burstGun": (
+        0.69,
+        0.16,
+        ("cannon", 1, 0, 1.86),
+        ("rattle", 0.83, 0.021, 1.77),
+        ("flak", 0.58, 0.007, 1.39),
+    ),
+    "torpedoHit": (
+        1.94,
+        0.185,
+        ("implosion", 1, 0, 1.18),
+        ("subsurface", 0.95, 0.029, 0.92),
+        ("hull", 0.51, 0.085, 1.71),
+    ),
+    "jetLoss": (
+        1.26,
+        0.176,
+        ("flameout", 0.94, 0, 1.48),
+        ("steel", 0.47, 0.016, 1.38),
+        ("turbine", 0.91, 0.027, 1.49),
+    ),
+    "rotorLoss": (
+        1.26,
+        0.176,
+        ("rotor", 1, 0, 1.22),
+        ("turboshaft", 0.87, 0, 1.22),
+        ("switch", 0.64, 0.019, 0.97),
+    ),
+    "ditch": (
+        2.16,
+        0.17,
+        ("spray", 1, 0, 0.93),
+        ("subsurface", 0.73, 0.115, 1.12),
+        ("boil", 0.46, 0.18, 1.06),
+    ),
+    "scrap": (
+        0.93,
+        0.147,
+        ("plates", 0.81, 0, 1.54),
+        ("debris", 0.87, 0.041, 1.38),
+        ("rattle", 0.61, 0.069, 1.37),
+    ),
+}
+
+
+def signature(cue, take, recipe):
+    duration, level, *tracks = recipe
+    x = np.zeros((round(duration * RATE), 2))
+    for i, (name, gain, at, rate) in enumerate(tracks):
+        y = layer(name, take + i, rate * (1, 0.94, 1.074)[take])
+        if name in ("booster", "launch", "turbine", "rotor", "turboshaft", "flameout"):
+            stall = cue in ("jetLoss", "rotorLoss")
+            y = wind_down(y, 0.87 if stall else 0.62, 1.23, 0.41 if stall else 0.69)
+            y = release(y, 0.56 if stall else 0.17, 0.32)
+        if name in ("arc", "coil", "ordnance", "vents", "hydraulic", "steel"):
+            y = release(y, 0.045, 0.25 if duration < 2 else 0.54)
+        place(x, y, gain, at * (1, 1.16, 0.91)[take])
+    if cue == "torpedoHit":
+        x = band(x, 31, 1380)
+    x = outdoors(x, 827 + take, duration * 0.92, 0.22)
+    fade = round(len(x) * 0.29)
+    x[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
+    save(f"Combat/{cue}{take}", x, level)
 
 
 def render():
+    global materials
+    materials = {}
+    manifest = json.loads(archive.read("manifest.json"))
+    for name in sorted(manifest["layers"]):
+        stem_name = name.split("/")[-1]
+        materials.setdefault(stem_name.rstrip("0123456789"), []).append(stem_name)
+    for faction in FACTIONS:
+        for take in range(3):
+            for core in (False, True):
+                critical(faction, core, take)
+    for key, unit in manifest["losses"].items():
+        loss(key, unit)
+    for cue, recipe in WEAPONS.items():
+        for take in range(3):
+            signature(cue, take, recipe)
     for cue, (duration, level) in COMBAT.items():
-        for number in range(3):
-            take = Take(cue + str(number), duration)
-            take.combat(cue)
-            take.save('Combat', take.reflections(level))
-    for family, (drive, select, order, rate, body) in SYSTEMS.items():
-        motor = Take(family + 'Drive', drive)
-        motor.save('UnitSystems', motor.drive(family, rate, body))
-        for action, duration in [('Order', order), ('Select', select)]:
-            take = Take(family + action, duration)
-            take.response(body, action == 'Order')
-            take.save('UnitSystems', take.reflections(.158))
+        for take in range(3):
+            combat(cue, take, duration, level)
+    for family, params in SYSTEMS.items():
+        systems(family, *params)
+    for name, params in FIELD.items():
+        field(name, *params)
+    for name, (length, level) in ORDERS.items():
+        key = "Orders/" + name
+        x = sound(key + "0", length)
+        t = np.arange(len(x)) / RATE
+        if name == "ping":
+            x = 0.18 * normalize(band(x, 700, 1850))
+            x += tone(t, 830, 0.088) + 0.82 * tone(t, 830, 0.103, 0.19)
+        if name in ("victory", "defeat"):
+            notes = (293.7, 440, 554.4, 587.3) if name == "victory" else (293.7, 261.6, 220, 146.8)
+            for i, hz in enumerate(notes):
+                x += 0.49 * tone(t, hz, 0.39, 0.24 * i) + 0.11 * tone(t, 2.006 * hz, 0.26, 0.24 * i)
+        save(key, x, level)
+    for name in ("beamLoop", "meridianLoop", "siloSiren"):
+        key = "Field/" + name
+        siren = name == "siloSiren"
+        x = normalize(band(source(key + "0"), 50, 4600))
+        x = looped(x, 1 if siren else 2, 0.045)
+        t = 2 * np.pi * np.arange(len(x)) / RATE
+        if siren:
+            x = (0.68 * x + np.sin(590 * t - 155 * np.sin(t))[:, None]) * (0.71 - 0.29 * np.cos(t))[:, None]
+        else:
+            heavy = name == "meridianLoop"
+            arc = stem("arc0", 0.66 if heavy else 0.91, high=4200)
+            grit = stem("thrust0", 0.88, low=70, high=820)
+            x = 0.32 * x + 0.64 * looped(arc[:103200], 2, 0.15) + 0.78 * looped(grit[:103200], 2, 0.15)
+            if heavy:
+                x += (0.54 * np.sin(184 * t) + 0.17 * np.sin(186.5 * t))[:, None]
+        save(key, x, 0.209 if siren else 0.118, True)
+    for name in ("StrategicLaunch", "StrategicIntercept"):
+        x = trim(band(source(name + "1"), 95, 10300), 0.016)
+        save(name, x.mean(axis=1, keepdims=True), 0.225)
+    music = band(source("Score/EstuaryWatch0"), 36, 15000)
+    save("Score/EstuaryWatch", looped(music, 32, 2), 0.11, True)
 
 
-if __name__ == '__main__':
-    render()
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "sources", nargs="?", type=Path, default=Path(__file__).with_name("Tidelock-sources.zip")
+    )
+    parser.add_argument("--out", type=Path, default=BANK)
+    args = parser.parse_args()
+    output = args.out
+    with ZipFile(args.sources) as archive:
+        render()

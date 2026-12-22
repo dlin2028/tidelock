@@ -197,11 +197,15 @@ namespace Tide
                 if (gun == null || part.Index != slot || part.Gimbal == null) return;
                 var joint = part.Gimbal;
                 var sight = target + Vector3.up * (4 * arc);
-                SolvePivot((sight - Root) / Scale - joint.Root, joint.Hinge, part.Tip, out float yaw, out float pitch);
+                // Commander mounts follow the rotating upper hull.
+                bool hullMount = unit.Role == Role.Commander && part.Forearm;
+                Vector3 bearing = hullMount ? pivot : joint.Root;
+                SolvePivot((sight - Root) / Scale - bearing, joint.Hinge, part.Tip, out float yaw, out float pitch);
                 float aim = Mathf.SmoothStep(0, 1, (clock + .72f) / .61f) *
                     Mathf.SmoothStep(1, 0, (time - (cycle + 1) * timing.Duration + .54f) / .54f);
                 yaw = Mathf.LerpAngle(Bearing + 14, yaw, aim);
                 AimCarriage(part, yaw, Mathf.Clamp(pitch * aim, -65, 78), ref pivot, out local);
+                if (hullMount) pivot = bearing;
                 if (part.Motion != Motion.Gun) return;
                 if (part.Tips == null || part.Barrel >= 0)
                 {

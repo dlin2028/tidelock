@@ -50,22 +50,27 @@ namespace Tide
             return bearing - WaistLimit * Mathf.Sin((bearing - facing) * Mathf.Deg2Rad);
         }
 
-        private Quaternion WaistRotation(Unit u, Quaternion hips, float time, float phase, float movement)
+        private Quaternion WaistRotation(Unit u, Quaternion hips, float time, float phase, float movement, Spec preview = null)
         {
-            if (u == null) return Quaternion.AngleAxis(-4 * movement * Mathf.Sin(time), Vector3.up);
+            Spec spec = u?.Def ?? preview;
+            bool commander = spec?.Role == Role.Commander;
+            float twist = commander ? 2 : 4;
+            float pitch = commander ? CommanderPitch(spec.Faction) + 2 * movement : 0;
+            Quaternion lean = Quaternion.AngleAxis(pitch, Vector3.right);
+            if (u == null) return Quaternion.AngleAxis(-twist * movement * Mathf.Sin(time), Vector3.up) * lean;
             if (!u.Enabled) return Quaternion.identity;
             Vector3 forward = hips * Vector3.forward;
             float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
             float turn = Mathf.DeltaAngle(heading, StriderBearing(u));
             if (!ToolEngaged(u) && TrackingArm(u) == null)
-                turn -= 4 * movement * Mathf.Sin(phase * StriderGait(u.Def.Faction).Cadence);
-            Quaternion yaw = Quaternion.AngleAxis(Mathf.Clamp(turn, -WaistLimit, WaistLimit), Vector3.up);
+                turn -= twist * movement * Mathf.Sin(phase * StriderGait(u.Def.Faction).Cadence);
+            Quaternion yaw = Quaternion.AngleAxis(Mathf.Clamp(turn, -WaistLimit, WaistLimit), Vector3.up) * lean;
             FiringImpulse(u, hips, out _, out Vector3 rock);
             if (rock == Vector3.zero) return yaw;
             return Quaternion.Euler(-rock.z * 2.4f, 0, rock.x * 2.4f) * yaw;
         }
 
-        private Quaternion ForearmRotation(Unit u, Quaternion torso, float time, float phase, float movement,
+        private Quaternion ForearmRotation(Spec spec, Unit u, Quaternion torso, float time, float phase, float movement,
             Vector3 position, Part part, ref Vector3 elbow)
         {
             int slot = part.Index;
@@ -73,6 +78,8 @@ namespace Tide
             Mount arm = u == null || !u.Enabled ? null : TrackingArm(u, slot);
             if (arm == null)
             {
+                if (spec.Role == Role.Commander)
+                    return Quaternion.Euler(3 - CommanderPitch(spec.Faction) - 2 * movement, -5, 0);
                 float swing = movement * Mathf.Sin(u == null ? time : phase * StriderGait(u.Def.Faction).Cadence);
                 return side < 0 ? Quaternion.Euler(8 + 7 * swing, -10, 0) : Quaternion.Euler(13 - 7 * swing, 4, 0);
             }
@@ -93,8 +100,10 @@ namespace Tide
         private Unit ToolTarget(Unit u) => u.ServiceTarget != 0 ? world.Get(u.ServiceTarget) :
             u.First != null ? world.Get(u.First.Target) : world.AutomaticStationTarget(u);
 
-        private Quaternion ToolRotation(Part part, Unit u, Quaternion frame, float time, bool strider, Spec spec = null)
+        private Quaternion ToolRotation(Part part, Unit u, Quaternion frame, float time, bool strider, Spec spec)
         {
+            if (spec.Role == Role.Commander && (u == null || u.ServiceTarget == 0 && !ToolEngaged(u)))
+                return Quaternion.Euler(spec.Faction == 3 ? 11 : 4, 5, 0);
             if (u == null && strider) return Quaternion.Euler(20 + 6 * Mathf.Sin(time), 0, 0);
             bool parallel = spec?.Faction == 1 && spec.Role == Role.Engineer && spec.Tier >= 2 &&
                 !string.IsNullOrEmpty(spec.ClassName);
@@ -130,7 +139,11 @@ namespace Tide
 
         static float StriderWidth(bool walker) => walker ? .925f : .878f;
         static float HipSocket(bool walker) => walker ? .417f : .329f;
-        static float LegRail(Role role) => HipSocket(role == Role.Walker) * StriderWidth(role == Role.Walker);
+        static float LegSocket(Spec d) => d.Role == Role.Commander ? d.Faction switch
+        {
+            0 => .464f, 1 => .406f, 2 => .375f, _ => .538f
+        } : HipSocket(d.Role == Role.Walker);
+        static float LegRail(Spec d) => LegSocket(d) * StriderWidth(d.Role == Role.Walker);
 
         struct Leg
         {
@@ -139,20 +152,22 @@ namespace Tide
             public Vector3 Foot, Knee;
             public Quaternion Sole, Thigh, Shin;
 
-            public void Plant(Vector2 center, float heading, float rail, float scale, float clock)
+            public void Plant(Vector2 center, float heading, float rail, float scale, float clock, float stance)
             {
                 float angle = heading * Mathf.Deg2Rad;
                 Vector2 forward = P(Mathf.Sin(angle), Mathf.Cos(angle));
-                Print = center + (P(forward.y, -forward.x) * rail + forward * .06f) * scale;
-                Yaw = heading;
+                Vector3 offset = CommanderFootOffset(Mathf.Sign(rail), stance);
+                Print = center + (P(forward.y, -forward.x) * (rail + offset.x) + forward * (.06f + offset.z)) * scale;
+                Yaw = heading + Mathf.Sign(rail) * stance * 6;
                 Touch = clock;
             }
 
-            public void Bend(float rail, float bend)
+            public void Bend(float rail, float bend, float splay = 0)
             {
                 Vector3 hip = V(rail, Hip, 0);
                 Vector3 line = Foot - hip;
-                Vector3 pole = Vector3.ProjectOnPlane(Vector3.forward, line).normalized;
+                Vector3 direction = V(Mathf.Sign(rail) * splay, 0, 1);
+                Vector3 pole = Vector3.ProjectOnPlane(direction, line).normalized;
                 float flex = Mathf.Sqrt(Mathf.Max(0, LegHalf * LegHalf + bend * bend - .25f * line.sqrMagnitude));
                 Knee = hip + line * .5f + pole * (Mathf.Sign(bend) * flex);
                 Thigh = Quaternion.FromToRotation(V(0, -LegHalf, bend), Knee - hip);
@@ -172,9 +187,10 @@ namespace Tide
             {
                 active = opening = false;
                 Step = Weight = swingWeight = carry = 0;
-                float rail = LegRail(unit.Role);
-                Left.Plant(center, yaw, -rail, scale, -1);
-                Right.Plant(center, yaw, rail, scale, -1);
+                float rail = LegRail(unit.Def);
+                float stance = unit.Role == Role.Commander ? 1 : 0;
+                Left.Plant(center, yaw, -rail, scale, -1, stance);
+                Right.Plant(center, yaw, rail, scale, -1, stance);
             }
 
             public void Advance(Unit unit, Odometer previous, Vector2 center, float yaw, float scale,
@@ -200,19 +216,21 @@ namespace Tide
             void StepTo(Unit unit, Vector2 center, float yaw, float scale, float dt, Vector2 velocity, float turn, float clock)
             {
                 bool heavy = unit.Role == Role.Walker;
-                float rail = LegRail(unit.Role);
+                float rail = LegRail(unit.Def);
                 float length = StriderGait(unit.Def.Faction).Length;
                 float speed = velocity.magnitude;
                 float hipAngle = yaw * Mathf.Deg2Rad;
                 float lateral = Vector2.Dot(velocity, P(Mathf.Cos(hipAngle), -Mathf.Sin(hipAngle)));
                 bool moving = speed > .025f;
+                // The lead foot comes forward at rest. Only change a landing target, never a planted foot.
+                float stance = unit.Role == Role.Commander ? Mathf.SmoothStep(1, 0, speed) : 0;
                 if (!active)
                 {
                     Leg left = default, right = default;
-                    left.Plant(center, yaw, -rail, scale, clock);
-                    right.Plant(center, yaw, rail, scale, clock);
+                    left.Plant(center, yaw, -rail, scale, clock, stance);
+                    right.Plant(center, yaw, rail, scale, clock, stance);
                     float l = Misalignment(Left, left, scale), r = Misalignment(Right, right, scale);
-                    if (!moving && Mathf.Max(l, r) < .14f)
+                    if (!moving && Mathf.Max(l, r) < (unit.Role == Role.Commander ? .055f : .14f))
                     {
                         Weight = Mathf.MoveTowards(Weight, 0, dt * 4);
                         return;
@@ -247,7 +265,7 @@ namespace Tide
                 float across = Vector2.Dot(velocity, outward);
                 float sideTime = remaining + (across > 0 ? .85f : .15f) / rate;
                 Vector2 lead = forward * (along * timeAhead) + outward * (across * sideTime);
-                target.Plant(center + lead * scale, bearing, swingLeft ? -rail : rail, scale, clock);
+                target.Plant(center + lead * scale, bearing, swingLeft ? -rail : rail, scale, clock, stance);
                 Vector2 planted = swingLeft ? Right.Print : Left.Print;
                 float clearance = Vector2.Dot(target.Print - planted, outward);
                 target.Print += outward * Mathf.Max(0, 1.35f * rail * scale - clearance);
@@ -280,7 +298,7 @@ namespace Tide
 
             public void Solve(Game game, Unit unit, float scale, Quaternion body, ref Vector3 root)
             {
-                float rail = LegRail(unit.Role);
+                float rail = LegRail(unit.Def);
                 float bend = KneeOffset(unit.Def.Faction);
                 float span2 = 4 * (LegHalf * LegHalf + bend * bend);
                 Gait gait = StriderGait(unit.Def.Faction);
@@ -318,22 +336,26 @@ namespace Tide
                 Right.Foot = inverse * (Right.Foot - root) / scale;
                 Left.Sole = inverse * Left.Sole;
                 Right.Sole = inverse * Right.Sole;
-                Left.Bend(-rail, bend);
-                Right.Bend(rail, bend);
+                float splay = CommanderSplay(unit.Def);
+                Left.Bend(-rail, bend, splay);
+                Right.Bend(rail, bend, splay);
             }
         }
 
-        private static void PoseStrider(Part part, Stride stride, float phase, float movement, int faction,
+        private static void PoseStrider(Part part, Stride stride, float phase, float movement, Spec spec,
             ref Vector3 pivot, out Quaternion local)
         {
             Leg leg;
             if (stride != null) leg = part.Index == 0 ? stride.Left : stride.Right;
             else
             {
-                Gait gait = StriderGait(faction);
+                Gait gait = StriderGait(spec.Faction);
                 Vector3 step = StrideLeg(gait, phase, movement, part.Index, out float pitch);
-                leg = new Leg { Foot = V(pivot.x, Ankle, 0) + step, Sole = Quaternion.Euler(pitch, 0, 0) };
-                leg.Bend(pivot.x, KneeOffset(faction));
+                float stance = spec.Role == Role.Commander ? 1 - movement : 0;
+                float side = Mathf.Sign(pivot.x);
+                step += CommanderFootOffset(side, stance);
+                leg = new Leg { Foot = V(pivot.x, Ankle + CommanderDrop(spec), 0) + step, Sole = Quaternion.Euler(pitch, side * stance * 6, 0) };
+                leg.Bend(pivot.x, KneeOffset(spec.Faction), CommanderSplay(spec));
             }
             if (part.Motion == Motion.Foot)
             {
@@ -386,9 +408,13 @@ namespace Tide
         private void StriderLeg(Design design, int side, int faction, bool walker, Finish f)
         {
             int index = side < 0 ? 0 : 1;
-            float x = side * HipSocket(walker);
+            float x = side * LegSocket(design.Spec);
             float bend = KneeOffset(faction);
-            float r = walker ? .175f : faction == 1 ? .132f : .14f;
+            bool commander = design.Spec.Role == Role.Commander;
+            float r = walker ? .175f : commander ? faction switch
+            {
+                0 => .176f, 1 => .128f, 2 => .146f, _ => .184f
+            } : faction == 1 ? .132f : .14f;
             float power = faction == 0 ? .49f : faction == 1 ? .62f : .87f;
             var thigh = new Forge();
             thigh.Tube(V(-r, 0, 0), V(r, 0, 0), r, r, Dark, 12, Steel);
@@ -413,6 +439,7 @@ namespace Tide
             }
             else
                 thigh.Tube(V(side * r * .94f, -.174f, bend * .24f), V(side * r * 1.01f, -.317f, bend * .6f), .014f, .012f, f.Stripe, 6);
+            if (commander) CommanderThigh(thigh, side, bend, f);
             Articulate(design, thigh, V(x, Hip, 0), Motion.Stride, index);
 
             var shin = new Forge();
@@ -449,7 +476,8 @@ namespace Tide
             if (faction != 3)
                 StriderChannel(shin, V(side * r * .983f, -.209f, -bend * .353f + .084f),
                     V(side * r * .715f, -.447f, -bend * .76f + .078f), side * Vector3.right, .044f, f);
-            ShinArmor(shin, side, r, bend, faction, f);
+            if (commander) CommanderGreave(shin, side, bend, f);
+            else ShinArmor(shin, side, r, bend, faction, f);
             if (walker && faction == 3)
             {
                 for (int layer = 0; layer < 3; layer++)
@@ -475,6 +503,13 @@ namespace Tide
 
             var foot = new Forge();
             foot.Tube(V(-r, 0, 0), V(r, 0, 0), .095f, .095f, Joint, 12, f.Plate);
+            if (commander) CommanderSole(foot, f, r);
+            else StriderSole(foot, f, r, power, faction);
+            Articulate(design, foot, V(x, Ankle, 0), Motion.Foot, index);
+        }
+
+        static void StriderSole(Forge foot, Finish f, float r, float power, int faction)
+        {
             foot.Hull(Chamfer, 0, -.05f, r * 1.08f, .204f, -Ankle, -.074f, Dark, Steel, .08f);
             foot.Loft(0, Joint, f.Plate, power,
                 (-.259f, -.078f, .67f * r, .047f), (-.174f, -.04f, r, .082f), (-.059f, -.037f, r, .084f),
@@ -492,7 +527,6 @@ namespace Tide
                     foot.Box(toe, length * (.33f + .18f * bar), r * .5f, length * .054f,
                         -Ankle, -.111f, faction == 3 ? BroodBronze : Steel);
             }
-            Articulate(design, foot, V(x, Ankle, 0), Motion.Foot, index);
         }
 
         private static void StriderTendons(Forge limb, Vector3 a, Vector3 b, int side)
@@ -582,6 +616,11 @@ namespace Tide
                 (1.174f, .02f, .164f, .138f), (1.244f, .012f, .312f, .229f),
                 (Hip, 0, .343f, .254f), (1.404f, -.027f, .241f, .183f));
             b.Hull(Pierced, 0, .157f, .155f, .159f, 1.215f, 1.389f, f.Plate, f.Edge, .274f);
+            if (d.Role == Role.Commander)
+            {
+                CommanderFrame(design, d, faction == 0 ? .717f : faction == 3 ? .754f : shoulder, f, ports);
+                return;
+            }
             b = new Forge();
             b.Tube(V(0, 1.34f, 0), V(0, 1.72f, .037f), .167f, .209f, Dark, 12);
             for (int i = 0; i < 4; i++)

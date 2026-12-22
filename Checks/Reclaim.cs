@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using UnityEngine;
 
 namespace Tide
@@ -11,6 +12,7 @@ namespace Tide
             BattleDebris();
             Hulls();
             Sinking();
+            WreckPoses();
             RecoverMovingWrecks();
             FinalCollapse();
             SalvageCrew();
@@ -94,13 +96,14 @@ namespace Tide
             foreach (Role role in new[] { Role.Frigate, Role.Submarine, Role.Fighter })
             {
                 var unit = Actor(world, role, new Vector2(185, 64));
+                Step(world, 4);
                 unit.Velocity = Vector2.right * unit.Def.Speed;
                 world.Kill(unit);
                 var wreck = world.Units.Find(u => u.Ruin?.Id == unit.Id);
                 var ruin = wreck.Ruin;
                 Vector3 middle = ruin.Center((ruin.SinkStart + ruin.Settle) * .5f);
                 bool contact = role == Role.Fighter ? ruin.Drop > 0 && Close(ruin.Impact.y, 0) :
-                    ruin.Drop == 0 && Close(ruin.Impact.y, unit.Y);
+                    ruin.Drop == 0 && Close(ruin.Impact.y, role == Role.Frigate ? 0 : unit.Y);
                 Test.Check("05.03", contact && ruin.Sinks && ruin.Center(ruin.Drop) == ruin.Impact &&
                     middle.y < ruin.Impact.y && middle.y > wreck.Y && middle.x > ruin.Impact.x &&
                     ruin.Center(ruin.Settle) == new Vector3(wreck.Pos.x, -8, wreck.Pos.y) && Close(wreck.Y, -8) &&
@@ -108,6 +111,33 @@ namespace Tide
                     (role != Role.Submarine || ruin.Start.y < -1),
                     $"{role} sank from y={ruin.Impact.y:F1} through {middle.y:F1} to {wreck.Y:F1} in {ruin.Settle - ruin.Drop:F2}s, coasting {wreck.Pos.x - ruin.Impact.x:F1} after contact.");
             }
+        }
+
+        static void WreckPoses()
+        {
+            using var world = Match();
+            using var fleet = new Fleet(world);
+            var host = new GameObject("Wreck poses");
+            host.SetActive(false);
+            try
+            {
+                var game = host.AddComponent<Game>();
+                game.W = world;
+                var camera = host.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.pixelRect = new Rect(0, 0, 1200, 1000);
+                foreach (string id in new[] { "0.frigate1", "2.battleship3", "1.destroyer2", "0.tank1", "0.turret1" })
+                {
+                    var spec = world.Specs[id];
+                    var unit = world.Add(spec, 0, new Vector2(spec.HullLength > 0 ? 185 : 70, 64));
+                    Step(world, 4);
+                    camera.orthographicSize = id == "2.battleship3" ? 18 : camera.pixelHeight * spec.Radius / 20;
+                    fleet.CheckWreckPose(game, camera, unit);
+                }
+                var unseen = Actor(world, Role.Tank, new Vector2(90, 64));
+                fleet.CheckWreckPose(game, camera, unseen, offscreen: true);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); }
         }
 
         static void RecoverMovingWrecks()
@@ -581,6 +611,58 @@ namespace Tide
         }
 
         static bool Close(float a, float b) => Mathf.Abs(a - b) < .02f;
+    }
+
+    public sealed partial class Fleet
+    {
+        internal void CheckWreckPose(Game game, Camera camera, Unit unit, bool offscreen = false)
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var count = typeof(Batch).GetField("count", flags);
+            var matrices = typeof(Batch).GetField("matrices", flags);
+            Matrix4x4 ReadDraw(Batch batch)
+            {
+                int n = (int)count.GetValue(batch);
+                count.SetValue(batch, 0);
+                return ((Matrix4x4[])matrices.GetValue(batch))[n - 1];
+            }
+
+            var design = GetDesign(unit.Def, unit.Id);
+            var guns = design.Parts.Where(p => p.Gimbal != null).ToArray();
+            unit.Facing = unit.PrevFacing = 38;
+            foreach (var mount in unit.Mounts)
+            {
+                mount.Cooldown = 1;
+                mount.Yaw = mount.PrevYaw = unit.Facing + 76;
+                mount.Pitch = mount.PrevPitch = 12;
+            }
+            PoseAlpha = game.Alpha = 1;
+            DrawUnit(game, camera, unit, design, unit.Pos, ScaleOf(unit), 1, game.VisualTime);
+            var live = ReadDraw(design.Body);
+            var mounts = guns.Select(p => live.inverse * ReadDraw(p.Batch)).ToArray();
+            if (offscreen) world.Tick += 20;
+            world.Kill(unit);
+            var wreck = world.Units.First(u => u.Ruin?.Id == unit.Id);
+            var ruin = wreck.Ruin;
+            float rise = 0, turn = 0, shift = 0;
+            foreach (float age in new[] { 0f, .42f, ruin.Settle * .6f, ruin.Settle })
+            {
+                world.Tick = ruin.Tick + Mathf.CeilToInt(age / World.Dt);
+                ExpirePoses();
+                DrawRuin(game, camera, ruin, wreck, 1, ruin.Tick * World.Dt + age);
+                var body = ReadDraw(design.Body);
+                rise = Mathf.Max(rise, age == 0 ? Mathf.Abs(body.m13 - live.m13) : body.m13 - live.m13);
+                for (int i = 0; i < guns.Length; i++)
+                {
+                    var local = body.inverse * ReadDraw(guns[i].Batch);
+                    turn = Mathf.Max(turn, Quaternion.Angle(mounts[i].rotation, local.rotation));
+                    shift = Mathf.Max(shift, Vector3.Distance(mounts[i].GetColumn(3), local.GetColumn(3)));
+                }
+                if (unit.Def.Building) break; // The emplacement breaks apart after the first frame.
+            }
+            Test.Check(design.Vessel ? "05.03 10.05" : "10.05", guns.Length > 0 && rise < .001f && turn < .1f && shift < .001f,
+                $"{unit.Def.Id} wreck{(offscreen ? " after leaving view" : "")} rose {rise:F3} units. {guns.Length} turret parts turned up to {turn:F2}° and shifted {shift:F4} relative to the hull.");
+        }
     }
 
     public sealed partial class Signals

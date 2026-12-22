@@ -36,7 +36,7 @@ namespace Tide
                 pos.y = Mathf.Max(0, pos.y) + .13f;
                 if (ruin.Def.Layer == Layer.Air) pos.y += size * (ruin.Sinks ? .09f : .34f);
                 else pos += DamageOutlet(ruin.Def, ruin.Id, ruin.Facing) * ruin.Radius
-                    * (ruin.Def.Role == Role.Commander ? 1.28f : 1);
+                    * (ruin.Def.Role == Role.Commander ? Fleet.CommanderScale : 1);
             }
 
             float burst = 1.25f + force * .75f;
@@ -417,7 +417,7 @@ namespace Tide
             float elapsed = age - ruin.Drop;
             bool mech = Fleet.Biped(ruin.Def);
             bool building = ruin.Def.Building;
-            float radius = ruin.Radius * (ruin.Def.Role == Role.Commander ? 1.28f : 1);
+            float radius = ruin.Radius * (ruin.Def.Role == Role.Commander ? Fleet.CommanderScale : 1);
             float sign = ruin.Def.Faction is 1 or 2 ? 1 : -1;
             Vector3 fall = mech ? Quaternion.Euler(0, ruin.Facing, 0) * Vector3.forward * (sign * radius * 1.5f) : Vector3.zero;
             float contact = mech ? ruin.Settle * .74f : building ? ruin.Settle * .56f : ruin.Drop;

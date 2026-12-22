@@ -13,6 +13,7 @@ namespace Tide
         public readonly Vector2 Velocity;
         public readonly Vector3 Start, Impact, Land;
         public readonly bool Sinks;
+        internal readonly Vector2[] MountAngles;
         internal float IntegrityAtBreak = 1;
         public int ImpactTick => Tick + Mathf.CeilToInt(Drop / World.Dt);
         public Vector3 Marker => new Vector3(Land.x, Mathf.Max(0, Land.y) + .2f, Land.z);
@@ -28,27 +29,39 @@ namespace Tide
             Owner = unit.Owner;
             Tick = tick;
             Facing = unit.Facing;
-            Y = unit.Role == Role.Destroyer && !unit.Diving ? Mathf.Max(0, unit.Y) : unit.Y;
+            Vector2 point = unit.Pos;
+            float ground = map.Height(point);
+            bool ship = unit.Layer == Layer.Naval || unit.Role == Role.Destroyer && !unit.Diving;
+            // Surface ships aim from above the water, but the hull floats at the waterline.
+            Y = ship && !Def.Building ? Mathf.Max(0, ground) : unit.Y;
             Progress = unit.Progress;
             Velocity = unit.Velocity;
-            Start = new Vector3(unit.Pos.x, Y, unit.Pos.y);
+
+            // Offscreen kills have no rendered pose. Keep each gun's aim relative to the hull.
+            int mounts = Mathf.Min(unit.Mounts?.Length ?? 0, Def.Guns.Length);
+            MountAngles = mounts == 0 ? System.Array.Empty<Vector2>() : new Vector2[mounts];
+            for (int i = 0; i < MountAngles.Length; i++)
+            {
+                Mount mount = unit.Mounts[i];
+                MountAngles[i] = new Vector2(mount.Yaw - Facing, mount.Pitch);
+            }
+
+            Start = new Vector3(point.x, Y, point.y);
             Impact = Start;
-            Vector2 point = unit.Pos;
-            if (unit.Layer == Layer.Air && !parked && Y > Mathf.Max(0, map.Height(point)) + .04f)
+            if (unit.Layer == Layer.Air && !parked && Y > Mathf.Max(0, ground) + .04f)
             {
                 float climb = Mathf.Max(4, Def.Speed * .36f);
                 VerticalSpeed = Mathf.Clamp((Y - unit.PrevHeight) / World.Dt, -climb, climb);
                 Drop = FirstContact();
                 point = FlightPoint(Drop);
-                Impact = new Vector3(point.x, Mathf.Max(0, map.Height(point)), point.y);
+                ground = map.Height(point);
+                Impact = new Vector3(point.x, Mathf.Max(0, ground), point.y);
             }
 
-            float ground = map.Height(point);
             Sinks = ground < -.01f && Impact.y > ground + .01f;
             SinkStart = Drop;
             if (Sinks)
             {
-                bool ship = unit.Layer == Layer.Naval || unit.Role == Role.Destroyer && !unit.Diving;
                 if (ship) SinkStart += .65f + .8f * Weight;
                 float depthTime = Mathf.Min(2.4f, .42f * Mathf.Sqrt(Impact.y - ground));
                 Settle = SinkStart + (ship ? 2.1f : 1.15f) + 1.45f * Weight + depthTime;

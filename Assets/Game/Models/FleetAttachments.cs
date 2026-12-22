@@ -47,7 +47,7 @@ namespace Tide
 
         static float ScaleOf(Unit u) => ScaleOf(u.Def);
         static float ScaleOf(Spec spec) =>
-            spec.Radius * (spec.Role == Role.Tree ? .71f : spec.Role == Role.Commander ? 1.28f : 1);
+            spec.Radius * (spec.Role == Role.Tree ? .71f : spec.Role == Role.Commander ? Fleet.CommanderScale : 1);
 
         float AimYaw(Mount m) => m.Fired >= 0 && m.Fired == world.Tick - 1
             ? m.Yaw : Mathf.LerpAngle(m.PrevYaw, m.Yaw, PoseAlpha);

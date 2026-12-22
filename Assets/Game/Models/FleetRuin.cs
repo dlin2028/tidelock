@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Tide
@@ -17,6 +18,7 @@ namespace Tide
         }
 
         readonly Dictionary<int, HullPose> poses = new();
+        readonly ConditionalWeakTable<Ruin, HullPose> wreckPoses = new();
         readonly List<int> expiredPoses = new();
         int sweepTick;
 
@@ -42,6 +44,16 @@ namespace Tide
             foreach (var entry in poses)
                 if (entry.Value.Tick + 6 < world.Tick) expiredPoses.Add(entry.Key);
             foreach (int id in expiredPoses) poses.Remove(id);
+        }
+
+        HullPose LastPose(Ruin ruin, Design design)
+        {
+            if (design.KeepWreckPose && wreckPoses.TryGetValue(ruin, out var last)) return last;
+            if (!poses.TryGetValue(ruin.Id, out last) || last.Design != design || last.Tick + 2 < ruin.Tick)
+                return null;
+            // The short-lived animation cache expires well before a ship finishes sinking.
+            if (design.KeepWreckPose) wreckPoses.Add(ruin, last);
+            return last;
         }
 
         static void BlendJoint(HullPose last, int index, float weight, ref Vector3 pivot, ref Quaternion tilt)
@@ -82,7 +94,7 @@ namespace Tide
             int viewer = game.Viewer;
             float age = Mathf.Max(0, time - r.Tick * World.Dt);
             Vector3 center = r.Center(age);
-            float scale = r.Radius * (r.Def.Role == Role.Commander ? 1.28f : 1);
+            float scale = r.Radius * (r.Def.Role == Role.Commander ? Fleet.CommanderScale : 1);
             if (!InsideView(center, scale * 3)) return;
             Vector2 point = P(center.x, center.z);
             if (age < r.Settle)
@@ -107,9 +119,7 @@ namespace Tide
             bool falling = r.Drop > 0;
             bool airframe = r.Def.Layer == Layer.Air;
             float blend = 1 - Mathf.SmoothStep(0, 1, age / (mech ? .32f : .42f));
-            HullPose last = null;
-            if (blend > 0 && poses.TryGetValue(r.Id, out var prior) && prior.Design == design && prior.Tick + 2 >= r.Tick)
-                last = prior;
+            HullPose last = blend > 0 || design.KeepWreckPose ? LastPose(r, design) : null;
             float yaw = r.Facing, pitch = 0, roll = 0, crush = 1;
             float fold = Mathf.SmoothStep(0, 1, t * 1.45f);
             if (airframe)
@@ -140,6 +150,12 @@ namespace Tide
             }
             else if (r.Sinks && !mech && !r.Def.Building)
             {
+                if (design.Vessel)
+                {
+                    // Carry the visible draft (including a dive in progress) into the descent.
+                    float afloat = last?.Y ?? Mathf.Min(r.Start.y, -design.Draft * r.Radius);
+                    center.y = Mathf.Max(world.Map.Height(point), Mathf.Lerp(afloat, r.Land.y, sink));
+                }
                 bool submerged = r.Start.y < -.35f;
                 float list = Mathf.SmoothStep(0, 1, t * 1.97f);
                 float bottom = Mathf.SmoothStep(0, 1, (sink - .6f) / .4f);
@@ -176,10 +192,10 @@ namespace Tide
             if (!r.Def.Building && contact > 0)
                 slope = Quaternion.Slerp(Quaternion.identity, SurfaceTilt(point, Mathf.Max(.42f, scale * .65f)), contact);
             Quaternion facing = slope * Quaternion.Euler(pitch, yaw, roll);
-            if (last != null)
+            if (last != null && blend > 0)
             {
                 facing = Quaternion.Slerp(facing, last.Rotation, blend);
-                center.y += (last.Y - r.Start.y) * blend;
+                if (!design.Vessel || !r.Sinks) center.y += (last.Y - r.Start.y) * blend;
             }
             crush *= 1 - .76f * breakup;
             Matrix4x4 frame = Matrix4x4.TRS(center, facing, V(scale, scale * crush, scale));
@@ -197,14 +213,14 @@ namespace Tide
             else
             {
                 design.Body.Add(cam, frame, livery, state, small, unitId: r.Id);
-                if (last != null && last.Gear > 0 && !small && !design.Skids)
+                if (last != null && blend > 0 && last.Gear > 0 && !small && !design.Skids)
                     DrawGear(cam, r.Def, center, facing, Vector3.one * scale, livery, state, last.Gear * blend);
                 if (diameter >= 7)
                     for (int i = 0; i < design.Parts.Count; i++)
                     {
                         Part part = design.Parts[i];
                         if (small && (part.Motion == Motion.Fan || part.Motion == Motion.Drive)) continue;
-                        Matrix4x4 local = r.Def.Building ? BrokenPart(part, side, t, seed) : DamagedPart(part, side, fold, seed, last, i, blend);
+                        Matrix4x4 local = DamagedPart(r, part, side, r.Def.Building ? t : fold, seed, last, i, blend);
                         part.Batch.Add(cam, frame * local, livery, state, small, unitId: r.Id);
                     }
             }
@@ -274,30 +290,44 @@ namespace Tide
             return P(contact.x, contact.z);
         }
 
-        static Matrix4x4 DamagedPart(Part part, float side, float fold, float seed, HullPose last, int index, float blend)
+        static Matrix4x4 DamagedPart(Ruin ruin, Part part, float side, float fold, float seed,
+            HullPose last, int index, float blend)
         {
             Vector3 pivot = part.Pivot;
             Quaternion rotation = Quaternion.identity;
             if (part.Gimbal != null)
             {
-                AimCarriage(part, side * fold * (11 + 24 * seed), -5 * fold, ref pivot, out rotation);
+                if (last != null)
+                {
+                    var held = last.Parts[index];
+                    pivot = held.position;
+                    rotation = held.rotation;
+                }
+                else if (part.Index < ruin.MountAngles.Length)
+                {
+                    Vector2 aim = ruin.MountAngles[part.Index];
+                    AimCarriage(part, aim.x, aim.y, ref pivot, out rotation);
+                }
             }
-            else if (part.Motion == Motion.Aileron) rotation = Quaternion.AngleAxis(side * 31 * fold, part.Axis);
-            else if (part.Motion == Motion.Tool || part.Motion == Motion.Flap) rotation = Quaternion.Euler(18 * fold, 0, 0);
-            else if (part.Motion == Motion.Sweep || part.Motion == Motion.Beacon)
-                rotation = Quaternion.Euler(15 * fold, seed * 270 * fold, side * 21 * fold);
-            if (last != null) BlendJoint(last, index, blend, ref pivot, ref rotation);
-            return Matrix4x4.TRS(pivot, rotation, Vector3.one);
+            else if (!ruin.Def.Building)
+            {
+                if (part.Motion == Motion.Aileron) rotation = Quaternion.AngleAxis(side * 31 * fold, part.Axis);
+                else if (part.Motion == Motion.Tool || part.Motion == Motion.Flap) rotation = Quaternion.Euler(18 * fold, 0, 0);
+                else if (part.Motion == Motion.Sweep || part.Motion == Motion.Beacon)
+                    rotation = Quaternion.Euler(15 * fold, seed * 270 * fold, side * 21 * fold);
+                if (last != null && blend > 0) BlendJoint(last, index, blend, ref pivot, ref rotation);
+            }
+            return ruin.Def.Building ? BrokenPart(part, side, fold, seed, pivot, rotation)
+                : Matrix4x4.TRS(pivot, rotation, Vector3.one);
         }
 
-        static Matrix4x4 BrokenPart(Part part, float side, float t, float seed)
+        static Matrix4x4 BrokenPart(Part part, float side, float t, float seed, Vector3 pivot, Quaternion rotation)
         {
-            Vector3 pivot = part.Pivot;
             if (part.Motion == Motion.Wheel || part.Motion == Motion.Drive || t <= 0)
-                return Matrix4x4.Translate(pivot);
+                return Matrix4x4.TRS(pivot, rotation, Vector3.one);
             bool mount = part.Gimbal != null;
             bool loose = mount || part.Motion == Motion.Sweep || part.Motion == Motion.Beacon || part.Motion == Motion.Rotor;
-            Vector3 hinge = mount ? part.Axis : Vector3.zero;
+            Vector3 hinge = mount ? pivot - part.Gimbal.Root : Vector3.zero;
             pivot -= hinge;
             float sign = Mathf.Abs(pivot.x) > .14f ? Mathf.Sign(pivot.x) : side;
             float slide = 1 - (1 - t) * (1 - t);
@@ -306,7 +336,7 @@ namespace Tide
             pivot.x += sign * slide * (loose ? .61f + seed * .19f : .22f);
             pivot.z -= slide * (.21f + .22f * seed);
             Quaternion tilt = Quaternion.Euler(t * (loose ? 8 : 21), sign * slide * (52 + 36 * seed), sign * t * (loose ? 117 : 42));
-            return Matrix4x4.TRS(pivot + tilt * hinge, tilt, Vector3.one);
+            return Matrix4x4.TRS(pivot + tilt * hinge, tilt * rotation, Vector3.one);
         }
 
         void ScatterPlates(Camera cam, Ruin ruin, float scale, float t, float seed, Vector4 livery, Vector4 state)

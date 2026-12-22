@@ -87,7 +87,7 @@ namespace Tide
             else IskurGround(design, d, tier, f);
         }
 
-        private void IskurTorso(Forge b, bool walker, Finish f)
+        private static void IskurMasts(Forge b, bool walker, Finish f)
         {
             float span = walker ? .562f : .418f;
             for (int s = -1; s <= 1; s += 2)
@@ -108,6 +108,11 @@ namespace Tide
                 b.Box(x, -.548f, .046f, .012f, 2.557f, 2.566f, f.Stripe);
                 b.Tube(V(x, 2.543f, -.588f), V(x, s < 0 ? 2.741f : 2.637f, -.632f), .009f, .003f, Steel, 6);
             }
+        }
+
+        private static void IskurTorso(Forge b, bool walker, Finish f)
+        {
+            IskurMasts(b, walker, f);
             b.Hull(Circle8, 0, .195f, .374f, .328f, 2.167f, 2.304f, f.Plate, f.Plate, .18f, 22.5f);
             b.Hull(Circle8, 0, .195f, .214f, .186f, 2.299f, 2.321f, Joint, f.Edge, .068f, 22.5f);
             b.Hull(Circle8, 0, .195f, .183f, .157f, 2.318f, 2.326f, f.Carbon, Glass, .043f, 22.5f);

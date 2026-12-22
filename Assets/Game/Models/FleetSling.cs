@@ -106,7 +106,7 @@ namespace Tide
             Vector4 state, Stride legs, float rise)
         {
             // Let the knees flex and toes hang, then return both soles to the landing attitude.
-            float rail = LegRail(passenger.Role);
+            float rail = LegRail(passenger.Def);
             float bend = KneeOffset(passenger.Def.Faction);
             void Suspend(ref Leg leg, float side)
             {

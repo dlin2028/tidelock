@@ -20,32 +20,12 @@ namespace Tide
 
         private void LoadBeams()
         {
-            Define(field, "beamStart", .32f, .46f, 2.5f, .05f, b =>
-            {
-                b.Strike(0, 133, .98, 24);
-                b.Noise(0, .19, 730, 7000, .91, .001, 22);
-                b.Noise(.007, .28, 64, 1260, 1.47, .008, 8);
-            });
-            Define(field, "beamEnd", .46f, .40f, 2.2f, .05f, b =>
-            {
-                b.Strike(0, 236, .67, 32);
-                b.Strike(.032, 109, .79, 17);
-                b.Noise(.003, .41, 230, 4100, .86, .013, 7);
-            });
-            Define(field, "meridianStart", .38f, .52f, 2.9f, .05f, b =>
-            {
-                b.Tone(0, .33, 68, 184, .68, .012, 6, .42);
-                b.Tone(.024, .32, 210, 736, .36, .018, 9, .29);
-                b.Noise(.013, .25, 340, 5600, 1.07, .004, 13);
-            });
-            Define(field, "meridianEnd", .56f, .44f, 2.6f, .05f, b =>
-            {
-                b.Tone(0, .48, 184, 51, .63, .004, 6, .25);
-                b.Tone(0, .26, 736, 97, .34, .004, 11);
-                b.Noise(.01, .45, 145, 2850, .82, .014, 8);
-            });
-            beamLoop = Clip("Iskur beam", SoundSynthesis.BeamLoop(), 1);
-            meridianLoop = Clip("Floating Meridian laser", SoundSynthesis.BeamLoop(meridian: true), 1);
+            Define(field, "beamStart", .46f, 2.5f, .05f);
+            Define(field, "beamEnd", .40f, 2.2f, .05f);
+            Define(field, "meridianStart", .52f, 2.9f, .05f);
+            Define(field, "meridianEnd", .44f, 2.6f, .05f);
+            beamLoop = LoadSound("Field/beamLoop");
+            meridianLoop = LoadSound("Field/meridianLoop");
             for (int i = 0; i < beams.Length; i++)
             {
                 var loop = Source(host);

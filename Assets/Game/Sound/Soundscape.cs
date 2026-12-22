@@ -11,18 +11,22 @@ namespace Tide
 
         private sealed class Cue
         {
-            public AudioClip Generated;
             public AudioClip[] Variants;
-            public float Gain, Importance, Interval, Offset;
+            public float Gain, Importance, Interval;
             public double NextPlay;
             private int next;
 
-            public AudioClip Take()
+            public AudioClip Take(System.Random shuffle)
             {
-                if (Variants == null) return Generated;
-                AudioClip clip = Variants[next];
+                if (Variants.Length == 1) return Variants[0];
+                // Draw without replacement. At the start of a new group the
+                // previous shot is still in the last slot, so exclude it.
+                int limit = next == 0 ? Variants.Length - 1 : Variants.Length;
+                int pick = shuffle.Next(next, limit);
+                (Variants[next], Variants[pick]) = (Variants[pick], Variants[next]);
+                int current = next;
                 next = (next + 1) % Variants.Length;
-                return clip;
+                return Variants[current];
             }
 
             public void Reset()
@@ -37,22 +41,20 @@ namespace Tide
             public AudioSource Source;
             public AudioLowPassFilter Filter;
             public double Start, End;
-            public float Gain, Strength;
+            public float InputGain, Gain, Strength;
             public bool Battlefield;
         }
 
         private struct Heard
         {
             public Cue Cue;
-            public float Gain, Pan, Rank, Pitch, Cutoff, Delay;
+            public float Gain, Pan, Rank, Pitch, Cutoff, Delay, Trim;
         }
 
         private const int OrderVoices = 4;
         private const int FieldVoices = 20;
         private const float MixBudget = .62f;
         private const float HeavyDischarge = .52f;
-        private const float CollapseWeight = .27f;
-        private const float CrashImpactTime = .64f;
         private readonly GameObject host;
         private readonly AudioSource score, siloSiren, announcer;
         private readonly AudioClip launchVoice, interceptVoice;
@@ -63,6 +65,7 @@ namespace Tide
         private readonly Dictionary<string, Cue> orders = new Dictionary<string, Cue>(StringComparer.Ordinal);
         private readonly Dictionary<string, Cue> field = new Dictionary<string, Cue>(StringComparer.Ordinal);
         private readonly List<Heard> scene = new List<Heard>(32);
+        private readonly System.Random shuffle = new System.Random();
         private World world;
         private int viewer = int.MinValue;
         private int worldTick, flashTick = int.MinValue, observedAtTick, flashCount;
@@ -80,7 +83,7 @@ namespace Tide
             LoadBeams();
             siloSiren = Source(host);
             siloSiren.loop = true;
-            siloSiren.clip = Clip("Silo warning", SoundSynthesis.SiloSiren(), 1);
+            siloSiren.clip = LoadSound("Field/siloSiren");
             for (int i = 0; i < voices.Length; i++)
             {
                 if (i < OrderVoices)
@@ -97,11 +100,11 @@ namespace Tide
             }
 
             announcer = Source(host);
-            launchVoice = Resources.Load<AudioClip>("StrategicLaunch");
-            interceptVoice = Resources.Load<AudioClip>("StrategicIntercept");
+            launchVoice = LoadSound("StrategicLaunch");
+            interceptVoice = LoadSound("StrategicIntercept");
             announcer.priority = 32;
             score = Source(host);
-            score.clip = Clip("Estuary Watch", SoundSynthesis.Score(), 2);
+            score.clip = LoadSound("Score/EstuaryWatch");
             score.loop = true;
             score.priority = 150;
         }
@@ -184,16 +187,9 @@ namespace Tide
             score.Stop();
             announcer.Stop();
             siloSiren.Stop();
-            Destroy(siloSiren.clip);
             StopMotors();
             StopBeams();
-            Destroy(beamLoop);
-            Destroy(meridianLoop);
             foreach (Voice voice in voices) voice.Source.Stop();
-            foreach (Cue cue in orders.Values) Destroy(cue.Generated);
-            foreach (Cue cue in field.Values)
-                if (cue.Generated != null) Destroy(cue.Generated);
-            Destroy(score.clip);
             Destroy(host);
             orders.Clear();
             field.Clear();
@@ -272,7 +268,7 @@ namespace Tide
                         Flash flash = flashes[j];
                         float delay = flash.Flight != null && tick == world.Tick - 1
                             ? Mathf.Max(0, Signals.ContactDelay(flash.Flight) - elapsed) / speed : 0;
-                        if (flash.Kind is "blast" or "nuke" or "crash" or "splash")
+                        if (flash.Kind is "blast" or "nuke" or "crash" or "splash" || ExplosiveHit(flash))
                         {
                             Ray ray = camera.ViewportPointToRay(new Vector3(.5f,.5f,0));
                             if (ray.direction.y < -.001f)
@@ -293,7 +289,6 @@ namespace Tide
 
             if (scene.Count == 0) return;
             int countToPlay = Math.Min(4, scene.Count);
-            float power = 0;
             for (int i = 0; i < countToPlay; i++)
             {
                 int best = i;
@@ -302,20 +297,47 @@ namespace Tide
                 Heard heard = scene[best];
                 scene[best] = scene[i];
                 scene[i] = heard;
-                float gain = heard.Gain * heard.Cue.Gain;
-                power += gain * gain;
             }
-            foreach (Voice voice in voices)
-                if (voice.Battlefield && voice.End > now)
-                    power += voice.Gain * voice.Gain * Mathf.Clamp01(1 - (float)(now - voice.Start) * 5);
 
-            float trim = MixBudget / Mathf.Max(MixBudget, Mathf.Sqrt(power));
+            // Distant impacts can be scheduled seconds ahead. Only share headroom
+            // between sounds whose attacks overlap at the listener.
             for (int i = 0; i < countToPlay; i++)
             {
                 Heard heard = scene[i];
-                PlayVoice(heard.Cue, heard.Gain * trim, heard.Pan, heard.Pitch, now, heard.Cutoff, heard.Delay);
+                double start = now + heard.Delay;
+                float power = 0;
+                foreach (Voice voice in voices)
+                    if (voice.Battlefield && voice.End > start)
+                        power += AttackPower(voice.InputGain, voice.Start - start);
+                for (int j = 0; j < countToPlay; j++)
+                {
+                    Heard other = scene[j];
+                    power += AttackPower(other.Gain * other.Cue.Gain, other.Delay - heard.Delay);
+                }
+                heard.Trim = BattleTrim(power, heard.Rank);
+                scene[i] = heard;
+            }
+            for (int i = 0; i < countToPlay; i++)
+            {
+                Heard heard = scene[i];
+                PlayVoice(heard.Cue, heard.Gain, heard.Pan, heard.Pitch, now, heard.Cutoff, heard.Delay, trim: heard.Trim);
             }
         }
+
+        private static float AttackPower(float gain, double separation) =>
+            gain * gain * Mathf.Clamp01(1 - Mathf.Abs((float)separation) / .5f);
+
+        private static float BattleTrim(float power, float rank)
+        {
+            // Keep an isolated shot at full level. In a barrage, give nearby
+            // heavy weapons more room by pushing the quieter layers back.
+            float trim = MixBudget / Mathf.Max(MixBudget, Mathf.Sqrt(power));
+            float foreground = Mathf.InverseLerp(.76f, 2.5f, rank);
+            return trim * Mathf.Lerp(trim * trim, 1, foreground);
+        }
+
+        private static bool ExplosiveHit(Flash flash) =>
+            flash.Kind == "hit" && flash.Gun?.Kind is ShotKind.Rocket or ShotKind.Tactical;
 
         private static int FirstInTick(List<Flash> flashes, int last)
         {
@@ -327,51 +349,30 @@ namespace Tide
 
         private string FieldSound(Flash flash)
         {
-            Gun gun = flash.Gun;
             switch (flash.Kind)
             {
                 case "fire":
                 case "beam":
                 case "launch":
-                    bool heavy = Spectacle.Force(gun, flash.Emitter) >= HeavyDischarge;
-                    return gun?.Kind switch
-                    {
-                        ShotKind.Bolt when flash.Kind == "launch" => "overcharge",
-                        ShotKind.Bolt or ShotKind.Shell when heavy => "colossus",
-                        ShotKind.Beam or ShotKind.Disruptor when heavy => "lance",
-                        ShotKind.Rocket or ShotKind.Tactical when heavy => "cascade",
-                        ShotKind.Bolt => gun.Damage * gun.Salvo >= 100 ? "heavybolt" : "bolt",
-                        ShotKind.Shell => gun.Damage >= 180 || gun.Splash >= 4 ? "siege" : "shell",
-                        ShotKind.Beam => gun.Damage >= 100 ? "heavybeam" : "beam",
-                        ShotKind.Rocket => "rocket",
-                        ShotKind.Torpedo => "torpedo",
-                        ShotKind.Bomb => "bomb",
-                        ShotKind.Disruptor => "disruptor",
-                        ShotKind.Tractor => "tractor",
-                        ShotKind.Tactical => "tactical",
-                        ShotKind.Nuke => "strategic",
-                        ShotKind.AntiMissile => "antimissile",
-                        ShotKind.AntiTorpedo => "antitorpedo",
-                        ShotKind.AntiNuke => "antinuke",
-                        _ => flash.Kind
-                    };
+                    return Discharge(flash);
+                case "nuke":
+                    if (flash.Emitter == null) return "detonation";
+                    var bank = flash.Emitter.Role == Role.Commander ? Cores : Warheads;
+                    return bank[Mathf.Clamp(flash.Emitter.Faction, 0, 3)];
+                case "crash" when flash.Ruin != null:
+                    return flash.Ruin.Def.FixedWing ? "jetLoss" : "rotorLoss";
                 case "shatter":
                     return flash.Pos.y <= .12f && world.Map.Height(new Vector2(flash.Pos.x, flash.Pos.z)) < -.1f
-                        ? "splash" : "collapse";
-                case "blast" when flash.Ruin?.Def.Layer == Layer.Air:
-                    return flash.Ruin.Sinks ? "splash" : "fall";
-                case "nuke":
-                    return "detonation";
+                        ? "splash" : "scrap";
+                case "blast" when flash.Ruin != null:
+                    return LossSound(flash.Ruin.Def);
+                case "blast" when flash.Gun == null && flash.Emitter != null:
+                    // A volatile unit reports its wreck and the resulting area
+                    // damage in the same tick. Both belong to the same cue.
+                    return LossSound(flash.Emitter);
                 case "hit":
                 case "blast":
-                    if (flash.Ruin != null && flash.Ruin.Weight >= CollapseWeight) return "collapse";
-                    if (gun?.Kind is ShotKind.Torpedo or ShotKind.AntiTorpedo ||
-                        flash.Pos.y <= .12f && world.Map.Height(new Vector2(flash.Pos.x, flash.Pos.z)) < -.1f)
-                        return "splash";
-                    if (gun?.Kind is ShotKind.Beam or ShotKind.Tractor or ShotKind.Disruptor) return "scorch";
-                    if (flash.Kind == "blast" && Spectacle.Force(gun, flash.Emitter) >= HeavyDischarge) return "eruption";
-                    if (gun == null && flash.Radius >= 9) return "detonation";
-                    return flash.Kind;
+                    return ContactSound(flash);
                 default:
                     return flash.Kind;
             }
@@ -397,6 +398,9 @@ namespace Tide
         private void Consider(Flash flash, Camera camera, double now, int index, float contactDelay)
         {
             if (flash.Gun?.Sweeping == true) return;
+            // Commander destruction also emits an ordinary wreck. The core mix
+            // already contains the chassis failure at the correct time.
+            if (flash.Kind == "blast" && flash.Ruin?.Def.Role == Role.Commander) return;
             if (flash.Kind == "crash" && flash.Ruin != null && flash.Ruin.Drop < .2f) return;
             if (flash.Kind == null || flash.Kind == "tracer" ||
                 !field.TryGetValue(FieldSound(flash), out Cue cue) || now < cue.NextPlay) return;
@@ -408,16 +412,29 @@ namespace Tide
             if (firing && flash.Gun != null)
                 pitch = Mathf.Lerp(1.06f, .91f, Mathf.InverseLerp(3, 19, Mathf.Sqrt(Mathf.Max(0, flash.Gun.Damage))));
             int variation = index * 11 + flash.Tick * 7;
-            pitch += ((variation & 15) - 7.5f) * .005f;
+            if (flash.Kind != "nuke") pitch += ((variation & 15) - 7.5f) * .008f;
             if (flash.Ruin != null)
             {
                 if (flash.Kind == "crash")
                 {
-                    pitch = Mathf.Clamp(.82f / flash.Ruin.Drop, .55f, 1.6f);
+                    pitch = Mathf.Clamp(cue.Variants[0].length / flash.Ruin.Drop, .5f, 3f);
                     gain *= .57f;
                 }
-                else if (flash.Ruin.Weight >= CollapseWeight) pitch *= Mathf.Lerp(1.23f, .85f, flash.Ruin.Weight);
+                else if (flash.Kind == "blast")
+                {
+                    gain *= Mathf.Lerp(.72f, 1.15f, flash.Ruin.Weight);
+                    // Ships and subs include water in the hull mix. An aircraft
+                    // or an amphibious chassis may come down on either surface.
+                    if (flash.Ruin.Sinks && flash.Ruin.Def.Layer is not (Layer.Naval or Layer.Sub))
+                        QueueSound(candidate, field["ditch"], gain * .87f, pitch, contactDelay, now);
+                }
             }
+            QueueSound(candidate, cue, gain, pitch, contactDelay, now);
+        }
+
+        private void QueueSound(Heard candidate, Cue cue, float gain, float pitch, float contactDelay, double now)
+        {
+            if (now < cue.NextPlay) return;
             candidate.Cue = cue;
             candidate.Gain = gain;
             candidate.Rank = gain * cue.Importance;
@@ -433,7 +450,7 @@ namespace Tide
         }
 
         private void PlayVoice(Cue cue, float strength, float pan, float pitch, double now, float cutoff = 0, float delay = 0,
-            AudioClip response = null)
+            AudioClip response = null, float trim = 1)
         {
             float master = Mathf.Clamp01(Volume);
             if (master <= 0 || cue.NextPlay > now) return;
@@ -460,17 +477,17 @@ namespace Tide
 
             cue.NextPlay = now + cue.Interval;
             chosen.Source.Stop();
-            AudioClip clip = response ? response : cue.Take();
+            AudioClip clip = response ? response : cue.Take(shuffle);
             if (battlefield) chosen.Filter.cutoffFrequency = cutoff;
             chosen.Source.clip = clip;
-            chosen.Source.time = cue.Offset;
             chosen.Source.pitch = pitch;
             chosen.Source.panStereo = pan;
             chosen.Source.priority = battlefield ? 110 : 36;
-            chosen.Gain = strength * cue.Gain;
+            chosen.InputGain = strength * cue.Gain;
+            chosen.Gain = chosen.InputGain * trim;
             chosen.Strength = rank;
             chosen.Start = now + delay;
-            chosen.End = chosen.Start + (clip.length - cue.Offset) / pitch;
+            chosen.End = chosen.Start + clip.length / pitch;
             chosen.Source.volume = chosen.Gain * master;
             if (delay > 0) chosen.Source.PlayDelayed(delay);
             else chosen.Source.Play();
@@ -505,11 +522,10 @@ namespace Tide
             return source;
         }
 
-        private static AudioClip Clip(string name, float[] samples, int channels)
+        private static AudioClip LoadSound(string path)
         {
-            AudioClip clip = AudioClip.Create(name, samples.Length / channels, channels, SoundSynthesis.Rate, false);
-            clip.hideFlags = HideFlags.DontSave;
-            clip.SetData(samples, 0);
+            var clip = Resources.Load<AudioClip>(path);
+            if (!clip) throw new InvalidOperationException("Missing sound " + path);
             return clip;
         }
 
@@ -519,92 +535,42 @@ namespace Tide
             else Object.DestroyImmediate(item);
         }
 
-        private void Define(Dictionary<string, Cue> bank, string name, float seconds, float gain,
-            float importance, float interval, Action<SoundSynthesis.CueBuilder> compose)
+        private void Define(Dictionary<string, Cue> bank, string name, float gain, float importance, float interval)
         {
-            uint seed = (uint)(7123 + (orders.Count + field.Count) * 89107);
-            var builder = new SoundSynthesis.CueBuilder(seconds, seed);
-            compose(builder);
-            bank[name] = new Cue { Generated = Clip(name, builder.Finish(), 1), Gain = gain, Importance = importance, Interval = interval };
+            string folder = bank == orders ? "Orders/" : "Field/";
+            bank.Add(name, new Cue
+            {
+                Variants = new[] { LoadSound(folder + name) },
+                Gain = gain, Importance = importance, Interval = interval
+            });
         }
 
-        private void Combat(string name, float gain, float importance, float interval, float offset = 0)
+        private void Combat(string name, float gain, float importance, float interval)
         {
             var clips = new AudioClip[3];
-            for (int i = 0; i < clips.Length; i++)
-            {
-                string path = "Combat/" + name + i;
-                clips[i] = Resources.Load<AudioClip>(path);
-                if (clips[i] != null) continue;
-                Debug.LogError("Missing combat sound " + path);
-                return;
-            }
-            field.Add(name, new Cue { Variants = clips, Gain = gain, Importance = importance, Interval = interval, Offset = offset });
+            for (int i = 0; i < clips.Length; i++) clips[i] = LoadSound("Combat/" + name + i);
+            field.Add(name, new Cue { Variants = clips, Gain = gain, Importance = importance, Interval = interval });
         }
 
         private void DefineCues()
         {
-            Define(orders, "ui", .14f, .46f, 1.2f, .045f, b =>
-            {
-                b.Strike(0, 471, .74, 92);
-                b.Strike(.016, 693, .32, 125);
-            });
-            Define(orders, "select", .17f, .44f, 1.25f, .11f, b =>
-            {
-                b.Strike(0, 369, .93, 62);
-                b.Noise(.002, .089, 500, 2800, .65, .005, 16);
-                b.Strike(.061, 515, .47, 78);
-            });
-            Define(orders, "order", .24f, .54f, 1.5f, .085f, b =>
-            {
-                b.Strike(0, 375, .74, 63);
-                b.Noise(.003, .114, 450, 3180, .73, .003, 8);
-                b.Strike(.09, 264, .91, 47);
-            });
-            Define(orders, "build", .33f, .57f, 1.7f, .13f, b =>
-            {
-                b.Strike(0, 266, .65, 58);
-                b.Strike(.031, 481, .51, 82);
-                b.Noise(.022, .176, 315, 4300, .73, .025, 10);
-                b.Strike(.128, 146, 1.05, 32);
-            });
-            Define(orders, "error", .38f, .63f, 2.2f, .17f, b =>
-            {
-                b.Strike(0, 185, .99, 31);
-                b.Strike(.119, 184, .91, 29);
-                b.Noise(0, .26, 120, 920, .83, .004, 10);
-            });
-            Define(orders, "ping", .69f, .66f, 2.8f, .19f, b =>
-            {
-                b.Strike(0, 815, .89, 11);
-                b.Strike(.19, 815, .66, 10);
-            });
-            Define(orders, "victory", 2.55f, .76f, 4.4f, 1, b =>
-            {
-                b.Tone(0, 1.51, 146.8, 146.8, .39, .13, .65, .10);
-                b.Tone(.16, 1.43, 220, 220, .29, .11, .90, .29);
-                b.Tone(.34, 1.36, 293.7, 293.7, .33, .07, .82, .26);
-                b.Tone(.54, 1.43, 370, 370, .30, .043, 1.2, .22);
-                b.Tone(.80, 1.63, 554.4, 554.4, .33, .025, 1.6, .35);
-                b.Tone(1.205, 1.21, 740, 740, .18, .035, 2.1, .29);
-                b.Noise(.13, 1.46, 870, 5100, .16, .52, 1.5);
-            });
-            Define(orders, "defeat", 2.7f, .75f, 4.4f, 1, b =>
-            {
-                b.Tone(0, 2.34, 103, 73.4, .48, .11, .57, .30);
-                b.Tone(.19, 1.80, 293.7, 261.6, .35, .14, 1.07, .48);
-                b.Tone(.56, 1.94, 233.1, 207.7, .31, .19, .67, .37);
-                b.Tone(.79, 1.48, 174.6, 146.8, .31, .22, .91, .22);
-                b.Noise(0, 1.4, 120, 1300, .35, .24, 1.8);
-            });
+            Define(orders, "ui", .46f, 1.2f, .045f);
+            Define(orders, "select", .44f, 1.25f, .11f);
+            Define(orders, "order", .54f, 1.5f, .085f);
+            Define(orders, "build", .57f, 1.7f, .13f);
+            Define(orders, "error", .63f, 2.2f, .17f);
+            Define(orders, "ping", .66f, 2.8f, .19f);
+            Define(orders, "victory", .76f, 4.4f, 1);
+            Define(orders, "defeat", .75f, 4.4f, 1);
 
+            DefineBattleSounds();
             Combat("bolt", .51f, 1.5f, .075f);
             Combat("heavybolt", .56f, 1.7f, .09f);
             Combat("shell", .56f, 1.7f, .09f);
             Combat("siege", .62f, 2.2f, .14f);
             Combat("beam", .48f, 1.5f, .075f);
             Combat("heavybeam", .54f, 1.8f, .10f);
-            Combat("rocket", .51f, 1.5f, .075f);
+            Combat("rocket", .58f, 1.95f, .075f);
             Combat("torpedo", .55f, 1.8f, .12f);
             Combat("bomb", .49f, 1.6f, .10f);
             Combat("disruptor", .50f, 1.8f, .10f);
@@ -616,40 +582,22 @@ namespace Tide
             Combat("antinuke", .56f, 2.5f, .20f);
             Combat("overcharge", .60f, 2.4f, .15f);
             Combat("hit", .32f, .95f, .085f);
-            Combat("blast", .46f, 1.5f, .12f);
+            Combat("blast", .53f, 1.65f, .12f);
             Combat("splash", .44f, 1.4f, .12f);
             Combat("scorch", .33f, 1f, .085f);
             Combat("shield", .44f, 1.5f, .12f);
             Combat("detonation", .64f, 5f, .80f);
 
-            Define(field, "crash", 1.24f, .69f, 1.75f, .21f, b =>
-            {
-                b.Strike(0, 193, .73, 22);
-                b.Noise(0, .86, 210, 3650, 1.16, .054, 3.8);
-                b.Noise(.02, .93, 42, 720, 1.55, .109, 2.4);
-                b.Strike(.174, 324, .54, 33);
-                b.Strike(.351, 116, .57, 19);
-            });
-            Define(field, "build", .63f, .49f, 1.15f, .24f, b =>
-            {
-                b.Strike(0, 181, .82, 29);
-                b.Noise(.012, .39, 280, 4300, .87, .028, 6);
-                b.Strike(.161, 325, .61, 38);
-                b.Strike(.244, 118, .95, 17);
-            });
+            Define(field, "crash", .69f, 1.75f, .21f);
+            Define(field, "build", .49f, 1.15f, .24f);
 
             Combat("colossus", .62f, 2.95f, .175f);
             Combat("lance", .55f, 2.65f, .21f);
-            Combat("cascade", .57f, 2.55f, .28f);
+            Combat("cascade", .59f, 2.55f, .075f);
             Combat("eruption", .57f, 2.45f, .21f);
             Combat("collapse", .55f, 2.65f, .33f);
-            Combat("fall", .52f, 2.25f, .25f, CrashImpactTime);
-            Define(field, "incoming", 1.24f, .43f, 2.65f, .4f, b =>
-            {
-                b.Tone(0, 1.21, 1730, 371, .59, .38, .07, .12);
-                b.Tone(.16, 1.03, 2090, 512, .29, .35, .09);
-                b.Noise(.24, .96, 260, 3100, .8, .55, .1);
-            });
+            Combat("fall", .52f, 2.25f, .25f);
+            Define(field, "incoming", .43f, 2.65f, .4f);
         }
     }
 }

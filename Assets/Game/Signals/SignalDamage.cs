@@ -95,7 +95,7 @@ namespace Tide
         {
             if (unit.Layer == Layer.Sub || unit.Y < -.7f || unit.Cloaked) return;
             float severity = Mathf.InverseLerp(.46f, .05f, unit.HP / unit.MaxHP);
-            float size = unit.Def.Radius * (unit.Role == Role.Commander ? 1.28f : 1);
+            float size = unit.Def.Radius * (unit.Role == Role.Commander ? Fleet.CommanderScale : 1);
             bool aircraft = unit.Layer == Layer.Air;
             float yaw = Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha);
             if (aircraft) position.y = Mathf.Lerp(unit.PrevHeight, unit.Y, alpha);

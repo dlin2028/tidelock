@@ -35,6 +35,9 @@ namespace Tide
             fleet.CheckSight("2.heavy3", 1, -45, 16);
             fleet.CheckSight("3.heavy2", 1, 75, 15);
             fleet.CheckSight("0.commander", 0, -65, 12);
+            fleet.CheckSight("1.commander", 0, 35, 15, tracking: true);
+            fleet.CheckSight("2.commander", 0, -45, 16);
+            fleet.CheckSight("3.commander", 0, 60, 17);
             fleet.CheckSight("3.walker4", 0, 80, 26);
             fleet.CheckSight("3.walker4", 2, -35, 29, moving: true);
             fleet.CheckSight("3.walker4", 2, 0, 13);
@@ -61,6 +64,7 @@ namespace Tide
             fleet.CheckAirFactoryDecks();
             fleet.CheckLaunchers();
             fleet.CheckCommanderPorts();
+            fleet.CheckCommanderGaits();
             fleet.CheckSiloCountdown();
         }
     }
@@ -75,11 +79,15 @@ namespace Tide
             DrawSiloWarning(frame, silo, Vector3.zero, 4.5f, 1, 1);
             int lit = frame.Flight.Count;
             DrawSiloWarning(frame, silo, Vector3.zero, 0, 1, 1);
-            var siren = SoundSynthesis.SiloSiren();
+            var clip = Resources.Load<AudioClip>("Field/siloSiren");
+            var siren = new float[clip.samples * clip.channels];
+            bool loaded = clip.GetData(siren, 0);
             float peak = siren.Max(s => Mathf.Abs(s));
-            Test.Check("10.05", idleLights && lit > 0 && frame.Flight.Count == lit &&
-                peak > .25f && peak < 1 && Mathf.Abs(siren[0] - siren[siren.Length - 1]) < .1f,
-                $"Silo countdown rendered {lit} beacon quads and generated a siren with peak {peak:F2}");
+            bool seamless = Enumerable.Range(0, clip.channels).All(c =>
+                Mathf.Abs(siren[c] - siren[siren.Length - clip.channels + c]) < .1f);
+            Test.Check("10.05", idleLights && lit > 0 && frame.Flight.Count == lit && loaded &&
+                clip.samples == clip.frequency && peak > .25f && peak < 1 && seamless,
+                $"Silo countdown rendered {lit} beacon quads with a {clip.length:F2} s siren peaking at {peak:F2}");
             using var fx = new FlightMesh();
             int Puffs(float seconds)
             {
@@ -420,6 +428,44 @@ namespace Tide
             for (int i = 0; i < 30; i++) world.Step(null);
             Test.Check("10.05", closed < partial && partial < open && held && Opening() == closed,
                 $"Loaded silo door moved from {closed:F2} through {partial:F2} to {open:F2}, held at launch and closed again");
+        }
+
+        internal void CheckCommanderGaits()
+        {
+            foreach (var d in world.Specs.Values.Where(d => d.Role == Role.Commander))
+            {
+                var parts = GetDesign(d, 0).Parts;
+                var thighs = parts.Where(p => p.Motion == Motion.Stride).OrderBy(p => p.Index).ToArray();
+                var shins = parts.Where(p => p.Motion == Motion.Shin).OrderBy(p => p.Index).ToArray();
+                var feet = parts.Where(p => p.Motion == Motion.Foot).OrderBy(p => p.Index).ToArray();
+                bool pair = thighs.Length == 2 && shins.Length == 2 && feet.Length == 2;
+                Test.Check("10.24", pair, $"{d.Id} has exactly two articulated legs.");
+                if (!pair) continue;
+
+                float bend = KneeOffset(d.Faction);
+                int lifted = 0;
+                bool joined = true, grounded = true;
+                for (int frame = 0; frame < 24; frame++)
+                {
+                    float travel = 4 * StriderGait(d.Faction).Length * frame / 24;
+                    float phase = GaitPhase(d, 0, travel);
+                    bool contact = false;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Pose(thighs[i], d, null, Quaternion.identity, 0, phase, 1, travel, out var hip, out var thigh);
+                        Pose(shins[i], d, null, Quaternion.identity, 0, phase, 1, travel, out var knee, out var shin);
+                        Pose(feet[i], d, null, Quaternion.identity, 0, phase, 1, travel, out var foot, out _);
+                        joined &= Vector3.Distance(hip + thigh * V(0, -LegHalf, bend), knee) < .001f &&
+                            Vector3.Distance(knee + shin * V(0, -LegHalf, -bend), foot) < .001f;
+                        float rise = foot.y - Ankle - CommanderDrop(d);
+                        contact |= Mathf.Abs(rise) < .001f;
+                        if (rise > .1f) lifted |= 1 << i;
+                    }
+                    grounded &= contact;
+                }
+                Test.Check("10.24", joined && grounded && lifted == 3,
+                    $"{d.Id} alternates footfalls with connected knees and ankles through a full stride.");
+            }
         }
 
         internal void CheckCommanderPorts()

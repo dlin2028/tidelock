@@ -79,9 +79,9 @@ namespace Tide
             }
         }
 
-        private static void XebyllTorso(Forge b, bool walker, Finish f)
+        private static void XebyllTorso(Forge b, bool walker, Finish f, bool commander = false)
         {
-            float shoulder = walker ? .812f : .654f;
+            float shoulder = walker ? .812f : commander ? .754f : .654f;
             float height = walker ? 2.293f : 2.218f;
             const float width = .216f;
             float length = walker ? .704f : .576f;
@@ -104,15 +104,18 @@ namespace Tide
                         V(x + rail * .481f, height + .101f, -1.17f * length),
                         width * .299f, .064f, f, edge == s ? f.Stripe : BroodBronze, blunt: .57f);
                 }
-                for (int strand = -1; strand <= 1; strand++)
+                if (!commander)
                 {
-                    float pin = x + .051f * strand;
-                    b.Tube(V(pin, 1.95f, .147f), V(pin, ElbowHeight + .091f, ElbowReach + .081f),
-                        .026f, .018f, strand == 0 ? BroodMuscle : BroodMuscle.Shade(.78f));
-                    b.Tube(V(pin, 1.94f, -.133f), V(pin, 1.583f, -.152f), .023f, .016f, BroodMuscle);
+                    for (int strand = -1; strand <= 1; strand++)
+                    {
+                        float pin = x + .051f * strand;
+                        b.Tube(V(pin, 1.95f, .147f), V(pin, ElbowHeight + .091f, ElbowReach + .081f),
+                            .026f, .018f, strand == 0 ? BroodMuscle : BroodMuscle.Shade(.78f));
+                        b.Tube(V(pin, 1.94f, -.133f), V(pin, 1.583f, -.152f), .023f, .016f, BroodMuscle);
+                    }
+                    b.Tube(V(x - .121f, 1.557f, .243f), V(x + .121f, 1.557f, .243f), .059f, .059f, Joint, 10, BroodBronze);
+                    b.Tube(V(x - .086f, 1.583f, -.152f), V(x + .086f, 1.583f, -.152f), .038f, .038f, Steel, 8, Joint);
                 }
-                b.Tube(V(x - .121f, 1.557f, .243f), V(x + .121f, 1.557f, .243f), .059f, .059f, Joint, 10, BroodBronze);
-                b.Tube(V(x - .086f, 1.583f, -.152f), V(x + .086f, 1.583f, -.152f), .038f, .038f, Steel, 8, Joint);
                 b.Tube(V(x, 2.029f, .123f), V(x * .61f, 1.858f, .301f), .057f, .039f, BroodMuscle);
                 b.Tube(V(x * .837f, 2.123f, -.395f), V(x * .41f, 1.729f, -.366f), .051f, .037f, FieldRubber);
                 if (walker)
