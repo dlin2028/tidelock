@@ -13,10 +13,6 @@ Command one of four factions in a real-time strategy game fought on land, at sea
 
 **Broadside** · 2 minutes · [Download trailer](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-1280x560.mp4) · [Full resolution](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-2560x1120.mp4) · [Match replay](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-High-Water.tide)
 
-At **0:45**, the Hinterland fires six shells across 1.31 km of open water. At **0:51**, enemy artillery hits the battleship from 1.92 km away. The camera stays with the ship until its forward guns slip beneath the waves.
-
-The trailer follows one scripted 4v4 on Glass Narrows from the first factory to the nuclear exchange. It uses a cinematic replay camera, slow motion and time compression.
-
 ## Play
 
 Extract the whole ZIP and keep the files together.
@@ -26,9 +22,6 @@ Extract the whole ZIP and keep the files together.
 
 For multiplayer, use the same release as the other players. The ZIP includes an [optional Python relay](Services/tidelock_service.py) for hosting your own games.
 
-## Watch the match in game
-
-Download the [High Water replay](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-High-Water.tide). In the lobby, choose **Replays** → **Open replay folder**. Copy the `.tide` file there, select **Refresh**, then **Watch match**. The match uses a 10 km map and 10× income.
 
 ## Build from source
 
