@@ -7,13 +7,15 @@ Command one of four factions in a real-time strategy game fought on land, at sea
 <a href="https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-1280x560.mp4">
   <picture>
     <source media="(prefers-reduced-motion: no-preference)" srcset="docs/media/broadside.webp">
-    <img src="docs/media/broadside.jpg" width="960" alt="Broadside trailer — six shells cross Glass Narrows toward an enemy warship. Download the two-minute MP4.">
+    <img src="docs/media/broadside.jpg" width="960" alt="Broadside trailer — the Hinterland fires across Glass Narrows and sinks under artillery fire. Download the two-minute MP4.">
   </picture>
 </a>
 
 **Broadside** · 2 minutes · [Download trailer](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-1280x560.mp4) · [Full resolution](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-2560x1120.mp4) · [Match replay](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-High-Water.tide)
 
-At **0:45**, the Hinterland fires six shells across 1.31 km of open water. Watch the escort on the left when Quiet Thunder fires back. The trailer follows one scripted 4v4 on Glass Narrows from the first factory to the nuclear exchange, using a cinematic replay camera and selective slow motion.
+At **0:45**, the Hinterland fires six shells across 1.31 km of open water. At **0:51**, enemy artillery hits the battleship from 1.92 km away. The camera stays with the ship until its forward guns slip beneath the waves.
+
+The trailer follows one scripted 4v4 on Glass Narrows from the first factory to the nuclear exchange. It uses a cinematic replay camera, slow motion and time compression.
 
 ## Play
 
