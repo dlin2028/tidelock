@@ -4,14 +4,14 @@ Command one of four factions in a real-time strategy game fought on land, at sea
 
 **[Download for Windows x64](https://github.com/dlin2028/tidelock/releases/latest/download/Tidelock-Windows-x64.zip)** · **[Download for macOS](https://github.com/dlin2028/tidelock/releases/latest/download/Tidelock-macOS-Universal.zip)** · [Release notes](https://github.com/dlin2028/tidelock/releases/latest)
 
-<a href="https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-1280x560.mp4">
+<a href="https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-Crossfire-1280x560.mp4">
   <picture>
-    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/media/broadside-cycle.webp">
-    <img src="docs/media/broadside-cycle.jpg" width="960" alt="Download the two-minute Broadside trailer (MP4). The preview cycles through ground forces, aircraft, base buildings and the sinking of the Hinterland battleship.">
+    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/media/broadside-crossfire.webp">
+    <img src="docs/media/broadside-crossfire.jpg" width="960" alt="Download the two-minute Broadside trailer (MP4). The preview cycles through a walker duel, aircraft, bases and the sinking of the Hinterland battleship.">
   </picture>
 </a>
 
-**Broadside** · 2 minutes · [Download trailer](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-1280x560.mp4) · [Full resolution](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-2560x1120.mp4) · [Match replay](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-High-Water.tide)
+**Broadside** · 2 minutes · [Download trailer](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-Crossfire-1280x560.mp4) · [Full resolution](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-Crossfire-2560x1120.mp4) · [Match replay](https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-Crossfire.tide)
 
 ## Play
 
