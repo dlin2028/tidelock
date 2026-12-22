@@ -7,7 +7,7 @@ Command one of four factions in a real-time strategy game fought on land, at sea
 <a href="https://github.com/dlin2028/tidelock/releases/download/v2026.12.21.1/Tidelock-Broadside-1280x560.mp4">
   <picture>
     <source media="(prefers-reduced-motion: no-preference)" srcset="docs/media/broadside.webp">
-    <img src="docs/media/broadside.jpg" width="960" alt="Broadside trailer — the Hinterland fires across Glass Narrows and sinks under artillery fire. Download the two-minute MP4.">
+    <img src="docs/media/broadside.jpg" width="960" alt="Download the two-minute Broadside trailer (MP4). Four views show ground forces, aircraft, base buildings and the Hinterland battleship.">
   </picture>
 </a>
 
