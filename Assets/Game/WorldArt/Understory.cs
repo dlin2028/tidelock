@@ -11,14 +11,23 @@ namespace Tide
 
         const int PatchSize = 24;
         const int Sites = 540;
+        const int LushSites = 900;
         const int CacheSize = 192;
-        const float FarZoom = 52;
+        readonly float farZoom;
 
         sealed class Patch
         {
-            public readonly (Cover Species, Matrix4x4 Matrix)[] Plants = new (Cover, Matrix4x4)[Sites];
-            public readonly float[] FlattenedUntil = new float[Sites];
-            public readonly Vector2[] Direction = new Vector2[Sites];
+            public readonly (Cover Species, Matrix4x4 Matrix)[] Plants;
+            public readonly float[] FlattenedUntil;
+            public readonly Vector2[] Direction;
+
+            public Patch(int sites)
+            {
+                Plants = new (Cover, Matrix4x4)[sites];
+                FlattenedUntil = new float[sites];
+                Direction = new Vector2[sites];
+            }
+
             public int Count;
             public int LastFrame;
         }
@@ -43,7 +52,7 @@ namespace Tide
         readonly Landscape landscape;
         readonly float size, peak;
         readonly int seed;
-        readonly bool desert, alpine, barren;
+        readonly bool desert, alpine, barren, generated, lush;
         readonly Material material;
         readonly Dictionary<Vector2Int, Patch> patches = new Dictionary<Vector2Int, Patch>(CacheSize);
         readonly Plane[] planes = new Plane[6];
@@ -59,6 +68,8 @@ namespace Tide
             desert = world.Map.PaletteKind is MapKind.Desert or MapKind.Ares;
             barren = world.Map.PaletteKind is MapKind.Nix or MapKind.Umbra or MapKind.Ares;
             alpine = world.Map.Alpine;
+            generated = world.Map.Kind == MapKind.Procedural;
+            lush = world.Map.Climate is Biome.Temperate or Biome.Tropical;
             material = new Material(Resources.Load<Shader>("TidelockLandscape/Understory"))
             {
                 name = "Ground cover", enableInstancing = true, hideFlags = HideFlags.DontSave
@@ -67,8 +78,9 @@ namespace Tide
             material.SetTexture("_Scars", terrain.Scars);
             material.SetFloat("_MapSize", size);
             material.SetFloat("_Aridity", desert ? 1 : 0);
-            material.SetFloat("_FarZoom", FarZoom);
-            batches = new Batch[(int)(alpine ? Cover.Reeds : Cover.Stone) + 1];
+            farZoom = lush ? 70 : 52;
+            material.SetFloat("_FarZoom", farZoom);
+            batches = new Batch[(int)(alpine || lush ? Cover.Reeds : Cover.Stone) + 1];
             for (int i = 0; i < batches.Length; i++) batches[i] = new Batch((Cover)i);
         }
 
@@ -101,7 +113,8 @@ namespace Tide
             if (viewer != lastViewer || time < clock) patches.Clear();
             lastViewer = viewer;
             clock = time;
-            if (!material || !cam || cam.orthographicSize >= FarZoom) return;
+            // The shader fades against unity_OrthoParams.y, the full viewport height.
+            if (!material || !cam || 2 * cam.orthographicSize >= farZoom) return;
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             Vector2 low = Vector2.one * size, high = Vector2.zero;
             for (int i = 0; i < 4; i++)
@@ -118,6 +131,7 @@ namespace Tide
 
             int frame = Time.frameCount;
             int budget = 12;
+            float fade = (farZoom - 2 * cam.orthographicSize) / 19;
             int x0 = Mathf.FloorToInt(Mathf.Max(0, low.x - 1) / PatchSize);
             int z0 = Mathf.FloorToInt(Mathf.Max(0, low.y - 1) / PatchSize);
             for (int z = z0; z * PatchSize < Mathf.Min(size, high.y + 1); z++)
@@ -142,8 +156,10 @@ namespace Tide
                 for (int i = 0; i < patch.Count; i++)
                 {
                     ref var plant = ref patch.Plants[i];
-                    Batch batch = batches[(int)plant.Species];
                     Matrix4x4 matrix = plant.Matrix;
+                    // Skip instances already fully faded by CoverVertex at this zoom.
+                    if (fade < 1 && Mathf.Repeat(matrix.m03 * .727f + matrix.m23 * .849f, 1) > fade) continue;
+                    Batch batch = batches[(int)plant.Species];
                     float remaining = patch.FlattenedUntil[i] - time;
                     if (remaining > 0)
                     {
@@ -162,7 +178,7 @@ namespace Tide
 
         Patch ReusePatch(int frame)
         {
-            if (patches.Count < CacheSize) return new Patch();
+            if (patches.Count < CacheSize) return new Patch(lush ? LushSites : Sites);
             int oldestFrame = frame - 1;
             Vector2Int oldest = default;
             Patch patch = null;
@@ -188,7 +204,7 @@ namespace Tide
 
             Array.Clear(patch.FlattenedUntil, 0, patch.Count);
             patch.Count = 0;
-            for (int i = 0; i < Sites; i++)
+            for (int i = 0; i < patch.Plants.Length; i++)
             {
                 Vector2 p = new Vector2((x + Next()) * PatchSize, (z + Next()) * PatchSize);
                 const float span = .14f;
@@ -199,6 +215,17 @@ namespace Tide
                 float cover = Mathf.PerlinNoise(p.x * .93f, p.y * .93f);
                 float density = Mathf.Clamp01((patchiness * .62f + cover * .38f - .39f) * 3.35f);
                 bool beach = h < 1.15f;
+                float grove = 0;
+                if (lush)
+                {
+                    float soil = landscape.SoilAt(p);
+                    grove = Mathf.Clamp01(-soil * 1.6f);
+                    float moisture = 1 - Mathf.SmoothStep(0, 1, (h - 1) / 6);
+                    float colony = Mathf.PerlinNoise(p.x * .081f + seed % 101, p.y * .081f);
+                    density = Mathf.Clamp01(density * 1.38f + grove * .64f + moisture * .18f
+                        + (colony - .47f) * 1.37f) * (1 - Mathf.Clamp01(soil * 1.65f));
+                    if (h > 28) density *= 1 - Mathf.SmoothStep(0, 1, (h - 28) / 14);
+                }
                 if (Next() > density * (desert && !beach ? .32f : 1)) continue;
 
                 float east = landscape.SurfaceHeight(p + Vector2.right * span);
@@ -212,13 +239,13 @@ namespace Tide
                 Cover species;
                 if (barren)
                     species = roll < .84f ? Cover.Gravel : Cover.Stone;
-                else if (alpine && h > .035f && h < .83f && patchiness > .50f && cover > .42f && roll < .68f)
+                else if ((alpine || lush) && h > -.05f && h < .93f && patchiness > .45f && cover > .38f && roll < .76f)
                     species = Cover.Reeds;
                 else if (beach || up.y < .88f || desert)
                     species = roll < .58f ? Cover.Gravel : roll < .85f || h < .12f ? Cover.Stone : Cover.Sedge;
                 else if (roll < .075f) species = Cover.Gravel;
-                else if (roll < .115f && density > .48f) species = Cover.Scrub;
-                else if (roll < .21f && cover > .55f) species = Cover.Flowers;
+                else if (roll < (lush ? .25f + grove * .31f : .115f) && density > .48f) species = Cover.Scrub;
+                else if (roll < (lush ? .33f : .21f) && cover > .55f) species = Cover.Flowers;
                 else species = patchiness > .55f ? Cover.Meadow : Cover.Sedge;
 
                 float scale = species switch
@@ -228,7 +255,18 @@ namespace Tide
                     Cover.Gravel => .12f + .07f * Next(),
                     _ => .23f + .11f * Next()
                 };
-                if (alpine)
+                if (generated)
+                {
+                    // Taller, denser colonies in sheltered spots. Leave exposed ground open.
+                    scale *= species switch
+                    {
+                        Cover.Reeds => 1.6f + density * 1.66f,
+                        Cover.Scrub => 1.56f + density * 2.15f + grove * 1.21f,
+                        Cover.Stone or Cover.Gravel => 1.46f + density * 2.47f,
+                        _ => 1.48f + density * 2.14f
+                    };
+                }
+                else if (alpine)
                 {
                     if (species == Cover.Stone) scale *= 1.13f + .87f * density;
                     if (species == Cover.Scrub) scale *= 1.58f;
@@ -319,10 +357,17 @@ namespace Tide
                 {
                     Vector3 axis = Radial(i * 2.4f + Next() * .6f);
                     Vector3 basePoint = axis * ((scrub ? .14f : .115f) * Next()) - Vector3.up * (scrub ? .035f : .006f);
-                    Vector3 side = Vector3.Cross(axis, Vector3.up) * (scrub ? .047f : .006f);
+                    Vector3 side = Vector3.Cross(axis, Vector3.up) * (scrub ? .047f : .009f);
                     float rise = scrub ? .35f * (.56f + .58f * Next()) : .029f + .022f * Next();
                     Vector3 end = basePoint + axis * ((scrub ? .075f : .012f) * (1 + Next() * 2.5f)) + Vector3.up * rise;
                     Blade(basePoint, end, side, root, tip * (.71f + .34f * Next()));
+                    if (sedge && i % 6 == 0)
+                    {
+                        var head = end + Vector3.up * .031f;
+                        Blade(basePoint, head, side * .31f, root, tip);
+                        Blade(head, head + axis * .01f + Vector3.up * .024f, side * .49f,
+                            tip, new Color(.88f, .76f, .48f));
+                    }
                 }
                 if (species == Cover.Flowers)
                 {

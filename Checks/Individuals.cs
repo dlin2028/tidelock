@@ -39,9 +39,12 @@ namespace Tide
 
             float before = eastbound.HP;
             w.Hit(opponent, opponent.HP, eastbound.Id);
-            Test.Check("10.03", opponent.Dead && eastbound.Level == 1 && eastbound.Kills == 1 && eastbound.Experience >= 50 &&
+            bool firstKill = opponent.Dead && eastbound.Level == 0 && Near(eastbound.Experience, 56);
+            Unit second = Add(w, "1.tank1", 1, 95, 140);
+            w.Hit(second, second.HP, eastbound.Id);
+            Test.Check("10.03", firstKill && second.Dead && eastbound.Level == 1 && eastbound.Kills == 2 && Near(eastbound.Experience, 112) &&
                 eastbound.MaxHP > full && eastbound.HP > before && northbound.Level == 0 && Near(northbound.MaxHP, full),
-                $"One credited kill gave {eastbound.Experience:F0} XP, rank {eastbound.Level}, and {eastbound.MaxHP:F0} maximum HP while the second tank stayed rank {northbound.Level}");
+                $"Two equal-cost kills gave {eastbound.Experience:F0} XP, rank {eastbound.Level}, and {eastbound.MaxHP:F0} maximum HP while the second tank stayed rank {northbound.Level}");
         }
 
         static void Hardpoints()
@@ -170,13 +173,10 @@ namespace Tide
                 Unit raider = Add(w, "1.tank1", 0, 70, 70);
                 Unit target = Add(w, "1.heavy3", 1, 70, 90);
                 List<int> ticks = FireTimes(w, raider, target, 32);
-                float split = ticks.Count >= 3 ? (ticks[1] - ticks[0]) * World.Dt : 0;
-                float reload = ticks.Count >= 3 ? (ticks[2] - ticks[1]) * World.Dt : 0;
                 var gun = raider.Def.Guns[0];
-                Test.Check("10.12", gun.Salvo == 2 && ticks.Count >= 4 && split > 0 && reload > split &&
-                    Mathf.Abs(split - gun.SalvoDelay) < .001f && Mathf.Abs(reload - gun.Reload) < .001f &&
-                    ticks.Skip(2).Select((tick, i) => tick - ticks[i]).All(cycle => cycle == 3),
-                    $"The two-rocket raider fired at ticks {string.Join(", ", ticks)}, with {split:F2}s between rockets and {reload:F2}s between volleys");
+                Test.Check("10.12", gun.Salvo == 1 && gun.Damage == 9 && ticks.Count >= 10 &&
+                    ticks.Skip(1).Select((tick, i) => tick - ticks[i]).All(cycle => cycle == 3),
+                    $"The Brigade tank fired every 0.3 seconds at ticks {string.Join(", ", ticks)}");
             }
         }
 
@@ -239,25 +239,26 @@ namespace Tide
         static void Recovery()
         {
             using var w = FlatWorld();
-            Unit regenerative = Add(w, "3.tank1", 0, 70, 105);
+            Unit regenerative = Add(w, "1.gen1", 0, 70, 105);
             Unit ordinary = Add(w, "0.tank1", 0, 95, 105);
             w.Hit(regenerative, 80);
             w.Hit(ordinary, 80);
             float regenBefore = regenerative.HP, normalBefore = ordinary.HP;
             Advance(w, 50);
-            Test.Check("10.22", Near(regenerative.HP, regenBefore) && Near(ordinary.HP, normalBefore),
-                "Neither tank regenerated during the five seconds after a hit");
+            Test.Check("10.22", Near(regenerative.HP, regenBefore + 10) && Near(ordinary.HP, normalBefore),
+                "The generator recovered 10 HP in the first five seconds after a hit");
+            regenBefore = regenerative.HP;
             Advance(w, 20);
             float regen = regenerative.HP - regenBefore, ordinaryRegen = ordinary.HP - normalBefore;
             Test.Check("10.22", Near(regen, 2 * regenerative.Def.Regen) && Near(ordinaryRegen, 0),
-                $"Over two seconds the regenerative tank regained {regen:F2} HP and a tank without plating regained {ordinaryRegen:F2} HP");
+                $"Over two seconds the generator regained {regen:F2} HP and a tank without plating regained {ordinaryRegen:F2} HP");
 
             Unit engineer = Add(w, "0.engineer1", 0, 97, 110);
             float massBefore = w.Players[0].Mass;
             w.Step(new[] { Order(engineer, ActionKind.Repair, 0, ordinary.Id) });
             float applied = engineer.Power;
             Advance(w, 18);
-            Test.Check("10.23", applied > 0 && ordinary.HP > normalBefore + 20 && w.Players[0].Mass < massBefore,
+            Test.Check("10.23", applied > 0 && Near(ordinary.HP, normalBefore + 9.5f) && Near(massBefore - w.Players[0].Mass, .75f * ordinary.Def.Mass * 9.5f / ordinary.MaxHP),
                 $"The engineer applied {applied:F1} work/sec, raising the tank from {normalBefore:F1} to {ordinary.HP:F1} HP and spending {massBefore - w.Players[0].Mass:F1} mass");
         }
 
@@ -285,13 +286,13 @@ namespace Tide
             bool distinct = true;
             for (int i = 0; i < travel.Length; i++)
                 for (int j = i + 1; j < travel.Length; j++)
-                    distinct &= Mathf.Abs(travel[i] - travel[j]) > .2f && Vector3.Distance(leg[i], leg[j]) > .015f;
+                    distinct &= Mathf.Abs(travel[i] - travel[j]) < .01f && Vector3.Distance(leg[i], leg[j]) > .015f;
             bool planted = true;
             foreach (string id in new[] { "0.commander", "1.commander", "2.commander", "3.commander", "1.walker4", "3.walker4" })
                 foreach (int fps in new[] { 15, 30, 60, 120 })
                     foreach (int turn in new[] { -45, 45 })
                         planted &= Fleet.CheckFootwork(w.Specs[id], fps, turn);
-            Test.Check("10.24", planted && distinct && travel[1] > travel[2] && travel[2] > travel[0] && travel[0] > travel[3],
+            Test.Check("10.24", planted && distinct && travel[0] > 10,
                 $"Murican, Cybraig, Iskur and Xebyll command rigs traveled {travel[0]:F2}, {travel[1]:F2}, {travel[2]:F2} and {travel[3]:F2}; feet settled after turning and walking at 15–120 fps = {planted}, sampled leg poses {leg[0].ToString("F2")} {leg[1].ToString("F2")} {leg[2].ToString("F2")} {leg[3].ToString("F2")}");
         }
 

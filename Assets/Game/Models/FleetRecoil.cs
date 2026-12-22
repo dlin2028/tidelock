@@ -53,7 +53,7 @@ namespace Tide
             float ageSinceShot = (world.Tick - 1 + PoseAlpha - m.Fired) * World.Dt;
             float hold = m.BeamEnd.HasValue ? FiringPose.Sustain(m.LastGun) : .04f;
             float window = m.Fired < 0 ? .25f : Mathf.Clamp(ageSinceShot + until - hold, .01f, .25f);
-            float prepare = ticks > 0 && m.Target > 0 && until < window && !gun.TracksBeam &&
+            float prepare = unit.Powered && ticks > 0 && m.Target > 0 && until < window && !gun.TracksBeam &&
                 (m.Fired < 0 || ageSinceShot >= hold) && (!gun.Stationary || unit.Velocity.sqrMagnitude <= .25f)
                 ? Mathf.SmoothStep(1, 0, until / window) : 0;
             if (weight >= 1 && prepare <= 0)
@@ -150,7 +150,7 @@ namespace Tide
 
         private void ReactToFire(Unit unit, float scale, ref Vector3 position, ref Quaternion orientation)
         {
-            if (!unit.Powered || unit.Def.Building || Waterborne(unit) ||
+            if (!unit.Ready || unit.Def.Building || Waterborne(unit) ||
                 unit.Role == Role.Commander || unit.Role == Role.Walker) return;
             FiringImpulse(unit, orientation, out Vector3 thrust, out Vector3 rock);
             if (thrust == Vector3.zero && rock == Vector3.zero) return;

@@ -80,7 +80,8 @@ namespace Tide
             b.Stance = 2;
             float range = Vector2.Distance(a.Pos, b.Pos);
             Order(w, a, ActionKind.Attack, b.Pos, b.Id);
-            if (a.Role is Role.Bomber or Role.TorpedoBomber) Until(w, 200, () => b.HP < b.MaxHP);
+            if (a.Role == Role.Supergun) w.Add(w.Specs["3.reactor4"], a.Owner, new Vector2(25, 25));
+            if (a.Role is Role.Bomber or Role.TorpedoBomber or Role.Supergun) Until(w, 300, () => b.HP < b.MaxHP);
             else for (int i = 0; i < 180 && b.HP == b.MaxHP; i++, w.Tick++) w.Combat();
             Test.Check(ids, (b.HP < b.MaxHP) == expectHit,
                 $"{a.Def.Name} versus {b.Def.Name} at {range:F0} range dealt {b.MaxHP-b.HP:F1} of {b.MaxHP:F1} hull");
@@ -145,8 +146,9 @@ namespace Tide
             w.Add(w.Find(0,Role.Commander),0,new Vector2(22,21));
             var enemy = w.Add(w.Find(1,Role.Commander),1,new Vector2(415,188));
             var siege = Add(w,"2.supergun4",0,26,100);
+            Add(w,"3.reactor4",0,60,60);
             Order(w,siege,ActionKind.Attack,enemy.Pos,enemy.Id);
-            Until(w,220,()=>w.Winner>=0);
+            Until(w,700,()=>w.Winner>=0);
             Test.Check("12.07",enemy.Dead && w.Winner==0,
                 $"The experimental artillery destroyed the opposing commander at {Vector2.Distance(enemy.Pos,siege.Pos):F0} range and team {w.Winner} won");
         }
@@ -345,16 +347,18 @@ namespace Tide
                 var site = power.Pos + Vector2.right * w.SiteSpacing(power.Def, w.Specs["0.land1"]);
                 Order(w,engineer,ActionKind.Build,site,text:"0.land1");
             }
-            Until(w,320,()=>w.Units.Any(u=>u.Def.Id=="0.land1" && u.Ready));
+            Until(w,700,()=>w.Units.Any(u=>u.Def.Id=="0.land1" && u.Ready));
             var islandYard = w.Units.FirstOrDefault(u=>u.Def.Id=="0.land1" && u.Ready);
             if (islandYard!=null) Order(w,islandYard,ActionKind.Train,text:"0.tank1");
             Until(w,180,()=>w.Units.Any(u=>u.Def.Id=="0.tank1" && u.Ready));
             var islandTank = w.Units.FirstOrDefault(u=>u.Def.Id=="0.tank1" && u.Ready);
             Test.Check("12.17",islandTank!=null && islandTank.Pos.x>180,
                 $"The new island factory produced {islandTank?.Def.Name} at x={islandTank?.Pos.x:F1}");
+            Add(w,"0.gen2",0,195,105);
+            Add(w,"0.mex2",0,214,105);
             var builder=Add(w,"0.engineer2",0,120,128);
             Order(w,builder,ActionKind.Build,new Vector2(120,138),text:"0.tidal2");
-            Until(w,1100,()=>w.Units.Any(u=>u.Def.Id=="0.tidal2" && u.Ready));
+            Until(w,1900,()=>w.Units.Any(u=>u.Def.Id=="0.tidal2" && u.Ready));
             w.Step(null);
             var tidal=w.Units.FirstOrDefault(u=>u.Def.Id=="0.tidal2" && u.Ready);
             Test.Check("13.20",tidal!=null && tidal.Layer==Layer.Sub && tidal.Y<0 && w.Players[0].EnergyRate>200 && w.Players[0].EnergyCap>=7800,
@@ -376,7 +380,7 @@ namespace Tide
             foreach (var part in pair)
             {
                 Pose(part, unit.Def, unit, Quaternion.identity, 0, 0, movement, 0, out _, out var local, drive: drive);
-                if (Mathf.Abs(Quaternion.Angle(Quaternion.identity, local) - 110 * drive.FloatExtension) > .05f)
+                if (Mathf.Abs(2 * Mathf.Atan2(new Vector3(local.x, local.y, local.z).magnitude, Mathf.Abs(local.w)) * Mathf.Rad2Deg - 110 * drive.FloatExtension) > .05f)
                     throw new InvalidOperationException("Float angle did not follow the shoreline on " + unit.Def.Id);
             }
             return drive.FloatExtension;

@@ -54,6 +54,7 @@ namespace Tide
                 OpeningMass.Six => 6,
                 _ when pad < 19 || settings.Resources == ResourceDensity.Scarce => 4,
                 _ when settings.Resources == ResourceDensity.Abundant => 6,
+                _ when nearbyResources && settings.Resources == ResourceDensity.Normal => 4,
                 _ => 4 + Pick(0, 201, 2)
             };
 
@@ -70,13 +71,17 @@ namespace Tide
                     if (count >= 6 && !DepositAt(p + Vector2.right * 6, DepositKind.Mass, 5)) return false;
                     return DepositAt(p + new Vector2(0, 7), DepositKind.Hydro, 5);
                 }
+                // Keep the commander in place through the opening. The foundation radius
+                // covers the extra distance introduced by snapping to the two-unit grid.
+                float reach = nearbyResources ? Catalog.CommanderReach : pad;
                 for (int j = 0; j < count; j++)
                 {
-                    float r = pad * (.56f + .11f * Draw(j, 202));
+                    float r = Mathf.Min(reach, pad * (.56f + .11f * Draw(j, 202)));
                     Vector2 offset = Direction(rotation + (float)j / count) * r;
                     if (!DepositAt(p + offset, DepositKind.Mass, 6)) return false;
                 }
-                return DepositAt(p + Direction(rotation + .5f / count) * (pad - 3), DepositKind.Hydro, 6);
+                float hydro = Mathf.Min(reach, pad - 3);
+                return DepositAt(p + Direction(rotation + .5f / count) * hydro, DepositKind.Hydro, 6);
             }
 
             void Mark(ExpansionKind kind, Vector2 p)
@@ -125,7 +130,7 @@ namespace Tide
                     Cluster(fronts[i], ExpansionKind.Exposed, group, i + 1);
                 if (!map.OceanMap && size >= 300)
                 {
-                    Vector2 p = Paired ? center + new Vector2(-12, 0) : center;
+                    Vector2 p = objective == center && Paired ? center + new Vector2(-12, 0) : objective;
                     Cluster(p, ExpansionKind.Contested, group, 100);
                 }
 
@@ -205,7 +210,7 @@ namespace Tide
                 // A visible salvage reward for controlling the central crossing or the remote island.
                 if (size >= 300)
                 {
-                    Vector2? cache = map.OceanMap ? offshore : center;
+                    Vector2? cache = map.OceanMap ? offshore : objective;
                     if (cache.HasValue && !NearBase(cache.Value, pad + 12))
                     {
                         Vector2 q = cache.Value;
@@ -217,28 +222,42 @@ namespace Tide
                         }
                     }
                 }
+                bool woodland = geological && forest;
+                var trunks = woodland ? new HashSet<Vector2Int>() : null;
                 for (int i = 0; i < budget * 10 && mass < target; i++)
                 {
                     Vector2 p = Scatter(i, 240);
                     if (style == SceneryStyle.Battlefield && i % 2 == 0 && map.Expansions.Count > 0)
                         p = map.Expansions[i / 2 % map.Expansions.Count].Center;
                     if (map.Height(p) < .2f || NearBase(p, pad + 14)) continue;
-                    int cluster = forest ? 18 : style == SceneryStyle.Boulders ? 7 : 4;
+                    // Favor sheltered, damp lowlands. Spend the original reclaim budget
+                    // on compact groves, leaving the passes and resource pads readable.
+                    if (woodland && (map.Height(p) > 39 || Draw(i, 246) < .38f * Smooth(3, 16, map.Height(p)))) continue;
+                    int cluster = woodland ? 58 : forest ? 18 : style == SceneryStyle.Boulders ? 7 : 4;
                     for (int j = 0; j < cluster && mass < target; j++)
                     {
                         int id = i * cluster + j;
-                        float r = Draw(id, 242) * Mathf.Clamp(size * .035f, 12, 58);
+                        float r = woodland ? Mathf.Sqrt(Draw(id, 242)) * (8 + 6 * Draw(i, 248))
+                            : Draw(id, 242) * Mathf.Clamp(size * .035f, 12, 58);
                         Vector2 q = p + Direction(Draw(id, 243)) * r;
                         if (!map.Fits(q, 4) || map.Height(q) < .3f || NearBase(q, pad + 10) ||
                             map.DepositWithin(q, 7) || !map.Pass(q, Layer.Land, 1.3f)) continue;
+                        if (woodland)
+                        {
+                            int cell = Mathf.RoundToInt(q.y / step) * n + Mathf.RoundToInt(q.x / step);
+                            if (land[cell] > .68f || map.Height(q) > 40) continue;
+                            Vector2Int key = Vector2Int.RoundToInt(q / 1.85f);
+                            if (!trunks.Add(key)) continue;
+                            if (Paired) trunks.Add(Vector2Int.RoundToInt(Twin(q) / 1.85f));
+                        }
                         float choice = Draw(id, 244);
                         bool wreck = style switch
                         {
                             SceneryStyle.Ruins => choice < .48f,
                             SceneryStyle.Battlefield => choice < .78f,
-                            _ => choice < .018f
+                            _ => choice < (woodland ? .011f : .018f)
                         };
-                        bool tree = forest && choice > .11f;
+                        bool tree = forest && choice > (woodland ? .075f : .11f);
                         AddProp(wreck ? map.Ruins : tree ? map.Trees : map.Rocks, q);
                         mass += (wreck ? 180 : tree ? 3 : 24) * (Paired ? 2 : 1);
                     }

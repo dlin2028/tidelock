@@ -50,7 +50,7 @@ namespace Tide
                 Spec gun = Structure("supergun4", "Copper Rain", Role.Supergun, 4, 5, 4300, 6100, 58500,
                     7000, "A rapid siege battery. Sustained shelling saturates a defender's shields and repair crews.");
                 gun.Guns = new[] { Arm(ShotKind.Shell, Surface, 315, 780, 2.55f, 106, min: 37,
-                    splash: 7, spread: 1.55f, salvo: 2, friendlyFire: true) };
+                    splash: 7, spread: 1.55f, friendlyFire: true) };
             }
 
             private void CybraigExperimentals()

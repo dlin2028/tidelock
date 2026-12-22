@@ -29,7 +29,9 @@ namespace Tide
                 return choices[(Array.IndexOf(choices, current) + motion + choices.Length) % choices.Length];
             }
 
-            var options = Options.Generation;
+            // Keep the chart name and seed until the player actually edits its recipe.
+            var original = ChartPreset.SettingsFor(Options);
+            var options = original;
             Section("BATTLEFIELD");
             Options.Km = LobbyStep(Row(), "Map width", Options.Km + " km", Options.Km, 2, 81, Shift ? 10 : 1);
             options.Terrain = Option("Terrain", options.Terrain);
@@ -51,13 +53,17 @@ namespace Tide
             options.Seabed = Option("Seabed mass", options.Seabed);
             options.Reclaim = Option("Reclaim", options.Reclaim);
             options.Scenery = Option("Scenery", options.Scenery);
-            Options.Generation = options;
             LobbyDrawSeed(body, y + 3);
             y += 39;
             if (LobbyPress(new Rect(body.x, y, body.width, 27), "Reset generator", font: 12))
             {
-                Options.Generation = GenerationSettings.Default;
+                options = GenerationSettings.Default;
                 Options.Formation = StartFormation.Automatic;
+            }
+            if (!options.Equals(original))
+            {
+                Options.Generation = options;
+                Options.Map = MapKind.Procedural;
             }
             if (Options.Mode == Rule.Scenario &&
                 LobbyPress(new Rect(body.x, y + 31, body.width, 26), "Edit custom mission", font: 12))

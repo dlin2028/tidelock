@@ -17,7 +17,7 @@ namespace Tide
         readonly Material worldInk, flightInk, submergedInk;
         readonly Material screenInk;
         readonly SignalCanvas glyph;
-        readonly Dictionary<(Role, int, bool, bool), RenderTexture> hudGlyphs = new();
+        readonly Dictionary<(Role, int, SignalGlyph.Form, Branch, bool), RenderTexture> hudGlyphs = new();
         readonly Dictionary<ActionKind, RenderTexture> orderGlyphs = new();
         readonly float largestBuilding;
         int lastFrame = -1;
@@ -60,7 +60,6 @@ namespace Tide
             public readonly Dictionary<(Spec, Color, bool selected, bool full), GlyphBatch> Glyphs = new();
             public readonly Dictionary<Color, GlyphBatch> Corners = new();
             public readonly Material GlyphInk, SelectedInk, CornerInk;
-            public float CornerWeight { get; private set; }
             public Vector3 GroundForward { get; private set; }
             static readonly int GlyphStyle = Shader.PropertyToID("_GlyphStyle");
             int[] marked = Array.Empty<int>();
@@ -76,17 +75,16 @@ namespace Tide
 
             public void SetGlyphStyle(float detail, float transition)
             {
-                var style = new Vector4(detail, transition, 0, 0);
-                GlyphInk.SetVector(GlyphStyle, style);
-                SelectedInk.SetVector(GlyphStyle, style);
-                CornerInk.SetVector(GlyphStyle, new Vector4(0, 1, Canvas.UnitsPerPixelAtUnitDepth * CornerWeight, 0));
+                float selectedOpacity = SelectedIconOpacity(transition);
+                GlyphInk.SetVector(GlyphStyle, new Vector4(detail, transition, 0, 0));
+                SelectedInk.SetVector(GlyphStyle, new Vector4(detail, selectedOpacity, 0, 0));
+                CornerInk.SetVector(GlyphStyle, new Vector4(0, 1 - selectedOpacity, Canvas.UnitsPerPixelAtUnitDepth, MaxCornerPixel));
             }
 
             public void Begin(Camera camera, Rect view)
             {
                 Canvas.Begin(camera, view);
                 GeometryUtility.CalculateFrustumPlanes(camera, Frustum);
-                CornerWeight = 1 + Mathf.InverseLerp(44, 12, camera.orthographicSize);
                 GroundForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
                 Effects.Clear();
                 Flight.Begin(camera);
@@ -124,13 +122,20 @@ namespace Tide
                 Glyphs.Clear();
                 foreach (GlyphBatch batch in Corners.Values) batch.Dispose();
                 Corners.Clear();
-                if (CornerInk != null) UnityEngine.Object.Destroy(CornerInk);
-                if (GlyphInk != null) UnityEngine.Object.Destroy(GlyphInk);
-                if (SelectedInk != null) UnityEngine.Object.Destroy(SelectedInk);
+                if (CornerInk != null) ReleaseOwned(CornerInk);
+                if (GlyphInk != null) ReleaseOwned(GlyphInk);
+                if (SelectedInk != null) ReleaseOwned(SelectedInk);
             }
         }
 
         readonly Fleet fleet;
+
+        // Guide and weapon checks also allocate transient render objects in edit mode.
+        internal static void ReleaseOwned(UnityEngine.Object resource)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(resource);
+            else UnityEngine.Object.DestroyImmediate(resource);
+        }
 
         public Signals(World w, Fleet fleet = null)
         {
@@ -155,7 +160,9 @@ namespace Tide
             if (flightShader != null)
             {
                 flightInk = new Material(flightShader) { name = "Flight", hideFlags = HideFlags.HideAndDontSave };
-                submergedInk = new Material(flightShader)
+                var atlas = Resources.Load<Texture2D>("Tidelock/Emitters");
+                flightInk.SetTexture("_Emitters", atlas);
+                submergedInk = new Material(flightInk)
                 {
                     name = "Submerged flight", renderQueue = (int)RenderQueue.Transparent - 126,
                     hideFlags = HideFlags.HideAndDontSave
@@ -225,7 +232,7 @@ namespace Tide
         internal Texture HudGlyph(Spec spec)
         {
             if (screenInk == null) return null;
-            var key = (SignalGlyph.Symbol(spec), spec.Tier, spec.Building, spec.HQ);
+            var key = (SignalGlyph.Symbol(spec), spec.Tier, SignalGlyph.Silhouette(spec), spec.Factory, spec.HQ);
             if (!hudGlyphs.TryGetValue(key, out var texture))
                 hudGlyphs.Add(key, texture = NewHudGlyph("Strategic icon"));
             if (texture.IsCreated()) return texture;
@@ -265,29 +272,29 @@ namespace Tide
             {
                 GL.PopMatrix();
                 RenderTexture.active = previous;
-                UnityEngine.Object.Destroy(shape);
+                ReleaseOwned(shape);
             }
             return texture;
         }
 
         public void Dispose()
         {
-            foreach (var mask in hudGlyphs.Values) UnityEngine.Object.Destroy(mask);
+            foreach (var mask in hudGlyphs.Values) ReleaseOwned(mask);
             hudGlyphs.Clear();
-            foreach (var mask in orderGlyphs.Values) UnityEngine.Object.Destroy(mask);
+            foreach (var mask in orderGlyphs.Values) ReleaseOwned(mask);
             orderGlyphs.Clear();
             guideFrame?.Dispose();
             foreach (CameraFrame frame in cameras.Values) frame.Dispose();
             RenderPipelineManager.beginCameraRendering -= BindLights;
             FlightLights.Disable();
-            if (flightInk != null) UnityEngine.Object.Destroy(flightInk);
-            if (submergedInk != null) UnityEngine.Object.Destroy(submergedInk);
+            if (flightInk != null) ReleaseOwned(flightInk);
+            if (submergedInk != null) ReleaseOwned(submergedInk);
             cameras.Clear();
             glyph?.Dispose();
             projectiles.Clear();
             rays.Clear();
-            if (worldInk != null) UnityEngine.Object.Destroy(worldInk);
-            if (screenInk != null) UnityEngine.Object.Destroy(screenInk);
+            if (worldInk != null) ReleaseOwned(worldInk);
+            if (screenInk != null) ReleaseOwned(screenInk);
         }
 
         internal ProjectileLook Projectile(Spec emitter, Gun gun, int slot)

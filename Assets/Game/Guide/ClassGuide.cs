@@ -4,11 +4,13 @@ namespace Tide
 {
     public partial class Game
     {
-        static string ClassSearch(Spec spec)
+        static string ClassSearch(GuideMount[] mounts)
         {
             var tags = new List<string>();
-            foreach (var gun in spec.Guns)
+            foreach (var mount in mounts)
             {
+                Gun gun = mount.Gun;
+                tags.Add(mount.Name ?? GuideWeaponName(gun));
                 tags.Add(gun.Kind.ToString());
                 if (gun.Debuff != Debuff.None) tags.Add(gun.Debuff.ToString());
                 if (gun.Barrels > 1) tags.Add(gun.Linked ? "linked simultaneous" : "alternating");
@@ -43,7 +45,7 @@ namespace Tide
         string Conditions(Unit unit)
         {
             int now = W.Tick;
-            string status = "";
+            string status = unit.Cloaked && unit.Def.Id == "3.specialist2" ? "Burrowed" : "";
             void Add(int until, string label)
             {
                 if (until > now) status += (status == "" ? "" : " · ") + label;

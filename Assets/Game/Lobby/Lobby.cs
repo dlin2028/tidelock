@@ -12,44 +12,6 @@ namespace Tide
         static readonly Color LobbyWell = new Color32(7, 18, 28, 207);
         static readonly Color LobbyEdge = new Color32(42, 71, 87, 255);
         static readonly Color LobbyCopper = new Color32(220, 177, 114, 255);
-        static readonly string[] LobbyMapNames =
-        {
-            "Siltreach Estuary", "Glasswake Islands", "Bracken Strait", "Sundered Highlands",
-            "Cinder Desert", "The Empty March", "Nacre Frontier", "Copper Bounty",
-            "Stormmouth Delta", "Kite Archipelago", "Twin Harbors", "Last Anchorage",
-            "Orison Cut", "Procedural Field", "Custom Chart",
-            "Ares Causeway", "Nix Caldera", "Pelagos Reefs", "Umbra Craters", "Viridia Ranges", "Random planet",
-            "Neris Shoals", "Vela Atolls", "Kestrel Narrows", "Bastion Gates"
-        };
-        static readonly string[] LobbyMapNotes =
-        {
-            "A winding tidal channel divides green highlands, with fords linking the banks.",
-            "Detached islands favor ferry routes, staging bases, and control of the water.",
-            "Two opposing coasts face a deep, navigable channel.",
-            "Terraced slopes and a narrow valley funnel heavy armor toward the passes.",
-            "Dry canyons separate exposed plateaus and sparse stands of cover.",
-            "Scattered deposits make control of the supply lines decisive.",
-            "Room to spread out and build forward bases along the edge of the frontier.",
-            "Rich central deposits reward an early push for the middle.",
-            "Multiple bends, channels, and flats force a choice between the inland and coastal routes.",
-            "A loose chain of small landmasses leaves long approaches for surface fleets.",
-            "Opposing sides share a mirrored coastal layout.",
-            "An exposed position must hold against repeated attacks.",
-            "One force holds the heights above a winding approach from the coast.",
-            "Choose Generate for terrain, biome, resources and route settings.",
-            "Paste or load a heightfield and its deployment positions.",
-            "One narrow land bridge crosses the brine between two red mesa plateaus.",
-            "A deep glacial lake fills the center. Flank around the rim or launch a fleet.",
-            "Open ocean separates four home islands. Use the small reefs as stepping stones.",
-            "Dry lunar craters shield advances. A fault cuts through the largest rim.",
-            "Three jungle valleys cut across twin ridges. Hold the passes to control the ravine.",
-            "The seed chooses from Ares, Nix, Pelagos, Umbra and Viridia.",
-            "Small islands dot the open sea. Ferry builders to the rich central shoals.",
-            "Two broken atolls shelter shipyards. Guard the lagoon entrances and take the outer cays.",
-            "A single neck of land divides two seas. Hold the crossing and contest both naval flanks.",
-            "Twin mountain passes guard each home coast. Sail through the harbor mouths to flank the gates."
-        };
-        static readonly string[] LobbyFormationNames = { "Map default", "Clustered", "Spread" };
         static readonly (Rule Mode, string Name, string Note)[] LobbyRules =
         {
             (Rule.Assassination, "Assassination", "Eliminate enemy commanders."),
@@ -122,6 +84,7 @@ namespace Tide
         void LobbyEnsureSetup()
         {
             if (Options == null) Options = new Setup();
+            if (Options.Map == MapKind.Custom && lobbyTab == LobbyTab.Generate) lobbyTab = LobbyTab.Chart;
             if (Options.Seats == null || Options.Seats.Length == 0) Options.Seats = new Setup().Seats;
             lobbySeat = Mathf.Clamp(lobbySeat, 0, Options.Seats.Length - 1);
             lobbyLocal = Mathf.Clamp(lobbyLocal, 0, Options.Seats.Length - 1);
@@ -214,7 +177,7 @@ namespace Tide
             Options.Mode = mode;
             if (mode == Rule.Survival)
             {
-                Options.Map = MapKind.Survival;
+                ChartPreset.Find(MapKind.Survival).Select(Options);
                 lobbyTab = LobbyTab.Chart;
             }
             else if (mode == Rule.Scenario)
@@ -226,21 +189,20 @@ namespace Tide
             LobbyPanel(panel);
             lobbyChart.Refresh(Options);
             var field = lobbyChart.Field;
-            int chartIndex = LobbyChartIndex();
-            bool generated = Options.Map == MapKind.Procedural;
-            bool clustered = field != null && field.Clustered;
+            var preset = ChartPreset.Find(Options.Map);
+            bool generated = Options.Map != MapKind.Custom;
             bool autoStarts = generated && Options.Formation != StartFormation.Custom;
             bool editSpawns = lobbyTab == LobbyTab.Seats;
-            string header = Options.Map == MapKind.RandomPlanet ? "RANDOM PLANET" : "FIELD CHART";
-            if (field != null)
+            string header = "CUSTOM CHART";
+            if (generated)
             {
-                header += "    /    " + lobbyChart.WaterPercent + "% WATER";
-                if (generated) header += "    /    " + field.Symmetry.ToString().ToUpperInvariant();
-                else if (field.Planet) header += clustered ? "    /    TEAM CLUSTERS" : "    /    SPREAD STARTS";
+                header = preset == null ? "GENERATED CHART" : $"{preset.Settings.Biome} {preset.Settings.Terrain}".ToUpperInvariant();
+                if (field != null) header += "    /    " + field.Symmetry.ToString().ToUpperInvariant();
             }
+            if (field != null) header += "    /    " + lobbyChart.WaterPercent + "% WATER";
             Ink.Label(new Rect(panel.x + 17, panel.y + 8, panel.width - 34, 17), header,
                 11, Ink.Cyan, TextAnchor.MiddleLeft, true);
-            string title = generated && field != null ? $"{field.Climate} {field.TerrainType}" : LobbyMapNames[chartIndex];
+            string title = ChartPreset.Title(Options.Map, field);
             Ink.Label(new Rect(panel.x + 17, panel.y + 25, panel.width - 34, 36), title,
                 panel.width > 510 ? 33 : 27, Ink.White, TextAnchor.MiddleLeft, true);
 
@@ -248,7 +210,7 @@ namespace Tide
             var chart = new Rect(panel.center.x - size * .5f, panel.y + 76, size, size);
             if (generated && field == null)
                 Ink.Label(chart, lobbyChart.Error ?? "Generating terrain…", 14, Ink.Cyan, TextAnchor.MiddleCenter);
-            int spawn = lobbyChart.Draw(chart, Options, editSpawns && !clustered && !autoStarts, lobbySeat);
+            int spawn = lobbyChart.Draw(chart, Options, editSpawns && !autoStarts, lobbySeat);
             if (spawn >= 0) LobbyAssignSpawn(spawn);
 
             float legendY = chart.yMax + 10;
@@ -262,20 +224,11 @@ namespace Tide
             Ink.Box(new Rect(panel.x + 16, legendY + 24, panel.width - 32, 1), LobbyEdge);
             Ink.Label(new Rect(panel.x + 17, legendY + 27, panel.width - 34, 22),
                 editSpawns
-                    ? autoStarts ? "Choose Custom starts under Generate to assign markers."
-                    : clustered ? "Starts follow teams. Choose Spread under Chart to move markers."
+                    ? autoStarts ? "Choose Custom starts to assign markers to individual seats."
                         : "Select a deployment marker to move the highlighted seat."
                     : "Seed " + Options.Seed + "  /  " + Options.Seats.Length + " combatants" +
                         (field?.OceanMap == true ? "  /  Cyan rings mark shipyard sites" : ""),
                 12, Ink.Muted);
-        }
-
-        int LobbyChartIndex()
-        {
-            MapKind map = Options.Map;
-            if (map == MapKind.RandomPlanet && lobbyChart.Field != null)
-                map = lobbyChart.Field.Kind;
-            return Mathf.Clamp((int)map, 0, LobbyMapNames.Length - 1);
         }
 
         static void LobbyLegend(Rect r, Color color, string text)
@@ -295,7 +248,8 @@ namespace Tide
                     tab.ToString(), lobbyTab == tab, font: 13))
                 {
                     lobbyTab = tab;
-                    if (tab == LobbyTab.Generate) Options.Map = MapKind.Procedural;
+                    if (tab == LobbyTab.Generate && Options.Map == MapKind.Custom)
+                        Options.Map = MapKind.Procedural;
                 }
             }
 
@@ -312,19 +266,37 @@ namespace Tide
 
         void LobbyDrawChartConfig(Rect body)
         {
-            float y = LobbyChartGroup(body, body.y, "PLANETS", (int)MapKind.Ares, LobbyMapNames.Length);
-            y = LobbyChartGroup(body, y + 4, "FIELDS", 0, (int)MapKind.Ares);
-            LobbyWrap(new Rect(body.x + 1, y + 6, body.width - 2, 43), LobbyMapNotes[LobbyChartIndex()], 14, Ink.Muted);
-
-            y += 52;
-            if (Options.Map >= MapKind.Ares)
+            float y = LobbyChartGroup(body, body.y, "COASTS & RIVERS", ChartPreset.Coasts);
+            y = LobbyChartGroup(body, y + 3, "INLAND", ChartPreset.Inland);
+            y = LobbyChartGroup(body, y + 3, "OPEN OCEAN", ChartPreset.Oceans);
+            float half = (body.width - 7) * .5f;
+            y += 5;
+            if (LobbyPress(new Rect(body.x, y, half, 25), "Random terrain", Options.Map == MapKind.RandomPlanet, font: 12))
             {
-                int formation = Mathf.Clamp((int)Options.Formation, 0, LobbyFormationNames.Length - 1);
+                Options.Map = MapKind.RandomPlanet;
+                Options.Seed = Environment.TickCount & int.MaxValue;
+            }
+            if (LobbyPress(new Rect(body.xMax - half, y, half, 25), "Custom chart", Options.Map == MapKind.Custom, font: 12))
+            {
+                if (string.IsNullOrWhiteSpace(Options.Custom)) LobbyOpenJson(LobbyEditor.Terrain);
+                else Options.Map = MapKind.Custom;
+            }
+            y += 32;
+            string note = ChartPreset.Find(Options.Map)?.Note ?? Options.Map switch
+            {
+                MapKind.Custom => "Paste or load a heightfield and its deployment positions.",
+                MapKind.RandomPlanet => "The seed picks a biome and terrain. Reroll to explore a different battlefield.",
+                _ => "Adjust terrain, climate and resources under Generate."
+            };
+            LobbyWrap(new Rect(body.x + 1, y, body.width - 2, 45), note, 13, Ink.Muted);
+            y += 46;
+            if (Options.Map != MapKind.Custom)
+            {
                 var row = new Rect(body.x, y, body.width, 31);
-                Options.Formation = (StartFormation)LobbyStep(row, "Allied starts", LobbyFormationNames[formation],
-                    formation, 0, LobbyFormationNames.Length - 1);
-                Ink.Tip(row, "All planets except Nix and Umbra group teammates by default. Spread enables manual markers.");
-                y += 37;
+                Options.Formation = (StartFormation)LobbyStep(row, "Starts", Options.Formation.ToString(),
+                    (int)Options.Formation, 0, (int)StartFormation.Custom);
+                Ink.Tip(row, "Automatic groups allies. Choose Custom to assign markers under Seats.");
+                y += 36;
             }
             Options.Km = LobbyStep(new Rect(body.x, y, body.width, 31), "Map width", Options.Km + " km", Options.Km, 2, 81, Shift ? 10 : 1);
             y += 37;
@@ -346,27 +318,29 @@ namespace Tide
             }
         }
 
-        float LobbyChartGroup(Rect body, float y, string title, int first, int end)
+        float LobbyChartGroup(Rect body, float y, string title, ChartPreset[] charts)
         {
             Ink.Label(new Rect(body.x + 1, y, body.width, 18), title, 11, Ink.Cyan, TextAnchor.MiddleLeft, true);
             y += 21;
             float half = (body.width - 7) * .5f;
-            for (int i = first; i < end; i++)
+            for (int i = 0; i < charts.Length; i++)
             {
-                int row = (i - first) / 2, col = (i - first) % 2;
-                var rect = new Rect(body.x + col * (half + 7), y + row * 25, half, 22);
-                var selected = (MapKind)i;
-                if (!LobbyPress(rect, LobbyMapNames[i], Options.Map == selected, false, true, 12)) continue;
-                if (selected == MapKind.Custom && string.IsNullOrWhiteSpace(Options.Custom))
-                    LobbyOpenJson(LobbyEditor.Terrain);
-                else
+                var chart = charts[i];
+                var rect = new Rect(body.x + (i % 2) * (half + 7), y + (i / 2) * 25, half, 22);
+                if (LobbyPress(rect, chart.Name, Options.Map == chart.Id, false, true, 12))
+                    chart.Select(Options);
+                var settings = chart.Settings;
+                var palette = TerrainPalette.For(Field.BiomePalette(settings.Biome));
+                // A tiny cross-section of each chart's coastline and high ground.
+                for (int j = 0; j < 3; j++)
                 {
-                    Options.Map = selected;
-                    if (selected == MapKind.Procedural) lobbyTab = LobbyTab.Generate;
-                    else if (Options.Formation > StartFormation.Spread) Options.Formation = StartFormation.Automatic;
+                    Color color = j == 0 ? palette.Shelf : j == 1 ? palette.Lowland : palette.Summit;
+                    Ink.Box(new Rect(rect.xMax - 21 + 5 * j, rect.yMax - 10 - j * 3, 4, 5 + j * 3), color);
                 }
+                if (rect.Contains(Event.current.mousePosition))
+                    Ink.Tip(rect, $"{settings.Biome} {settings.Terrain}  •  {settings.WaterPercent}% water target  •  Seed {chart.Seed}");
             }
-            return y + ((end - first + 1) / 2) * 25;
+            return y + ((charts.Length + 1) / 2) * 25;
         }
 
         void LobbyDrawSeed(Rect body, float y)
@@ -471,7 +445,7 @@ namespace Tide
             y += 29;
             if (LobbyPress(new Rect(body.x, y, half, 25), "Team " + (selected.Team + 1), font: 12))
                 selected.Team = (selected.Team + 1) % 16;
-            bool automatic = Options.Map == MapKind.Procedural && Options.Formation != StartFormation.Custom;
+            bool automatic = Options.Map != MapKind.Custom && Options.Formation != StartFormation.Custom;
             bool clustered = lobbyChart.Field?.Clustered == true;
             if (LobbyEnabledPress(new Rect(body.x + half + 8, y, half, 25),
                 clustered ? "Auto · Team cluster" : automatic ? "Auto · Generated" : "Spawn " + (selected.Spawn + 1).ToString("00"), !clustered && !automatic))
@@ -620,7 +594,7 @@ namespace Tide
                 lobbyMessage = "Load a mission to deploy.";
                 return;
             }
-            if (Options.Map == MapKind.Procedural && lobbyChart.Field == null)
+            if (Options.Map != MapKind.Custom && lobbyChart.Field == null)
             {
                 Toast(lobbyChart.Error ?? "Generating terrain…");
                 return;

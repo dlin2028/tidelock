@@ -6,7 +6,7 @@ namespace Tide
     {
         private Unit FighterEnemy(Unit u, MotionState state)
         {
-            if (u.Owner < 0 || !u.Powered || u.Paused) return null;
+            if (u.Owner < 0 || !CanTrack(u) || u.Paused) return null;
             Order order = u.First;
             bool directed = order?.Kind == ActionKind.Attack || order?.Kind == ActionKind.Coordinate;
             if (!directed && (u.Stance == 2 || order != null && order.Kind != ActionKind.Patrol &&
@@ -66,7 +66,7 @@ namespace Tide
 
         private bool FighterSearch(Unit u, FlightState flight)
         {
-            if (flight.Enemy == 0 || Tick >= flight.RememberUntil || u.Paused || !u.Powered ||
+            if (flight.Enemy == 0 || Tick >= flight.RememberUntil || u.Paused || !CanTrack(u) ||
                 (flight.LastContact - u.Pos).sqrMagnitude < 9) return false;
             Unit contact = Get(flight.Enemy);
             return contact != null && contact.Carrier == 0 && !Allies(u.Owner, contact.Owner) &&
@@ -97,7 +97,7 @@ namespace Tide
             if (flight.Mode == FlightMode.Pursue && (closing || circling))
             {
                 flight.Mode = FlightMode.Extend;
-                int ticks = circling ? 11 : 7;
+                int ticks = u.Def.BreakOff > 0 ? Mathf.CeilToInt(u.Def.BreakOff / (speed * Dt)) : circling ? 11 : 7;
                 flight.Until = Tick + ticks;
                 Vector2 right = new Vector2(forward.y, -forward.x);
                 flight.Exit = u.Pos + speed * (forward * (ticks * Dt + .2f) + right * .11f);

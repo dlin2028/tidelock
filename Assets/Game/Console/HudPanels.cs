@@ -111,6 +111,7 @@ namespace Tide
             Color accent = enemy ? hudDanger : hudTeal;
             Ink.Box(new Rect(r.x, r.y, 2, r.height), accent);
             string name = Blueprint != null ? HudTier(Blueprint.Tier) + " " + RoleTitle(Blueprint) :
+                kind == ActionKind.Missile ? launchMissile.Label :
                 kind == ActionKind.Build ? "Template  •  " + BindingLabel("Rotate template", KeyCode.R) + " rotates" : HudName(kind.ToString());
             if (kind == ActionKind.Build && Blueprint != null && hudTab == HudTab.Equipment && showKeyLabels)
             {

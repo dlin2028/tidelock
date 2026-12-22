@@ -107,18 +107,18 @@ namespace Tide
             foreach (var entry in guideEntries)
             {
                 Spec spec = entry.Spec;
-                if (spec.Guns.Length == 0) continue;
+                if (entry.Mounts.Length == 0) continue;
                 InspectEntry(entry);
-                for (int i = 0; i < spec.Guns.Length; i++)
+                for (int i = 0; i < entry.Mounts.Length; i++)
                 {
                     SelectGuideTab(GuideMode.Weapon, i);
                     demoPaused = true;
-                    var timing = new DemoCycle(spec, spec.Guns[i]);
+                    var timing = new DemoCycle(spec, entry.Weapon.Gun);
                     demoTime = timing.Release + timing.Flight * .5f;
                     UpdateInspection(Team(0));
                     if (!timing.Ray && signals.GuideRounds.Count == 0)
                         throw new System.Exception($"Missing projectile in preview of {spec.Id} mount {i + 1}");
-                    if (spec.Layer == Layer.Air && spec.Guns[i].Kind == ShotKind.Torpedo)
+                    if (spec.Layer == Layer.Air && entry.Weapon.Gun.Kind == ShotKind.Torpedo)
                     {
                         var middle = signals.GuideRounds[0].Point;
                         demoTime = timing.Release + .22f;
@@ -137,7 +137,7 @@ namespace Tide
                         demoTime = timing.Release + timing.Flight * .5f;
                         UpdateInspection(Team(0));
                     }
-                    if (spec.Role is Role.Bomber or Role.TorpedoBomber)
+                    if (timing.BombingPass)
                     {
                         float before = fleet.GuideOffset;
                         var first = signals.GuideRounds[0].Point;
@@ -190,7 +190,7 @@ namespace Tide
             GuideFocus(W.Specs["2.heavy3"]);
             SelectGuideTab(GuideMode.CloseUp);
             yield return Capture(directory, "clockwork");
-            inspecting = false;
+            ResumeMatch();
             var roster = W.Specs.Values.Where(d => !d.Debris).OrderBy(d => d.Id).ToArray();
             if (!fleet.CheckArticulation(roster) || !fleet.CheckProjectileFit(roster))
             {
@@ -412,7 +412,7 @@ namespace Tide
                     int i = 0;
                     foreach (var d in roster)
                     {
-                        bool hero = d.Tier == 4 || d.Role == Role.Commander;
+                        bool hero = d.Tier == 4 || d.Role == Role.Commander || full && d.HasLongGun;
                         bool large = d.Tier == 3 && !d.Building || d.Radius >= 4;
                         if (width != (hero ? 1728 : large ? 1152 : 768)) continue;
                         if (!full && (view == "low" && !hero || view == "stern" && !(hero || large))) continue;
@@ -468,7 +468,7 @@ namespace Tide
             foreach (Spec spec in roster)
             {
                 var model = GetDesign(spec, 0);
-                if (spec.Role == Role.Commander)
+                if (spec.CanRefit)
                 {
                     foreach (Motion joint in new[] { Motion.Stride, Motion.Shin, Motion.Foot })
                     {

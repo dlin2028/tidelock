@@ -49,8 +49,12 @@ Shader "Tidelock/SignalInk"
                 #if defined(UNITY_INSTANCING_ENABLED)
                 if (_GlyphStyle.z > 0)
                 {
+                    // Only the inward stroke uses pixels. Keep it inside the shorter side of the box.
                     float depth = TransformObjectToHClip(float3(0, 0, 0)).w;
-                    v.vertex.xy += v.glyph * (_GlyphStyle.z * depth / length(GetObjectToWorldMatrix()._m00_m10_m20));
+                    float2 extent = float2(length(GetObjectToWorldMatrix()._m00_m10_m20),
+                                           length(GetObjectToWorldMatrix()._m01_m11_m21));
+                    float pixel = min(_GlyphStyle.z * depth, _GlyphStyle.w * min(extent.x, extent.y));
+                    v.vertex.xy += v.glyph * (pixel / extent);
                 }
                 else
                     v.vertex.xy = lerp(v.glyph, v.vertex.xy, _GlyphStyle.x);

@@ -59,7 +59,7 @@ Shader "Tide/Understory"
                 float gust = sin(dot(root, float2(.57, .40)) + _Time.y * 1.75);
                 v.vertex.xyz *= 1 - fade;
                 o.world = TransformObjectToWorld(v.vertex.xyz);
-                o.world.xz += (1 - fade) * (.002 + .004 * gust) * float2(1, .46) * v.color.a;
+                o.world.xz += (1 - fade) * (.007 + .013 * gust) * float2(1, .46) * v.color.a;
                 o.pos = TransformWorldToHClip(o.world);
                 half3 normal = TransformObjectToWorldNormal(v.normal);
                 half lit = dot(normal, GetMainLight().direction);
@@ -78,7 +78,7 @@ Shader "Tide/Understory"
                 half lit = input.lighting.x;
                 half tip = input.albedo.a;
                 half3 through = saturate(-lit) * tip * half3(.97, .85, .47);
-                half3 light = sky + sun.shadowAttenuation * sun.color * (.88 * saturate(lit) + through + .21 * tip);
+                half3 light = sky + sun.shadowAttenuation * sun.color * (.72 * saturate(lit) + through * .74 + .19 * tip);
                 half3 blade = lerp(input.albedo.rgb, dot(input.albedo.rgb, half3(.26,.61,.13)).xxx, .29);
                 return half4(EstuaryFog(blade * light * half3(1.03,.946,.886), input.world, .5), 1);
             }

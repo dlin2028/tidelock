@@ -37,8 +37,17 @@ namespace Tide
                     hash.Add(unit.DoorOpenUntil);
                     if (unit.Def.Factory == Branch.Air) hash.Add(unit.RampUnitId);
                 }
+                if (Simulation67)
+                {
+                    hash.Add(unit.ReclaimWork);
+                    hash.Add(unit.ShieldOffline);
+                    hash.Add(unit.ShieldReadyTick);
+                    hash.Add(unit.ShieldBreakTick);
+                    foreach (var mount in unit.Mounts) hash.Add(mount.Charged);
+                }
                 if (!unit.Def.Debris)
                 {
+                    if (ReplayVersion >= PowerRecoveryVersion) hash.Add(unit.PowerStarved);
                     hash.Add(unit.SlowedUntil); hash.Add(unit.SuppressedUntil); hash.Add(unit.ExposedUntil);
                     hash.Add(unit.CorrodedUntil); hash.Add(unit.CorrodedBy); hash.Add(unit.CorrosionOwner);
                     hash.Add(unit.NextCorrosion); hash.Add(unit.CorrosionDamage);
@@ -111,7 +120,7 @@ namespace Tide
                 hash.Add(brain.NextStrike);
                 hash.Add(brain.Coastal);
                 hash.Add(brain.Coast);
-                if (brain.Elite != null) brain.Elite.Hash(ref hash);
+                if (!brain.Legacy) brain.Operations.Hash(ref hash);
             }
 
             hash.Add(industryClaimants.Count);

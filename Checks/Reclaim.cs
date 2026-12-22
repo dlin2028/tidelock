@@ -37,7 +37,7 @@ namespace Tide
             var tankWreck = At(world, Role.Wreck, tank.Pos);
             var structureWreck = At(world, Role.Wreck, structure.Pos);
             var shipWreck = At(world, Role.Wreck, ship.Pos);
-            Test.Check("05.01", tank.Dead && tankWreck?.Salvage > 0 && tankWreck.SalvageEnergy > 0,
+            Test.Check("05.01", tank.Dead && tankWreck?.Salvage > 0 && tankWreck.SalvageEnergy == 0 && Close(tankWreck.Salvage, tank.Def.Mass * .81f),
                 $"Tank destruction left {tankWreck?.Salvage:F1} mass and {tankWreck?.SalvageEnergy:F1} energy in wreckage");
             Test.Check("05.02", structure.Dead && structureWreck?.Salvage > 0,
                 $"Generator destruction left {structureWreck?.Salvage:F1} mass in wreckage");
@@ -64,13 +64,15 @@ namespace Tide
                 world.Kill(unit);
                 Unit wreck = world.Units.Find(u => !u.Dead && u.Ruin?.Id == unit.Id);
                 var ruin = wreck?.Ruin;
+                float recovery = spec.Role == Role.Commander ? 0 : (spec.Tier switch { 1 => .81f, 2 => .72f, 3 => .63f, _ => .54f }) *
+                    (unit.Layer == Layer.Air ? .5f : unit.Layer is Layer.Naval or Layer.Sub ? .6f : 1);
                 if (ruin != null && ruin == world.Flashes.Last().Ruin && ruin.Def == spec && ruin.Id == unit.Id
                     && ruin.Facing == unit.Facing && ruin.Tick == world.Tick && ruin.Settle > ruin.Drop
                     && ruin.Center(0) == ruin.Start && ruin.Center(ruin.Settle) == ruin.Land && wreck.Owner == -1
                     && ruin.Land == new Vector3(wreck.Pos.x, wreck.Y, wreck.Pos.y)
                     && (!spec.Building && spec.Role != Role.Commander && spec.Role != Role.Walker || wreck.Pos == unit.Pos)
                     && (spec.Role != Role.Tank || wreck.Pos.x > unit.Pos.x && wreck.Pos.y > unit.Pos.y)
-                    && Close(wreck.Salvage, spec.Mass * .55f) && Close(wreck.SalvageEnergy, spec.Energy * .06f))
+                    && Close(wreck.Salvage, spec.Mass * recovery) && wreck.SalvageEnergy == 0)
                     count++;
                 if (spec.Layer == Layer.Air && ruin != null && ruin.Drop > 0 && Close(ruin.Center(0).y, unit.Y)
                     && ruin.Center(.5f * ruin.Drop).y > ruin.Land.y && ruin.Center(.5f * ruin.Drop).y < unit.Y
@@ -83,7 +85,7 @@ namespace Tide
             }
             Test.Check("05.01", count == designs.Length && count > 0 && planes == designs.Count(s => s.Layer == Layer.Air)
                 && shots == designs.Sum(s => s.Guns.Length),
-                $"{count}/{designs.Length} destroyed designs retained the source hull and salvage. {planes} aircraft descended. {shots} firing profiles had a visual intensity.");
+                $"{count}/{designs.Length} designs matched wreckage rules. {planes} aircraft descended. {shots} firing profiles had a visual intensity.");
         }
 
         static void Sinking()
@@ -118,14 +120,13 @@ namespace Tide
                 world.Kill(unit);
                 var wreck = world.Units.First(u => u.Ruin?.Id == unit.Id);
                 var ruin = wreck.Ruin;
-                float expected = unit.Def.Mass * .55f;
+                float expected = unit.Def.Mass * .81f * (sea ? .6f : .5f);
                 bool hidden = sea || world.Seen(0, wreck) == Visibility.Hidden && !world.Near(wreck.Pos, 1).Contains(wreck);
                 if (sea) Step(world, Mathf.CeilToInt(ruin.Settle / World.Dt));
                 var worker = world.Add(world.Specs["0.engineer3"], 0, wreck.Pos + Vector2.up * 6);
                 Issue(world, worker, ActionKind.Reclaim, wreck);
                 if (!sea) Step(world, ruin.ImpactTick - world.Tick);
                 bool intact = Close(wreck.Salvage, expected) && world.Players[0].Reclaimed == 0;
-                Step(world, 2);
                 bool found = world.Seen(0, wreck) == Visibility.Visible && world.Near(wreck.Pos, 1).Contains(wreck);
                 if (worker.First == null) Issue(world, worker, ActionKind.Reclaim, wreck);
                 Until(world, () => wreck.Dead, 160);
@@ -169,11 +170,11 @@ namespace Tide
             Issue(world, crew, ActionKind.Reclaim, wreck);
             Step(world, 5);
             bool partial = wreck != null && wreck.HP > 0 && wreck.HP < wreck.MaxHP &&
-                Close(wreck.Salvage + player.Reclaimed, unit.Def.Mass * .55f);
+                Close(wreck.Salvage + player.Reclaimed, unit.Def.Mass * .72f);
             Until(world, () => wreck?.Dead == true, 120);
             Step(world, 5);
             Test.Check("05.06", settled && partial && wreck.Dead && world.Get(wreck.Id) == null && crew.First == null
-                && Close(player.Mass, unit.Def.Mass * .55f) && Close(player.Energy, unit.Def.Energy * .06f),
+                && Close(player.Mass, unit.Def.Mass * .72f) && player.Energy == 0,
                 $"The wreck outlasted the explosion, depleted during reclaim and returned {player.Mass:F2} mass and {player.Energy:F2} energy.");
         }
 
@@ -193,7 +194,7 @@ namespace Tide
             Step(world, 3);
             float automaticRock = rock.Salvage;
             Issue(world, engineer, ActionKind.Reclaim, target: ruin);
-            Step(world, 3);
+            Until(world, () => ruin.Salvage < ruinMass, 35);
             Test.Check("05.13", automaticRock < rockMass && Close(rock.Salvage, automaticRock) && ruin.Salvage < ruinMass,
                 $"Area reclaim took {rockMass - automaticRock:F2} from nearer rock, then manual priority recovered {ruinMass - ruin.Salvage:F2} from farther ruin");
             Until(world, () => ruin.Dead, 450);
@@ -223,18 +224,25 @@ namespace Tide
             float initial = player.Reclaimed;
             Issue(world, commander, ActionKind.Reclaim, target: wall);
             Until(world, () => wall.Dead, 180);
+            var wreck = At(world, Role.Wreck, wall.Pos);
+            bool indirect = wall.Dead && wreck != null && player.Reclaimed == initial;
+            if (wreck != null) Issue(world, commander, ActionKind.Reclaim, wreck);
+            Until(world, () => wreck?.Dead == true, 180);
             float wallMass = player.Reclaimed - initial;
-            Test.Check("05.08 05.09", wall.Dead && Close(wallMass, wall.Def.Mass * .45f) && At(world, Role.Wreck, wall.Pos) == null,
-                $"Commander recycled its own wall for {wallMass:F2} mass without leaving a wreck");
+            Test.Check("05.08 05.09", indirect && Close(wallMass, wall.Def.Mass * .81f) && wreck.Dead,
+                $"Commander dismantled a wall and recovered {wallMass:F2} mass from its wreck");
 
             var enemy = Actor(world, Role.Scout, engineer.Pos + new Vector2(4, 0), owner: 1);
             var enemyBefore = enemy.HP;
             initial = player.Reclaimed;
             Issue(world, engineer, ActionKind.Reclaim, target: enemy);
             Step(world, 4);
-            bool worked = enemy.HP < enemyBefore && !enemy.Dead && player.Reclaimed > initial;
+            bool worked = enemy.HP < enemyBefore && !enemy.Dead && player.Reclaimed == initial;
             Until(world, () => enemy.Dead, 200);
-            Test.Check("05.10", worked && enemy.Dead && At(world, Role.Wreck, enemy.Pos) == null,
+            wreck = At(world, Role.Wreck, enemy.Pos);
+            if (wreck != null) Issue(world, engineer, ActionKind.Reclaim, wreck);
+            Until(world, () => wreck?.Dead == true, 180);
+            Test.Check("05.10", worked && enemy.Dead && wreck?.Dead == true && Close(player.Reclaimed - initial, enemy.Def.Mass * .81f),
                 $"Engineer began reclaiming a visible live hostile scout and recovered {player.Reclaimed - initial:F2} mass");
         }
 
@@ -308,18 +316,20 @@ namespace Tide
             Issue(world, attacker, ActionKind.SelfDestruct);
             var wreck = At(world, Role.Wreck, attacker.Pos);
             var tank = world.Find(0, Role.Tank, branch: Branch.Land);
+            // The wreck supplies mass alone. Both factories already have energy.
+            world.Players[0].Energy = world.Players[1].Energy = tank.Energy + 1;
             Issue(world, homeYard, ActionKind.Train, blueprint: tank);
             Issue(world, rivalYard, ActionKind.Train, blueprint: tank);
             Issue(world, defenderFirst ? home : rival, ActionKind.Reclaim, target: wreck);
             Until(world, () => wreck?.Dead == true, 440);
-            Until(world, () => world.Units.Any(u => !u.Dead && u.Def == tank), 100);
+            Until(world, () => world.Units.Any(u => !u.Dead && u.Def == tank), 160);
             var reinforcement = world.Units.Find(u => !u.Dead && u.Def == tank);
             if (reinforcement != null)
             {
                 Unit opposingEngineer = reinforcement.Owner == 0 ? rival : home;
                 Unit opposingFactory = reinforcement.Owner == 0 ? rivalYard : homeYard;
                 Issue(world, reinforcement, ActionKind.Attack, target: opposingEngineer);
-                Until(world, () => opposingEngineer.Dead, 330);
+                Until(world, () => opposingEngineer.Dead, 620);
                 Issue(world, reinforcement, ActionKind.Attack, target: opposingFactory);
                 var gun = tank.Guns[0];
                 int volleys = Mathf.CeilToInt(opposingFactory.MaxHP / gun.Damage);
@@ -392,12 +402,15 @@ namespace Tide
                 $"Stationary gantry at {station.Pos.x:F0},{station.Pos.y:F0} added {stationPower:F1} power and finished a tank at {stationary:P2} progress per tick");
             world.Remove(station);
 
+            Actor(world, Role.Generator, new Vector2(35, 50), tier: 2);
+            Actor(world, Role.Extractor, new Vector2(35, 65), tier: 3);
+            world.Config.Income = 1;
             var upgraded = world.Specs[factory.Def.Upgrade];
             Issue(world, factory, ActionKind.Upgrade);
             float refitSolo = ProjectStep(world, factory);
             Issue(world, worker, ActionKind.Assist, target: factory);
             float refitHelp = ProjectStep(world, factory);
-            Until(world, () => factory.Def == upgraded, 900);
+            Until(world, () => factory.Def == upgraded, 950);
             Test.Check("06.06", refitHelp > refitSolo && refitSolo > 0 && factory.Def == upgraded,
                 $"Engineer raised refit throughput from {refitSolo:P2} to {refitHelp:P2} per tick and completed the tier-{factory.Def.Tier} upgrade");
         }
@@ -407,7 +420,7 @@ namespace Tide
             using var world = Match();
             var player = world.Players[0];
             var experiment = world.Find(0, Role.Behemoth, 4);
-            player.Energy = 5000;
+            player.Energy = 3600;
             player.Mass = player.Energy * experiment.Mass / experiment.Energy;
             var builder = Actor(world, Role.Engineer, new Vector2(53, 65), tier: 3);
             var assistant = Actor(world, Role.Engineer, new Vector2(58, 56));
@@ -441,7 +454,7 @@ namespace Tide
             var crew = Enumerable.Range(0, 96).Select(i =>
             {
                 float angle = (i % 32) * Mathf.PI / 16;
-                var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (9 + 3 * (i / 32));
+                var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (8 + 2 * (i / 32));
                 return Actor(world, Role.Engineer, site.Pos + offset);
             }).ToArray();
             world.Issue(new Command { Kind = ActionKind.Assist, Ids = crew.Select(u => u.Id).ToArray(), Target = site.Id });

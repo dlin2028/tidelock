@@ -35,7 +35,7 @@ namespace Tide
             {
                 float cruise = MotionCruise(u, BomberPassThrottle(u));
                 float past = Vector2.Dot(u.Pos - run.Crossing, run.Course);
-                if (past < BomberLegSeconds * cruise && (past < 0 || CombatOnMap(u.Pos + run.Course * cruise * Dt)))
+                if (past < (u.Def.BreakOff > 0 ? u.Def.BreakOff : BomberLegSeconds * cruise) && (past < 0 || CombatOnMap(u.Pos + run.Course * cruise * Dt)))
                 {
                     MotionAirAdvance(u, cruise);
                     return true;
@@ -48,7 +48,7 @@ namespace Tide
                 u.First.Kind != ActionKind.Guard) return false;
 
             Unit enemy = Get(run?.Enemy ?? u.Target);
-            if (enemy != null && u.Powered && enemy.Owner >= 0 && !Allies(u.Owner, enemy.Owner) &&
+            if (enemy != null && CanTrack(u) && enemy.Owner >= 0 && !Allies(u.Owner, enemy.Owner) &&
                 CombatAllowsAuto(u, enemy) && MotionTrackable(u, enemy))
             {
                 float distance = Vector2.Distance(u.Pos, enemy.Pos);

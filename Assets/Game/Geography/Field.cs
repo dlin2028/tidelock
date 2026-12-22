@@ -20,6 +20,7 @@ namespace Tide
         public float Size { get; }
         public bool Alpine { get; }
         internal MapKind Kind => kind;
+        internal int Seed => seed;
         public float PeakHeight => highest;
         public float HeightSampleSpacing => spacing;
         public List<Deposit> Deposits { get; } = new List<Deposit>();
@@ -44,39 +45,34 @@ namespace Tide
         internal Biome Climate { get; }
         internal MapSymmetry Symmetry { get; }
         internal bool SeabedMass { get; }
-        internal MapKind PaletteKind => Climate switch
+        internal MapKind PaletteKind => Climate == Biome.Random ? kind : BiomePalette(Climate);
+        internal static MapKind BiomePalette(Biome climate) => climate switch
         {
             Biome.Desert => MapKind.Desert,
             Biome.Volcanic => MapKind.Ares,
             Biome.Frozen => MapKind.Nix,
             Biome.Tropical => MapKind.Pelagos,
             Biome.Lunar => MapKind.Umbra,
-            _ => kind
+            _ => MapKind.Procedural
         };
 
-        public Field(Setup config) : this(config, false) { }
+        public Field(Setup config) : this(config, Tape.CurrentVersion) { }
 
-        internal Field(Setup config, bool legacy)
+        internal Field(Setup config, int replayVersion)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             CustomMap custom = ParseCustom(config);
             Size = custom != null && Finite(custom.Size) && custom.Size > 0
                 ? Mathf.Clamp(custom.Size, 100, 8100) : Mathf.Clamp(config.Km, 1, 81) * 100;
             seed = config.Seed;
-            bool authored = ValidHeights(custom);
-            kind = config.Map == MapKind.Custom ? MapKind.Estuary : config.Map;
-            if (legacy && kind == MapKind.Procedural)
+            // Imported charts retain their authored data and the original optional defaults.
+            // Only old recordings can select a retired layout by its original ID.
+            kind = config.Map == MapKind.Custom ? MapKind.Estuary :
+                replayVersion >= ChartPreset.FirstReplayVersion ? MapKind.Procedural : config.Map;
+            if (replayVersion == 57 && kind == MapKind.Procedural)
                 kind = ProceduralKinds[(int)(Hash(seed, 314, 87) % ProceduralKinds.Length)];
             if (kind == MapKind.RandomPlanet)
                 kind = Planets[Hash(seed, 773, 89) % Planets.Length];
-            StrategicFords = custom == null && Size >= 1000 &&
-                !config.Guided && config.Mode is not (Rule.Scenario or Rule.Survival);
-            strategicEstuary = StrategicFords && kind == MapKind.Estuary;
-            Alpine = custom != null && custom.Alpine || kind == MapKind.Viridia;
-            symmetric = !authored && (config.Ranked || kind == MapKind.Team || Planet);
-            PairedFords = !legacy && symmetric && kind == MapKind.Estuary;
-            rotatePlanet = Planet && (Hash(seed, 316, 72) & 1) != 0;
-
             occupiedStarts = new bool[16];
             int teams = 0;
             bool allies = false;
@@ -89,19 +85,17 @@ namespace Tide
                 allies |= (teams & (1 << seat.Team)) != 0;
                 teams |= 1 << seat.Team;
             }
-            Clustered = Planet && allies && (config.Formation == StartFormation.Clustered ||
-                config.Formation == StartFormation.Automatic &&
-                (NavalChart || kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia));
             if (Array.IndexOf(occupiedStarts, true) < 0) occupiedStarts[0] = occupiedStarts[1] = true;
 
             if (kind == MapKind.Procedural)
             {
-                config.Generation.Validate();
+                var settings = ChartPreset.SettingsFor(config, replayVersion);
+                settings.Validate();
                 samples = 1 + Mathf.Clamp(Mathf.CeilToInt(Size / 4) * 2, 128, 768);
                 spacing = Size / (samples - 1);
                 heights = new float[samples * samples];
                 Starts = new Vector2[16];
-                var generator = new Generator(this, config, allies);
+                var generator = new Generator(this, config, settings, allies, replayVersion);
                 TerrainType = generator.Style;
                 Climate = generator.Climate;
                 Alpine = Climate == Biome.Frozen;
@@ -113,6 +107,18 @@ namespace Tide
                 return;
             }
 
+            bool authored = ValidHeights(custom);
+            StrategicFords = custom == null && Size >= 1000 &&
+                !config.Guided && config.Mode is not (Rule.Scenario or Rule.Survival);
+            strategicEstuary = StrategicFords && kind == MapKind.Estuary;
+            Alpine = custom != null && custom.Alpine || kind == MapKind.Viridia;
+            symmetric = !authored && (config.Ranked || kind == MapKind.Team || Planet);
+            PairedFords = replayVersion >= 58 && symmetric && kind == MapKind.Estuary;
+            rotatePlanet = Planet && (Hash(seed, 316, 72) & 1) != 0;
+
+            Clustered = Planet && allies && (config.Formation == StartFormation.Clustered ||
+                config.Formation == StartFormation.Automatic &&
+                (NavalChart || kind is MapKind.Ares or MapKind.Pelagos or MapKind.Viridia));
             samples = authored ? custom.Resolution : Mathf.Clamp(Mathf.CeilToInt(Size / 1.9f) + 1, 129, 513);
             spacing = Size / (samples - 1);
             heights = new float[samples * samples];

@@ -6,7 +6,7 @@ namespace Tide
 {
     internal sealed class LobbyChart : IDisposable
     {
-        const int Pixels = 360;
+        const int Pixels = 512;
         static readonly Color[] Heraldry =
         {
             new Color32(98, 246, 239, 255), new Color32(255, 124, 118, 255),
@@ -24,7 +24,7 @@ namespace Tide
         GenerationSettings generation;
         Rule mode;
         bool guided;
-        Task<Field> pending;
+        Task<(Field, Color32[], int)> pending;
         public string Error { get; private set; }
         string custom;
         public Field Field { get; private set; }
@@ -38,8 +38,7 @@ namespace Tide
             {
                 int spawn = Mathf.Clamp(seat.Spawn, 0, 15);
                 newSpawns |= 1 << spawn;
-                if (setup.Map is MapKind.Team or MapKind.Procedural || setup.Map >= MapKind.Ares)
-                    newTeams |= (ulong)(seat.Team & 15) << (spawn * 4);
+                newTeams |= (ulong)(seat.Team & 15) << (spawn * 4);
             }
 
             string newCustom = setup.Map == MapKind.Custom ? setup.Custom : "";
@@ -50,13 +49,15 @@ namespace Tide
                 setup.Map == MapKind.Procedural && !generation.Equals(setup.Generation);
             if (!changed && pending == null) return;
 
+            Color32[] pixels = null;
+            int water = 0;
             if (pending != null)
             {
-                if (!pending.IsCompleted && setup.Map == MapKind.Procedural) return;
+                if (!pending.IsCompleted && setup.Map != MapKind.Custom) return;
                 if (pending.IsCompleted && !changed)
                 {
                     if (pending.IsFaulted) Error = pending.Exception.GetBaseException().Message;
-                    else Field = pending.Result;
+                    else (Field, pixels, water) = pending.Result;
                 }
                 pending = null;
                 if (!changed && Field == null) return;
@@ -64,13 +65,13 @@ namespace Tide
             if (changed)
             {
                 Error = null;
-                if (setup.Map == MapKind.Procedural)
+                if (setup.Map != MapKind.Custom)
                 {
                     Field = null;
                     var snapshot = JsonUtility.FromJson<Setup>(JsonUtility.ToJson(setup));
-                    pending = Task.Run(() => new Field(snapshot));
+                    pending = Task.Run(() => Preview(snapshot));
                 }
-                else Field = new Field(setup);
+                else (Field, pixels, water) = Preview(setup);
             }
             generation = setup.Generation;
             mode = setup.Mode;
@@ -96,10 +97,16 @@ namespace Tide
                 };
             }
 
-            var pixels = SampleRelief(Field, Pixels, out int water);
             WaterPercent = Mathf.RoundToInt(100f * water / pixels.Length);
             relief.SetPixels32(pixels);
             relief.Apply(false);
+        }
+
+        static (Field, Color32[], int) Preview(Setup setup)
+        {
+            var field = new Field(setup);
+            var pixels = SampleRelief(field, Pixels, out int water);
+            return (field, pixels, water);
         }
 
         internal static Color32[] SampleRelief(Field field, int resolution, out int water)
@@ -107,43 +114,73 @@ namespace Tide
             float spacing = field.Size / (resolution - 1);
             var palette = TerrainPalette.For(field.PaletteKind);
             water = 0;
-            var heights = new float[resolution * resolution];
+            var heights = new float[resolution, resolution];
             var pixels = new Color32[heights.Length];
             for (int y = 0; y < resolution; y++)
             for (int x = 0; x < resolution; x++)
-                heights[y * resolution + x] = field.Height(new Vector2(x * spacing, y * spacing));
+                heights[x, y] = field.Height(new Vector2(x * spacing, y * spacing));
 
+            bool generated = field.Kind == MapKind.Procedural;
+            var light = generated ? TerrainRelief.Bake(heights, 0, spacing, field.Seed) : null;
+            float shift = (field.Seed & 4095) * .37f;
+            bool polar = field.Climate == Biome.Frozen;
+            bool green = field.Climate is Biome.Temperate or Biome.Tropical;
             for (int y = 0; y < resolution; y++)
             for (int x = 0; x < resolution; x++)
             {
-                int i = y * resolution + x;
-                float h = heights[i];
-                float west = heights[y * resolution + Mathf.Max(0, x - 1)];
-                float east = heights[y * resolution + Mathf.Min(resolution - 1, x + 1)];
-                float south = heights[Mathf.Max(0, y - 1) * resolution + x];
-                float north = heights[Mathf.Min(resolution - 1, y + 1) * resolution + x];
-                float shade = (west - east + south - north) / Mathf.Max(1, spacing * 1.3f);
-                float grain = (((x * 39147 ^ y * 56957 ^ (x * y * 67)) & 63) / 63f - .5f) * .035f;
-
+                float h = heights[x, y];
+                float dx = heights[Mathf.Max(0, x - 1), y] - heights[Mathf.Min(resolution - 1, x + 1), y];
+                float dz = heights[x, Mathf.Max(0, y - 1)] - heights[x, Mathf.Min(resolution - 1, y + 1)];
+                Vector3 normal = new Vector3(dx, 2 * spacing, dz).normalized;
+                Vector2 exposure = light == null ? Vector2.one : light[x, y];
+                float u = x * spacing + shift, v = y * spacing + shift;
+                float basin = Mathf.PerlinNoise(u * .022f, v * .022f);
+                float patch = Mathf.PerlinNoise(u * .097f + basin, v * .097f);
+                float grain = Mathf.PerlinNoise(x * .634f + shift, y * .634f) - .5f;
+                float cover = (basin - .5f) * .63f + (patch - .5f) * .37f + grain * .24f;
                 Color c;
                 if (h < 0)
                 {
                     water++;
-                    c = Color.Lerp(palette.Deep, palette.Shelf, Mathf.Exp(h * .19f));
-                    float gradient = Mathf.Max(Mathf.Abs(west - east), Mathf.Abs(south - north));
-                    float band = 1 - Mathf.Clamp01(Mathf.Abs(h / 5f - Mathf.Round(h / 5f)) * 12);
-                    c *= 1 + band * .14f + Mathf.Clamp(shade * .10f, -.16f, .18f) + grain;
-                    if (h + gradient * .54f > 0) c = Color.Lerp(c, palette.Beach, .45f);
+                    float gradient = Mathf.Sqrt(dx * dx + dz * dz) / (2 * spacing);
+                    float depth = -h / Mathf.Max(1, gradient * 1.6f);
+                    c = Color.Lerp(palette.Deep, palette.Shelf, Mathf.Exp(-depth * (.21f + cover * .15f)));
+                    float edge = 1 - Mathf.Clamp01(depth / Mathf.Max(.68f, spacing * .46f));
+                    c = Color.Lerp(c, new Color(.77f,.88f,.85f), edge * (.61f + grain * .5f));
+                    c *= (.69f + .31f * exposure.x) * (1 + .28f * cover);
                 }
                 else
                 {
-                    c = h < 2f ? Color.Lerp(palette.Beach, palette.Lowland, Mathf.Clamp01(h * .5f))
-                        : Color.Lerp(palette.Lowland, palette.Highland, Mathf.Clamp01((h - 2f) / 19f));
-                    c = Color.Lerp(c, palette.Summit, Mathf.Clamp01((h - 23) / 39f));
-                    float line = 1 - Mathf.Clamp01(Mathf.Abs(h / 4f - Mathf.Round(h / 4f)) * 16);
-                    c *= 1 - line * .12f + Mathf.Clamp(shade * .22f, -.34f, .37f) + grain;
+                    float rock = Mathf.Clamp01((1 - normal.y) * 4 + Mathf.Clamp01((h - 10) / 18));
+                    float sand = Mathf.Clamp01((1.74f - h) * .93f + cover * 1.5f);
+                    c = palette.Lowland;
+                    if (green) c = Color.Lerp(c, palette.Beach, Mathf.Clamp01(.15f + cover * 1.17f));
+                    c = Color.Lerp(c, palette.Beach, sand);
+                    c = Color.Lerp(c, palette.Highland, rock);
+                    float frost = polar ? Mathf.Clamp01(.86f + cover * 1.6f) * normal.y :
+                        Mathf.Clamp01((h - 23 + cover * 17) / 32) * normal.y;
+                    c = Color.Lerp(c, palette.Summit, frost);
+                    float sun = Mathf.Max(0, Vector3.Dot(normal, TerrainRelief.Sun)) * exposure.x;
+                    Color direct = new Color(1.09f, 1, .84f) * sun;
+                    Color sky = new Color(.435f, .51f, .623f) * exposure.y;
+                    c *= (direct + sky) * (1 + cover * .54f + grain * .28f);
                 }
-                pixels[i] = new Color(c.r, c.g, c.b, 1);
+                c.a = 1;
+                pixels[y * resolution + x] = c;
+            }
+
+            // Mark actual groves on the large chart, leaving the tactical overlay uncluttered.
+            if (resolution >= Pixels && generated)
+            {
+                foreach (Vector2 tree in field.Trees)
+                {
+                    int x = Mathf.RoundToInt(tree.x / spacing), y = Mathf.RoundToInt(tree.y / spacing);
+                    if (x < 1 || x >= resolution - 1 || y < 1 || y >= resolution - 1) continue;
+                    int i = y * resolution + x;
+                    pixels[i + resolution - 1] = Color.Lerp(pixels[i + resolution - 1], palette.Deep, .52f);
+                    pixels[i] = Color.Lerp(pixels[i], palette.Deep, .41f);
+                    pixels[i - resolution] = Color.Lerp(pixels[i - resolution], palette.Summit, .24f);
+                }
             }
 
             return pixels;

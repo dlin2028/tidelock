@@ -116,6 +116,7 @@ namespace Tide
                     if (size >= 300) Stroke(land, center, center, 22 + step, apron);
                 }
 
+                if (geological) return;
                 if (Style == TerrainStyle.Mountains || settings.Chokes == Chokepoints.Restricted)
                 {
                     // A divide across the line of advance. The land mask cuts traversable passes through it.
@@ -164,7 +165,10 @@ namespace Tide
                         if (other < i && x == n / 2) continue;
                         float u = x / (n - 1f), v = y / (n - 1f);
                         float scale = Paired ? 1 - Smooth(.44f, .5f, u) : 1;
-                        float Drift(int salt) => .048f * Noise(u * 13, v * 13, salt)
+                        float Drift(int salt) => geological
+                            ? .063f * Noise(u * 8, v * 8, salt) + .019f * Noise(u * 19, v * 19, salt + 10)
+                                + .005f * Noise(u * 47, v * 47, salt + 20)
+                            : .048f * Noise(u * 13, v * 13, salt)
                             + .013f * Noise(u * 39, v * 39, salt + 1);
                         var p = new Vector2(u + Drift(901) * scale, v + Drift(903) * scale);
                         mask[i] = mask[other] = map.Height(p * size);

@@ -36,6 +36,9 @@ namespace Tide
             {
                 paths = new ConditionalWeakTable<Shot, FlightPath>();
                 matchTrails.Clear();
+                launches.Clear();
+                launchOrder.Clear();
+                lastRays.Clear();
             }
             trailViewer = viewer;
             trailClock = clock;
@@ -370,6 +373,36 @@ namespace Tide
             }
             if (final && finalFraction >= 1) return;
 
+            // Longer-lived luminous rounds leave a fine ribbon on their actual
+            // trajectory. Sample both ends at a fixed cadence, including the final
+            // partial step. On ordinary bolts the head tracer is the entire trail.
+            bool charged = look.Cue is PayloadCue.Overcharge or PayloadCue.Breakwater or PayloadCue.MeridianDriver;
+            if (detail > .08f && fx.Count < 4096 && (charged || kind == ShotKind.Shell))
+            {
+                float life = WeaponTiming.TrailTime * (charged ? 1 : .64f);
+                float behind = length / speed;
+                float span = Mathf.Min(age - muzzleTime - behind, life);
+                int samples = charged ? 5 : 4;
+                float ribbonWidth = Mathf.Max(.8f * pixel, .39f * look.Radius);
+                Color color = Color.Lerp(look.Tint, Ivory, .22f);
+                float gain = detail * (charged ? .57f : .26f);
+                Vector3 head = rear;
+                for (int i = 1; i <= samples && span > .001f; i++)
+                {
+                    float u = (float)i / samples;
+                    var tail = At(age - behind - span * u);
+                    if (!friendly && (!world.Lit(viewer, Xz(tail)) || !world.Lit(viewer, Xz((head + tail) * .5f)))) break;
+                    float fade = 1 - u;
+                    fx.Strip(Motif.Tracer, head, tail, ribbonWidth, ribbonWidth, Opacity(color, gain * (fade + 1f / samples)),
+                        Opacity(color, gain * fade));
+                    head = tail;
+                }
+            }
+
+            int before = fx.Count;
+            WeaponEffect(frame, camera, shot.Emitter, shot.Gun, shot.Slot, FxStage.Flight, point, direction,
+                path?.Seed ?? shot.Source, age, 0, detail, rear, surface: submerged ? StrikeSurface.Submerged : StrikeSurface.Air);
+            bool emitted = fx.Count != before;
             float radius = look.Radius;
             if (shot.Gun.Deck.Active && shot.Gun.DirectProjectile && detail > .03f)
             {
@@ -449,7 +482,7 @@ namespace Tide
                 }
                 fx.Glow(rear, Mathf.Max(width * 4.5f, radius * 2.2f), Opacity(look.Tint, .74f));
             }
-            if (!drop && clearance > 0)
+            if (!emitted && !drop && clearance > 0)
             {
                 float glint = detail * Mathf.InverseLerp(pixel * 2.25f, pixel * .66f, radius);
                 float minimum = detail * Mathf.Min(.46f, pixel * (4.1f + .93f * look.Reach));

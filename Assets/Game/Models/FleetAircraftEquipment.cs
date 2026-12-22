@@ -6,11 +6,9 @@ namespace Tide
     {
         static void FighterOutfit(Spec d, Forge b, Finish f)
         {
+            if (d.Faction == 0) return;
             Vector3 seat = (d.Faction, d.Tier) switch
             {
-                (0, 1) => V(.678f, .037f, .029f),
-                (0, 2) => V(.843f, .068f, .143f),
-                (0, _) => V(.791f, .031f, -.008f),
                 (1, 1) => V(.726f, .035f, -.019f),
                 (1, _) => V(.874f, .026f, .132f),
                 (2, 1) => V(.714f, .027f, -.069f),
@@ -168,11 +166,9 @@ namespace Tide
 
         static void TransportOutfit(Design design, Spec d, Forge b, Finish f)
         {
+            if (d.Faction == 0) return;
             var (beam, station) = d.Faction switch
             {
-                0 when d.Tier == 4 => (.329f, 1.093f),
-                0 when d.Tier == 2 => (.246f, .974f),
-                0 => (.181f, .974f),
                 1 => (.204f, 1.036f),
                 2 => (d.Tier == 1 ? .206f : .265f, .966f),
                 _ => (d.Tier == 1 ? .198f : .247f, design.Length * .746f)

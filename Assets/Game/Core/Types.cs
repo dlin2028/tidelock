@@ -16,6 +16,7 @@ namespace Tide
     public enum Visibility { Hidden, Memory, Unknown, Tracked, Visible }
     public enum Rule { Assassination, Supremacy, Annihilation, Sandbox, Survival, Scenario=6 }
     public enum Inheritance { FullShare, UntilDeath, Destroy }
+    // Serialized chart IDs. Keep these stable for replays and the multiplayer service.
     public enum MapKind
     {
         Estuary, Islands, Strait, Highlands, Desert, Scarcity, Frontier, Bounty, Delta,
@@ -75,10 +76,11 @@ namespace Tide
     [Serializable] public class Setup
     {
         public const int SkirmishKm = 10;
-        public int Seed=144, Km=SkirmishKm, Cap=1000, MaxTier=4, Difficulty=1, Army=0;
+        public int Seed=ChartPreset.Default.Seed, Km=SkirmishKm, Cap=1000, MaxTier=4, Difficulty=1, Army=0;
         public bool Guided, Fog=true, Share=true, Ranked=false;
-        public float StartMass=600, StartEnergy=3000, Income=1;
-        public MapKind Map=MapKind.Estuary;
+        internal const float InitialMass = 650, InitialEnergy = 3900;
+        public float StartMass=InitialMass, StartEnergy=InitialEnergy, Income=1;
+        public MapKind Map=ChartPreset.Default.Id;
         public StartFormation Formation;
         public GenerationSettings Generation = GenerationSettings.Default;
         public Rule Mode=Rule.Assassination;
@@ -100,6 +102,8 @@ namespace Tide
         public float Duration=2.5f;
         public bool Stationary, FriendlyFire;
         internal bool HighArc, Sweeping, OffHand;
+        internal float ChargeCost, ChargeRate, InnerRadius, OuterDamage;
+        internal bool ReferenceBallistics, LightAntiSurface;
         internal float Bearing;
         [SerializeField] float profileRange;
         internal float ProfileRange => profileRange > 0 ? profileRange : Range;
@@ -136,7 +140,20 @@ namespace Tide
         public int Tier=1, Faction, Slots=1, Capacity, AmmoMax, Staging;
         public Layer Layer;
         public Branch Factory, MadeAt;
-        internal bool SharedEngineer => Role == Role.Engineer && MadeAt == Branch.Land;
+        internal bool Reinforcement, StagedEngineering, UpgradeOnly;
+        internal Spec ShieldStage(string id, string name, bool upgradeOnly)
+        {
+            Spec stage = (Spec)MemberwiseClone();
+            stage.Id = id;
+            stage.Name = name;
+            stage.UpgradeOnly = upgradeOnly;
+            return stage;
+        }
+        internal float ShieldDelay, ShieldRestart, MinAirspeed, BreakOff, ReclaimTime = 1;
+        internal int AdjacencySize;
+        internal bool SharedEngineer => Role == Role.Engineer && MadeAt == Branch.Land && !Reinforcement;
+        internal bool Deputy => Reinforcement && Role == Role.Engineer && Tier == 3;
+        internal bool CanRefit => Role == Role.Commander || Deputy;
         // Float-equipped chassis use surface pathing, with no hover gap under their running gear.
         internal bool Pontoons => SharedEngineer && Layer == Layer.Hover && Faction != 2;
         internal const float PontoonDraft = .18f;
@@ -157,6 +174,8 @@ namespace Tide
         public float Vision=35, WaterVision, Radar, Sonar, Omni, Jamming, Veil, Shield, Bubble, Recharge;
         public Gun[] Guns=Array.Empty<Gun>();
         internal Gun MainBattery, DeckAirDefense, BowTorpedo, SternSecondary;
+        internal bool HasLongGun => Guns.Length > 0 && Guns[0].Kind == ShotKind.Shell &&
+            (Role is Role.Artillery or Role.Supergun || Role == Role.Behemoth && Factory == Branch.Land);
         internal bool FixedWing => Layer == Layer.Air &&
             Role is Role.Fighter or Role.Scout or Role.Radar or Role.Bomber or Role.TorpedoBomber;
         public bool Builder => Power>0 && (Role==Role.Commander||Role==Role.Engineer||Role==Role.Station);
@@ -189,6 +208,7 @@ namespace Tide
     {
         public int Target, Burst, Sequence, Fired = -1;
         internal int DisabledUntil, BraceStart = -1;
+        internal float Charged;
         internal int PreviousFired = -1, PreviousBarrelFired = -1, PrimeStart = -1, Primed = -100, Heated = -100;
         internal float StoredHeat, ResidualHeat, PrimeDuration;
         internal Gun LastGun, PrimingGun;
@@ -206,8 +226,12 @@ namespace Tide
         internal bool Returning;
         internal bool Tracking => Returning || Target != 0 || Cooldown > 0;
 
-        internal static float RestPitch(Role role, int slot) => role switch
+        // Rest angles affect traverse time and are part of the replay checksum.
+        internal static float RestPitch(Spec spec, int slot, int version = Tape.CurrentVersion) => spec.Role switch
         {
+            Role.Artillery when version >= 61 && spec.HasLongGun => spec.Building ? 50f : 34f,
+            Role.Supergun when version >= 61 => 50f,
+            Role.Behemoth when version >= 61 && slot == 0 && spec.HasLongGun => 22f,
             Role.AA or Role.Artillery => 13f,
             Role.Gunship or Role.FlyingCarrier when slot == 0 => -18f,
             Role.Commander or Role.Walker when slot == 0 => -13f,
@@ -228,6 +252,11 @@ namespace Tide
         public float Y, Facing, HP, MaxHP, Shield, Fuel, Experience, Progress=1, Capture, Project, Power, MassBonus, EnergyBonus, DiscountMass, DiscountEnergy, Cooldown;
         public bool Dead, Paused, Off, Repeat, Diving, AutoCharge, Cloaked, Active=true;
         internal bool PowerStarved;
+        internal float MaintenanceDiscount, WeaponDiscount, ReloadDiscount, ReclaimWork;
+        internal int ShieldReadyTick;
+        internal bool ShieldOffline;
+        internal bool CombinedGun => Def.StagedEngineering && Def.Faction != 2 &&
+            (Has(Enhancement.Range) || Has(Enhancement.Damage));
         internal FactoryLaunch Launch;
         internal CargoHoist Hoist;
         internal int DoorOpenUntil, LaunchStep, RampUnitId;
@@ -242,7 +271,8 @@ namespace Tide
         public readonly Dictionary<int,float> DamageBy=new Dictionary<int,float>();
         public bool CanPlan => Ready || (!Dead && Carrier == 0 && Def.Building && Def.Factory != Branch.None);
         public bool Ready => !Dead && Progress>=1 && Carrier==0;
-        public bool Powered => Ready && Active && !Off;
+        internal bool Enabled => Ready && !Off;
+        public bool Powered => Enabled && Active;
         public Role Role => Def.Role;
         public bool Has(Enhancement e) => Enhancements.Contains(e);
         public Order First => Orders.Count==0 ? null : Orders[0];

@@ -7,10 +7,17 @@ namespace Tide
         const string IndustryAmmo = "@ordnance";
         const float DepositSnapRange = 8f;
 
+        internal static int ConstructionTier(Unit u)
+        {
+            if (u.Role != Role.Commander) return u.Def.Tier;
+            if (u.Def.StagedEngineering && u.Has(Enhancement.Industry)) return 3;
+            return u.Has(Enhancement.Engineering) ? (u.Def.StagedEngineering ? 2 : 3) : u.Def.Tier;
+        }
+
         public bool CanMake(Unit u, Spec d)
         {
             if (u == null || d == null || !u.CanPlan || u.Owner < 0 || d.Faction != u.Def.Faction
-                || d.Debris || d.Role == Role.Commander || !Allowed(d))
+                || d.Debris || d.UpgradeOnly || d.Role == Role.Commander || !Allowed(d))
                 return false;
             if (d.Id == "1.cell") return u.Role == Role.Engineer && u.Def.Builder;
             if (u.Def.Id == "1.cell") return d.Id is "1.scout1" or "1.tank1";
@@ -21,13 +28,13 @@ namespace Tide
                     || IndustryHQ(u.Owner, u.Def.Faction, u.Def.Factory, d.Tier));
             if (!u.Def.Builder || d.MadeAt != Branch.None || (!d.Building && d.Tier != 4))
                 return false;
-            int tier = u.Role == Role.Commander && u.Has(Enhancement.Engineering) ? 3 : u.Def.Tier;
+            int tier = ConstructionTier(u);
             if (d.Tier > tier && !(d.Tier == 4 && tier >= 3))
                 return false;
-            if (u.Role == Role.Engineer && d.Tier == 2)
+            if (!Simulation67 && u.Role == Role.Engineer && d.Tier == 2)
                 return true;
             if (d.Role == Role.Extractor && d.Tier > 1)
-                return false;
+                return Simulation67 && d.Tier == 2;
             if (d.Factory != Branch.None && d.Building && d.Tier > 1)
                 return d.Support && IndustryHQ(u.Owner, d.Faction, d.Factory, d.Tier);
             return true;
@@ -65,10 +72,31 @@ namespace Tide
         }
 
         public void UpgradeCost(Unit u, Spec d, out float mass, out float energy, out float work)
+            => RefitCost(u.Def, d, out mass, out energy, out work);
+
+        internal void RefitCost(Spec source, Spec d, out float mass, out float energy, out float work)
         {
-            mass = Mathf.Max(d.Mass * .25f, d.Mass - u.Def.Mass);
-            energy = Mathf.Max(d.Energy * .25f, d.Energy - u.Def.Energy);
-            work = d.Work * .8f;
+            if (!CurrentBalance)
+            {
+                mass = Mathf.Max(d.Mass * .25f, d.Mass - source.Mass);
+                energy = Mathf.Max(d.Energy * .25f, d.Energy - source.Energy);
+                work = d.Work * .8f;
+                return;
+            }
+            // Converting a spare HQ to support only credits the equivalent support factory.
+            if (source.HQ && d.Support)
+                foreach (var candidate in Specs.Values)
+                    if (candidate.Support && candidate.Upgrade == d.Id && candidate.Faction == source.Faction)
+                    {
+                        source = candidate;
+                        break;
+                    }
+            // FAF charges full build time even on differential upgrades.
+            bool differential = d.Role is Role.Factory or Role.Station || d.Id == "1.shield3"
+                || Simulation67 && d.Faction == 1 && source.Role == Role.Shield && d.Role == Role.Shield;
+            mass = differential ? Mathf.Max(0, d.Mass - source.Mass) : d.Mass;
+            energy = differential ? Mathf.Max(0, d.Energy - source.Energy) : d.Energy;
+            work = d.Work;
         }
 
         public Vector2 Snap(Spec d, Vector2 p)
@@ -185,6 +213,9 @@ namespace Tide
             bool otherAirborne = other.Layer == Layer.Air && !(other.Progress < 1 && Map.BuildsAircraftOnGround(other.Def));
             if (airborne != otherAirborne)
                 return false;
+            if (d.Building && other.Launch != null && ReplayVersion >= Tape.FactoryDeploymentVersion &&
+                LaunchCrossesSite(other, p, d.Radius))
+                return true;
             Vector2 delta = other.Pos - p;
             float x = Mathf.Abs(delta.x), z = Mathf.Abs(delta.y);
             float radius = Mathf.Max(0, SiteSpacing(d, other.Def) - .08f);
@@ -212,18 +243,23 @@ namespace Tide
             if (u == null)
                 return 0;
             if (u.Role == Role.Commander && u.Has(Enhancement.Missile))
-                return 4;
+                return CurrentBalance ? 1 : 4;
             foreach (var gun in u.Def.Guns)
                 if (gun.Kind == ShotKind.Tactical || gun.Kind == ShotKind.Nuke || gun.Kind == ShotKind.AntiNuke)
                     return u.Def.AmmoMax;
             return 0;
         }
 
+        // Deputies already build at T3. Strategic weapons and faction specials belong to the starting rig.
+        internal static bool RefitOption(Spec d, Enhancement e) => !d.Deputy ||
+            e is Enhancement.Industry or Enhancement.Resource or Enhancement.Range or Enhancement.Damage
+                or Enhancement.Regen or Enhancement.Shield || e == Enhancement.Stealth && !d.Stealth;
+
         public bool CanEnhance(Unit u, Enhancement e)
         {
-            if (u == null || u.Role != Role.Commander || u.Owner < 0 || !u.Ready
+            if (u == null || !u.Def.CanRefit || !RefitOption(u.Def, e) || u.Owner < 0 || !u.Ready
                 || u.Upgrade.Length != 0 || u.Enhancing != Enhancement.None || u.Has(e)
-                || u.Enhancements.Count >= u.Def.Slots || e <= Enhancement.None || e > Enhancement.Special)
+                || e <= Enhancement.None || e > Enhancement.Special)
                 return false;
             if (!System.Enum.IsDefined(typeof(Enhancement), e)) return false;
             if ((e == Enhancement.Engineering && Config.MaxTier < 2)
@@ -232,12 +268,39 @@ namespace Tide
                 return false;
             if (Mods.Enhance(this, u.Def.Faction, e)?.Disabled == true)
                 return false;
-            int slot = IndustryEnhancementSlot(e);
+            if (u.Def.StagedEngineering && e == Enhancement.Industry)
+                return Config.MaxTier >= 3 && u.Has(Enhancement.Engineering);
+            if (u.Enhancements.Count >= u.Def.Slots) return false;
+            int slot = EnhancementSlot(u.Def, e);
             foreach (var installed in u.Enhancements)
-                if (IndustryEnhancementSlot(installed) == slot)
+                if (EnhancementSlot(u.Def, installed) == slot)
                     return false;
             return true;
         }
+
+        internal static int EnhancementSlot(Spec d, Enhancement e)
+        {
+            if (!d.StagedEngineering) return IndustryEnhancementSlot(e);
+            return e switch
+            {
+                Enhancement.Engineering or Enhancement.Industry => 0,
+                Enhancement.Range => d.Faction is 1 or 2 ? 0 : 1,
+                Enhancement.Damage => d.Faction == 1 ? 0 : 1,
+                Enhancement.Resource => d.Faction is 0 or 3 ? 1 : 2,
+                Enhancement.Regen when d.Faction == 0 => 0,
+                Enhancement.Torpedo => 1,
+                _ => 2
+            };
+        }
+
+        internal static string UpgradeName(Spec d, Enhancement e) => !d.StagedEngineering ? e.ToString() : e switch
+        {
+            Enhancement.Engineering => "T2 Engineering",
+            Enhancement.Industry => "T3 Engineering",
+            Enhancement.Range or Enhancement.Damage when d.Faction != 2 => "Gun upgrade",
+            Enhancement.Damage => "Rate of fire",
+            _ => e.ToString()
+        };
 
         internal static int IndustryEnhancementSlot(Enhancement e)
         {
@@ -278,17 +341,41 @@ namespace Tide
 
         public float EnhancementWork(Unit u, Enhancement e)
         {
-            var profile = u == null ? null : Mods.Enhance(this, u.Def.Faction, e);
-            return profile != null && profile.Work >= 0 ? profile.Work : EnhancementWork(e);
+            if (u == null) return EnhancementWork(e);
+            EnhancementCost(u, e, out _, out _, out float work);
+            return work;
         }
 
         public void EnhancementCost(Unit u, Enhancement e, out float mass, out float energy, out float work)
         {
             float baseline = EnhancementWork(e);
             var profile = Mods.Enhance(this, u.Def.Faction, e);
-            work = profile != null && profile.Work >= 0 ? profile.Work : baseline;
-            mass = profile != null && profile.Mass >= 0 ? profile.Mass : baseline * .56f;
-            energy = profile != null && profile.Energy >= 0 ? profile.Energy : baseline * 8f;
+            (mass, energy, work) = (baseline * .56f, baseline * 8f, baseline);
+            if (CurrentBalance && !u.Def.Deputy)
+            {
+                // T3 engineering replaces T2 and is built at T2 build power.
+                (mass, energy, work) = e switch
+                {
+                    Enhancement.Engineering => (800, 21000, 1000),
+                    Enhancement.Industry => (2400, 50000, Simulation67 ? 8400 : 2000),
+                    Enhancement.Resource => (5000, 175000, 2800),
+                    Enhancement.Range or Enhancement.Damage when u.Def.Faction == 2 => (400, 12000, 400),
+                    Enhancement.Range or Enhancement.Damage => (800, 24000, 800),
+                    Enhancement.Missile => (1500, 50000, 1400),
+                    Enhancement.Torpedo => (1500, 37500, 1500),
+                    Enhancement.Regen when Simulation67 && u.Def.Faction == 3 => (1800, 56000, 1800),
+                    Enhancement.Regen when Simulation67 && u.Def.Faction == 1 => (1500, 45000, 1500),
+                    Enhancement.Regen => (800, 24000, 800),
+                    Enhancement.Shield when u.Def.Faction == 2 => (1300, 35000, 1300),
+                    Enhancement.Shield => (2300, 112500, 2100),
+                    Enhancement.Stealth => (650, 14000, 800),
+                    _ => (mass, energy, work)
+                };
+            }
+            if (profile == null) return;
+            if (profile.Work >= 0) work = profile.Work;
+            if (profile.Mass >= 0) mass = profile.Mass;
+            if (profile.Energy >= 0) energy = profile.Energy;
         }
 
         public void EconomicOrder(Unit u, Command c)
@@ -359,7 +446,16 @@ namespace Tide
             }
             if (!u.Enhancements.Remove(e))
                 return;
+            if (u.Def.StagedEngineering)
+            {
+                if (e == Enhancement.Engineering && u.Enhancing == Enhancement.Industry)
+                {
+                    u.Enhancing = Enhancement.None;
+                    IndustryResumeProduction(u);
+                }
+            }
             Mods.EnhancementApplied(this, u, e, false);
+            if (CurrentBalance && e == Enhancement.Shield) u.Shield = Mathf.Min(u.Shield, ShieldCapacity(u));
             if (e == Enhancement.Missile)
             {
                 u.Ammo = 0;
@@ -373,7 +469,7 @@ namespace Tide
             }
         }
 
-        static int IndustryAmmoQueued(Unit u)
+        internal static int IndustryAmmoQueued(Unit u)
         {
             int n = 0;
             foreach (var id in u.Queue)

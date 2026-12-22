@@ -55,14 +55,16 @@ namespace Tide
         internal void RenderPortraits(Color color)
         {
             foreach (var item in requested)
-                RenderModel(item.Value, item.Key, portraits[item.Key], color, Quaternion.Euler(30, 145, 0), 1, -1);
+                RenderModel(item.Value, item.Key, portraits[item.Key], color, Quaternion.Euler(30, 145, 0), 1,
+                    item.Value.HasLongGun ? 0 : -1);
             requested.Clear();
             foreach (var (unit, tint) in pendingTiles)
             {
                 if (!tileBuffer) tileBuffer = new RenderTexture(112, 112, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
                 if (!thumbnails.TryGetValue(unit, out var tile))
                     thumbnails[unit] = tile = new RenderTexture(112, 112, 0, RenderTextureFormat.ARGB32);
-                RenderModel(unit, GetDesign(unit, 0), tileBuffer, tint, Quaternion.Euler(32, 145, 0), 1, -1);
+                RenderModel(unit, GetDesign(unit, 0), tileBuffer, tint, Quaternion.Euler(32, 145, 0), 1,
+                    unit.HasLongGun ? 0 : -1);
                 var previous = RenderTexture.active;
                 Graphics.Blit(tileBuffer, tile);
                 RenderTexture.active = previous;
@@ -80,6 +82,8 @@ namespace Tide
         void RenderModel(Spec spec, Design model, RenderTexture target, Color color, Quaternion rotation,
             float zoom, float time, bool fixedLight = false, bool fitPose = false, RangeDemo demo = null)
         {
+            // The raised muzzle can extend well outside the unposed model bounds.
+            if (spec.HasLongGun && time >= 0) fitPose = true;
             if (!studio)
             {
                 studio = new GameObject("Unit portraits").AddComponent<Camera>();

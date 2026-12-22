@@ -9,6 +9,6 @@ grep '^TIDE' "$dest/run.log"
 grep -q '^TIDE PASS URP ' "$dest/run.log"
 grep -Eq '^TIDE multiport groups=[1-9][0-9]* openings=[1-9][0-9]*$' "$dest/run.log"
 grep -Eq '^TIDE articulation connections=[1-9][0-9]* poses=[1-9][0-9]* rays=[1-9][0-9]* errors=0$' "$dest/run.log"
-grep -q '^TIDE OK Art 389' "$dest/run.log"
+grep -q '^TIDE OK Art 421' "$dest/run.log"
 if grep -Ei 'Exception:|Shader error|Shader is not supported|JobTempAlloc has allocations' "$dest/run.log"; then exit 1; fi
 python3 Tools/CheckHost/Models.py "$dest"

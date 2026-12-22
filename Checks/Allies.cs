@@ -153,7 +153,7 @@ namespace Tide
             tank.HP=tank.MaxHP*.4f;
             float damaged=tank.HP;
             Order(w,1,ActionKind.Repair,engineer,tank.Id);
-            StepUntil(w,160,()=>tank.HP>=tank.MaxHP-.05f);
+            StepUntil(w,400,()=>tank.HP>=tank.MaxHP-.05f);
             Test.Check("25.10",tank.HP>=tank.MaxHP-.05f && tank.Owner!=engineer.Owner,
                 $"Allied engineer repaired the tank from {damaged:F0} to {tank.HP:F0}/{tank.MaxHP:F0} hull");
         }
@@ -277,7 +277,7 @@ namespace Tide
         static void Specializations()
         {
             using var w=new World(Fixture());
-            var crafts=new Unit[6];
+            var crafts=new Unit[10];
             for (int i=0;i<crafts.Length;i++)
                 crafts[i]=UnitOf(w,0,Role.Fighter,Workshop+new Vector2(i*6,0),1,Branch.Air);
             UnitOf(w,1,Role.Hydro,Workshop+new Vector2(0,22));

@@ -7,8 +7,8 @@ from PIL import Image, ImageChops
 directory = Path(sys.argv[1])
 with (directory / "manifest.tsv").open() as stream:
     roster = list(csv.DictReader(stream, delimiter="\t"))
-if len(roster) != 389 or len({item["Id"] for item in roster}) != len(roster):
-    raise SystemExit("Expected the full 389-blueprint stock roster")
+if len(roster) != 421 or len({item["Id"] for item in roster}) != len(roster):
+    raise SystemExit("Expected the full 421-blueprint stock roster")
 for path in directory.rglob("*.png"):
     with Image.open(path) as image:
         red, green, blue = image.convert("RGB").split()

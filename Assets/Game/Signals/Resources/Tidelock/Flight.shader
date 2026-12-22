@@ -1,5 +1,6 @@
 Shader "Tidelock/Flight"
 {
+    Properties { [NoScaleOffset] _Emitters ("Weapon atlas", 2D) = "black" {} }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+41" "RenderType"="Transparent" "IgnoreProjector"="True" }
@@ -16,6 +17,9 @@ Shader "Tidelock/Flight"
             #pragma fragment FlightFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Assets/Game/Signals/FlightLights.hlsl"
+
+            TEXTURE2D(_Emitters);
+            SAMPLER(sampler_Emitters);
 
             struct Input
             {
@@ -69,7 +73,13 @@ Shader "Tidelock/Flight"
                 o.surface = v.position.xz;
                 o.scatter = 0;
                 o.sight = 0;
-                if (floor(v.particle.z) == -5 || v.particle.z == -7)
+                if (v.particle.z < -7)
+                {
+                    // Pass the tile separately so interpolation cannot cross an atlas seam.
+                    o.style.y = v.particle.w;
+                    o.scatter = FlightScatter(v.position);
+                }
+                else if (floor(v.particle.z) == -5 || v.particle.z == -7)
                 {
                     // Bloom is a lens effect. Terrain must not cut through the projected halo.
                     o.position.z = UNITY_NEAR_CLIP_VALUE * o.position.w;
@@ -187,6 +197,7 @@ Shader "Tidelock/Flight"
                 return half4(sum, 1 - transmittance) * color.a;
             }
 
+
             #include "BlastGeu.hlsl"
             #include "BlastBrigade.hlsl"
             #include "BlastIskur.hlsl"
@@ -215,6 +226,24 @@ Shader "Tidelock/Flight"
                 float2 p = float2(i.uv.x, i.uv.y * 2.0 - 1.0);
                 float rr = dot(p, p);
                 float mode = i.style.x;
+                [branch] if (mode < -7)
+                {
+                    float row = floor(i.style.y * .25);
+                    float2 tile = float2(i.style.y - 4 * row, row);
+                    float2 local = p * .5 + .5;
+                    // Stop coarse mips at 8 texels per tile. The gutter then keeps
+                    // even sub-pixel, edge-on tracers isolated from adjacent masks.
+                    float footprint = max(length(ddx(local)), length(ddy(local)));
+                    float lod = clamp(log2(max(1, footprint * 256)), 0, 5);
+                    float inset = exp2(ceil(lod)) * (.5 / 256);
+                    float2 uv = (tile + clamp(local, inset, 1-inset)) * .25;
+                    half3 mask = SAMPLE_TEXTURE2D_LOD(_Emitters, sampler_Emitters, uv, lod).rgb;
+                    half3 lit = i.color.rgb * mask.r + mask.g * half3(1,.97,.89);
+                    // The blue channel absorbs light for dust, spray and debris.
+                    // Luminous tiles leave it zero and add directly to the scene.
+                    lit += min(i.scatter, 1.5) * (.33 * mask.b);
+                    return half4(lit, mask.b) * i.color.a;
+                }
                 if (floor(mode) == -5)
                 {
                     float phase = frac(mode) * 2;

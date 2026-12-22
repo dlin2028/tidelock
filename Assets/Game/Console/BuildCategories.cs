@@ -20,6 +20,7 @@ namespace Tide
             {
                 switch (d.Id)
                 {
+                    case "1.escort3": return BuildCategory.Offense;
                     case "1.fighter2": case "1.fighter3": case "2.battleship3": return BuildCategory.Defense;
                     case "1.destroyer2": case "2.fighter2": return BuildCategory.Intel;
                     case "3.destroyer2": case "3.tank2": case "3.fighter2": return BuildCategory.Support;
@@ -65,7 +66,7 @@ namespace Tide
         static readonly Role[] navalOrder =
         {
             Role.Engineer, Role.MissileSub, Role.Submarine, Role.Frigate, Role.Destroyer,
-            Role.Cruiser, Role.Battleship, Role.Battlecruiser, Role.Carrier, Role.Sonar
+            Role.Cruiser, Role.Battleship, Role.Battlecruiser, Role.Carrier, Role.Sonar, Role.Shield
         };
         static readonly Role[] experimentalOrder =
         {
@@ -92,6 +93,9 @@ namespace Tide
             if (tier != 0) return tier;
             int branch = a.MadeAt.CompareTo(b.MadeAt);
             if (branch != 0) return branch;
+            // Preserve the familiar opening shortcuts within each tier.
+            int added = a.Reinforcement.CompareTo(b.Reinforcement);
+            if (added != 0) return added;
             int slot = BuildSlot(a).CompareTo(BuildSlot(b));
             return slot != 0 ? slot : ComparePlansByTier(a, b);
         }
@@ -103,7 +107,14 @@ namespace Tide
             int role = a.Role.CompareTo(b.Role);
             if (role != 0) return role;
             int branch = a.Factory.CompareTo(b.Factory);
-            return branch != 0 ? branch : string.CompareOrdinal(a.Id, b.Id);
+            return branch != 0 ? branch : CompareVariants(a, b);
+        }
+
+        // Guide searches and production shortcuts should agree on the default unit for a role.
+        static int CompareVariants(Spec a, Spec b)
+        {
+            int variant = a.Reinforcement.CompareTo(b.Reinforcement);
+            return variant != 0 ? variant : string.CompareOrdinal(a.Id, b.Id);
         }
 
         void SelectCategory(BuildCategory category)

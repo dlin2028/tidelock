@@ -25,7 +25,7 @@ namespace Tide
             if (gun.Kind == ShotKind.Torpedo || gun.Hits is Targets.Sub or (Targets.Sea | Targets.Sub)) return Torpedo;
             if (gun.Hits == Targets.Air) return AntiAir;
             if (gun.HighArc || gun.Kind is ShotKind.Tactical or ShotKind.Nuke or ShotKind.Bomb ||
-                (gun.Kind is ShotKind.Shell or ShotKind.Rocket && gun.Min > 0)) return Indirect;
+                (!gun.DirectProjectile && gun.Kind is ShotKind.Shell or ShotKind.Rocket && gun.Min > 0)) return Indirect;
             return Direct;
         }
     }

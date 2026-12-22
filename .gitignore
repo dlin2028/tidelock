@@ -6,8 +6,10 @@
 /UserSettings/
 /.audit/
 /todo.md
-/Tidelock-macOS.zip
+/Tidelock-macOS*.zip
+/Tidelock-Windows*.zip
 *.csproj
 *.sln
 .DS_Store
 __pycache__/
+/Services/tunnel-token.txt

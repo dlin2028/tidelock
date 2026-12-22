@@ -6,8 +6,8 @@ namespace Tide
 {
     public partial class Game
     {
-        enum HudTab { Basics, Equipment, Orders, Systems, Queue, Templates }
-        enum HudDrawer { None, Layers, Team, Selection, Priorities, Demolish, Map, Dossier }
+        enum HudTab { Basics, Equipment, Orders, Queue, Templates }
+        enum HudDrawer { None, Layers, Team, Selection, Priorities, Demolish, Map, Dossier, Upgrades }
         enum HudIcon { Tide, Mass, Energy, Pause, Run, Menu, Plus, Minus, Move, Attack, Advance, Patrol, Guard, Assist, Repair, Reclaim, Area, Capture, Load, Unload, Ferry, Stop, Ground, Formation, Coordinate, Rally, Power, Repeat, Dive, Cloak, Missile, Shield, Paths, Economy, Label, Range, Radar, People, X, Ping, Chat }
 
         readonly struct HudOrder
@@ -63,6 +63,8 @@ namespace Tide
             new HudOrder(ActionKind.Ping, HudIcon.Ping, "Ping", "Mark a position for allies. Hold Shift to add a note.")
         };
         static readonly ActionKind[] directOrderGrid = Array.ConvertAll(primaryOrders, order => order.Kind);
+        static readonly HudOrder launchMissile = new HudOrder(ActionKind.Missile, HudIcon.Missile, "Launch missile",
+            "Click a target or a position to launch a missile.");
 
         static readonly HudOrder[] supportOrders =
         {
@@ -91,6 +93,7 @@ namespace Tide
         static readonly Enhancement[] hudEnhancements = (Enhancement[])Enum.GetValues(typeof(Enhancement));
 
         World hudLastWorld;
+        Spec hudLastSpec;
         int hudLastLead = -1, hudTier, hudPage, hudOrderPage, hudProductionPage, hudDrawerPage, hudCompositionPage;
         int hudSpawnFaction, hudSpawnOwner;
         int hudAudience = -1;
@@ -121,6 +124,7 @@ namespace Tide
                     case HudDrawer.Team: return new Rect(Width - 494, 70, 480, 386);
                     case HudDrawer.Selection: return new Rect(Width - 508, HudBottom - 351, 496, 342);
                     case HudDrawer.Priorities: return new Rect(390, HudBottom - 227, 242, 218);
+                    case HudDrawer.Upgrades: return new Rect(Width - 526, HudBottom - 302, 516, 292);
                     case HudDrawer.Demolish: return new Rect(Width * .5f - 186, HudBottom - 130, 372, 121);
                     default: return Rect.zero;
                 }
@@ -145,11 +149,20 @@ namespace Tide
             return true;
         }
 
+        static bool HasCatalog(Unit u) => u.Def.Builder || u.Def.Factory != Branch.None;
+
+        bool HasBuildMenu(Unit u) => HasCatalog(u) || !string.IsNullOrEmpty(u.Def.Upgrade) ||
+            !string.IsNullOrEmpty(u.Def.SupportUpgrade) || W.AmmoCapacity(u) > 0;
+
+        bool SpawnCatalog(Unit lead) => W.Config.Mode == Rule.Sandbox && FieldHasAuthority &&
+            (lead == null || !HasBuildMenu(lead));
+
         HudTab MainDeck(Unit lead)
         {
             if (lead == null) return HudTab.Basics;
             if (lead.Owner != Local || Observing || Replay) return HudTab.Queue;
-            return lead.Def.Builder || lead.Def.Factory != Branch.None ? HudTab.Equipment : HudTab.Basics;
+            if (HasCatalog(lead) || lead.Def.Building && HasBuildMenu(lead)) return HudTab.Equipment;
+            return lead.Def.Building && lead.Ready ? HudTab.Orders : HudTab.Basics;
         }
 
         Unit SyncDeckSelection()
@@ -176,7 +189,9 @@ namespace Tide
             int leadId = lead != null ? lead.Id : 0;
             int previousTier = highestBuildTier;
             CollectProducers(lead);
-            if (leadId != hudLastLead)
+            // A final refit can take away Build without changing the selected unit's ID.
+            if (leadId != hudLastLead || hudTab == HudTab.Equipment && lead != null &&
+                lead.Def != hudLastSpec && !HasBuildMenu(lead))
             {
                 hudLastLead = leadId;
                 hudStripPage = 0;
@@ -185,7 +200,7 @@ namespace Tide
                 hudPage = hudOrderPage = hudProductionPage = hudCompositionPage = 0;
                 hudTier = highestBuildTier;
                 hudRallyQueue = false;
-                if (hudDrawer == HudDrawer.Demolish || hudDrawer == HudDrawer.Priorities) hudDrawer = HudDrawer.None;
+                if (hudDrawer is HudDrawer.Demolish or HudDrawer.Priorities or HudDrawer.Upgrades) hudDrawer = HudDrawer.None;
             }
             else if (highestBuildTier != previousTier || !BuildTierAvailable(hudTier))
             {
@@ -194,6 +209,7 @@ namespace Tide
                 hudPage = 0;
             }
 
+            hudLastSpec = lead?.Def;
             return lead;
         }
 
@@ -258,6 +274,7 @@ namespace Tide
                 case HudDrawer.Team: HudTeamPanel(HudDrawerRect); break;
                 case HudDrawer.Selection: HudSelectionPanel(HudDrawerRect, lead); break;
                 case HudDrawer.Priorities: if (owned) HudPriorities(HudDrawerRect, lead); break;
+                case HudDrawer.Upgrades: if (owned && lead.Def.CanRefit) HudEnhancements(HudDrawerRect, lead); break;
                 case HudDrawer.Demolish: HudDemolish(HudDrawerRect, lead, owned); break;
             }
             if (owned && !Pinned && hudDrawer != HudDrawer.Map) draggingMap = false;
@@ -374,9 +391,9 @@ namespace Tide
             else
             {
                 Ink.Label(new Rect(titleX, 6, room, 23), HudFit(title, room, 15), 15, hudText, TextAnchor.MiddleLeft, true);
-                Ink.Label(new Rect(titleX, 29, room, 22), room < 164 ? Clock(Elapsed) : W.Config.Map + "   " + Clock(Elapsed), 13, hudMute);
+                Ink.Label(new Rect(titleX, 29, room, 22), room < 164 ? Clock(Elapsed) : HudFit(W.MapName, room - 61, 13) + "   " + Clock(Elapsed), 13, hudMute);
             }
-            Ink.Tip(new Rect(titleX, 4, room, 50), title + "  •  " + W.Config.Map);
+            Ink.Tip(new Rect(titleX, 4, room, 50), title + "  •  " + W.MapName);
             if (HudIconButton(new Rect(edge, 12, 33, 36), HudIcon.Minus, false, "Slower simulation")) HudStepSpeed(-1);
             Rect play = new Rect(edge + 36, 12, 76, 36);
             if (HudPress(play, Paused, true, (Paused ? "Resume • " : "Pause • ") + (DirectKeys ? "P" : "Space")))

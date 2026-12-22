@@ -35,7 +35,7 @@ namespace Tide
                 float release = ArmRelease(arm);
                 return release > 0 ? Mathf.LerpAngle(yaw, Bearing(arm.FiredDirection, 0), release) : yaw;
             }
-            if (u.Power > .01f && u.First != null)
+            if (u.First != null && ToolEngaged(u))
             {
                 Vector2 offset = (world.Get(u.First.Target)?.Pos ?? u.First.Pos) - u.Pos;
                 if (offset.sqrMagnitude > .01f) return Mathf.Atan2(offset.x, offset.y) * Mathf.Rad2Deg;
@@ -45,7 +45,7 @@ namespace Tide
 
         private float StriderFacing(Unit u, float facing)
         {
-            if ((u.Role != Role.Commander && u.Role != Role.Walker) || !u.Powered) return facing;
+            if ((!u.Def.CanRefit && u.Role != Role.Walker) || !u.Enabled) return facing;
             float bearing = StriderBearing(u);
             return bearing - WaistLimit * Mathf.Sin((bearing - facing) * Mathf.Deg2Rad);
         }
@@ -53,11 +53,11 @@ namespace Tide
         private Quaternion WaistRotation(Unit u, Quaternion hips, float time, float phase, float movement)
         {
             if (u == null) return Quaternion.AngleAxis(-4 * movement * Mathf.Sin(time), Vector3.up);
-            if (!u.Powered) return Quaternion.identity;
+            if (!u.Enabled) return Quaternion.identity;
             Vector3 forward = hips * Vector3.forward;
             float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
             float turn = Mathf.DeltaAngle(heading, StriderBearing(u));
-            if (u.Power <= .01f && TrackingArm(u) == null)
+            if (!ToolEngaged(u) && TrackingArm(u) == null)
                 turn -= 4 * movement * Mathf.Sin(phase * StriderGait(u.Def.Faction).Cadence);
             Quaternion yaw = Quaternion.AngleAxis(Mathf.Clamp(turn, -WaistLimit, WaistLimit), Vector3.up);
             FiringImpulse(u, hips, out _, out Vector3 rock);
@@ -70,7 +70,7 @@ namespace Tide
         {
             int slot = part.Index;
             float side = Mathf.Sign(elbow.x);
-            Mount arm = u == null ? null : TrackingArm(u, slot);
+            Mount arm = u == null || !u.Enabled ? null : TrackingArm(u, slot);
             if (arm == null)
             {
                 float swing = movement * Mathf.Sin(u == null ? time : phase * StriderGait(u.Def.Faction).Cadence);
@@ -87,6 +87,9 @@ namespace Tide
             return aim;
         }
 
+        // Hold the tool on an assigned site even when the economy supplied no work this tick.
+        private bool ToolEngaged(Unit u) => u.Power > .01f || u.Def.Builder && world.AssignedWorkSite(u) != null;
+
         private Unit ToolTarget(Unit u) => u.ServiceTarget != 0 ? world.Get(u.ServiceTarget) :
             u.First != null ? world.Get(u.First.Target) : world.AutomaticStationTarget(u);
 
@@ -99,7 +102,7 @@ namespace Tide
             float yaw = 0;
             float down = strider ? 20 : 8;
             bool servicing = u != null && u.ServiceTarget != 0;
-            if (u == null || servicing || u.Power > .01f)
+            if (u == null || servicing || ToolEngaged(u))
             {
                 yaw = Mathf.Sin(time * 1.4f) * 18;
                 down = strider ? 20 + 10 * Mathf.Sin(cycle) : -6 + 8 * Mathf.Sin(cycle);
@@ -660,10 +663,14 @@ namespace Tide
                     b.Tube(V(-.812f, 1.971f, .007f), V(-.726f, 2.206f, .307f), .116f, .14f, Steel, 10);
                 StriderCrown(design, b, faction, f);
             }
-            else StriderHelmet(design, b, faction, f);
+            else
+            {
+                if (faction == 0) GeuTorso(b, f);
+                else StriderHelmet(b, faction, f);
+                StriderBeacon(design, f);
+            }
             switch (faction)
             {
-                case 0: GeuTorso(b, walker, f, ServiceHeight(d)); break;
                 case 1: BrigadeTorso(b, walker, f); break;
                 case 2: IskurTorso(b, walker, f); break;
                 case 3:
@@ -696,7 +703,7 @@ namespace Tide
             return new[] { left, right, chest };
         }
 
-        private void StriderHelmet(Design design, Forge b, int faction, Finish f)
+        private static void StriderHelmet(Forge b, int faction, Finish f)
         {
             float width = faction == 1 ? .259f : .282f;
             b.Hull(Chamfer, 0, .243f, width, .214f, 2.023f, 2.19f, Joint, Dark, .09f);
@@ -711,7 +718,10 @@ namespace Tide
                 b.Box(s * width * .84f, .435f, .013f, .034f, 2.073f, 2.169f, f.Edge);
                 b.Box(s * width * .71f, .332f, .012f, .079f, 2.22f, 2.227f, f.Stripe);
             }
+        }
 
+        private void StriderBeacon(Design design, Finish f)
+        {
             var scanner = new Forge();
             scanner.Tube(V(0, -.072f, 0), V(0, .069f, 0), .083f, .065f, Joint, 10);
             scanner.Loft(0, Joint, f.Plate, .51f, (-.072f, .077f, .107f, .037f),
@@ -846,30 +856,7 @@ namespace Tide
             switch (faction)
             {
                 case 0:
-                    float roof = 2.25f + rise;
-                    b.Hull(Chamfer, x, -.074f, r * 1.09f, .366f, 2.083f, roof, f.Plate, f.Plate, .12f);
-                    b.Panel(x, -.238f, r * .54f, .099f, roof + .004f, f);
-                    b.Box(x, .073f, r * .69f, .109f, roof - .005f, roof + .008f, Joint);
-                    b.Box(x, .073f, r * .64f, .097f, roof + .006f, roof + .016f, f.Plate);
-                    for (int rail = -1; rail <= 1; rail += 2)
-                    {
-                        float dx = x + rail * r * .8f;
-                        b.Box(dx, -.047f, .009f, .185f, roof - .01f, roof + .006f, f.Edge);
-                        b.Post(dx, .157f, roof - .01f, roof + .013f, .015f, Steel);
-                    }
-                    b.Box(x, .39f, .089f, .011f, 1.921f, 1.954f, f.Carbon);
-                    b.Box(x, .402f, .037f, .004f, 1.926f, 1.949f, Lamp);
-                    b.Shell(side * .352f, f.Plate, Steel, .578f,
-                        (1.63f, -.351f, .094f, .156f), (2.094f, -.389f, .157f, .192f),
-                        (2.249f, -.413f, .116f, .135f));
-                    float pod = side * .352f;
-                    b.Shell(pod, f.Carbon, f.Plate, .38f,
-                        (2.156f, -.395f, .124f, .142f), (2.287f, -.468f, .107f, .146f),
-                        (2.475f, -.604f, .078f, .11f), (2.503f, -.632f, .069f, .074f));
-                    StriderChannel(b, V(pod, 2.269f, -.307f), V(pod, 2.484f, -.5f), Vector3.up, .059f, f);
-                    b.Hull(Chamfer, pod, -.632f, .05f, .061f, 2.495f, 2.515f, f.Carbon, Dark);
-                    b.Post(pod, -.632f, 2.512f, 2.555f, .026f, Steel);
-                    b.Tube(V(pod, 2.55f, -.632f), V(pod, 2.786f, -.681f), .009f, .004f, Joint, 5);
+                    GeuShoulder(b, f, x, side);
                     break;
                 case 1 when walker:
                     const float span = -1.247f;
@@ -1103,8 +1090,10 @@ namespace Tide
                     return;
                 default:
                     FoundryPods(design, amphibious, f);
-                    if (faction == 0 && !string.IsNullOrEmpty(d.ClassName))
-                        GeuMount(design, d, f, 0, V(0, .744f, .487f), amphibious ? .35f : .441f, amphibious ? 1.151f : 1.464f);
+                    if (faction == 0 && !amphibious)
+                        FoundryBattery(design, f);
+                    else if (faction == 0 && !string.IsNullOrEmpty(d.ClassName))
+                        GeuMount(design, d, f, 0, V(0, .744f, .487f), .35f, 1.151f);
                     else
                         Cannon(design, V(0, .744f, .487f), 0, amphibious ? .303f : .392f,
                             amphibious ? 1.151f : 1.464f, amphibious ? .053f : .068f, f, 4, !amphibious);

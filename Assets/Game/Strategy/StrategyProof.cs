@@ -81,7 +81,7 @@ namespace Tide
             config.Seats[1].Team=0;
             using var world=new World(config);
             int before=world.Players[0].Count;
-            for (int i=0;i<310;i++) world.Step(null);
+            for (int i=0;i<1500;i++) world.Step(null);
             Require(world.Players[0].Count>before && world.Players[0].MassRate>10,"streaming bot economy");
             Require(world.Units.Exists(u=>u.Owner==0 && u.Def.Factory==Branch.Air && u.Ready),"bot air production");
         }

@@ -9,9 +9,9 @@ float3 TideAir(float3 color, float3 world)
     float span = unity_OrthoParams.y;
     float focus = span * UNITY_MATRIX_P._m11;
     float path = max(0, eyeDepth - focus + span * .40);
-    half amount = (1 - exp2(-.007 * path)) * (1 - smoothstep(75, 174, span));
+    half amount = (1 - exp2(-.0021 * path)) * (1 - smoothstep(75, 174, span));
     half horizon = 1 - saturate(-normalize(toSurface).y);
-    return lerp(color, float3(.63,.69,.73), saturate(amount * (.36 + horizon * horizon * 1.16)));
+    return lerp(color, float3(.54,.655,.765), saturate(amount * (.26 + horizon * horizon * .93)));
 }
 
 #endif

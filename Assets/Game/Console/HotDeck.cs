@@ -159,7 +159,7 @@ namespace Tide
                     break;
                 }
             }
-            CombatUtilities(new Rect(r.x,r.yMax-32,r.width,32),lead);
+            UnitActions(r, lead, null);
         }
 
         string searchHot="",editingHot="",feedbackHot="";

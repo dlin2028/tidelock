@@ -7,336 +7,240 @@ namespace Tide
         static void GeuMarchingFoundryDetails(Forge b, Finish f)
         {
             const float bridge = -1.218f;
-            var enamel = f.Edge.Shade(1.16f);
-            b.Box(0, bridge, .79f, .071f, 1.169f, 1.195f, Joint);
-            b.Box(0, bridge, .79f, .057f, 1.192f, 1.232f, enamel);
-            b.Box(0, bridge, .79f, .065f, 1.383f, 1.422f, f.Plate.Shade(1.18f));
-            b.Box(0, bridge, .79f, .034f, 1.421f, 1.435f, Steel);
-
-            for (int i = 0; i < 8; ++i)
-            {
-                float x = (i - 4) * .18f;
-                bool rising = i % 2 == 0;
-                var a = V(x, rising ? 1.216f : 1.399f, bridge);
-                var c = V(x + .18f, rising ? 1.399f : 1.216f, bridge);
-                var u = Vector3.forward * .037f;
-                var v = Vector3.Cross(Vector3.forward, c - a).normalized * .019f;
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    var edge = u * s;
-                    var face = v * s;
-                    b.Quad(a + edge - v, a + edge + v, c + edge + v, c + edge - v, enamel, edge);
-                    b.Quad(a + face - u, a + face + u, c + face + u, c + face - u, s > 0 ? f.Badge : Steel, face);
-                }
-            }
+            // The hoist shoes ride the lower flange, leaving the truss open above them.
+            b.Box(0, bridge, .879f, .071f, 1.169f, 1.185f, Steel);
+            b.Box(0, bridge, .876f, .022f, 1.184f, 1.215f, Joint);
+            b.Box(0, bridge, .873f, .056f, 1.213f, 1.225f, f.Plate);
+            for (int i = -3; i <= 3; ++i)
+                b.Box(i * .208f, bridge, .009f, .054f, 1.339f, 1.351f, Steel);
 
             for (int s = -1; s <= 1; s += 2)
             {
-                float x = s * .89f;
-                b.Shell(x, f.Plate, enamel, .32f,
-                    (.676f, -1.16f, .148f, .114f), (.848f, -1.156f, .151f, .122f),
-                    (1.084f, -1.193f, .136f, .085f));
-                b.Quad(V(x - .058f, .848f, -1.0335f), V(x + .058f, .848f, -1.0335f),
-                    V(x + .058f, 1.084f, -1.1075f), V(x - .058f, 1.084f, -1.1075f), f.Stripe, Vector3.forward);
-                b.Tube(V(s * .807f, .919f, bridge), V(s * .636f, 1.19f, bridge), .046f, .035f, Steel, 6);
-                b.Hull(Chamfer, x, bridge, .156f, .103f, 1.14f, 1.196f, Steel, Joint);
-                b.Shell(x, f.Plate.Shade(1.1f), enamel, .28f,
-                    (1.18f, bridge, .15f, .099f), (1.252f, bridge, .183f, .12f),
-                    (1.389f, bridge, .183f, .12f), (1.452f, bridge, .138f, .085f));
-                b.Box(x, bridge, .061f, .082f, 1.451f, 1.457f, f.Stripe);
-                b.Box(x + s * .092f, bridge, .012f, .078f, 1.451f, 1.457f, f.Badge);
+                float z = bridge + s * .046f;
+                ServiceTruss(b, V(-.832f, 1.222f, z), V(.832f, 1.222f, z), .124f, 16, f);
+                float x = s * .87f;
+                b.Shell(x, f.Plate.Shade(.86f), f.Plate, .46f,
+                    (.668f, -1.261f, .153f, .087f), (.778f, -1.266f, .126f, .078f),
+                    (1.106f, -1.231f, .078f, .052f), (1.218f, bridge, .095f, .065f));
+                b.Shell(x, f.Plate, f.Edge, .48f,
+                    (.666f, -1.043f, .132f, .084f), (.789f, -1.065f, .098f, .052f),
+                    (1.162f, -1.183f, .057f, .04f));
+                b.Tube(V(s * .943f, .772f, -1.227f), V(s * .925f, .952f, -1.126f),
+                    .019f, .015f, Steel, 6);
+                b.Tube(V(s * .824f, .942f, -1.247f), V(s * .663f, 1.185f, bridge),
+                    .032f, .021f, Steel, 6);
+                b.Shell(x, Steel, f.Plate, .53f, (1.145f, bridge, .092f, .084f),
+                    (1.222f, bridge, .122f, .092f), (1.328f, bridge, .091f, .07f),
+                    (1.364f, bridge, .068f, .048f));
+                Vector3 axle = V(x, 1.257f, bridge);
+                Vector3 outboard = Vector3.right * s;
+                b.Tube(axle, axle + outboard * .135f, .072f, .065f, Joint, 12, Steel);
+                b.Tube(axle + outboard * .132f, axle + outboard * .153f, .041f, .037f, f.Plate, 10, Joint);
+                b.Box(x, bridge, .047f, .009f, 1.363f, 1.367f, f.Stripe);
 
-                for (int end = -1; end <= 1; end += 2)
-                {
-                    Vector3 At(float offset) => V(x, 1.319f, bridge + end * offset);
-                    b.Tube(At(.106f), At(.128f), .099f, .094f, Steel, 12, Joint);
-                    b.Tube(At(.127f), At(.144f), .071f, .063f, f.Edge, 12, Warning);
-                    b.Tube(At(.143f), At(.15f), .033f, .029f, Dark, 8, Steel);
-                }
-                b.Box(x + s * .166f, bridge, .022f, .053f, 1.264f, 1.37f, Joint);
-                b.Box(x + s * .189f, bridge, .006f, .041f, 1.326f, 1.349f, Hot);
-                b.Box(x - s * .132f, bridge + .119f, .02f, .009f, 1.272f, 1.351f, f.Badge);
-
-                float shoulder = s * .769f;
-                b.Loft(shoulder, f.Plate, enamel, .31f,
-                    (.306f, .472f, .147f, .072f), (.39f, .536f, .188f, .096f),
-                    (.51f, .549f, .182f, .103f), (.548f, .537f, .16f, .086f));
-                Vector3 Top(float side, float z) => V(shoulder + .142f * side, .6326f + (z - .39f) / 6, z);
-                b.Quad(Top(-1, .405f), Top(1, .405f), Top(1, .471f), Top(-1, .471f), f.Stripe, Vector3.up);
-                b.Quad(Top(-1, .485f), Top(1, .485f), Top(1, .504f), Top(-1, .504f), f.Badge, Vector3.up);
-                for (int i = 0; i < 2; ++i)
-                {
-                    float z = .997f - i * .061f;
-                    var normal = Vector3.right * s;
-                    Vector3 Mark(float height, float offset) => V(s * (.9935f + (height - .4f) * .0065f), height, z + offset);
-                    b.Quad(Mark(.297f, -.047f), Mark(.297f, -.022f), Mark(.397f, .041f), Mark(.397f, .016f), f.Badge, normal);
-                }
+                float shoulder = s * .749f;
+                b.Loft(shoulder, f.Plate, f.Plate.Shade(.93f), .53f,
+                    (.187f, .434f, .129f, .038f), (.384f, .524f, .19f, .087f),
+                    (.528f, .547f, .178f, .095f), (.763f, .534f, .143f, .064f));
+                CoolingSlots(b, V(shoulder, .612f, .384f), V(shoulder, .643f, .528f),
+                    Vector3.right * .119f, Vector3.right * .113f, Vector3.up * .012f);
             }
         }
 
         static void GeuKingspanDetails(Design design, Spec d, Forge b, Finish f)
         {
             float chord = design.Profile.x / design.Profile.z;
+            float port = .105f / ScaleOf(d);
             for (int s = -1; s <= 1; s += 2)
             {
-                for (int end = -1; end <= 1; end += 2)
-                {
-                    var cheek = Outline(-.98f * s, .72f * end, -.06f * s, -.78f * end, .90f * s, -.78f * end,
-                        .76f * s, .14f * end, .10f * s, .77f * end, -.54f * s, .95f * end, -.89f * s, .93f * end);
-                    for (int j = -1; j <= 1; j++)
-                    {
-                        float x = s * (j == 0 ? 1.127f : .905f), z = j * .791f;
-                        b.Hull(cheek, x + s * .30f, z + end * .14f * chord, .115f, .153f * chord, -.066f, .142f,
-                            f.Plate, f.Plate.Shade(1.21f), .24f);
-                        b.Box(x + s * .316f, z + end * .144f * chord, .043f, .032f * chord, .144f, .144f, f.Stripe, s * end * 25);
-                        b.Box(x + s * .287f, z + end * .208f * chord, .038f, .009f * chord, .144f, .144f, f.Badge, s * end * 30);
-                    }
-                }
                 for (int j = -1; j <= 1; j++)
                 {
-                    float span = j == 0 ? 1.127f : .905f, z = j * .791f;
-                    float tip = s * (span + .352f);
-                    b.Hull(Chamfer, tip, z, .066f, .055f, -.052f, .164f, Joint, f.Edge);
-                    b.Box(tip + s * .023f, z, .032f, .029f, .159f, .172f, Dark);
-                    b.Box(tip + s * .03f, z, .021f, .014f, .171f, .177f, f.Core);
-
-                    float half = (span - .275f - .328f) * .5f;
-                    b.Hull(Chamfer, s * (.328f + half), z, half, .159f, .027f, .135f, Joint, f.Plate, .09f);
-                    float axle = s * (span - .359f);
-                    b.Tube(V(axle, .12f, z), V(axle, .157f, z), .083f, .078f, Steel, 12, Dark);
-                    b.Tube(V(axle, .156f, z), V(axle, .178f, z), .054f, .044f, f.Edge, 12, Joint);
-                    b.Box(axle, z, .024f, .005f, .177f, .18f, Warning);
-                    float root = s * .415f;
-                    float width = j == 0 ? .084f : .066f;
-                    b.Loft(root, Joint, f.Plate, .39f, (z - .219f, .079f, .051f, .037f),
-                        (z - .119f, .123f, width, .106f), (z + .127f, .123f, width, .106f),
-                        (z + .196f, .112f, .053f, .059f));
-                    b.Box(root, z, .051f, .107f, .217f, .234f, Dark);
-                    for (int vane = -1; vane <= 1; vane++)
-                        b.Box(root, z + vane * .059f, .046f, .014f, .233f, .244f, f.Edge);
+                    float x = s * .328f, z = j * .698f;
+                    b.Loft(x, f.Plate.Shade(.76f), f.Plate, .91f,
+                        (z - .304f, .067f, .024f, .021f), (z - .112f, .106f, .084f, .075f),
+                        (z + .063f, .104f, .086f, .082f), (z + .192f, .094f, .061f, .048f),
+                        (z + .246f, .078f, .03f, .024f));
+                    for (int i = 0; i < 4; i++)
+                        b.Box(x, z - .073f + i * .031f, .031f, .009f, .169f, .184f + .001f * i, Joint);
                 }
-
-                for (int i = 0; i < 5; i++)
                 for (int end = -1; end <= 1; end += 2)
+                for (int i = -1; i <= 1; i++)
                 {
-                    float z = .447f - i * .334f + end * .087f;
-                    b.Box(s * .065f, z, .024f, .013f, .233f, .237f, Joint);
-                    b.Box(s * .061f, z, .016f, .008f, .236f, .24f, Steel);
-                    b.Box(s * .049f, z, .005f, .008f, .239f, .241f, Warning);
+                    float z = end * .352f + i * .067f;
+                    b.Tube(V(s * .347f, .042f, z), V(s * .369f, .042f, z), port, port * .81f, Joint, 10, Glass);
                 }
+                float tip = s * (design.Width - .011f);
+                b.Loft(tip, Steel, f.Edge, .91f, (-.067f * chord, .069f, .005f, .006f),
+                    (0, .062f, .026f, .031f), (.045f * chord, .062f, .011f, .014f));
+                b.Tube(V(tip, .059f, 0), V(tip, .097f, 0), .013f, .009f, Joint, 8, f.Core);
             }
-
-            GeuCab(b, f, 0, .759f, .171f, .218f, .122f, .10f, glazing: .13f / ScaleOf(d));
-            b.Chevrons(0, .806f, .278f, .078f, f.Badge, 1);
+            b.Loft(0, f.Plate.Shade(.83f), f.Plate, .84f, (-.923f, .193f, .032f, .015f),
+                (-.591f, .211f, .088f, .042f), (.394f, .211f, .088f, .042f),
+                (.805f, .199f, .034f, .014f));
+            b.Shell(0, f.Plate, f.Edge, .81f, (.241f, -.202f, .015f, .082f),
+                (.325f, -.257f, .005f, .029f));
+            b.Loft(0, Steel, f.Plate, .41f, (-1.344f, .051f, .182f, .04f),
+                (-1.267f, .036f, .203f, .065f), (-.864f, -.13f, .229f, .086f),
+                (-.73f, -.121f, .211f, .057f));
+            b.Tube(V(-.211f, -.21f, -.867f), V(.211f, -.21f, -.867f), .015f, .015f, Joint, 8);
         }
 
         static void GeuBreakwaterForgeDetails(Design design, Forge b, Finish f)
         {
             const float bridge = -1.024f;
-            const float hinge = .987f;
-            const float drum = 1.343f;
+            const float hinge = 1.098f;
+            const float drum = 1.272f;
             for (int s = -1; s <= 1; s += 2)
             {
+                // Brace the crane behind the cooling fans, clear of the central slipway.
                 float x = s * .769f;
-                b.Hull(Chamfer, x, -1.216f, .158f, .148f, .312f, .524f, Joint, Steel);
-                b.Shell(x, f.Plate, f.Plate.Shade(1.15f), .29f,
-                    (.491f, -1.216f, .147f, .137f), (.603f, -1.211f, .145f, .129f),
-                    (.803f, -1.151f, .097f, .088f), (.928f, bridge, .093f, .086f),
-                    (hinge, bridge, .108f, .093f));
-                b.Shell(x, f.Stripe, f.Stripe, .28f, (.607f, -1.21f, .148f, .132f),
-                    (.708f, -1.18f, .124f, .112f));
-                b.Shell(x, f.Badge, f.Badge, .28f, (.725f, -1.174f, .119f, .108f),
-                    (.754f, -1.166f, .113f, .102f));
-                b.Hull(Chamfer, s * .952f, -.778f, .059f, .082f, .397f, .623f, f.Plate, Steel);
-                b.Roller(design.Profile, V(.891f * s, .623f, -.778f), V(1.017f * s, .623f, -.778f),
-                    .061f, .061f, Joint, 10, f.Edge);
-                StriderPiston(b, V(s * .953f, .623f, -.778f), V(s * .937f, hinge, bridge), .036f);
-
-                b.Hull(Chamfer, x, bridge, .156f, .153f, .870f, 1.111f, f.Plate, f.Edge, .17f);
-                b.Hull(Chamfer, x, bridge, .121f, .111f, 1.102f, 1.130f, Joint, f.Plate);
-                b.Box(x, bridge, .034f, .091f, 1.129f, 1.136f, f.Stripe);
-                b.Box(x, bridge + .147f, .094f, .015f, .922f, hinge, Joint);
-                b.Box(x, bridge + .163f, .07f, .005f, .939f, .963f, Lamp);
-                b.Roller(design.Profile, V(.882f * s, hinge, bridge), V(.957f * s, hinge, bridge),
-                    .108f, .102f, Joint, 12, Warning);
-                b.Roller(design.Profile, V(.956f * s, hinge, bridge), V(.975f * s, hinge, bridge),
-                    .076f, .071f, Steel, 12, Dark);
-                b.Roller(design.Profile, V(.974f * s, hinge, bridge), V(.985f * s, hinge, bridge),
-                    .044f, .039f, Joint, 8, f.Edge);
-                b.Post(s * .854f, bridge - .067f, 1.122f, 1.156f, .017f, Joint);
-                b.Post(s * .854f, bridge - .067f, 1.128f, 1.181f, .012f, Hot);
+                b.Shell(x, Joint, f.Plate, .44f, (.342f, -1.215f, .173f, .164f),
+                    (.532f, -1.226f, .15f, .143f), (.621f, -1.211f, .132f, .109f));
+                b.Shell(x, f.Plate, f.Edge, .47f, (.605f, -1.211f, .121f, .102f),
+                    (.806f, -1.17f, .086f, .071f), (1.025f, -1.047f, .067f, .076f),
+                    (hinge, bridge, .076f, .095f));
+                b.Shell(x, f.Stripe, f.Stripe, .47f, (.627f, -1.206f, .12f, .104f),
+                    (.651f, -1.201f, .116f, .1f));
+                b.Shell(s * .967f, Joint, Steel, .55f, (.439f, -.817f, .079f, .122f),
+                    (.563f, -.829f, .046f, .056f));
+                b.Roller(design.Profile, V(.91f * s, .556f, -.829f), V(1.023f * s, .556f, -.829f),
+                    .04f, .04f, Joint, 10, f.Edge);
+                StriderPiston(b, V(s * .967f, .556f, -.829f), V(s * .877f, hinge, bridge), .026f);
+                b.Roller(design.Profile, V(.675f * s, hinge, bridge), V(.887f * s, hinge, bridge),
+                    .084f, .077f, f.Plate, 16, Steel);
+                b.Roller(design.Profile, V(.886f * s, hinge, bridge), V(.905f * s, hinge, bridge),
+                    .049f, .044f, Joint, 12, f.Edge);
+                b.Post(x, bridge, 1.16f, 1.209f, .009f, Joint);
+                b.Post(x, bridge, 1.207f, 1.218f, .009f, Hot);
 
                 for (int face = -1; face <= 1; face += 2)
                 {
-                    float z = bridge + face * .072f;
+                    float z = bridge + face * .051f;
                     Vector3 Spar(float t, float lift) =>
-                        V(s * Mathf.Lerp(.19f, .709f, t), Mathf.Lerp(drum, hinge, t) + lift, z);
-                    b.Tube(Spar(0, -.079f), Spar(1, -.079f), .031f, .038f, Steel, 8);
-                    b.Tube(Spar(0, .065f), Spar(1, .065f), .046f, .056f, f.Plate.Shade(1.3f), 8);
-                    b.Tube(Spar(.24f, .065f), Spar(.47f, .065f), .054f, .056f, Warning, 8);
-                    b.Tube(Spar(.51f, .065f), Spar(.574f, .065f), .057f, .057f, f.Badge, 8);
-                    for (int i = 0; i < 4; ++i)
+                        V(s * Mathf.Lerp(.138f, .752f, t), Mathf.Lerp(drum, hinge, t) + lift, z);
+                    b.Tube(Spar(0, -.049f), Spar(1, -.049f), .018f, .025f, Steel, 8);
+                    b.Tube(Spar(0, .06f), Spar(1, .06f), .026f, .024f, f.Plate, 8);
+                    b.Tube(Spar(.74f, .06f), Spar(.81f, .06f), .026f, .026f, Warning, 8);
+                    for (int i = 0; i < 6; ++i)
                     {
-                        float lift = i % 2 == 0 ? -.079f : .065f;
-                        b.Tube(Spar(i * .223f, lift), Spar((i + 1) * .223f, -.014f - lift),
-                            .016f, .016f, f.Edge, 5);
+                        float lift = i % 2 == 0 ? -.049f : .06f;
+                        b.Tube(Spar(i / 6f, lift), Spar((i + 1) / 6f, .011f - lift),
+                            .009f, .009f, f.Edge, 6);
                     }
                 }
-                b.Hull(Chamfer, .184f * s, bridge, .035f, .133f, 1.193f, 1.451f, Joint, f.Edge);
-                b.Box(.184f * s, bridge, .024f, .105f, 1.45f, 1.456f, Warning);
-                b.Roller(design.Profile, V(.211f * s, drum, bridge), V(.249f * s, drum, bridge),
-                    .058f, .045f, Steel, 10, f.Plate);
-                b.Box(s * .184f, bridge + .132f, .021f, .006f, 1.271f, 1.326f, f.Core);
+                b.Shell(.139f * s, Joint, f.Edge, .38f, (1.195f, bridge, .018f, .066f),
+                    (drum, bridge, .026f, .089f), (1.354f, bridge, .019f, .073f));
+                b.Roller(design.Profile, V(.149f * s, drum, bridge), V(.19f * s, drum, bridge),
+                    .043f, .032f, Steel, 10, f.Plate);
                 for (int line = -1; line <= 1; line += 2)
-                    b.Tube(V(s * .117f, 1.298f, bridge + line * .044f),
-                        V(s * .143f, 1.048f, bridge + line * .023f), .005f, .005f, Piston, 5);
-                b.Box(s * .143f, bridge, .027f, .041f, 1.039f, 1.063f, Joint);
-                b.Box(s * .196f, bridge, .035f, .046f, .98f, 1.028f, Steel);
-                b.Box(s * .196f, bridge, .026f, .031f, .975f, .982f, f.Badge);
+                    b.Tube(V(s * .092f, drum, bridge + line * .051f),
+                        V(s * .112f, 1.073f, bridge + line * .02f), .004f, .004f, Piston, 5);
 
                 float bow = s * 1.103f;
-                b.Loft(bow, Joint, f.Plate.Shade(1.16f), .41f,
-                    (.878f, .47f, .128f, .062f), (1.019f, .459f, .173f, .105f),
-                    (1.31f, .422f, .159f, .098f), (1.53f, .414f, .112f, .084f),
-                    (1.763f, .407f, .043f, .055f));
-                b.Loft(bow, f.Stripe, f.Stripe, .39f, (1.056f, .454f, .175f, .109f),
-                    (1.186f, .438f, .169f, .106f));
-                b.Loft(bow, f.Badge, f.Badge, .39f, (1.214f, .434f, .167f, .105f),
-                    (1.254f, .429f, .165f, .104f));
-                b.Loft(bow, Steel, f.Edge, .32f, (1.318f, .496f, .064f, .033f),
-                    (1.533f, .479f, .064f, .032f), (1.616f, .471f, .05f, .024f));
-                b.Box(bow, 1.613f, .045f, .009f, .462f, .491f, Dark);
-                b.Box(bow, 1.623f, .032f, .004f, .471f, .483f, f.Core);
+                b.Loft(bow, Steel, f.Plate, .58f, (.885f, .493f, .112f, .035f),
+                    (1.095f, .515f, .166f, .057f), (1.319f, .517f, .163f, .068f),
+                    (1.548f, .532f, .112f, .06f), (1.697f, .551f, .043f, .024f));
+                b.Loft(bow, f.Stripe, f.Stripe, .58f, (1.146f, .516f, .166f, .062f),
+                    (1.195f, .516f, .165f, .065f));
+                b.Loft(bow, Joint, Steel, .47f, (1.288f, .577f, .073f, .012f),
+                    (1.379f, .595f, .068f, .028f), (1.482f, .597f, .052f, .022f));
+                for (int light = -1; light <= 1; light += 2)
+                {
+                    float lamp = bow + light * .024f;
+                    b.Tube(V(lamp, .597f, 1.48f), V(lamp, .597f, 1.493f), .014f, .013f, Joint, 8, Lamp);
+                }
             }
-            b.Roller(design.Profile, V(-.159f, drum, bridge), V(.159f, drum, bridge),
-                .098f, .098f, Steel, 12);
+            b.Roller(design.Profile, V(-.134f, drum, bridge), V(.134f, drum, bridge),
+                .054f, .054f, Steel, 16);
             for (int i = -3; i <= 3; ++i)
             {
-                float x = i * .042f;
-                float r = Mathf.Abs(i) == 3 ? .111f : .101f;
-                b.Roller(design.Profile, V(x - .012f, drum, bridge), V(x + .012f, drum, bridge),
-                    r, r, Mathf.Abs(i) == 3 ? Warning : Joint, 12);
+                float x = i * .035f;
+                float r = Mathf.Abs(i) == 3 ? .071f : .057f;
+                b.Roller(design.Profile, V(x - .013f, drum, bridge), V(x + .013f, drum, bridge),
+                    r, r, Joint, 12);
             }
-            b.Hull(Chamfer, 0, bridge, .228f, .046f, .998f, 1.044f, Warning, f.Edge);
+            b.Hull(Chamfer, 0, bridge, .181f, .036f, 1.049f, 1.089f, Warning, Steel);
             for (int i = -1; i <= 1; ++i)
-                b.Box(.073f * i, bridge, .013f, .049f, .996f, 1.047f, Joint);
+                b.Box(.057f * i, bridge, .011f, .038f, 1.048f, 1.091f, Joint);
         }
 
         static void GeuGrantCommandRigDetails(Forge b, Finish f)
         {
-            var bridge = Outline(-.82f, -1, .82f, -1, 1, -.77f, 1, .48f,
-                .66f, 1, -.66f, 1, -1, .48f, -1, -.77f);
-            b.Hull(bridge, 0, .239f, .328f, .305f, 2.293f, 2.351f, Joint, Dark, .055f);
-            b.Hull(bridge, 0, .244f, .319f, .304f, 2.343f, 2.39f, f.Plate, f.Edge, .09f);
-            var glazing = new Alloy(.068f, .242f, .284f, emissive: .23f, metal: .21f, roughness: .144f);
-            b.Hull(bridge, 0, .242f, .282f, .274f, 2.385f, 2.46f, glazing, Glass, 0);
-            b.Hull(bridge, 0, .25f, .315f, .294f, 2.45f, 2.47f, Dark, Steel, .035f);
-            b.Hull(bridge, 0, .25f, .337f, .316f, 2.464f, 2.541f, f.Plate.Shade(1.16f), f.Plate.Shade(1.27f), .21f);
+            const float hatch = -.087f;
+            b.Tube(V(hatch, 2.394f, .119f), V(hatch, 2.423f, .119f), .115f, .104f, Joint, 16, Dark);
+            b.Tube(V(hatch, 2.422f, .119f), V(hatch, 2.435f, .119f), .098f, .089f, Steel, 16, f.Plate);
+            b.Tube(V(hatch - .045f, 2.427f, .022f), V(hatch + .045f, 2.427f, .022f), .014f, .014f, Steel);
+            b.Box(hatch, .154f, .035f, .007f, 2.434f, 2.445f, Joint);
+            b.Hull(Chamfer, .118f, .121f, .069f, .086f, 2.401f, 2.415f, Steel, Dark);
             for (int i = -2; i <= 2; i++)
-                b.Box(.092f * i, .516f, .006f, .008f, 2.389f, 2.454f, f.Edge);
+                b.Box(.118f, .121f + i * .03f, .057f, .007f, 2.413f, 2.424f, f.Plate);
+            SightHead(b, f, V(.154f, 2.402f, .256f), .094f);
 
-            b.Box(0, -.019f, .23f, .022f, 2.383f, 2.456f, f.Plate);
-            b.Tube(V(0, 2.538f, .121f), V(0, 2.554f, .121f), .041f, .038f, Joint, 10, Dark);
-            b.Tube(V(0, 2.553f, .121f), V(0, 2.562f, .121f), .033f, .031f, Steel, 10, f.Edge);
-            b.Box(0, .121f, .016f, .004f, 2.56f, 2.569f, Joint);
-            b.Tube(V(-.022f, 2.556f, .089f), V(.022f, 2.556f, .089f), .009f, .009f, Steel);
-
-            for (int side = -1; side <= 1; side += 2)
+            for (int s = -1; s <= 1; s += 2)
             {
-                b.Box(side * .046f, .517f, .031f, .002f, 2.413f, 2.429f, f.Core);
-                b.Box(side * .234f, .445f, .005f, .012f, 2.387f, 2.456f, Joint, -side * 34);
-
-                float x = side * .326f;
-                b.Loft(x, Joint, f.Edge, .32f,
-                    (.114f, 2.462f, .039f, .039f), (.201f, 2.465f, .073f, .084f),
-                    (.331f, 2.461f, .071f, .074f), (.427f, 2.451f, .048f, .047f));
-                b.Tube(V(side * .384f, 2.465f, .246f), V(side * .414f, 2.465f, .246f),
-                    .064f, .057f, Steel, 10, Dark);
-                b.Tube(V(side * .411f, 2.465f, .246f), V(side * .419f, 2.465f, .246f),
-                    .043f, .037f, Joint, 8, f.Edge);
-                b.Tube(V(side * .417f, 2.465f, .246f), V(side * .424f, 2.465f, .246f),
-                    .018f, .016f, Steel, 6, Joint);
-                b.Tube(V(x, 2.451f, .419f), V(x, 2.451f, .445f), .041f, .039f, f.Plate, 10, Dark);
-                b.Tube(V(x, 2.451f, .443f), V(x, 2.451f, .45f), .03f, .026f, Steel, 10, Glass);
-                b.Tube(V(x, 2.451f, .449f), V(x, 2.451f, .452f), .014f, .013f, Glass, 8, Lamp);
-
-                for (int bar = 0; bar < 2; bar++)
-                {
-                    float z = .47f - .107f * bar;
-                    b.Quad(V(0, 2.543f, z), V(side * .225f, 2.543f, z - .126f),
-                        V(side * .225f, 2.543f, z - .192f), V(0, 2.543f, z - .066f),
-                        bar == 0 ? f.Badge : f.Stripe, Vector3.up);
-                }
-                float vent = side * .165f;
-                b.Box(vent, .116f, .061f, .041f, 2.54f, 2.548f, Dark);
-                for (int slat = -1; slat <= 1; slat++)
-                    b.Box(vent, .116f + slat * .023f, .053f, .006f, 2.546f, 2.556f, Steel);
-                b.Box(vent, -.043f, .047f, .007f, 2.395f, 2.439f, Joint);
-                b.Box(vent, -.051f, .027f, .003f, 2.414f, 2.426f, Hot);
+                b.Quad(V(0, 2.41f, .348f), V(s * .102f, 2.41f, .299f),
+                    V(s * .102f, 2.41f, .274f), V(0, 2.41f, .323f), f.Badge, Vector3.up);
+                b.Quad(V(0, 2.41f, .314f), V(s * .102f, 2.41f, .265f),
+                    V(s * .102f, 2.41f, .241f), V(0, 2.41f, .29f), f.Stripe, Vector3.up);
+                b.Loft(s * .309f, Joint, f.Plate, .57f,
+                    (.188f, 2.031f, .092f, .096f), (.384f, 2.048f, .111f, .103f),
+                    (.488f, 2.056f, .078f, .084f), (.557f, 2.063f, .036f, .047f));
+                Vector3 grip = V(s * .405f, 2.055f, .266f);
+                Vector3 outer = Vector3.right * (s * .042f);
+                Vector3 end = V(0, .017f, .136f);
+                b.Tube(grip - outer, grip + outer, .009f, .009f, Steel, 6);
+                b.Tube(grip + outer, grip + end + outer, .009f, .009f, Steel, 6);
+                b.Tube(grip + end + outer, grip + end - outer, .009f, .009f, Steel, 6);
             }
         }
 
         static void GeuCopperRainDetails(Forge b, Finish f)
         {
-            var copper = new Alloy(.932f, .504f, .211f, emissive: .042f, metal: .56f, roughness: .34f);
-            var brass = new Alloy(.974f, .748f, .377f, metal: .49f, roughness: .33f);
-            const float axleY = .411f, axleZ = .342f;
+            var copper = new Alloy(.699f, .395f, .228f, metal: .68f, roughness: .49f);
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * 1.114f;
-                Vector3 Hub(float u) => V(side * u, axleY, axleZ);
-                b.Hull(Chamfer, x, .076f, .187f, .727f, -.138f, .096f, Footing, Steel, .076f);
-                b.Hull(Chamfer, x, .107f, .166f, .686f, .081f, .308f, Joint, f.Plate, .119f);
-                b.Box(side * 1.276f, .129f, .009f, .527f, .132f, .164f, Steel);
+                float x = side * 1.117f;
+                b.Shell(x, Footing, Steel, .39f, (-.138f, .012f, .217f, .862f),
+                    (.086f, .012f, .217f, .862f), (.165f, .018f, .183f, .773f));
+                b.Loft(x, Joint, f.Plate, .39f,
+                    (-.781f, .164f, .087f, .07f), (-.523f, .238f, .194f, .153f),
+                    (.467f, .226f, .194f, .165f), (.826f, .157f, .094f, .063f));
 
-                b.Loft(x, f.Plate, f.Plate.Shade(1.18f), .28f,
-                    (-.689f, .245f, .114f, .112f), (-.539f, .336f, .174f, .224f),
-                    (-.177f, .336f, .174f, .224f), (-.048f, .316f, .136f, .114f));
-                b.Box(x, -.427f, .125f, .097f, .546f, .566f, f.Carbon);
-                for (int slat = -1; slat <= 1; ++slat)
-                    b.Box(x, -.427f + slat * .053f, .107f, .013f, .562f, .586f, f.Edge);
-                b.Box(x, -.234f, .132f, .043f, .546f, .564f, f.Stripe);
-                b.Box(x, -.293f, .132f, .009f, .546f, .565f, f.Badge);
-                b.Box(side * 1.288f, -.355f, .009f, .143f, .364f, .415f, Dark);
-                b.Box(side * 1.298f, -.355f, .004f, .099f, .381f, .397f, f.Conduit);
+                // A lowered pipe chase separates the radiator from the forward pressure manifold.
+                b.Loft(x, f.Plate, f.Plate.Shade(1.07f), .44f,
+                    (-.712f, .285f, .097f, .059f), (-.493f, .4f, .177f, .149f),
+                    (-.274f, .4f, .177f, .149f), (-.225f, .381f, .15f, .104f));
+                b.Hull(Chamfer, x, -.384f, .121f, .092f, .524f, .552f, Joint, Dark);
+                for (int slat = -2; slat <= 2; slat++)
+                    b.Box(x, -.384f + slat * .033f, .104f, .007f, .549f, .564f, Steel);
 
-                b.Tube(Hub(.913f), Hub(1.278f), .285f, .285f, f.Carbon, 20);
-                b.Tube(Hub(.997f), Hub(1.028f), .38f, .368f, f.Edge, 20, Joint);
-                for (int round = 0; round < 8; ++round)
-                {
-                    float a = (round * 24 - 84) * Mathf.Deg2Rad;
-                    Vector3 seat = V(0, .319f * Mathf.Cos(a), .319f * Mathf.Sin(a));
-                    Vector3 Case(float u) => Hub(u) + seat;
-                    b.Tube(Case(1.025f), Case(1.095f), .027f, .053f, Steel, 8);
-                    b.Tube(Case(1.084f), Case(1.263f), .055f, .061f, copper, 10);
-                    b.Tube(Case(1.106f), Case(1.127f), .057f, .058f, brass, 10);
-                    b.Tube(Case(1.236f), Case(1.268f), .064f, .064f, Joint, 10, brass);
-                }
-
-                b.Tube(Hub(1.261f), Hub(1.286f), .374f, .374f, Joint, 20, Steel);
-                b.Tube(Hub(1.282f), Hub(1.315f), .362f, .324f, f.Edge, 20, f.Plate);
-                b.Tube(Hub(1.311f), Hub(1.326f), .24f, .225f, Steel, 16, Dark);
-                b.Tube(Hub(1.325f), Hub(1.352f), .174f, .152f, f.Plate, 12, f.Stripe);
-                for (int nut = 0; nut < 6; ++nut)
-                {
-                    float a = nut * 60 * Mathf.Deg2Rad;
-                    Vector3 offset = V(0, .276f * Mathf.Cos(a), .276f * Mathf.Sin(a));
-                    b.Tube(Hub(1.314f) + offset, Hub(1.335f) + offset, .032f, .028f, Joint, 6, f.Edge);
-                }
-                for (int bar = -1; bar <= 1; bar += 2)
-                {
-                    Vector3 mark = Hub(1.354f) + Vector3.forward * (bar * .039f);
-                    Vector3 stroke = V(0, .092f, -.032f), width = Vector3.forward * .017f;
-                    b.Quad(mark - stroke - width, mark - stroke + width, mark + stroke + width,
-                        mark + stroke - width, f.Badge, Vector3.right * side);
-                }
-
-                b.Hull(Chamfer, x, .766f, .192f, .062f, .164f, .396f, f.Plate, f.Edge, .102f);
-                b.Box(x, .826f, .147f, .011f, .265f, .339f, f.Carbon);
-                b.Box(x, .839f, .081f, .006f, .284f, .319f, f.Stripe);
+                b.Loft(x, Steel, f.Plate, .42f,
+                    (.235f, .368f, .14f, .107f), (.302f, .39f, .174f, .166f),
+                    (.448f, .39f, .174f, .166f), (.76f, .229f, .1f, .058f));
+                b.Hull(Chamfer, x, .374f, .106f, .063f, .538f, .565f, Joint, f.Plate);
+                b.Box(x, .374f, .068f, .009f, .563f, .569f, f.Stripe);
                 for (int end = -1; end <= 1; end += 2)
-                    b.Box(x + end * .118f, .839f, .018f, .007f, .286f, .317f, Lamp);
-                b.Box(x, .766f, .137f, .026f, .396f, .403f, Warning);
+                {
+                    float line = x + side * end * .048f;
+                    Vector3 Pipe(float z) => V(line, .437f, z);
+                    b.Tube(Pipe(-.244f), Pipe(.256f), .027f, .027f, copper, 10);
+                    for (int joint = -1; joint <= 1; joint += 2)
+                    {
+                        float z = joint * .215f + .005f;
+                        b.Tube(Pipe(z - .018f), Pipe(z + .018f), .038f, .038f, Steel, 10, Joint);
+                    }
+                    b.Box(line, 0, .035f, .016f, .376f, .435f, Joint);
+                    b.Tube(Pipe(-.014f), Pipe(.014f), .032f, .032f, Steel, 10);
+                }
+
+                float outer = side * 1.312f;
+                b.Box(outer, -.033f, .008f, .334f, .176f, .29f, Steel);
+                b.Box(outer + side * .009f, -.033f, .004f, .319f, .188f, .278f, Dark);
+                for (int i = -1; i <= 1; i++)
+                {
+                    float y = .234f + .027f * i;
+                    b.Box(outer + side * .014f, -.033f, .009f, .311f, y, y + .009f, Joint);
+                }
             }
         }
     }

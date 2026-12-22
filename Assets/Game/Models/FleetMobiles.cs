@@ -681,7 +681,7 @@ namespace Tide
         }
 
         private void GroundBattery(Design design, Vector3 pivot, int slot, float size, float length, float bore,
-            Finish f, bool twin, int faction, bool siege, int tier, bool auxiliary = false, bool supergun = false)
+            Finish f, bool twin, int faction, bool siege, int tier, bool auxiliary = false)
         {
             var mount = new Forge();
             float rise = size * (siege ? .734f : .501f);
@@ -766,13 +766,6 @@ namespace Tide
                 mount.Tube(heel, pin, size * .25f, size * .19f, f.Plate, 8);
                 mount.Tube(pin - outer * .08f, pin + outer * .11f, size * .237f, size * .21f, f.Edge, 12, Joint);
                 mount.Tube(pin + outer * .107f, pin + outer * .135f, size * .128f, size * .11f, Steel, 10, f.Stripe);
-                if (supergun)
-                {
-                    Vector3 high = V(side * size * 1.18f, rise * 1.49f, -depth * .61f);
-                    SiteBus(mount, f, heel, high, Vector3.up, size * .175f);
-                    SiteBus(mount, f, high, V(side * size * .57f, rise * .65f, -depth),
-                        Vector3.up, size * .163f);
-                }
             }
             if (!auxiliary)
             {
@@ -783,15 +776,12 @@ namespace Tide
                     case 2: IskurTurret(mount, tier, siege, size, f); break;
                     case 3: XebyllTurret(mount, tier, siege, size, f); break;
                 }
-            }
-            if (!auxiliary)
-            {
                 Vector3 seat = hinge + Vector3.up * (.187f * size);
-                TurretInstruments(mount, f, seat - axle, seat + axle, .302f * size, !supergun);
+                TurretInstruments(mount, f, seat - axle, seat + axle, .302f * size, true);
             }
             Articulate(design, mount, pivot, Motion.Traverse, slot);
-            int count = twin ? 2 : 1;
             float span = length - hinge.z;
+            int count = twin ? 2 : 1;
             float projection = tier >= 3 ? (slot == 0 ? .544f : .35f) : tier == 2 ? .164f : 0;
             Vector3 extension = Vector3.forward * (span * projection);
             float authoredRadius = Mathf.Min(bore, size * .157f) * .68f;
@@ -909,13 +899,6 @@ namespace Tide
                 }
                 Articulate(design, barrels, pivot + hinge, Motion.Gun, slot, axis: hinge, tips: tips,
                     barrel: twin ? barrel : -1);
-            }
-            if ((supergun || siege && tier >= 3))
-            {
-                var frame = new Forge();
-                BatteryLoader(design, frame, f, pivot, hinge, slot, count, size * .627f,
-                    span * (1 + projection), r, r * 2.51f);
-                Articulate(design, frame, pivot + hinge, Motion.Housing, slot, axis: hinge);
             }
         }
 

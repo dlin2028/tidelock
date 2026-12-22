@@ -23,7 +23,7 @@ namespace Tide
             }), 0, new Vector2(44f, 62f));
             Spec soft = Platform("proof-light");
             soft.HP = 63f;
-            soft.Mass = 70f;
+            soft.Mass = 110f;
             Unit victim = w.Add(soft, 1, new Vector2(75f, 62f));
 
             w.Step(new[] { new Command { Kind = ActionKind.Attack, Ids = new[] { shooter.Id }, Target = victim.Id } });

@@ -35,6 +35,7 @@ namespace Tide
         {
             float w = frame.Belt, l = frame.Length;
             bool battery = d.Role == Role.Artillery;
+            bool kite = battery && d.Tier == 1;
             bool radar = d.Role == Role.AA && d.Tier == 3;
             float end = radar ? .65f : .963f;
             float rise = d.Role switch
@@ -56,10 +57,10 @@ namespace Tide
                     (.859f * l, deck - .126f, .892f * w, .048f));
                 float root = frame.Axle - .29f * w;
                 Vector3 front = V(root, deck + .101f, -.218f * l);
-                Vector3 rear = V(frame.Axle + .88f * w, deck + rise, -end * l);
+                Vector3 rear = V(frame.Axle + (kite ? 2.77f : .88f) * w, deck + rise, -end * l);
                 b.Hull(Chamfer, x, -.515f * l, w * .862f, .243f * l,
                     deck - .03f, deck + .119f, Joint, f.Plate, .14f, -s * 7);
-                BrigadeRadiator(b, f, s, front, rear, w * 1.23f);
+                BrigadeRadiator(b, f, s, front, rear, w * (kite ? 1.55f : 1.23f));
                 Vector3 lug = Vector3.Lerp(front, rear, .69f);
                 b.Tube(V(x + s * .72f * w, deck, -.791f * l), V(lug.x * s, lug.y - w * .86f, lug.z),
                     .031f, .018f, Steel, 6);
@@ -68,7 +69,16 @@ namespace Tide
                 b.Box(x, .863f * l, w * .436f, .007f, deck - .096f, deck - .069f, Lamp);
                 if (battery)
                 {
-                    Vector3 outer = V(x + s * w * .812f, deck - .128f, -.994f * l);
+                    float offset = kite ? rear.x : frame.Axle + w * .812f;
+                    Vector3 outer = V(s * offset, deck - .128f, -.994f * l);
+                    if (kite)
+                    {
+                        // Carry each outboard radiator on the triangular rear jack frame.
+                        Vector3 head = V(outer.x, rear.y - w * .73f, rear.z);
+                        b.Tube(V(x, deck - .04f, -.896f * l), head, .067f, .039f, Joint, 6);
+                        b.Tube(outer, head, .041f, .041f, Piston, 8);
+                        b.Tube(head, Vector3.Lerp(head, outer, .43f), .063f, .058f, f.Edge, 8);
+                    }
                     b.Tube(V(x, deck, -.721f * l), outer, .059f, .048f, f.Plate, 8);
                     b.Box(outer.x, outer.z, .067f, .038f, outer.y - .148f, outer.y + .181f, Steel);
                 }

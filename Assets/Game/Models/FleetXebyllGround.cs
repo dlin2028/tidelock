@@ -191,6 +191,16 @@ namespace Tide
                 case Role.Artillery:
                     for (int s = -1; s <= 1; s += 2)
                     {
+                        if (tier == 1)
+                        {
+                            // A pair of swept guards arches over the Seeder’s forward track runs.
+                            Vector3 Guard(float offset, float height, float z) =>
+                                V(s * (frame.Axle + offset), deck + height, z * l);
+                            b.Rib(Guard(-.059f, -.041f, .798f), Guard(.353f, .213f, .573f),
+                                Guard(.083f, .024f, -.166f), .139f, .084f, f, f.Stripe, blunt: .41f);
+                            b.Rib(Guard(-.059f, .017f, .405f), Guard(.24f, .222f, .24f),
+                                Guard(.056f, .012f, -.297f), .101f, .074f, f, f.Edge, blunt: .35f);
+                        }
                         float x = s * (tier == 2 ? frame.Axle : .438f * w);
                         float radius = tier == 2 ? .243f : .151f;
                         b.Loft(x, Joint, f.Plate, .82f, (.182f * l, deck, .089f, .077f),

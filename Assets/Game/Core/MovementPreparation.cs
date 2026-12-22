@@ -29,6 +29,7 @@ namespace Tide
         World(World source)
         {
             Config = source.Config;
+            ReplayVersion = source.ReplayVersion;
             Map = source.Map;
             Specs = source.Specs;
             Players = source.Players;
@@ -198,6 +199,7 @@ namespace Tide
                 to.Progress = u.Progress;
                 to.Diving = u.Diving;
                 to.Active = u.Active;
+                to.PowerStarved = u.PowerStarved;
                 to.Off = u.Off;
                 to.Cloaked = u.Cloaked;
                 to.LastHit = u.LastHit;

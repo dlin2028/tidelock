@@ -1,0 +1,6 @@
+*
+!tidelock_service.py
+!public
+public/*
+!public/server.py
+!public/requirements.txt

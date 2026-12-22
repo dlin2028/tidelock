@@ -55,8 +55,9 @@ namespace Tide
             public readonly Dictionary<int,BattleSector> Sectors=new Dictionary<int,BattleSector>();
             public readonly Dictionary<int,float> Committed=new Dictionary<int,float>();
             readonly List<BattleSector> pool=new List<BattleSector>();
-            public Unit Air, Ship, Objective, Raid;
-            public Vector2 Destination;
+            public Unit Air, Ship, Objective, Raid, Exposed, Shield, Sub, DroneTarget, Spotter;
+            public int Forts, Armor, Flak;
+            public Vector2 Destination, Observation;
 
             public BattleSector Sector(int index)
             {
@@ -77,6 +78,8 @@ namespace Tide
             battle.Sectors.Clear();
             battle.Committed.Clear();
             battle.Air=battle.Ship=battle.Objective=battle.Raid=null;
+            battle.Exposed=battle.Shield=battle.Sub=battle.DroneTarget=battle.Spotter=null;
+            battle.Forts=battle.Armor=battle.Flak=0;
             battle.Destination=enemy;
             foreach (var u in brain.Army)
             {
@@ -86,7 +89,7 @@ namespace Tide
                 if ((u.Role is Role.Tank or Role.Heavy or Role.Walker or Role.Behemoth) &&
                     (cell.Escort==null || u.Def.Tier>cell.Escort.Def.Tier)) cell.Escort=u;
             }
-            float air=0, sea=0, objective=0, danger=0;
+            float air=0, sea=0, objective=0, danger=0, exposed=0, drone=0;
             foreach (var contact in brain.Contacts)
             {
                 var info=new TacticalContact(contact,Seen(player.Id,contact));
@@ -97,7 +100,7 @@ namespace Tide
                 {
                     cell.Opposition+=contact.Def.Tier*contact.Def.Tier;
                     if (cell.Danger==null || contact.Def.Tier>cell.Danger.Def.Tier) cell.Danger=contact;
-                    float radius=Mathf.Max(60+StrategyLevel*8,info.Range+15);
+                    float radius=Mathf.Max(60+brain.Skill.Level*8,info.Range+15);
                     float threat=info.Value/(1+d*.0007f);
                     if (d<radius*radius && threat>danger)
                     {
@@ -106,6 +109,29 @@ namespace Tide
                     }
                 }
                 float score=info.Value/(1+d*.00016f);
+                if (AdaptiveStrategy)
+                {
+                    if ((info.Hits&Targets.Air)!=0) battle.Flak++;
+                    if (contact.Def.Building && (info.Hits&Targets.Surface)!=0) battle.Forts++;
+                    if (contact.Role is Role.Heavy or Role.Walker or Role.Behemoth) battle.Armor++;
+                    if (info.Category==Targets.Sub) battle.Sub??=contact;
+                    if ((info.Category&Targets.Surface)!=0)
+                    {
+                        if (contact.Def.Shield>0 && (info.Seen!=Visibility.Visible || contact.Shield>0))
+                            battle.Shield??=contact;
+                        if (contact.Role is Role.Engineer or Role.Extractor or Role.Fabricator && score>exposed)
+                        {
+                            battle.Exposed=contact;
+                            exposed=score;
+                        }
+                        if (info.Seen==Visibility.Visible && (contact.Role==Role.Commander || contact.Def.Mass>=250) &&
+                            (info.Hits&Targets.Air)==0 && score>drone)
+                        {
+                            battle.DroneTarget=contact;
+                            drone=score;
+                        }
+                    }
+                }
                 if (info.Category==Targets.Air)
                 {
                     if (score>air) { air=score; battle.Air=contact; }
@@ -114,12 +140,16 @@ namespace Tide
                 {
                     if (score>sea) { sea=score; battle.Ship=contact; }
                 }
-                else
+                else if (brain.Legacy)
                 {
                     if (contact.Role is Role.Extractor or Role.Fabricator or Role.Factory or Role.Generator) score*=2;
                     if (score>objective) { objective=score; battle.Objective=contact; }
                 }
             }
+            if (battle.DroneTarget!=null && battle.Flak>0 && StrategyFlakCover(brain,battle.DroneTarget))
+                battle.DroneTarget=null;
+            if (AdaptiveStrategy && (brain.Total("2.assault3")>0 || brain.Total("2.arty3")>0)) StrategySpotter(brain);
+            if (!brain.Legacy) return;
             if (battle.Objective!=null) battle.Destination=battle.Objective.Pos;
             else
             {
@@ -156,76 +186,6 @@ namespace Tide
 
         bool StrategyUnsafe(StrategyBrain brain,Vector2 point) => StrategyDanger(brain,point)!=null;
 
-        void StrategyTactics(Player player,StrategyBrain brain,Vector2 home,Vector2 enemy)
-        {
-            var battle=brain.Battle;
-            float aggression=Mathf.Clamp(brain.Tuning?.Aggression ?? 1,.2f,3);
-            int opening=brain.Tuning?.AssaultAt ?? 0;
-            if (opening<=0) opening=(int)((27-StrategyLevel*5)/aggression);
-            bool raid=StrategyRaiderSeat(player.Id);
-            int needed=Mathf.Max(3,(int)((7-StrategyLevel)/aggression));
-            Vector2 forward=(enemy-home).normalized;
-            Vector2 flank=Map.Clamp(enemy+new Vector2(-forward.y,forward.x)*Mathf.Min(42,Size*.07f));
-            foreach (var unit in brain.Army)
-            {
-                if (unit.Paused || unit.Off || unit.Launch!=null || unit.Role==Role.Transport) continue;
-                bool air=unit.Layer==Layer.Air, sea=StrategySea(unit.Layer);
-                bool attack=raid || Tick>=opening*10 && (air ? brain.Air>=Mathf.Max(2,needed/2) || Tick>650 :
-                    sea || brain.Ground>=needed || Tick>1100);
-                var current=unit.First;
-                int age=current==null ? int.MaxValue : Tick-current.Started;
-                if (air && !raid && brain.Count(Role.Staging)>0 &&
-                    (unit.HP<unit.MaxHP*.62f || unit.Def.Fuel>0 && unit.Fuel<unit.Def.Fuel*.24f))
-                {
-                    if (current!=null) StrategySend(unit,ActionKind.Stop);
-                    continue;
-                }
-                if (StrategySupport(unit,brain)) continue;
-                if (unit.Role is Role.Scout or Role.Radar)
-                {
-                    if (age<85) continue;
-                    Vector2 scout=StrategyScoutPoint(player.Id,home,flank,air,unit.Id);
-                    if (air || StrategyOpenGoal(unit,scout,25,out scout)) StrategySend(unit,ActionKind.Move,scout);
-                    continue;
-                }
-                if (current?.Kind==ActionKind.Move && age<21) continue;
-                if (raid && current?.Kind==ActionKind.Advance && age<180) continue;
-                if (brain.Contacts.Count>0 && StrategyEngage(unit,brain,home,raid)) continue;
-
-                Unit danger=brain.Threat ?? battle.Raid;
-                if (danger!=null && (air || (unit.Pos-danger.Pos).sqrMagnitude<105*105) &&
-                    StrategyAttack(unit,danger)) continue;
-                if (unit.Role is Role.Shield or Role.AA && StrategyEscort(unit,battle)) continue;
-                if (current?.Kind==ActionKind.Advance && age<75) continue;
-                if (unit.Role==Role.Fighter || unit.Role==Role.TorpedoBomber || sea)
-                {
-                    Unit intercept=unit.Role==Role.Fighter ? battle.Air : battle.Ship;
-                    if (intercept!=null && (attack || unit.Role==Role.Fighter) && StrategyAttack(unit,intercept)) continue;
-                    if (age<100) continue;
-                    if (air)
-                        StrategySend(unit,ActionKind.Patrol,Map.Clamp(!attack ? home+StrategyPolar(unit.Id*137.508f,32) :
-                            unit.Role==Role.TorpedoBomber && brain.Coastal ? brain.Coast : Vector2.Lerp(battle.Destination,home,.24f)));
-                    else if (attack && brain.Coastal) StrategySend(unit,ActionKind.Advance,brain.Coast);
-                    continue;
-                }
-                if (!attack || current?.Kind==ActionKind.Attack && age<24) continue;
-                if (air && battle.Objective!=null && StrategyAttack(unit,battle.Objective)) continue;
-                Vector2 goal=unit.Id%5==0 && battle.Objective==null ? flank : battle.Destination;
-                if (!air && Map.Bridgeheads.Count == 4 && brain.Ground >= 6 && brain.Threat == null &&
-                    (home.x - home.y) * (enemy.x - enemy.y) < 0)
-                {
-                    bool west = home.x < home.y;
-                    int approach = (unit.Id & 1) * 2 + (west ? 0 : 1);
-                    Vector2 bridgehead = Map.Bridgeheads[approach];
-                    float progress = (unit.Pos.x - unit.Pos.y) * (west ? 1 : -1);
-                    if (progress < Size * .16f) goal = bridgehead;
-                }
-                if (unit.Role==Role.Artillery) goal-=forward*19;
-                goal=Map.Clamp(goal+StrategyPolar(unit.Id*137.508f,5+unit.Id%13));
-                if (air || StrategyOpenGoal(unit,goal,24,out goal)) StrategySend(unit,ActionKind.Advance,goal);
-            }
-        }
-
         bool StrategyEscort(Unit unit,BattlePlan battle)
         {
             Unit best=null;
@@ -247,6 +207,11 @@ namespace Tide
         bool StrategyAttack(Unit unit,Unit target)
         {
             if (target==null) return false;
+            if (AdaptiveStrategy && unit.Def.Reinforcement && !StrategyClearShot(unit,unit.Def.Guns[0],target))
+            {
+                if (unit.First?.Target==target.Id) StrategySend(unit,ActionKind.Stop);
+                return false;
+            }
             if (unit.First?.Kind==ActionKind.Attack && unit.First.Target==target.Id) return true;
             foreach (var gun in unit.Def.Guns)
             {
@@ -267,7 +232,8 @@ namespace Tide
             var battle=brain.Battle;
             bool air=unit.Layer==Layer.Air;
             Targets domain=CombatCategory(unit);
-            float search=Mathf.Clamp(StrategyRange(unit)+(air ? 35 : 14),38,105);
+            bool siege=AdaptiveStrategy && StrategyLongRange(unit);
+            float search=Mathf.Clamp(StrategyRange(unit)+(air ? 35 : 14),38,siege ? Size : 105);
             int right=Bin(unit.Pos.x+search), top=Bin(unit.Pos.y+search);
             int friends=0,enemies=0;
             Unit target=null,threat=null;
@@ -296,10 +262,17 @@ namespace Tide
                         {
                             if ((gun.Hits&info.Category)==0 || CombatManual(gun) || CombatIntercepts(gun) ||
                                 !CombatCanUseGun(unit,gun) || info.Seen<Visibility.Unknown) continue;
-                            float range=CombatRange(unit,gun);
+                            float range=AdaptiveStrategy ? IskurRange(unit,gun,other) : CombatRange(unit,gun);
                             bool chase=unit.Role!=Role.AA && StrategySea(unit.Layer)==StrategySea(other.Layer);
                             if (distance>range+(air ? 35 : chase ? 12 : 0)) continue;
-                            float score=info.Value-distance*.43f+(dangerous ? 16 : 0);
+                            if (AdaptiveStrategy && unit.Def.Reinforcement && !StrategyClearShot(unit,gun,other)) continue;
+                            float score=info.Value-distance*(siege ? .1f : .43f)+(dangerous ? 16 : 0);
+                            if (siege)
+                            {
+                                if (distance<gun.Min) score-=100;
+                                if (other.Def.Building && other.Role!=Role.Wall) score+=32;
+                                if (other.Role is Role.Artillery or Role.Turret) score+=20;
+                            }
                             if (distance>=gun.Min && distance<=range) score+=32;
                             if (unit.First?.Target==other.Id) score+=9;
                             if (other==brain.Threat) score+=12;

@@ -343,7 +343,7 @@ namespace Tide
             intelObservations[u.Id] = observation;
         }
 
-        static bool IntelPersonalStealth(Unit u) => u.Powered && (u.Def.Stealth || u.Has(Enhancement.Stealth)
+        static bool IntelPersonalStealth(Unit u) => u.Powered && (u.Def.Stealth || u.Cloaked && u.Def.Id == "3.specialist2" || u.Has(Enhancement.Stealth)
             || (u.Role == Role.Commander && u.Def.Faction == 1 && u.Has(Enhancement.Special)));
 
         static bool IntelSameIdentity(Contact known, Unit u) => known.Def == u.Def && known.Owner == u.Owner;

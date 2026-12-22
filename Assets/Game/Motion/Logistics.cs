@@ -276,6 +276,12 @@ namespace Tide
                         float ahead = Map.Height(u.Pos + u.Velocity * .75f);
                         cruise = Mathf.Max(cruise, ahead + height * .8f);
                     }
+                    if (u.Def.Id == "3.strike2" && state?.Run != null && state.Run.Course != Vector2.zero)
+                    {
+                        float ahead = Vector2.Dot(state.Run.Crossing - u.Pos, state.Run.Course);
+                        float dive = 1 - Mathf.Clamp01(Mathf.Abs(ahead) / (1.8f * u.Def.Speed));
+                        cruise -= dive * Mathf.Max(0, height - 4);
+                    }
                     float altitude = state?.Landing ?? cruise;
                     float clearance = state?.Landing != null ? Mathf.Min(.3f, .32f * u.Def.Radius) : .3f;
                     float verticalSpeed = Mathf.Max(4, u.Def.Speed * .36f);

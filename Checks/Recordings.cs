@@ -15,12 +15,40 @@ namespace Tide
             // Golden tick-one checksums recorded on v57, before procedural charts and the ford fix.
             foreach (var (map, checksum) in new[] { (MapKind.Procedural, 1854872116), (MapKind.Estuary, 1958533081) })
             {
-                var legacy = new Setup { Seed = 147, Ranked = true, Km = 5, Map = map };
+                var legacy = new Setup { Seed = 147, Ranked = true, Km = 5, Map = map, StartMass = 600, StartEnergy = 3000 };
                 using var playback = new World(legacy, 57);
                 playback.Step(null);
                 Test.Check("29.01", playback.Checksum() == checksum,
                     $"v57 {map} reconstructed checksum {playback.Checksum()} (expected {checksum})");
             }
+
+            // Recorded before named charts moved to the new generator in v60.
+            foreach (var (map, checksum) in new[] { (MapKind.Estuary, 1583502631), (MapKind.Procedural, -2022119020),
+                (MapKind.RandomPlanet, -1039453650), (MapKind.Bastion, 917674943) })
+            {
+                using var playback = new World(new Setup { Seed = 147, Ranked = true, Km = 5, Map = map, StartMass = 600, StartEnergy = 3000 }, 59);
+                playback.Step(null);
+                Test.Check("29.01", playback.Checksum() == checksum,
+                    $"v59 {map} reconstructed checksum {playback.Checksum()} (expected {checksum})");
+            }
+
+            // Captured on the final pre-watershed generator with the same seats and seed.
+            foreach (var (map, checksum) in new[] { (MapKind.Estuary, -1736880665), (MapKind.Procedural, -2022119020),
+                (MapKind.RandomPlanet, 827165536), (MapKind.Bastion, -1966942406) })
+            {
+                using var playback = new World(new Setup { Seed = 147, Ranked = true, Km = 5, Map = map, StartMass = 600, StartEnergy = 3000 }, 60);
+                playback.Step(null);
+                Test.Check("29.01", playback.Checksum() == checksum,
+                    $"v60 {map} reconstructed checksum {playback.Checksum()} (expected {checksum})");
+            }
+
+            // The original Kingfisher Run opening had a fifth mass site and a distant hydro.
+            var field = new Field(new Setup { Map = MapKind.Estuary, Km = 10, Seed = 144 }, 72);
+            var home = field.Starts[0];
+            Test.Check("29.01", field.Deposits.Count(d => d.Kind == DepositKind.Mass &&
+                Vector2.Distance(d.Pos, home) < 33) == 5 && field.Deposits.Any(d =>
+                d.Kind == DepositKind.Hydro && d.Pos == home + new Vector2(-7, -29)),
+                "v72 keeps five opening mass sites and the original hydro position on Kingfisher Run");
 
             var setup = new Setup { Map = MapKind.Procedural, Km = 5, Seed = -147 };
             setup.Generation.Terrain = TerrainStyle.Rivers;

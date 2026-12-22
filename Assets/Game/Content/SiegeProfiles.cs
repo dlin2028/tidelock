@@ -31,7 +31,7 @@ namespace Tide
             siege.Traverse = 18;
             siege.Spread = .65f;
             foundry.Guns = new[] { siege, Guard(-62), foundry.Guns[2], Guard(62) };
-            foundry.Description = "Stop to assemble vehicles. Twin siege guns cover 200 m to 2 km. Side autocannons leave the stern exposed.";
+            foundry.Description = "Stop to assemble vehicles. The siege gun covers 200 m to 2 km. Side autocannons leave the stern exposed.";
 
             Gun Guard(float bearing) => new Gun
             {

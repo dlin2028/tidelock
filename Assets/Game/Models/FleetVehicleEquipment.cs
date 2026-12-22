@@ -11,7 +11,7 @@ namespace Tide
             {
                 Vector3 seat = d.Faction switch
                 {
-                    0 => V(.432f, .602f, .535f),
+                    0 => V(.236f, .452f, -.682f),
                     1 => V(.392f, .554f, -.091f),
                     2 => V(.492f, .582f, -.754f),
                     _ => V(.411f, .599f, -.119f)
@@ -244,36 +244,6 @@ namespace Tide
 
         static void ArtilleryOutfit(Spec d, Forge b, Finish f)
         {
-            if (d.Building)
-            {
-                int count = f.Faction switch { 0 => 4, 1 => 2, _ => 3 };
-                float spacing = count == 2 ? .254f : .191f;
-                float width = count * spacing * .5f;
-                float z = f.Faction == 3 ? -1.17f : -1.086f;
-                b.Hull(Chamfer, 0, z + .136f, width + .076f, .309f, -.047f, .138f, Joint, f.Edge);
-                b.Box(0, z + .12f, width, .04f, .134f, .339f, f.Plate);
-                for (int i = 0; i < count; i++)
-                {
-                    float x = (i - (count - 1) * .5f) * spacing;
-                    float r = spacing * .38f;
-                    Vector3 At(float y) => V(x, y, z);
-                    b.Post(x, z, .134f, .208f, r * 1.21f, Steel);
-                    b.Tube(At(.206f), At(.39f), r, r, f.Carbon, 10);
-                    b.Tube(At(.222f), At(.25f), r * 1.04f, r * 1.04f, FieldBronze, 10);
-                    b.Tube(At(.385f), At(.422f), r, r * .91f, f.Stripe, 10);
-                    b.Tube(At(.422f), At(.501f), r * .91f, r * .36f, f.Plate, 10);
-                    b.Tube(At(.501f), At(.528f), r * .36f, r * .23f, Steel, 8);
-                }
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float x = side * (width + .016f);
-                    b.Box(x, z, .028f, .135f, .135f, .362f, f.Edge);
-                    b.Box(x, z - .134f, .021f, .023f, .283f, .35f, Warning);
-                }
-                b.Tube(V(-width, .313f, z - .103f), V(width, .313f, z - .103f), .021f, .021f, Steel);
-                return;
-            }
-
             var frame = GroundFrame.For(d.Role, d.Tier, f.Faction);
             float rear = f.Faction switch
             {
@@ -284,6 +254,22 @@ namespace Tide
             };
             float height = f.Faction == 0 ? .332f : frame.Deck * .79f;
             float span = frame.Axle * .81f;
+            // Stow the survey poles inside a latched case on the shell carriers.
+            if (d.HasLongGun)
+            {
+                var shape = f.Faction == 3 ? Carapace : Chamfer;
+                b.Hull(shape, 0, rear - .066f, span * 1.12f, .073f, height - .071f, height + .06f,
+                    f.Carbon, Joint, .13f);
+                b.Hull(shape, 0, rear - .066f, span * 1.13f, .075f, height + .034f, height + .084f,
+                    f.Plate, f.Edge, .112f);
+                for (int i = -1; i <= 1; i += 2)
+                {
+                    float catchX = span * .736f * i;
+                    b.Box(catchX, rear - .14f, .026f, .009f, height - .019f, height + .056f, Steel);
+                    b.Box(catchX, rear - .151f, .015f, .006f, height, height + .041f, f.Plate);
+                    b.Box(span * .903f * i, rear - .128f, .032f, .009f, height - .028f, height + .008f, Warning);
+                }
+            }
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * span * .51f;
@@ -291,6 +277,7 @@ namespace Tide
                 b.Box(x, rear - .13f, .026f, .014f, height - .084f, height + .084f, f.Edge);
                 b.Post(x, rear - .108f, height + .083f, height + .099f, .018f, Steel);
 
+                if (d.HasLongGun) continue;
                 Vector3 Stake(float u) => V(s * span * u, height + s * .04f, rear - .088f);
                 b.Tube(Stake(-1), Stake(1), .028f, .028f, f.Edge, 8);
                 b.Tube(Stake(-1.19f), Stake(-1), .004f, .028f, Steel, 8);
@@ -331,11 +318,11 @@ namespace Tide
                 return;
             }
 
+            if (f.Faction == 0) return; // GEU vehicles have recessed sights built into their cabs.
             bool drone = d.Layer == Layer.Air;
             GroundFrame frame = GroundFrame.For(d.Role, tier, f.Faction);
             Vector3 foot = f.Faction switch
             {
-                0 => V(.502f, tier == 2 ? .58f : tier == 3 ? .481f : .52f, .885f),
                 1 => V((frame.Axle - (tier < 3 ? frame.Belt * .85f : .046f)) * .747f,
                     frame.Deck + (tier < 3 ? .113f : .074f), frame.Length * .78f),
                 2 when drone => V(.116f, .009f, .793f),

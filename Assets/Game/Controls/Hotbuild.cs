@@ -61,6 +61,7 @@ namespace Tide
         static string Family(Spec d,bool factory)
         {
             if (factory) return d.Role switch {
+                Role.Cruiser when d.Id == "1.escort3" => "Indirect",
                 Role.Engineer=>"Engineer",Role.Scout=>"Recon",Role.Artillery or Role.Bomber or Role.MissileSub=>"Indirect",
                 Role.AA or Role.Cruiser=>"Anti-air",Role.Heavy or Role.Battleship or Role.Battlecruiser=>"Heavy",
                 Role.Transport or Role.Carrier=>"Transport",Role.Shield or Role.Radar or Role.Stealth=>"Support",
@@ -107,7 +108,7 @@ namespace Tide
                     if(cyclePlans.Count==0){ Toast("Unavailable • "+d.name); return true; }
                     cyclePlans.Sort((a,b)=>a.Tier!=b.Tier?b.Tier.CompareTo(a.Tier):
                         a.Factory!=b.Factory?a.Factory.CompareTo(b.Factory):
-                        a.Role!=b.Role ? (a.Role==Role.Wall?1:b.Role==Role.Wall?-1:a.Role.CompareTo(b.Role)) : string.CompareOrdinal(a.Id,b.Id));
+                        a.Role!=b.Role ? (a.Role==Role.Wall?1:b.Role==Role.Wall?-1:a.Role.CompareTo(b.Role)) : CompareVariants(a,b));
                     cycleIndex=!factory && Tool==ActionKind.Build && lastFamily==d.name && cycleLead==lead.Id && Time.unscaledTime<cycleUntil
                         ? (cycleIndex+1)%cyclePlans.Count : 0;
                     cycleLead=lead.Id; lastFamily=d.name; cycleUntil=Time.unscaledTime+.95f;

@@ -1,4 +1,5 @@
 #include "Sheet.h"
+#include "Emitters.h"
 #include "Field.h"
 #include "Carapace.h"
 #include "Ceramic.h"
@@ -57,6 +58,10 @@ void bake(const std::string& path, void (*draw)(Sheet&)) {
 }
 
 int main(int argc, char** argv) {
+    if (argc==3 && std::string(argv[1])=="--emitters") {
+        bake(argv[2],Emitters::bakeAtlas);
+        return 0;
+    }
     if (argc!=2) return 2;
     std::string root=argv[1];
     bake(root+"/Field.png",BakeField);

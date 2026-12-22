@@ -26,7 +26,7 @@ namespace Tide
             var guns=mobile.SelectMany(d=>d.Guns).ToArray();
             Test.Check("classes.profiles",guns.All(g=>g.Barrels is >=1 and <=8 && g.Range>=g.Min && g.Salvo>0 && g.Reload>0) &&
                 guns.Any(g=>g.Debuff==Debuff.Slow) && guns.Any(g=>g.Debuff==Debuff.Corrode) &&
-                !guns.Any(g=>g.Debuff is Debuff.Suppress or Debuff.Expose),
+                guns.Any(g=>g.Debuff==Debuff.Suppress) && !guns.Any(g=>g.Debuff==Debuff.Expose),
                 $"{guns.Length} mounts, {guns.Count(g=>g.Linked)} linked, {guns.Count(g=>!g.Linked && g.Barrels>1)} alternating.");
             foreach(string key in new[]{"tank1","fighter2","battleship3"})
             {

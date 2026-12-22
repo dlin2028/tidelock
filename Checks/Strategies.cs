@@ -80,8 +80,11 @@ namespace Tide
             using(var w=SetupField())
             {
                 var hero=w.Get(w.Players[0].Commander);
+                Add(w,"0.gen2",0,52,30);
+                Add(w,"0.mex2",0,70,30);
+                Add(w,"0.energystore1",0,90,30);
                 Order(w,hero,ActionKind.Enhance,value:(int)Enhancement.Damage);
-                Until(w,900,()=>hero.Has(Enhancement.Damage) && w.Players[0].Energy>=700);
+                Until(w,900,()=>hero.Has(Enhancement.Damage) && w.Players[0].Energy>=7500);
                 var unit=Add(w,"1.tank1",1,hero.Pos.x,hero.Pos.y+24);
                 float before=w.Players[0].Energy;
                 Order(w,hero,ActionKind.Overcharge,unit);
@@ -158,7 +161,9 @@ namespace Tide
             var extra=Build(w,builder,w.Specs["0.shield2"],P(220,180));
             Test.Check("27.15",shield?.Powered==true && extra?.Powered==true && (extra.Pos-shield.Pos).magnitude<shield.Def.Bubble+extra.Def.Bubble,
                 $"Added overlapping powered cover to the new line at {shield?.Pos} and {extra?.Pos}.");
-            var arty=Build(w,builder,w.Find(0,Role.Artillery,3),P(201,197));
+            Add(w,"0.gen3",0,40,70);
+            Add(w,"0.mex3",0,72,70);
+            var arty=Build(w,builder,w.Find(0,Role.Artillery,3),P(201,197),39000);
             var outpost=Add(w,"1.land1",1,202,530);
             if(arty!=null) Order(w,arty,ActionKind.Attack,outpost);
             Until(w,400,()=>outpost.HP<outpost.MaxHP);
@@ -215,9 +220,9 @@ namespace Tide
                 var sky=Add(w,"2.flyingcarrier4",0,82,160);
                 var heavy=Add(w,"0.bastion4",0,88,160);
                 Order(w,sky,ActionKind.Load,heavy);
-                var boarded=Until(w,200,()=>heavy.Carrier==sky.Id);
+                var boarded=Until(w,600,()=>heavy.Carrier==sky.Id);
                 Order(w,sky,ActionKind.Unload,pos:P(233,163));
-                Until(w,520,()=>heavy.Carrier==0);
+                Until(w,650,()=>heavy.Carrier==0 && heavy.Ready);
                 Test.Check("27.25",boarded && heavy.Pos.x>200 && heavy.Ready,
                     $"Sunline loaded the Marching Foundry in {heavy.Def.Slots} of {sky.Def.Capacity} slots and delivered it to {heavy.Pos}.");
             }
@@ -227,6 +232,8 @@ namespace Tide
             using var w=SetupField();
             var p=w.Players[0];
             var com=w.Get(p.Commander);
+            // Accelerate resource income only. All projects must still pay the full build time.
+            w.Config.Income = 10;
             var start=p.MassRate;
             var eng=Add(w,"0.engineer1",0,222,211);
             var mine=Build(w,eng,w.Specs["0.mex1"],P(230,210));
@@ -234,25 +241,27 @@ namespace Tide
             if(mine!=null)
             {
                 Order(w,mine,ActionKind.Upgrade);
-                Until(w,800,()=>mine.Def.Tier>=2);
+                Until(w,950,()=>mine.Def.Tier>=2);
             }
             w.Step(null);
             Test.Check("27.21",mine?.Def.Tier>=2 && p.MassRate>start && p.Count==4,
                 $"Before training any army the opening extractor reached tier {mine?.Def.Tier}, raising mass from {start} to {p.MassRate}/s.");
             Order(w,com,ActionKind.Enhance,value:(int)Enhancement.Engineering);
             Until(w,1900,()=>com.Has(Enhancement.Engineering));
+            Order(w,com,ActionKind.Enhance,value:(int)Enhancement.Industry);
+            Until(w,2400,()=>com.Has(Enhancement.Industry));
             var power=Build(w,com,w.Specs["0.gen3"],P(40,42),3200);
             if(mine!=null)
             {
                 Order(w,mine,ActionKind.Upgrade);
-                Until(w,1800,()=>mine.Def.Tier==3);
+                Until(w,2050,()=>mine.Def.Tier==3);
             }
             Test.Check("27.22",power?.Powered==true && mine?.Def.Tier==3 && !w.Units.Any(u=>u.Role==Role.Factory),
                 $"Engineering unlocked a tier {power?.Def.Tier} grid and tier {mine?.Def.Tier} economy while land production was still absent.");
-            var late=Build(w,com,w.Specs["0.bastion4"],P(55,28),4800);
+            var late=Build(w,com,w.Specs["0.bastion4"],P(55,28),12000);
             Test.Check("27.23",late?.Ready==true && !w.Units.Any(u=>u.Role==Role.Tank),
                 $"An economy-first build completed {late?.Def.Name} before any tanks, by tick {w.Tick}.");
-            var silo=Build(w,com,w.Specs["0.silo3"],P(72,40),2700);
+            var silo=Build(w,com,w.Specs["0.silo3"],P(72,40),6500);
             if(silo!=null)
             {
                 Order(w,silo,ActionKind.Ammo);

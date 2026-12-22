@@ -19,7 +19,9 @@ namespace Tide
         }
 
         readonly Dictionary<(int unit, int slot), Outlet> outlets = new Dictionary<(int, int), Outlet>();
+        internal Dictionary<(int unit, int slot), Outlet>.KeyCollection WeaponOutlets => outlets.Keys;
         readonly Dictionary<(int unit, int slot, int barrel), Outlet> linkedOutlets = new();
+        readonly Dictionary<(int unit, int slot, int barrel), Outlet> alternatingOutlets = new();
         internal readonly List<(Unit unit, Outlet port, FiringPose pose)> Responses =
             new List<(Unit, Outlet, FiringPose)>(128);
         float PoseAlpha = 1;
@@ -108,14 +110,18 @@ namespace Tide
             Vector3 tip, Vector3[] tips, Vector3 direction, int barrel = -1)
         {
             Attach(unit.Id, slot, position, rotation, scale, ActiveTip(unit, slot, tip, tips), direction);
-            if (slot < 0 || slot >= unit.Def.Guns.Length || !unit.Def.Guns[slot].Linked) return;
+            if (slot < 0 || slot >= unit.Def.Guns.Length) return;
+            var ports = unit.Def.Guns[slot].Linked ? linkedOutlets : alternatingOutlets;
             if (tips != null && tips.Length > 1)
             {
                 for (int i = 0; i < tips.Length; i++)
-                    linkedOutlets[(unit.Id, slot, i)] = new Outlet(slot, position + rotation * (tips[i] * scale), rotation * direction);
+                    ports[(unit.Id, slot, i)] = new Outlet(slot, position + rotation * (tips[i] * scale), rotation * direction);
             }
-            else if (barrel >= 0) linkedOutlets[(unit.Id, slot, barrel)] = outlets[(unit.Id, slot)];
+            else if (barrel >= 0) ports[(unit.Id, slot, barrel)] = outlets[(unit.Id, slot)];
         }
+
+        internal bool TryEffectOutlet(int unit, int slot, int barrel, out Outlet outlet) =>
+            alternatingOutlets.TryGetValue((unit, slot, barrel), out outlet) || TryOutlet(unit, slot, barrel, out outlet);
 
         internal bool TryOutlet(int unit, int slot, int barrel, out Outlet outlet) =>
             linkedOutlets.TryGetValue((unit, slot, barrel), out outlet) || TryOutlet(unit, slot, out outlet);

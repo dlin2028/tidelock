@@ -16,8 +16,10 @@ namespace Tide
             Unit Add(string key, float x, float y=100) => w.Add(w.Specs[key],0,new Vector2(x,y));
             void Step(int count) { for (int i=0; i<count; i++) w.Step(null); }
             Test.Check("field.catalog", w.Specs.Values.All(d=>!d.Cloak && d.Guns.All(g=>
-                g.Kind is not (ShotKind.Tractor or ShotKind.Disruptor) && g.Debuff is not (Debuff.Suppress or Debuff.Expose))),
-                "No invisible modifiers, cloak, forced displacement or shield multipliers in the current roster.");
+                (g.Kind != ShotKind.Tractor || d.Id == "3.assault3") &&
+                (g.Kind != ShotKind.Disruptor || d.Id == "2.specialist2") &&
+                (g.Debuff != Debuff.Suppress || d.Id is "3.specialist2" or "1.gunship3") && g.Debuff != Debuff.Expose)),
+                "Only the dedicated specialists can pull, disrupt shields or suppress reloads. No manual cloak.");
             var truck=Add("0.mobileshield2",60);
             var tank=Add("0.tank1",64);
             var far=Add("0.tank1",72);
@@ -53,7 +55,7 @@ namespace Tide
                 $"Patient {before} to {patient.HP}, cargo {delivery.Biomass}.");
             var cmd=Add("2.commander",50,180);
             Test.Check("field.optics",!w.CanEnhance(cmd,Test.RetiredTeleport) && !w.CanEnhance(cmd,Test.RetiredCloak) &&
-                w.Specs["2.silo4"].Vision==100*500f/256 && w.Specs["2.heavy2"].Guns[0].Range==20*500f/256,"Optical coverage replaces instant relocation.");
+                w.Specs["2.silo4"].Vision==160*Catalog.MapScale && w.Specs["2.heavy2"].Guns[0].Range==20*500f/256,"Optical coverage replaces instant relocation.");
             var flight=Add("0.airscout3",112,225);
             var plane=Add("0.airscout1",119,225);
             flight.Fuel=flight.Def.Fuel;

@@ -19,8 +19,26 @@ namespace Tide
                 // Use the same clearance, connectivity and partial-path rules as moving units.
                 if (!map.OceanMap)
                 {
+                    float shortest = float.MaxValue, longest = 0;
                     foreach (var p in bases)
-                        if (!Route(p, center, Layer.Land, 2)) return false;
+                    {
+                        if (!Route(p, objective, Layer.Land, 2)) return false;
+                        if (!geological || size < 300) continue;
+                        if (!Route(p, objective, Layer.Land, 6.8f)) return false;
+                        if (Paired || bases.Count != 2 || attempt == 3) continue;
+                        float distance = 0;
+                        Vector2 previous = p;
+                        foreach (var point in path)
+                        {
+                            distance += Vector2.Distance(previous, point);
+                            previous = point;
+                        }
+                        shortest = Mathf.Min(shortest, distance);
+                        longest = Mathf.Max(longest, distance);
+                    }
+                    // Equally fast heavies should contest the same mine within
+                    // a quarter of one another's travel time on asymmetric duels.
+                    if (longest > shortest * 1.25f) return false;
                 }
                 else
                 {

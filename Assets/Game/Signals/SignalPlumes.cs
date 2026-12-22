@@ -20,7 +20,7 @@ namespace Tide
         readonly struct Wake
         {
             public readonly Vector3 A, B;
-            public readonly float Start, End, Width, Life, Delay;
+            public readonly float Start, End, Width, Life, Delay, Foam;
             public readonly TrailStyle Style;
             public readonly PayloadCue Cue;
             public readonly Color Tint;
@@ -33,10 +33,11 @@ namespace Tide
                 Start = start;
                 End = end;
                 Width = Mathf.Min(look.Width, look.Radius * 2);
-                Life = look.Reach;
+                Life = look.Reach + WeaponTiming.TrailTime;
                 Delay = Mathf.Min(.16f, look.Length * (end - start) / (Vector3.Distance(a, b) * Life));
                 Style = look.Trail;
                 Cue = look.Cue;
+                Foam = Cue == PayloadCue.HeavyTorpedo ? .8f : Cue == PayloadCue.HiveScreen ? .44f : .6f;
                 Tint = Cue == PayloadCue.Corrosive ? Color.Lerp(Spindrift, CorrosiveVapor, .44f) :
                     Color.Lerp(Ivory, Spindrift, Style == TrailStyle.Foam ? .24f : Style == TrailStyle.Bubbles ? .73f : .45f);
                 Owner = owner;
@@ -102,6 +103,38 @@ namespace Tide
                 }
                 drawn++;
 
+                if (drawn < 2048)
+                {
+                    // Lighter pockets detach from the churn, spread sideways and
+                    // rise to the surface at different rates. Deep wakes stay below.
+                    int seed = Mathf.RoundToInt(span.End * 40);
+                    float offset = Hash01(seed, span.Owner + 3);
+                    float elapsed = clock - span.End;
+                    float lift = elapsed * (.43f + .85f * offset);
+                    Vector3 pocket = span.B + WakeNormal((span.B - span.A).normalized)
+                        * (width * (offset - .5f) * (1 + 5 * age));
+                    pocket.y = Mathf.Min(.026f, pocket.y + lift);
+                    float radius = width * (.55f + 1.5f * age) * (.6f + offset);
+                    float foam = detail * (.25f + .65f * span.Foam) * Mathf.SmoothStep(0, 1, elapsed * 8) *
+                        (1 - Mathf.SmoothStep(0, 1, age));
+                    var mesh = pocket.y < 0 ? fx : frame.Flight;
+                    mesh.Particle(Motif.Mist, pocket, radius * 1.65f, Opacity(span.Tint, foam), offset * 6 + age, 1);
+                    if (span.Foam >= .5f && drawn < 2047)
+                    {
+                        // Join consecutive pockets with a thin aerated core at screw depth.
+                        fx.Strip(Motif.Plume, start, end, a, b, Opacity(tail, span.Foam), Opacity(nose, span.Foam));
+                        drawn++;
+                    }
+                    drawn++;
+                    if (span.Foam > .6f && pocket.y >= 0 && drawn < 2048)
+                    {
+                        var edge = Vector3.ProjectOnPlane(span.B - span.A, Vector3.up).normalized * radius;
+                        mesh.Wake(pocket - edge, pocket + edge, radius, radius * .65f,
+                            Opacity(Ivory, foam * .7f), Opacity(Spindrift, foam * .4f));
+                        drawn++;
+                    }
+                }
+
                 bool heavy = span.Cue is PayloadCue.HiveScreen or PayloadCue.HeavyTorpedo;
                 float strength = (heavy ? .92f : .21f) * Mathf.Clamp01(1 + .58f * span.B.y);
                 if (strength > 0 && drawn < 2048)
@@ -144,6 +177,9 @@ namespace Tide
                 };
                 Life = lifetime * Mathf.Clamp(.69f + .33f * look.Reach, .85f, 1.28f);
                 if (path.Cue == PayloadCue.Marker) Life *= .58f;
+                // Neighbouring exhaust parcels cool at different rates, so the
+                // trail breaks apart gradually instead of leaving a dotted line.
+                Life += WeaponTiming.TrailTime * (.54f + .46f * Hash01(seed, 9));
                 Tint = path.Cue switch
                 {
                     PayloadCue.EstuarySalvo => Color.Lerp(Vapor, Soot, .35f + boost * .62f),
@@ -186,7 +222,10 @@ namespace Tide
                 if (!Friendly(viewer, puff.Owner) && !world.Lit(viewer, Xz(point))) continue;
                 float size = (.159f + spread * .427f) * puff.Scale * (1 + .35f * offset);
                 float opacity = Mathf.Min(1, t * 19) * .226f * (1 - t) * (1 - t);
-                frame.Flight.Puff(point, size, Opacity(puff.Tint, opacity), puff.Seed, t);
+                // Rotate each parcel independently as it cools and spreads.
+                float turn = 6.28f * Hash01(puff.Seed, 21) + offset * t * 2;
+                var mask = (puff.Seed & 3) == 0 ? Motif.Mist : Motif.Smoke;
+                frame.Flight.Particle(mask, point, size, Opacity(puff.Tint, opacity * 1.2f), turn, 1 + offset * .47f);
                 drawn++;
             }
             if (kept < exhaust.Count) exhaust.RemoveRange(kept, exhaust.Count - kept);

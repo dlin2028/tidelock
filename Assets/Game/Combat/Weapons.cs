@@ -19,7 +19,7 @@ namespace Tide
 
         private Mount NewMount(Unit u, int slot)
         {
-            float pitch = Mount.RestPitch(u.Role, slot);
+            float pitch = Mount.RestPitch(u.Def, slot, ReplayVersion);
             float yaw = u.Facing + (CombatGunAt(u, slot)?.Bearing ?? 0);
             return new Mount { Yaw = yaw, PrevYaw = yaw, Pitch = pitch, PrevPitch = pitch };
         }
@@ -46,7 +46,13 @@ namespace Tide
             Catalog.MatchCycle(combatCommanderMissile, 6000, 5.1f);
             Catalog.MatchCycle(combatCommanderPulse, 100, 1);
             Catalog.MatchCycle(combatOvercharge, 1250, 3.3f);
+            if (CurrentBalance) combatOvercharge.Splash = 2.5f * Catalog.MapScale;
             ConfigureDirectFire(combatOvercharge);
+            if (Simulation67)
+            {
+                combatCommanderMissile.ReferenceBallistics = true;
+                combatCommanderMissile.Splash = 2 * Catalog.MapScale;
+            }
             ConfigureBeam(combatCommanderPulse);
             foreach (Spec spec in Specs.Values)
             {
@@ -87,6 +93,9 @@ namespace Tide
             gun.Kind == ShotKind.Torpedo || gun.Kind == ShotKind.AntiTorpedo || CombatManual(gun) ||
             (gun.Hits & Targets.Sub) != 0;
 
+        // Keep tracking during a brownout. Firing still requires power.
+        private bool CanTrack(Unit u) => u.Enabled && (u.Active || ReplayVersion >= PowerRecoveryVersion && u.PowerStarved);
+
         private void CombatArmament(Unit u, int index)
         {
             if (!u.Ready || u.Launch != null || u.Owner < 0 || u.Def.Debris) return;
@@ -104,6 +113,7 @@ namespace Tide
             bool coordinate = order != null && order.Kind == ActionKind.Coordinate;
             bool directed = order != null && (order.Kind == ActionKind.Attack || order.Kind == ActionKind.Ground || coordinate);
             bool synchronized = !coordinate || Tick >= order.Started;
+            bool canTrack = CanTrack(u);
 
             for (int slot = 0; slot < u.Mounts.Length; slot++)
             {
@@ -120,7 +130,8 @@ namespace Tide
                 {
                     mount.Burst = 0;
                     mount.Cooldown = CombatReload(u, gun);
-                    continue;
+                    if (u.Powered || !canTrack) continue;
+                    live = false;
                 }
                 if (mount.DisabledUntil > Tick)
                 {
@@ -132,15 +143,15 @@ namespace Tide
                     flight.Mode == FlightMode.Approach))
                 {
                     mount.Target = mount.Burst = 0;
-                    if (u.Role != Role.Fighter && u.Target == 0 && u.First == null && u.Powered && !u.Paused &&
+                    if (u.Role != Role.Fighter && u.Target == 0 && u.First == null && canTrack && !u.Paused &&
                         u.Stance != 2 && gun != null && !CombatManual(gun) && !CombatIntercepts(gun))
                         u.Target = CombatAcquire(u, gun, ignoreArc: bomber)?.Id ?? 0;
                     continue;
                 }
-                if (gun == null || !u.Powered || CombatManual(gun) || !CombatCanUseGun(u, gun)) continue;
+                if (gun == null || !canTrack || CombatManual(gun) || !CombatCanUseGun(u, gun)) continue;
                 if (CombatIntercepts(gun))
                 {
-                    if (u.Stance != 2 && mount.Cooldown <= 0f) CombatIntercept(u, mount, gun, slot);
+                    if (u.Powered && u.Stance != 2 && mount.Cooldown <= 0f) CombatIntercept(u, mount, gun, slot);
                     continue;
                 }
 
@@ -187,7 +198,7 @@ namespace Tide
                     mount.Burst = 0;
                     if (mount.Cooldown == 0f && gun.Kind is not (ShotKind.Bomb or ShotKind.Torpedo))
                     {
-                        float rest = Mount.RestPitch(u.Role, slot);
+                        float rest = Mount.RestPitch(u.Def, slot, ReplayVersion);
                         mount.Returning = mount.Pitch != rest || Mathf.Abs(Mathf.DeltaAngle(mount.Yaw, u.PrevFacing + gun.Bearing)) > .001f;
                         if (mount.Returning) CombatTraverse(mount, gun, u.Facing + gun.Bearing, rest);
                         else mount.Yaw = u.Facing + gun.Bearing;
@@ -217,8 +228,6 @@ namespace Tide
 
                 if (mount.Target != (target?.Id ?? 0)) mount.BraceStart = -1;
                 mount.Target = target == null ? 0 : target.Id;
-                if (tracking && !(live && gun.Sweeping) && (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f))
-                    FiringPose.Prime(mount, gun, Tick, synchronized ? 0 : (order.Started - Tick) * Dt);
                 bool aligned = true;
                 if (bomber && gun.Kind == ShotKind.Bomb)
                 {
@@ -226,6 +235,9 @@ namespace Tide
                     mount.Pitch = 0;
                 }
                 else aligned = tracking && AimAt(u, mount, gun, target, origin, point, slot == 0 ? index : -1);
+                if (!u.Powered) continue;
+                if (tracking && !(live && gun.Sweeping) && (!gun.Stationary || u.Velocity.sqrMagnitude <= .25f))
+                    FiringPose.Prime(mount, gun, Tick, synchronized ? 0 : (order.Started - Tick) * Dt);
                 if (gun.Battery && mount.Burst == 0)
                 {
                     if (!aligned || (gun.Stationary && u.Velocity.sqrMagnitude > .25f) || mount.Cooldown > .61f)
@@ -251,14 +263,37 @@ namespace Tide
                     if (u.Def.Id == "0.bastion4" && slot == 3 && mount.Burst == 0 &&
                         u.Mounts[1].Fired >= 0 && Tick - u.Mounts[1].Fired < 3) continue;
                     if (runWeapon && !BomberRelease(u, run, mount, gun, origin.y - point.y)) continue;
+                    if (gun.ChargeCost > 0 && mount.Burst == 0)
+                    {
+                        if (mount.Charged < gun.ChargeCost) continue;
+                        mount.Charged = 0;
+                    }
                     int volley = Mathf.Max(1, gun.Salvo);
                     if (mount.Burst <= 0) mount.Burst = volley;
                     mount.Burst--;
                     mount.Cooldown = mount.Burst > 0 ? Mathf.Max(Dt, gun.SalvoDelay) : CombatReload(u, gun);
                     if (mount.Burst == 0 && Tick < u.SuppressedUntil) mount.Cooldown *= 1.2f;
-                    float damage = gun.Damage * (u.Has(Enhancement.Damage) ? 1.35f : 1f);
+                    float damage = gun.Damage;
+                    if (u.Def.StagedEngineering)
+                    {
+                        if (slot == 0 && u.Def.Faction == 0 && u.CombinedGun) damage *= 2;
+                    }
+                    else if (u.Has(Enhancement.Damage)) damage *= 1.35f;
                     mount.BraceStart = -1;
-                    if (aligned) CombatFire(u, gun, target, origin, point, damage, slot);
+                    if (aligned)
+                    {
+                        CombatFire(u, gun, target, origin, point, damage, slot);
+                        if (u.Def.Id == "1.specialist2")
+                        {
+                            Kill(u);
+                            return;
+                        }
+                        if (u.Def.Id == "3.specialist2")
+                        {
+                            u.Cloaked = false;
+                            u.Cooldown = 3;
+                        }
+                    }
                     else sweepDamage = damage;
                 }
                 if (gun.TracksBeam && (live || gun.BeamTicks == 0 || mount.Fired == Tick))
@@ -291,9 +326,12 @@ namespace Tide
 
         private float CombatReload(Unit u, Gun gun)
         {
+            if (u.Def.StagedEngineering && gun == u.Def.Guns[0] && u.Def.Faction != 0 &&
+                (u.CombinedGun || u.Has(Enhancement.Damage)))
+                return Mathf.Max(Dt, (gun.Reload - (gun.Salvo - 1) * gun.SalvoDelay) * .5f);
             if (u.Layer == Layer.Air && u.Def.Fuel > 0f && u.Fuel <= 0f) return Mathf.Max(Dt, gun.Reload * 1.7f);
             if (u.Def.Building && (u.Role == Role.Artillery || u.Role == Role.Supergun))
-                return Mathf.Max(Dt, gun.Reload * (1f - .45f * u.DiscountEnergy));
+                return Mathf.Max(Dt, gun.Reload * (1f - (Simulation67 ? u.ReloadDiscount : .45f * u.DiscountEnergy)));
             return Mathf.Max(Dt, gun.Reload);
         }
 
@@ -451,10 +489,16 @@ namespace Tide
             }
         }
 
+        internal float MinimumChargeEnergy(Unit u)
+        {
+            bool enhanced = u.Def.Faction == 2 && u.Has(Enhancement.Special);
+            return CurrentBalance ? (enhanced ? 3750 : 7500) : (enhanced ? 330 : 650);
+        }
+
         private void CombatCharge(Unit u, Unit target, Vector2 pos, bool automatic = false)
         {
             bool enhanced = u.Def.Faction == 2 && u.Has(Enhancement.Special);
-            float cost = enhanced ? 330f : 650f;
+            float cost = MinimumChargeEnergy(u);
             if (!u.Powered || u.Cooldown > .001f || Players[u.Owner].Energy < cost || !CombatCanUseGun(u, combatOvercharge)) return;
 
             Vector3 point;
@@ -465,11 +509,22 @@ namespace Tide
             }
             else if (!CombatGroundPoint(u, combatOvercharge, pos, out point)) return;
 
+            float damage = combatOvercharge.Damage * (enhanced ? 1.28f : 1f);
+            if (CurrentBalance)
+            {
+                // Commit energy at launch, shared by automatic and manual targeting.
+                float ratio = enhanced ? 3 : 6;
+                float needed = target == null || target.Def.Building || target.Role == Role.Commander
+                    ? combatOvercharge.Damage : target.HP + target.Shield;
+                float budget = .9f * Players[u.Owner].Energy / ratio;
+                damage = Mathf.Clamp(Mathf.Min(needed, budget), combatOvercharge.Damage, 15000);
+                cost = damage * ratio;
+            }
             Players[u.Owner].Energy -= cost;
             float delay = (automatic ? 5f : combatOvercharge.Reload);
             u.Cooldown = enhanced ? 3.1f : delay;
             Vector3 origin = CombatMuzzle(u, combatOvercharge);
-            CombatFire(u, combatOvercharge, target, origin, point, combatOvercharge.Damage * (enhanced ? 1.28f : 1f), 0);
+            CombatFire(u, combatOvercharge, target, origin, point, damage, 0);
         }
 
         // Orders commit ammunition and aim immediately. Moving launchers supply

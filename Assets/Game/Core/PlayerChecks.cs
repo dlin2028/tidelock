@@ -49,6 +49,26 @@ namespace Tide
         void StartDiagnostics()
         {
             var args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-tidelockGuide") >= 0)
+            {
+                OpenGuide();
+                return;
+            }
+            bool impacts = Array.IndexOf(args, "-tidelockImpacts") >= 0;
+            if (impacts || Array.IndexOf(args, "-tidelockWeapons") >= 0)
+            {
+                OpenGuide(W.Find(0, impacts ? Role.Artillery : Role.Tank));
+                if (guideSelected?.Mounts.Length > 0)
+                {
+                    SelectGuideTab(GuideMode.Weapon);
+                    if (impacts)
+                    {
+                        effectPhase = WeaponPhase.Impact;
+                        PreviewPhase(new DemoCycle(guideSelected.Spec, guideSelected.Weapon.Gun));
+                    }
+                }
+                return;
+            }
             int art = Array.IndexOf(args, "-tidelockArt");
             if (art >= 0 && art + 1 < args.Length)
             {
@@ -108,6 +128,10 @@ namespace Tide
             Application.targetFrameRate = 40;
             for (int i = 0; i < 12; i++) yield return null;
             if (!CheckRendering()) yield break;
+            var lobby = LobbyCreateMatch(false).Config;
+            if (lobby.StartMass != Setup.InitialMass || lobby.StartEnergy != Setup.InitialEnergy)
+                throw new Exception("The scene's lobby reserves differ from a fresh match");
+            Debug.Log($"TIDE PASS Lobby reserves {lobby.StartMass} mass, {lobby.StartEnergy} energy");
             if (!InLesson) Begin(Setup.GuidedMatch());
             yield return new WaitForSecondsRealtime(.8f);
             var commander = Lead;
@@ -120,6 +144,12 @@ namespace Tide
             OpenGuide();
             for (int i = 0; i < 24; i++) yield return null;
             yield return Capture(directory, "guide");
+            if (guideExpanded || guideSelected == null || inspected != guideSelected.Spec)
+                throw new Exception("The guide did not start with a visible unit beside the roster");
+            ShowGuideGrid(true);
+            for (int i = 0; i < 6; i++) yield return null;
+            yield return Capture(directory, "guide-grid");
+            ShowGuideGrid(false);
             guideQuery = "recon buggy";
             guideDirty = true;
             yield return null;
@@ -145,8 +175,28 @@ namespace Tide
             demoTime = 1.26f;
             yield return Capture(directory, "guide-impact");
             if (guideTarget == null || guideMode != GuideMode.Weapon) throw new Exception("Weapon tab lost its opponent");
+            var mount = guideSelected.Weapon;
+            effectPhase = WeaponPhase.Impact;
+            PreviewPhase(new DemoCycle(inspected, mount.Gun));
+            float pausedTime = demoTime;
+            yield return Capture(directory, "guide-loop");
+            if (!inspection || !demoPaused || demoTime != pausedTime || signals.GuideRounds.Count != 0)
+                throw new Exception("Impact loop lost the paused frame or kept a spent projectile");
+            var currentEntry = guideSelected;
+            var currentTarget = guideTarget;
+            float scroll = guideScroll;
+            ToggleGuideFullScreen();
+            yield return Capture(directory, "guide-full");
             GuideBack();
-            if (guideQuery != "tank") throw new Exception("Leaving inspection lost the search");
+            yield return Capture(directory, "guide-restored");
+            if (guideExpanded || guideSelected != currentEntry || guideTarget != currentTarget || guideScroll != scroll ||
+                !demoPaused || demoTime != pausedTime || guideQuery != "tank" || effectPhase != WeaponPhase.Impact)
+                throw new Exception("Returning to the roster lost the search, selection or weapon playback");
+            GuideFocus(W.Specs["0.cruiser2"]);
+            SelectGuideTab(GuideMode.Weapon, 2);
+            yield return Capture(directory, "guide-mounts");
+            if (guideExpanded || !guideResults.Contains(guideSelected) || inspected != W.Specs["0.cruiser2"])
+                throw new Exception("A unit opened from outside the search was missing from the split view");
             Debug.Log("TIDE PASS Guide " + guideEntries.Count + " entries and tank producer");
             ResumeMatch();
             yield return null;
@@ -159,6 +209,9 @@ namespace Tide
                 throw new Exception("Construction should begin with land production");
             Rect orders = HudOrderBounds(true);
             Rect body = DeckBody(HudWorkbenchBounds(orders));
+            HudToggleDrawer(HudDrawer.Upgrades);
+            yield return Capture(directory, "commander-upgrades", new Vector2(body.xMax - 70, body.y + 12));
+            DismissHudDrawer();
             Vector2 PlanPoint(int i) => PlanCell(StripInterior(PlanLane(body)), i).center;
             Vector2 OrderPoint(int x, int y) => OrderCell(orders, new OrderOptions(hudSelected, Local), x, y).center;
             yield return Capture(directory, "orders-hover", OrderPoint(2, 1));
@@ -169,7 +222,7 @@ namespace Tide
             if (hudDrawer != HudDrawer.Map || hudTab != HudTab.Equipment || HudDrawerRect.Overlaps(HudToolRect))
                 throw new Exception("Map displaced the orders or build controls");
             DismissHudDrawer();
-            Debug.Log("TIDE PASS Orders beside Build, attack preview and map");
+            Debug.Log("TIDE PASS Actions beside Build, attack preview and map");
             SelectCategory(BuildCategory.Eco);
             yield return Capture(directory, "catalog-eco");
             if (hudSpecs.Count == 0 || hudSpecs.Exists(d => HudCategory(d) != BuildCategory.Eco))
@@ -278,7 +331,7 @@ namespace Tide
             hudDrawer = HudDrawer.Selection;
             yield return Capture(directory, "selection");
             hudDrawer = HudDrawer.Priorities;
-            hudTab = HudTab.Systems;
+            hudTab = HudTab.Orders;
             yield return Capture(directory, "priorities");
             DismissHudDrawer();
             hudTab = HudTab.Basics;
@@ -328,6 +381,32 @@ namespace Tide
             yield return Capture(directory, "sandbox-enemy");
             Debug.Log("TIDE PASS Sandbox enemy placement");
             CancelTool();
+            Selected.Clear();
+            var launcher = W.Add(W.Specs["0.missile2"], Local, home + Vector2.right * 9);
+            Selected.Add(launcher.Id);
+            SyncDeckSelection();
+            yield return null;
+            Vector2 launch = new Vector2(orders.xMax - 150, orders.y + 12);
+            yield return Capture(directory, "launcher-empty", launch);
+            if (hudTab != HudTab.Equipment || hoveredOrder?.Kind != ActionKind.Missile || GridVisible(launcher))
+                throw new Exception("Empty launcher lost its action or opened the sandbox spawn grid");
+            launcher.Ammo = 1;
+            ActivateOrder(ActionKind.Missile);
+            yield return Capture(directory, "launch-missile", launch);
+            if (Tool != ActionKind.Missile || hudTab != HudTab.Equipment)
+                throw new Exception("Launch missile should leave Build open");
+            CancelTool();
+            Selected.Clear();
+            var generator = W.Add(W.Find(0, Role.Generator), Local, home + Vector2.left * 12);
+            Selected.Add(generator.Id);
+            yield return null;
+            yield return Capture(directory, "structure-upgrade", new Vector2(body.xMax - 80, body.y + 40));
+            if (hudTab != HudTab.Equipment || previewSpec?.Id != generator.Def.Upgrade)
+                throw new Exception("The generator's upgrade is missing from Build");
+            W.Refit(generator, W.Find(0, Role.Generator, 3));
+            SyncDeckSelection();
+            if (hudTab != HudTab.Orders) throw new Exception("Final upgrade did not return to Actions");
+            Debug.Log("TIDE PASS Missile actions and structure upgrades in Build");
             Selected.Clear();
             Selected.Add(W.Add(W.Specs["0.frigate1"], 0, new Vector2(250, 250)).Id);
             Selected.Add(W.Add(W.Specs["0.submarine1"], 0, new Vector2(295, 310)).Id);

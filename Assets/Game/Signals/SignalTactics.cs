@@ -336,6 +336,9 @@ namespace Tide
 
         static float IconOpacity(float detail) => Mathf.Clamp01((1 - detail) * 1.45f);
 
+        // Finish the selection handoff when icons and models reach equal opacity.
+        static float SelectedIconOpacity(float transition) => Mathf.Clamp01(2 * transition);
+
         void DrawUnits(Game game, float detail, CameraFrame frame)
         {
             float transition = IconOpacity(detail);
@@ -407,8 +410,9 @@ namespace Tide
             bool commander = unit.Role == Role.Commander;
             float baseRadius = commander ? 12 : unit.Def.Tier >= 4 ? 11 : 9.4f;
             float radius = baseRadius * Mathf.Lerp(.76f, 1, detail);
+            float iconOpacity = selected ? SelectedIconOpacity(transition) : transition;
 
-            if (transition > .03f)
+            if (iconOpacity > .03f)
             {
                 bool full = frame.SpaceFor(p) || (selected && selectedIds.Count == 1) || commander || unit.Def.Tier >= 4;
                 if (frame.GlyphInk != null)
@@ -416,15 +420,15 @@ namespace Tide
                     var key = (unit.Def, team, selected, full);
                     if (!frame.Glyphs.TryGetValue(key, out var marks))
                     {
-                        DrawIcon(glyph, Vector2.zero, unit.Def, baseRadius * .76f, team, 1, full);
+                        DrawIcon(glyph, Vector2.zero, unit.Def, baseRadius * .76f, team, 1, full, selected);
                         Vector2[] overview = glyph.OverviewPositions();
-                        DrawIcon(glyph, Vector2.zero, unit.Def, baseRadius, team, 1, full);
+                        DrawIcon(glyph, Vector2.zero, unit.Def, baseRadius, team, 1, full, selected);
                         marks = new GlyphBatch(glyph.Bake(overview), selected ? frame.SelectedInk : frame.GlyphInk);
                         frame.Glyphs.Add(key, marks);
                     }
                     canvas.Stamp(marks, p);
                 }
-                else DrawIcon(canvas, p, unit.Def, radius, team, transition, full);
+                else DrawIcon(canvas, p, unit.Def, radius, team, iconOpacity, full, selected);
             }
             bool construction = unit.Def.Building && (unit.Progress < 1 || unit.Project > .001f) &&
                 game.ViewerOwns(unit) && game.ShowAllOrders;
@@ -444,7 +448,8 @@ namespace Tide
                 unit.Ready && unit.Def.Building && friendly && unit.Powered;
             if (!selected && !showWork && !showHealth && !powerWarning && !showEconomy) return;
 
-            float bottom = DrawFootprint(frame, unit, game.Alpha, position, p, radius + 6.5f, transition, team, selected);
+            float bottom = DrawFootprint(frame, unit, game.Alpha, position, p, radius + 6.5f, transition, team,
+                selected ? 1 - iconOpacity : 0);
             Vector2 status = new Vector2(p.x, bottom + 2);
             float size = commander ? 52f : (selected || construction) ? 42f : 32f;
             if (showHealth)
@@ -477,15 +482,12 @@ namespace Tide
             if (showEconomy) DrawEconomyLabel(frame, unit, status);
         }
 
-        static void DrawIcon(SignalCanvas canvas, Vector2 p, Spec def, float radius, Color team, float transition, bool full)
+        static void DrawIcon(SignalCanvas canvas, Vector2 p, Spec def, float radius, Color team, float opacity,
+            bool full, bool selected)
         {
-            if (full)
-                SignalGlyph.Unit(canvas, p, def, radius, Opacity(team, transition), Opacity(NearBlack, .94f * transition));
-            else
-            {
-                canvas.Fill(p - Vector2.one * 2.25f, 4.5f, 4.5f, Opacity(NearBlack, .83f * transition));
-                canvas.Fill(p - Vector2.one * 1.3f, 2.6f, 2.6f, Opacity(team, transition));
-            }
+            Color face = selected ? Color.Lerp(team, Color.white, .48f) : team;
+            SignalGlyph.Unit(canvas, p, def, radius, Opacity(face, opacity), Opacity(NearBlack, opacity),
+                selected, compact: !full);
         }
 
         static void DrawPowerWarning(SignalCanvas canvas, ref Vector2 status, float detail)
@@ -512,54 +514,52 @@ namespace Tide
         }
 
         static readonly Quaternion CornerPlane = Quaternion.Euler(90, 0, 0);
+        const float MaxCornerPixel = .1f;
 
         float DrawFootprint(CameraFrame frame, Unit unit, float alpha, Vector3 position, Vector2 point, float iconExtent,
-            float transition, Color team, bool selected)
+            float transition, Color team, float cornerOpacity)
         {
             SignalCanvas canvas = frame.Canvas;
             float iconBottom = point.y + iconExtent;
-            float pixel = canvas.UnitsPerPixel(position);
-            if (pixel <= 0) return iconBottom;
-            float scale = unit.Role switch
-            {
-                Role.Walker => 1.62f,
-                Role.Commander => 1.4f,
-                Role.Heavy => 1.9f,
-                Role.Tank => 1.56f,
-                _ => unit.Layer == Layer.Naval || unit.Layer == Layer.Sub ? 1.75f : 1.15f
-            };
-            float halfSize = Mathf.Max(13 * pixel, unit.Def.Radius * scale + 5 * pixel);
-            float extent = Mathf.Lerp(halfSize, iconExtent * pixel, transition);
+            if (transition >= 1 || canvas.UnitsPerPixel(position) <= 0) return iconBottom;
 
-            float edge = canvas.Project(position - frame.GroundForward * (extent * Mathf.Sqrt(2))).y;
-            float bottom = Mathf.Max(iconBottom, edge);
-            if (!selected) return bottom;
+            float radius = unit.Def.Radius;
+            Bounds bounds = fleet?.SelectionBounds(unit.Def) ?? new Bounds(Vector3.zero, Vector3.one * (2 * radius));
+            Vector2 half = new Vector2(bounds.extents.x, bounds.extents.z) + Vector2.one * (.25f * radius);
+            Vector3 offset = new Vector3(bounds.center.x, 0, bounds.center.z);
 
-            Quaternion rotation = Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0);
-            Vector3 center = position;
-            if (fleet?.SelectionPose(unit.Id) is UnityEngine.Pose model)
-            {
-                center = Vector3.Lerp(model.position, position, transition);
-                rotation = Quaternion.Slerp(model.rotation, rotation, transition);
-            }
-            Matrix4x4 plane = Matrix4x4.TRS(center, rotation * CornerPlane, Vector3.one * extent);
+            // Status bars clear the footprint at any heading, then follow the strategic icon.
+            float reach = (half + new Vector2(Mathf.Abs(offset.x), Mathf.Abs(offset.z))).magnitude;
+            float edge = canvas.Project(position - frame.GroundForward * reach).y;
+            float bottom = Mathf.Lerp(Mathf.Max(iconBottom, edge), iconBottom, transition);
+            if (cornerOpacity <= 0) return bottom;
+
+            var model = fleet?.SelectionPose(unit.Id) ?? new UnityEngine.Pose(position,
+                Quaternion.Euler(0, Mathf.LerpAngle(unit.PrevFacing, unit.Facing, alpha), 0));
+            Vector3 center = model.position + model.rotation * offset;
+            Matrix4x4 plane = Matrix4x4.TRS(center, model.rotation * CornerPlane, new Vector3(half.x, half.y, 1));
             if (frame.GlyphInk != null)
             {
                 if (!frame.Corners.TryGetValue(team, out var corners))
                 {
-                    DrawCorners(glyph, 0, 1, team);
+                    DrawCorners(glyph, 0, Vector2.one, team);
                     Vector2[] offsets = glyph.OverviewPositions();
-                    DrawCorners(glyph, 1, 0, team);
+                    DrawCorners(glyph, 1, Vector2.zero, team);
                     corners = new GlyphBatch(glyph.Bake(offsets), frame.CornerInk);
                     frame.Corners.Add(team, corners);
                 }
                 canvas.Stamp(corners, plane);
             }
-            else DrawCorners(canvas, 1, pixel * frame.CornerWeight / extent, team, plane);
+            else
+            {
+                float pixel = Mathf.Min(canvas.UnitsPerPixel(center), MaxCornerPixel * Mathf.Min(half.x, half.y));
+                DrawCorners(canvas, 1, new Vector2(pixel / half.x, pixel / half.y), team, plane, cornerOpacity);
+            }
             return bottom;
         }
 
-        static void DrawCorners(SignalCanvas canvas, float extent, float pixel, Color team, Matrix4x4? plane = null)
+        static void DrawCorners(SignalCanvas canvas, float extent, Vector2 pixel, Color team, Matrix4x4? plane = null,
+            float opacity = 1)
         {
             void Stroke(Vector2 p, float width, float height, Color color)
             {
@@ -576,16 +576,16 @@ namespace Tide
             Color accent = Color.Lerp(team, Ivory, .46f);
             for (int layer = 0; layer < 2; layer++)
             {
-                float inset = layer * pixel;
-                float width = 1.8f * pixel + 2 * (pixel - inset);
-                float length = .3f * extent + 3.8f * pixel - 2 * inset;
-                Color color = layer == 0 ? NearBlack : accent;
+                Vector2 inset = layer * pixel;
+                Vector2 width = (3.8f - 2 * layer) * pixel;
+                Vector2 length = Vector2.one * (.5f * extent) - 2 * inset;
+                Color color = Opacity(layer == 0 ? NearBlack : accent, opacity);
                 for (int x = -1; x <= 1; x += 2)
                 for (int y = -1; y <= 1; y += 2)
                 {
-                    Vector2 tip = new Vector2(x, y) * (extent - inset);
-                    Stroke(tip, -x * length, -y * width, color);
-                    Stroke(tip - new Vector2(0, y * width), -x * width, -y * (length - width), color);
+                    Vector2 tip = new Vector2(x * (extent - inset.x), y * (extent - inset.y));
+                    Stroke(tip, -x * length.x, -y * width.y, color);
+                    Stroke(tip - new Vector2(0, y * width.y), -x * width.x, -y * (length.y - width.y), color);
                 }
             }
         }

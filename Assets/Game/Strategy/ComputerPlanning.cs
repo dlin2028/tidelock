@@ -10,19 +10,23 @@ namespace Tide
             public readonly List<Unit> Buildings=new List<Unit>();
             public readonly HashSet<int> Claimed=new HashSet<int>();
             public readonly List<(Vector2 point,Spec spec)> Sites=new List<(Vector2,Spec)>();
-            public float Mass, Energy, Drain, PendingPower, MassRoom, EnergyRoom, Production;
+            public float Mass, Energy, Drain, PendingPower, MassRoom, EnergyRoom, Production, AirPower;
+            float massReserve, energyReserve;
             public int Extracting, PowerProjects, Paths, BusyFactories, NextShore;
             public bool LandRoute, Surveyed, UpgradingMass;
             public bool Spare => MassRoom>4 && EnergyRoom>35;
+            public bool AirPowerReady => Energy-Drain>=80;
 
-            public void Reset(Player player)
+            public void Reset(Player player,bool adaptive)
             {
                 Buildings.Clear();
                 Claimed.Clear();
                 Sites.Clear();
-                Mass=Energy=Drain=PendingPower=Production=0;
+                Mass=Energy=Drain=PendingPower=Production=AirPower=0;
                 MassRoom=(player.Mass-45)/12-player.MassDemand;
                 EnergyRoom=(player.Energy-320)/12-player.EnergyDemand;
+                massReserve=adaptive ? Mathf.Max(0,player.Mass-45) : 0;
+                energyReserve=adaptive ? Mathf.Max(0,player.Energy-320) : 0;
                 Extracting=PowerProjects=BusyFactories=0;
                 UpgradingMass=false;
                 Paths=8;
@@ -53,17 +57,25 @@ namespace Tide
             public bool Affordable(Spec product,float power)
             {
                 float rate=Rate(product.Work,power);
-                return MassRoom>=product.Mass*rate && EnergyRoom>=product.Energy*rate;
+                return CanSpend(product.Mass,product.Energy,rate,0);
             }
 
             static float Rate(float work,float power) => 1/Mathf.Max(12,work/Mathf.Max(1,power));
 
-            public bool Fund(float mass,float energy,float work,float power,bool essential=false)
+            bool CanSpend(float mass,float energy,float rate,float upkeep)
+            {
+                // Spread reserves over longer orders. A full energy store can
+                // hide a shortfall for a few seconds of a 100-second bomber.
+                float excess=1f/12-Mathf.Max(rate,1f/45);
+                return MassRoom>=mass*rate+massReserve*excess && EnergyRoom>=energy*rate+energyReserve*excess+upkeep;
+            }
+
+            public bool Fund(float mass,float energy,float work,float power,bool essential=false,float upkeep=0)
             {
                 float rate=Rate(work,power);
-                if (!essential && (MassRoom<mass*rate || EnergyRoom<energy*rate)) return false;
+                if (!essential && !CanSpend(mass,energy,rate,upkeep)) return false;
                 MassRoom-=mass*rate;
-                EnergyRoom-=energy*rate;
+                EnergyRoom-=energy*rate+upkeep;
                 return true;
             }
 
@@ -87,6 +99,7 @@ namespace Tide
             if (unit.Def.Factory!=Branch.None)
             {
                 plan.Production+=unit.Def.Power;
+                if (unit.Def.Factory==Branch.Air) plan.AirPower+=unit.Def.Power;
                 if (unit.Queue.Count>0 && unit.Upgrade.Length==0) plan.BusyFactories++;
             }
             if (unit.Role==Role.Extractor && unit.Upgrade.Length>0) plan.UpgradingMass=true;
@@ -132,17 +145,40 @@ namespace Tide
             var commander=Get(player.Commander);
             if (commander!=null && !commander.AutoCharge) StrategySend(commander,ActionKind.AutoCharge);
 
-            bool surplus=brain.Elite!=null && plan.Mass>35 && player.Mass>player.MassCap*.6f &&
+            bool surplus=!brain.Legacy && plan.Mass>35 && player.Mass>player.MassCap*.6f &&
                 player.MassDemand<plan.Mass*.8f;
-            if (!surplus && !plan.UpgradingMass && Tick>180/tech && plan.Spare &&
+            if (AdaptiveStrategy && player.Count<Config.Cap)
+            {
+                StrategyResearch(player,brain,tech);
+                // Use the new production lines before spending their budget on
+                // more extractors, assistants or lower-tier replacements.
+                StrategyFactories(player,brain,advanced:true);
+            }
+            bool invest=AdaptiveStrategy ? plan.Mass>=13 || player.Mass>800 : !surplus;
+            if (invest && !plan.UpgradingMass && Tick>180/tech && plan.Spare &&
                 player.Energy>350 && brain.Threat==null) StrategyInvest(brain,home,tech);
 
             foreach (var worker in brain.Workers)
             {
                 if (worker.Launch!=null || worker.Paused || worker.Off || worker.Enhancing!=Enhancement.None) continue;
+                if (worker.Def.Deputy && worker.First == null && plan.Spare && brain.Threat == null &&
+                    player.Energy > 1700 && player.Mass > 400)
+                {
+                    Enhancement upgrade = worker.Enhancements.Count switch
+                    {
+                        0 => Enhancement.Industry,
+                        1 => Enhancement.Shield,
+                        _ => Enhancement.Range
+                    };
+                    if (CanEnhance(worker, upgrade) && (!AdaptiveStrategy || StrategyFundEnhancement(worker,upgrade,plan)))
+                    {
+                        StrategySend(worker, ActionKind.Enhance, value:(int)upgrade);
+                        continue;
+                    }
+                }
                 bool leader=worker.Role==Role.Commander;
                 bool local=(worker.Pos-home).sqrMagnitude<65*65;
-                if (leader && brain.Elite!=null && EliteCommander(worker,brain,player,home,enemy)) continue;
+                if (leader && !brain.Legacy && EliteCommander(worker,brain,player,home,enemy)) continue;
                 var order=worker.First;
                 if (!worker.Def.Building && worker.LastHit>Tick-40 && (!leader || worker.HP<worker.MaxHP*.55f))
                 {
@@ -162,6 +198,7 @@ namespace Tide
                     partner.Ready && partner.Queue.Count==0 && partner.Upgrade.Length==0))
                     StrategySend(worker,ActionKind.Stop);
 
+                if (AdaptiveStrategy && worker.Def.Reinforcement && StrategyFieldEngineer(worker,brain)) continue;
                 if (StrategyResume(worker,brain)) continue;
                 if (player.Count>=Config.Cap || worker.Def.Building)
                 {
@@ -173,15 +210,28 @@ namespace Tide
 
                 float grid=plan.Energy+plan.PendingPower-plan.Drain;
                 float demand=Mathf.Max(85,7*plan.Mass+20);
-                if (brain.Elite!=null)
+                if (!brain.Legacy)
                     demand=Mathf.Max(110,Mathf.Max(plan.Mass*5.8f,player.EnergyDemand*1.13f));
+                // Include the larger aircraft and strategic production loads, even during a stall.
+                if (CurrentBalance)
+                    demand=Mathf.Max(demand,Mathf.Max(12*plan.Mass,1.15f*player.EnergyDemand-plan.Drain));
+                // Combat aircraft draw several times the energy per build power of armor.
+                if (AdaptiveStrategy) demand=Mathf.Max(demand,8*plan.Mass+6*plan.AirPower);
                 bool crisis=plan.EnergyRoom<0 && player.Energy<600 || grid<45;
                 int mines=brain.Count(Role.Extractor);
-                if (leader && local && air==0 && !crisis && mines>=2 && land>0 && player.Mass>320 &&
+                if (AdaptiveStrategy && local && mines<3 && grid>=30 && player.Energy>500 &&
+                    StrategyDepositOrder(worker,brain,Role.Extractor,DepositKind.Mass,home,55)) continue;
+                // The first air factory needs 80 energy/s from a commander and
+                // about as much again to run a bomber line after completion.
+                bool airOpening=!AdaptiveStrategy || plan.AirPowerReady &&
+                    (mines>=3 && plan.Mass>=7 || Tick>1400 && plan.MassRoom>8);
+                if (leader && local && air==0 && airOpening && !crisis && mines>=2 && land>0 && player.Mass>320 &&
                     player.Energy>1300 && StrategyBuild(worker,brain,Role.Factory,home+new Vector2(13,-7),branch:Branch.Air)) continue;
-                if (brain.Elite!=null && leader && local && !crisis && land+air>=2 && plan.Mass>=16 &&
+                if (!brain.Legacy && leader && local && !crisis && land+air>=2 && plan.Mass>=16 &&
                     brain.Threat==null && EliteEnhance(worker,plan)) continue;
-                if (local && plan.PowerProjects==0 && (crisis || grid<demand && plan.MassRoom>0) &&
+                bool advancedPower=AdaptiveStrategy && ConstructionTier(worker)>=2 &&
+                    demand-grid>90 && plan.PowerProjects<2;
+                if (local && (plan.PowerProjects==0 || advancedPower) && (crisis || grid<demand && plan.MassRoom>0) &&
                     StrategyPower(worker,brain,home,front,demand-grid,crisis)) continue;
 
                 if (local && brain.Threat!=null && plan.MassRoom>0)
@@ -193,25 +243,26 @@ namespace Tide
                         StrategyBuild(worker,brain,Role.Shield,home+facing*6,2)) continue;
                 }
 
-                if (brain.Elite!=null)
+                if (!brain.Legacy)
                 {
                     if (local && !crisis && worker.Def.Tier>=2 && grid<demand+60 && plan.PowerProjects<2 &&
                         plan.EnergyRoom>50 && StrategyBuild(worker,brain,Role.Generator,home-front*24,2)) continue;
                     if (local && !crisis && worker.Def.Tier>=3 && EliteSiege(worker,brain,home,front)) continue;
                     if (local && !crisis && mines>=3 && EliteCapacity(worker,player,brain,home,front,land,air)) continue;
-                    if (local && !crisis && worker.Def.Tier>=2 && plan.Spare &&
-                        EliteAccelerate(worker,brain)) continue;
-                    if (local && surplus && EliteAccelerate(worker,brain)) continue;
+                    if (order?.Kind==ActionKind.Assist && worker.First!=null) continue;
+                    if (local && !crisis && (worker.Def.Tier>=2 || surplus) && EliteAccelerate(worker,brain)) continue;
                     if (!leader && mines>=3 && player.Mass<160 && StrategyMaintain(worker,player,harvest*1.6f,brain)) continue;
                 }
                 int limit=Mathf.Clamp(Mathf.CeilToInt((6+Tick*.012f)*expand),5,32);
-                int parallel=brain.Elite==null ? (mines<5 ? 3 : 2) : Mathf.Clamp(brain.Workers.Count/2,3,5);
-                if ((!surplus || !local) && mines<limit && plan.Extracting<parallel && (mines<5 || plan.MassRoom>0) &&
+                int parallel=brain.Legacy ? (mines<5 ? 3 : 2) :
+                    Mathf.Min(brain.Skill.ExpansionLimit,Mathf.Max(3,brain.Workers.Count/2));
+                bool expandWorker=!AdaptiveStrategy || worker.Def.Tier==1 || mines<5 || !local;
+                if (expandWorker && (!surplus || !local) && mines<limit && plan.Extracting<parallel && (mines<5 || plan.MassRoom>0) &&
                     (!leader || brain.Count(Role.Engineer)==0 || mines<3) &&
                     StrategyDepositOrder(worker,brain,Role.Extractor,DepositKind.Mass,local ? home : worker.Pos,
                         leader ? 33 : Mathf.Min(Size*.5f,Mathf.Max(42,(60+Tick*.12f)*expand)))) continue;
 
-                if (local && air==0 && (mines>=3 || Tick>110 || brain.Tuning?.Focus==Branch.Air) &&
+                if (local && air==0 && airOpening && (mines>=3 || Tick>110 || brain.Tuning?.Focus==Branch.Air) &&
                     plan.MassRoom>6 && plan.EnergyRoom>45 &&
                     StrategyBuild(worker,brain,Role.Factory,home+new Vector2(13,-7),branch:Branch.Air)) continue;
                 if (local && brain.EnemyAir>=2/defense && brain.Count(Role.AA)-brain.Count(Role.AA,Branch.Land)<2 &&
@@ -231,6 +282,12 @@ namespace Tide
                 if (plan.Spare && player.Mass>120 && player.Energy>750)
                     StrategyAssist(worker,brain);
             }
+        }
+
+        bool StrategyFundEnhancement(Unit worker,Enhancement upgrade,EconomyPlan plan)
+        {
+            EnhancementCost(worker,upgrade,out var mass,out var energy,out var work);
+            return plan.Fund(mass,energy,work,IndustryBuildPower(worker));
         }
 
         void StrategyBalanceGrid(Player player,StrategyBrain brain)
@@ -275,7 +332,18 @@ namespace Tide
 
         bool StrategyPower(Unit worker,StrategyBrain brain,Vector2 home,Vector2 front,float deficit,bool crisis)
         {
-            if (!crisis && StrategyDepositOrder(worker,brain,Role.Hydro,DepositKind.Hydro,home,56)) return true;
+            if (CurrentBalance)
+            {
+                // A worker can start a generator on a stalled grid. Waiting for spare
+                // power here leaves an advanced base permanently short of energy.
+                if (deficit>500 && StrategyBuild(worker,brain,Role.Generator,home-front*27,3)) return true;
+                if (deficit>90 && StrategyBuild(worker,brain,Role.Generator,home-front*24,2)) return true;
+                if (AdaptiveStrategy && brain.Economy.PowerProjects>0) return false;
+            }
+            // A basic engineer spends 80 seconds on a hydro plant. Keep building
+            // short generators until the grid can carry the first air factory.
+            if (!crisis && (!AdaptiveStrategy || brain.Economy.AirPowerReady) &&
+                StrategyDepositOrder(worker,brain,Role.Hydro,DepositKind.Hydro,home,56)) return true;
             if (deficit>90 && brain.Economy.MassRoom>8 && !crisis &&
                 StrategyBuild(worker,brain,Role.Generator,home-front*24,2)) return true;
             return StrategyAdjacentPower(worker,brain,1) || StrategyBuild(worker,brain,Role.Generator,home-front*15);
@@ -316,11 +384,16 @@ namespace Tide
                     }
                 }
             }
+            // A starter stockpile can look full even while the grid is short.
+            // Save the build power for generators before adding storage or lines.
+            if (ReplayVersion>=Tape.UnifiedStrategyVersion && !plan.AirPowerReady && brain.Count(Role.Factory,Branch.Air)==0)
+                return false;
             if (brain.Count(Role.MassStorage)<Mathf.Min(8,1+(int)(plan.Mass/16)) &&
                 (player.Mass>player.MassCap*.75f || plan.Mass>=24) && StrategyStore(worker,brain,true)) return true;
             if (brain.Count(Role.EnergyStorage)<2 && player.Energy>player.EnergyCap*.78f && StrategyStore(worker,brain,false)) return true;
-            if (plan.MassRoom<10 || plan.EnergyRoom<75 || player.Mass<135) return false;
-            if (plan.Production<plan.Mass*1.15f && brain.Count(Role.Factory)<8 &&
+            if (plan.MassRoom<(CurrentBalance ? 5 : 10) || plan.EnergyRoom<75 || player.Mass<135) return false;
+            // A basic tank line spends about 3.7 mass/s at 20 build power.
+            if (plan.Production<plan.Mass*(CurrentBalance ? 3.5f : 1.15f) && brain.Count(Role.Factory)<8 &&
                 brain.Count(Role.Factory)==brain.Factories.Count)
             {
                 Branch branch=brain.Tuning?.Focus ?? Branch.None;
@@ -383,12 +456,33 @@ namespace Tide
                 if (value>score) { best=site; score=value; }
             }
             if (best==null) return;
-            float power=IndustryBuildPower(worker);
-            if (best.Ready && (plan.MassRoom<power*.8f || plan.EnergyRoom<power*6)) return;
-            plan.MassRoom-=power*.8f;
-            plan.EnergyRoom-=power*6;
+            if (!StrategyFundAssist(plan,worker,best,false)) return;
             plan.Claimed.Add(best.Id);
             StrategySend(worker,best.Ready ? ActionKind.Assist : ActionKind.Repair,best.Pos,best.Id);
+        }
+
+        bool StrategyFundAssist(EconomyPlan plan,Unit worker,Unit site,bool elite)
+        {
+            float power=IndustryBuildPower(worker);
+            if (!AdaptiveStrategy)
+            {
+                if (!elite && site.Ready && (plan.MassRoom<power*.8f || plan.EnergyRoom<power*6)) return false;
+                plan.MassRoom-=power*(elite ? .65f : .8f);
+                plan.EnergyRoom-=power*6;
+                return true;
+            }
+            float mass,energy,work;
+            if (site.Upgrade.Length>0)
+                UpgradeCost(site,Specs[site.Upgrade],out mass,out energy,out work);
+            else
+            {
+                Spec d=site.Def;
+                if (site.Ready && (site.Queue.Count==0 || !Specs.TryGetValue(site.Queue[0],out d))) return false;
+                mass=d.Mass;
+                energy=d.Energy;
+                work=d.Work;
+            }
+            return plan.Fund(mass*(1-site.DiscountMass),energy*(1-site.DiscountEnergy),work,power);
         }
 
         void StrategyInvest(StrategyBrain brain,Vector2 home,float tech)
@@ -419,62 +513,48 @@ namespace Tide
         {
             var plan=brain.Economy;
             int tier=factory.Def.Tier;
-            if (brain.Elite!=null && !EliteUpgradeWindow(brain,factory)) return false;
-            if (tier>=3 || factory.Role!=Role.Factory || brain.Threat!=null || brain.Count(Role.Engineer)<2 ||
+            if (!brain.Legacy && !EliteUpgradeWindow(brain,factory)) return false;
+            if (AdaptiveStrategy && (factory.Queue.Count!=0 || tier==2 && brain.AdvancedEngineers==0)) return false;
+            if (tier>=3 || factory.Role!=Role.Factory || brain.Threat!=null && (brain.Legacy || plan.Mass<60) ||
+                brain.Count(Role.Engineer)<2 ||
                 plan.Mass<(tier==1 ? 15 : 32) || player.Energy<(tier==1 ? 620 : 1550) || player.Mass<125) return false;
             Branch focus=brain.Tuning?.Focus ?? Branch.None;
             if (focus==Branch.None) focus=plan.LandRoute ? Branch.Land : Branch.Air;
             if (Tick<(tier==1 ? 310 : 980)*(factory.Def.Factory==focus ? 1 : 1.4f)/tech) return false;
             string id=factory.Def.Upgrade;
             foreach (var other in brain.Factories)
-                if (other.Def.Factory==factory.Def.Factory && other.Def.HQ && other.Def.Tier>tier)
+                if (other.Def.Factory==factory.Def.Factory && other.Def.HQ && other.Def.Tier>tier &&
+                    (!AdaptiveStrategy || other.Def.Faction==factory.Def.Faction))
                 {
-                    if (tier==1) id=factory.Def.SupportUpgrade;
+                    if (tier==1 || AdaptiveStrategy && factory.Def.HQ) id=factory.Def.SupportUpgrade;
                     break;
                 }
             return !string.IsNullOrEmpty(id) && CanUpgrade(factory,id) && StrategyRefit(brain,factory,id);
         }
 
-        Role StrategyReinforcement(StrategyBrain brain,Unit factory,int sequence)
+        // Give headquarters the first chance at the budget, ahead of storage,
+        // extra production lines and extractor refits. Upgrade one factory at a time.
+        void StrategyResearch(Player player,StrategyBrain brain,float tech)
         {
-            var plan=brain.Economy;
-            int tier=factory.Def.Tier, engineers=brain.Count(Role.Engineer);
-            Branch branch=factory.Def.Factory;
-            bool land=branch==Branch.Land;
-            bool pressure=brain.Threat!=null;
-            int builders=Mathf.Clamp(2+(int)(plan.Mass/10)+brain.Count(Role.Factory)/2,3,10);
-            if (engineers==0 || !pressure && (tier==3 && brain.EliteEngineers==0 ||
-                tier>=2 && brain.AdvancedEngineers<2 || land && engineers<builders &&
-                (engineers<3 || sequence<4))) return Role.Engineer;
-            if (branch==Branch.Air)
-            {
-                if (brain.Count(Role.Fighter)<Mathf.Max(2,brain.EnemyAir) || sequence<3) return Role.Fighter;
-                if (tier>=2 && brain.EnemySea>0 && sequence<8) return Role.TorpedoBomber;
-                if (!pressure && brain.Count(Role.Scout,Branch.Air)==0) return Role.Scout;
-                if (!pressure && !plan.LandRoute && engineers>=3 && brain.Count(Role.Transport)==0) return Role.Transport;
-                return tier==2 || tier>=3 && sequence<6 ? Role.Gunship : Role.Bomber;
-            }
-            if (branch==Branch.Naval)
-            {
-                if (brain.EnemySea>0 && (brain.Count(Role.Submarine)==0 || sequence<3)) return Role.Submarine;
-                if (tier==3) return brain.Count(Role.Carrier)==0 && sequence==7 ? Role.Carrier : Role.Battleship;
-                if (tier==2) return brain.EnemyAir>0 && sequence<7 ? Role.Cruiser : Role.Destroyer;
-                return Role.Frigate;
-            }
-            if (brain.Count(Role.AA,Branch.Land)<Mathf.Max(1,Mathf.Max(brain.EnemyAir/2,brain.Ground/10))) return Role.AA;
-            if (!plan.LandRoute && tier>=2) return Role.Tank;
-            if (brain.Count(Role.Artillery,Branch.Land)<Mathf.Max(1,Mathf.Max(brain.EnemyBuildings/4,brain.Ground/5)) ||
-                sequence==3) return Role.Artillery;
-            if (!pressure && tier>=2 && plan.Energy-plan.Drain>7*plan.Mass+40 &&
-                brain.Count(Role.Shield,Branch.Land)<brain.Ground/10) return Role.Shield;
-            if (!pressure && brain.Count(Role.Scout,Branch.Land)==0) return Role.Scout;
-            return tier>=2 && sequence!=6 ? Role.Heavy : Role.Tank;
+            if (brain.Economy.Mass<15 || brain.Count(Role.Engineer)<2 || Config.MaxTier<2) return;
+            if (brain.AdvancedEngineers>0 && brain.Economy.MassRoom<20) return;
+            Branch focus=brain.Tuning?.Focus ?? Branch.None;
+            if (focus==Branch.None) focus=brain.Economy.LandRoute ? Branch.Land : Branch.Air;
+            foreach (var factory in brain.Factories)
+                if (factory.Upgrade.Length>0) return;
+            for (int pass=0;pass<2;pass++)
+                foreach (var factory in brain.Factories)
+                {
+                    if (factory.Paused || factory.Off || factory.Def.Tier>=Config.MaxTier ||
+                        (factory.Def.Factory==focus)!=(pass==0)) continue;
+                    if (StrategyTechFactory(player,brain,factory,tech)) return;
+                }
         }
 
         bool StrategyFundProduction(StrategyBrain brain,Unit factory,Spec unit)
         {
             var plan=brain.Economy;
-            if (brain.Elite!=null)
+            if (!brain.Legacy)
             {
                 if (!plan.LandRoute && factory.Def.Factory==Branch.Land && unit.Layer==Layer.Land &&
                     unit.Role!=Role.Engineer && brain.Threat==null) return false;

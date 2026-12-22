@@ -12,6 +12,9 @@ namespace Tide
             LandLaunches();
             AirFactoryEngineers();
             RampTraffic();
+            EnclosedFactories();
+            FactoryAtMapEdge();
+            ConstructionDuringLaunch();
             NavalLaunches();
             LayoutAndPower();
             SalvageAndCapture();
@@ -24,7 +27,7 @@ namespace Tide
             w.Config.Income = 0;
             var p = w.Players[0];
             p.Mass = 8;
-            p.Energy = 500;
+            p.Energy = 1000;
             var engineer = w.Find(0, Role.Engineer);
             var builder = w.Add(engineer, 0, new Vector2(62, 65));
             var assistant = w.Add(engineer, 1, new Vector2(65, 72));
@@ -258,6 +261,98 @@ namespace Tide
             Check(last.Launch == null && scout.Pos.x > yard.Pos.x, "traffic passes the factory after rollout");
         }
 
+        static void EnclosedFactories()
+        {
+            foreach (var (branch, product) in new[] {
+                (Branch.Land, "0.tank1"), (Branch.Air, "0.engineer1"), (Branch.Naval, "0.frigate1") })
+            {
+                using var w = TestWorld(branch == Branch.Naval ? -20 : 2);
+                var yard = w.Add(w.Find(0, Role.Factory, 1, branch), 0, new Vector2(130, 130));
+                var plan = w.Specs[product];
+                var rally = yard.Pos + Vector2.right * 40;
+                Issue(w, yard, ActionKind.Rally, pos: rally);
+                Issue(w, yard, ActionKind.Train, text: plan.Id);
+                Issue(w, yard, ActionKind.Repeat);
+
+                // Build a solid ring after the factory has already chosen its exit.
+                float width = 2 * yard.Def.Radius;
+                for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                {
+                    if (x == 0 && y == 0) continue;
+                    var site = yard.Pos + new Vector2(x, y) * width;
+                    Check(w.CanPlace(yard.Def, site), "factories can still share a full edge");
+                    w.Add(yard.Def, 0, site, .5f);
+                }
+
+                for (int i = 1; i <= 2; i++)
+                {
+                    yard.Project = 1;
+                    w.Step(null);
+                    var unit = w.Units.FindLast(u => u.Def == plan);
+                    Check(unit != null && w.Players[0].Built == i && yard.Project == 0 &&
+                        yard.Queue.Count == 1 && yard.Queue[0] == plan.Id,
+                        $"an enclosed {branch} factory completes exactly one unit per paid order");
+                    Check(unit.Pos.x >= yard.Pos.x + 1.5f * width + plan.Radius &&
+                        w.Map.Pass(unit.Pos, plan.Layer, plan.Radius) && unit.First?.Pos == rally &&
+                        unit.First.Origin == unit.Pos && unit.Prev == unit.Pos,
+                        $"{branch} production deploys in open space toward the rally without crossing buildings");
+                    foreach (var other in w.Units)
+                        if (other != unit && other.Def == plan)
+                            Check(Vector2.Distance(unit.Pos, other.Pos) >= 2 * plan.Radius, "deployments do not stack");
+                }
+                var first = w.Units.Find(u => u.Def == plan);
+                Step(w, 60);
+                Check(first.Pos.x > yard.Pos.x + 1.5f * width + 2 * plan.Radius, "reinforcements can leave the base");
+            }
+        }
+
+        static void FactoryAtMapEdge()
+        {
+            using var w = TestWorld();
+            var site = new Vector2(130, w.Size - 4);
+            var factory = w.Specs["0.land1"];
+            var tank = w.Specs["0.tank1"];
+            foreach (var side in new[] { Vector2.left, Vector2.right, Vector2.down })
+                w.Add(factory, 0, site + side * (2 * factory.Radius));
+            var yard = w.Add(factory, 0, site);
+            Issue(w, yard, ActionKind.Train, text: tank.Id);
+            yard.Project = 1;
+            w.Step(null);
+            var unit = w.Units.Find(u => u.Def == tank);
+            Check(unit != null && w.Map.Pass(unit.Pos, tank.Layer, tank.Radius) && yard.Queue.Count == 0,
+                "a factory built last against the edge deploys on the map without a rally point");
+        }
+
+        static void ConstructionDuringLaunch()
+        {
+            foreach (int version in new[] { Tape.FactoryDeploymentVersion - 1, Tape.CurrentVersion })
+            {
+                using var w = TestWorld(version: version);
+                var yard = w.Add(w.Specs["0.land1"], 0, new Vector2(130, 130));
+                var generator = w.Specs["0.gen1"];
+                var tank = w.Specs["0.tank1"];
+                Vector2 site = yard.Pos + Vector2.up * w.SiteSpacing(yard.Def, generator);
+                bool legacy = version < Tape.FactoryDeploymentVersion;
+                Check(w.CanPlace(generator, site), "an idle factory does not reserve a building site");
+                Issue(w, yard, ActionKind.Rally, pos: yard.Pos + Vector2.up * 35);
+                Issue(w, yard, ActionKind.Train, text: tank.Id);
+                yard.Project = 1;
+                w.Step(null);
+                Check(w.Get(yard.RampUnitId)?.Launch?.Ramp != null && w.CanPlace(generator, site) == legacy,
+                    "a foundation cannot cut off a vehicle already on the ramp");
+                Step(w, 70);
+                Check(w.CanPlace(generator, site), "the building site is released after rollout");
+                w.Add(generator, 0, site);
+                Issue(w, yard, ActionKind.Train, text: tank.Id);
+                yard.Project = 1;
+                w.Step(null);
+                Check(legacy ? yard.Project == 1 && yard.Queue.Count == 1 && w.Players[0].Built == 1 :
+                    yard.Project == 0 && yard.Queue.Count == 0 && w.Players[0].Built == 2,
+                    "only older recordings wait for the generator to be removed");
+            }
+        }
+
         static void NavalLaunches()
         {
             for (int faction = 0; faction < 4; faction++)
@@ -322,7 +417,7 @@ namespace Tide
             var plant = w.Add(generator, 0, new Vector2(70, 65));
             var factory = w.Find(0, Role.Factory, 1, Branch.Land);
             var yard = w.Add(factory, 0, plant.Pos + Vector2.up * w.SiteSpacing(generator, factory));
-            var radar = w.Add(w.Find(0, Role.Radar), 2, new Vector2(202, 201));
+            var radar = w.Add(w.Find(0, Role.Radar, 1), 2, new Vector2(202, 201));
             var p = w.Players[0];
             p.Mass = 9000;
             w.Step(null);
@@ -331,7 +426,7 @@ namespace Tide
             Check(w.Players[1].Mass > 0 && w.Players[2].Mass == 0 && p.Mass == p.MassCap,
                 "automatic resource overflow fills eligible ally storage");
             Check(!radar.Powered, "energy shortage turns off active intelligence");
-            w.Add(generator, 2, new Vector2(194, 201));
+            w.Add(w.Find(0, Role.Generator, 2), 2, new Vector2(194, 201));
             w.Step(null);
             Check(radar.Powered, "intelligence recovers when power returns");
             Issue(w, radar, ActionKind.Toggle);
@@ -354,7 +449,7 @@ namespace Tide
             Issue(w, engineer, ActionKind.Capture, target: store.Id);
             Step(w, 170);
             Check(store.Owner == 2 && store.Capture > 0 && store.Capture < 1, "capture takes sustained work");
-            Step(w, 40);
+            Step(w, 250);
             Check(store.Owner == 0 && store.Def.Faction == 1 && store.Capture == 0,
                 "capture transfers the original faction blueprint and clears capture progress");
         }
@@ -370,24 +465,27 @@ namespace Tide
             Check(!w.CanMake(commander, higher) && w.CanEnhance(commander, Enhancement.Engineering),
                 "engineering is initially available and higher-tier structures are gated");
             Issue(w, commander, ActionKind.Enhance, value: (int)Enhancement.Engineering);
-            Step(w, 450);
-            Check(commander.Has(Enhancement.Engineering) && w.CanMake(commander, higher)
-                && !w.CanEnhance(commander, Enhancement.Industry), "engineering unlocks construction and excludes its sibling slot");
+            w.Add(w.Specs["0.gen2"], 0, new Vector2(120, 120));
+            w.Add(w.Specs["0.mex1"], 0, new Vector2(100, 120));
+            Step(w, 1020);
+            Check(commander.Has(Enhancement.Engineering) && w.CanMake(commander, w.Specs["0.gen2"])
+                && !w.CanMake(commander, higher) && w.CanEnhance(commander, Enhancement.Industry),
+                "T2 engineering unlocks T2 construction and the T3 upgrade");
             Issue(w, commander, ActionKind.RemoveEnhancement, value: (int)Enhancement.Engineering);
             Check(!commander.Has(Enhancement.Engineering) && !w.CanMake(commander, higher)
-                && w.CanEnhance(commander, Enhancement.Industry), "enhancement removal returns the occupied slot");
+                && !w.CanEnhance(commander, Enhancement.Industry), "T3 engineering requires the T2 upgrade");
 
             commander.Enhancements.Add(Enhancement.Missile);
             p.Mass = 450;
             p.Energy = 5000;
             Issue(w, commander, ActionKind.Ammo);
-            Check(commander.Queue.Count == 1 && w.AmmoCapacity(commander) == 4,
+            Check(commander.Queue.Count == 1 && w.AmmoCapacity(commander) == 1,
                 "a tactical enhancement exposes ammunition production");
-            Step(w, 220);
+            Step(w, 710);
             Check(commander.Ammo == 1 && commander.Queue.Count == 0, "ammunition takes work and enters ordnance inventory");
         }
 
-        static World TestWorld(float elevation = 2, float slope = 0)
+        static World TestWorld(float elevation = 2, float slope = 0, int version = Tape.CurrentVersion)
         {
             const int resolution = 21;
             var map = new CustomMap
@@ -404,7 +502,7 @@ namespace Tide
                 Map = MapKind.Custom, Custom = JsonUtility.ToJson(map), Army = 0, Mode = Rule.Sandbox,
                 Fog = false, StartMass = 0, StartEnergy = 0,
                 Seats = new[] { new Seat(), new Seat { Spawn = 1 }, new Seat { Spawn = 2, Team = 1, Faction = 1 } }
-            });
+            }, version);
             foreach (var unit in w.Units)
                 w.Remove(unit);
             return w;

@@ -233,8 +233,8 @@ public static class TideBuild
         using var world = new World(config);
         int peak = 0;
         var tape = new Tape { Setup = config };
-        const int halfHour = 30 * 60 * 10;
-        while (world.Winner == -1 && world.Tick < halfHour)
+        const int oneHour = 60 * 60 * 10;
+        while (world.Winner == -1 && world.Tick < oneHour)
         {
             world.Step(null);
             tape.Record(world, Array.Empty<Command>());
@@ -248,7 +248,12 @@ public static class TideBuild
     }
 
     [MenuItem("Tidelock/Build Mac")]
-    public static void Player()
+    public static void Player() => BuildClient(BuildTarget.StandaloneOSX, "Build/Tidelock.app");
+
+    [MenuItem("Tidelock/Build Windows")]
+    public static void Windows() => BuildClient(BuildTarget.StandaloneWindows64, "Build/Windows/Tidelock.exe");
+
+    static void BuildClient(BuildTarget target, string output)
     {
         Scene();
         if (GraphicsSettings.defaultRenderPipeline is not UniversalRenderPipelineAsset pipeline)
@@ -268,12 +273,18 @@ public static class TideBuild
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.resizableWindow = true;
         PlayerSettings.runInBackground = true;
-        Directory.CreateDirectory("Build");
-        var build = BuildPipeline.BuildPlayer(new[] { SceneFile }, "Build/Tidelock.app", BuildTarget.StandaloneOSX, BuildOptions.None);
+        var directory = Path.GetDirectoryName(output);
+        Directory.CreateDirectory(directory);
+        var build = BuildPipeline.BuildPlayer(new[] { SceneFile }, output, target, BuildOptions.None);
         if (build.summary.result != BuildResult.Succeeded) throw new Exception("Player build failed");
-        Directory.CreateDirectory("Build/Services");
-        foreach (var file in Directory.GetFiles("Services", "*.*"))
-            File.Copy(file, Path.Combine("Build/Services", Path.GetFileName(file)), true);
+        var services = Path.Combine(directory, "Services");
+        Directory.CreateDirectory(services);
+        foreach (string name in new[] { "tidelock_service.py", "test_service.py", "relay-url.txt" })
+        {
+            string file = Path.Combine("Services", name);
+            if (name == "relay-url.txt" && !File.Exists(file)) continue;
+            File.Copy(file, Path.Combine(services, name), true);
+        }
         Debug.Log("TIDE OK Player " + build.summary.outputPath);
     }
 }

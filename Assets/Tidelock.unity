@@ -166,8 +166,8 @@ MonoBehaviour:
     Fog: 1
     Share: 1
     Ranked: 0
-    StartMass: 600
-    StartEnergy: 3000
+    StartMass: 650
+    StartEnergy: 3900
     Income: 1
     Map: 0
     Mode: 0

@@ -21,7 +21,8 @@ namespace Tide
             surfaces[2].GetComponent<MeshRenderer>().sharedMaterial = worldInk;
         }
 
-        internal void BeginGuide(Camera camera, float size, float travel, float advance, float movement, Spec unit, float time, Spec opponent)
+        internal void BeginGuide(Camera camera, float size, float travel, float advance, float movement, Spec unit, float time,
+            Spec opponent)
         {
             guideCamera = camera;
             guideSpan = size;
@@ -88,26 +89,40 @@ namespace Tide
             if (launcher.Guns.Length == 0) return;
             const float lead = .51f;
             if (clock < -lead) return;
-            GuideProjectile(camera, launcher, 0, start, end, clock + lead, -lead, 0,
+            GuideProjectile(camera, launcher, launcher.Guns[0], 0, start, end, clock + lead, -lead, 0,
                 timing.Flight + lead, timing.Water ? 0 : (end - start).magnitude * .62f);
         }
 
-        internal void GuideFire(Camera camera, Spec unit, int slot, Vector3 start, Vector3 end, float age,
-            int shot, int barrel, DemoCycle timing, float arc, float opponentRadius)
+        internal void GuideFire(Camera camera, Spec unit, Gun gun, int slot, Vector3 muzzle, Vector3 start, Vector3 end,
+            float age, int shot, int barrel, DemoCycle timing, float arc, float opponentRadius)
         {
-            Gun gun = unit.Guns[slot];
+            int seed = slot * 17 + shot * 59 + barrel;
+            float rise = 4 * arc + (gun.Kind == ShotKind.Bomb ? start.y - end.y : 0);
+            MuzzleEffect(guideFrame, camera, unit, gun, slot, age < 0 ? muzzle : start,
+                end - start + Vector3.up * rise, seed, age, 1);
+            if (age < 0) return;
             Shot round = null;
             if (timing.Ray)
             {
                 var ray = Ray(unit, gun, slot, out Color tint);
                 if (age < timing.Flight)
-                    DrawRay(guideFrame, camera, start, end, opponentRadius, FiringPose.BeamIntensity(age, timing.Flight),
-                        tint, true, true, ray, age, timing.Flight, slot * 17 + shot * 59 + barrel);
+                {
+                    float intensity = FiringPose.BeamIntensity(age, timing.Flight);
+                    DrawRay(guideFrame, camera, start, end, opponentRadius, intensity,
+                        tint, true, true, ray, age, timing.Flight, seed);
+                    WeaponEffect(guideFrame, camera, unit, gun, slot, FxStage.Flight,
+                        start, end - start, seed, age, age / timing.Flight, intensity, end);
+                }
+                else
+                {
+                    if (age - timing.Flight < WeaponTiming.TrailTime)
+                        DrawIonization(guideFrame, camera, new BeamTrace(start, end, timing.Flight,
+                            ShotTint(unit, gun, slot), seed, -1), age, 1);
+                }
             }
             else
             {
-                float rise = 4 * arc + (gun.Kind == ShotKind.Bomb ? start.y - end.y : 0);
-                round = GuideProjectile(camera, unit, slot, start, end, age, shot * timing.Interval, barrel, timing.Flight, rise);
+                round = GuideProjectile(camera, unit, gun, slot, start, end, age, shot * timing.Interval, barrel, timing.Flight, rise);
                 age -= timing.Flight;
             }
             if (age < 0) return;
@@ -130,10 +145,12 @@ namespace Tide
             if (age < impact.Duration)
             {
                 bool heavy = impact.Size > Impact.HeavySize && unit.Tier >= 3;
-                DrawImpact(guideFrame, camera, end, hit, impact, age, 1, heavy, guideWater ? -1 : 0);
+                DrawContact(guideFrame, camera, end, hit, impact, age, 1, heavy, guideWater ? -1 : 0);
                 if (fireSize > 0 && unit.Tier >= 3)
                     DrawNavalImpact(guideFrame, end, hit, impact, age, Mathf.Max(impact.Size, fireSize / CapitalFireScale));
             }
+            DrawImpactTail(guideFrame, camera, end, hit, impact, age, 1, WeaponTiming.ImpactTime(gun.Kind, guideWater),
+                guideWater ? -1 : 0);
             if (fireSize <= 0) return;
             float linger = unit.Tier == 1 || round == null ? .55f : .85f;
             float duration = Mathf.Max(impact.Duration, linger + .15f * Mathf.Min(3, impact.Size));
@@ -149,13 +166,12 @@ namespace Tide
 
         // The studio samples a complete short trajectory at the selected time. Its
         // trails are rebuilt independently so pause and restart work between ticks.
-        Shot GuideProjectile(Camera camera, Spec unit, int slot, Vector3 start, Vector3 end, float age,
+        Shot GuideProjectile(Camera camera, Spec unit, Gun gun, int slot, Vector3 start, Vector3 end, float age,
             float born, int barrel, float duration, float rise)
         {
             if (guideShotIndex == guideShots.Count) guideShots.Add(default);
             var (shot, path) = guideShots[guideShotIndex];
-            Gun gun = unit.Guns[slot];
-            if (shot == null || shot.Emitter != unit || shot.Slot != slot || shot.Barrel != barrel ||
+            if (shot == null || shot.Emitter != unit || shot.Gun != gun || shot.Slot != slot || shot.Barrel != barrel ||
                 shot.Origin != start || shot.Goal != end || path.Born != born)
             {
                 var velocity = (end - start + Vector3.up * rise) / duration;
@@ -192,6 +208,9 @@ namespace Tide
             foreach (var filter in surfaces) filter.gameObject.SetActive(filter.sharedMesh.vertexCount > 0);
         }
 
-        internal void CloseGuideFrame() => guideCamera = null;
+        internal void CloseGuideFrame()
+        {
+            guideCamera = null;
+        }
     }
 }

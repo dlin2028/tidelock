@@ -10,11 +10,11 @@ namespace Tide
             !Input.GetKey(KeyCode.Space) && GridVisible(lead);
 
         bool OrdersFocused(Unit lead) => hudTab == HudTab.Orders || hudTab == HudTab.Basics &&
-            lead.Ready && !lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None;
+            lead.Ready && !HasCatalog(lead);
 
         static Color OrderColor(ActionKind kind) => kind switch
         {
-            ActionKind.Attack or ActionKind.Advance or ActionKind.Coordinate or ActionKind.Ground => hudDanger,
+            ActionKind.Attack or ActionKind.Advance or ActionKind.Coordinate or ActionKind.Ground or ActionKind.Missile => hudDanger,
             ActionKind.Stop or ActionKind.Ping or ActionKind.Capture => hudGold,
             ActionKind.Guard or ActionKind.Formation or ActionKind.Load or ActionKind.Unload or ActionKind.Ferry
                 => new Color(.49f, .76f, 1f),
@@ -25,7 +25,7 @@ namespace Tide
 
         void OrderPicture(Rect r, HudOrder order, Color color)
         {
-            Texture mask = signals?.OrderIcon(order.Kind);
+            Texture mask = order.Kind == ActionKind.Missile ? null : signals?.OrderIcon(order.Kind);
             if (!mask)
             {
                 HudMark(r, order.Icon, color);
@@ -73,11 +73,12 @@ namespace Tide
             UnitTitle(new Rect(r.x + 60, r.y + 9, r.width - 145, 38), order.Label, 19);
             if (ready) KeyBadge(new Rect(r.xMax - 76, r.y + 18, 60, 20), ActionKey(order.Kind));
             Ink.FitParagraph(new Rect(r.x + 16, r.y + 53, r.width - 32, 55),
-                ready ? options.Hint(order) : "Unavailable for this selection. " + order.Hint, 15, ready ? hudText : hudMute);
+                options.Hint(order), 15, ready ? hudText : hudMute);
         }
 
         static HudOrder? FindOrder(ActionKind? kind)
         {
+            if (kind == ActionKind.Missile) return launchMissile;
             foreach (HudOrder order in primaryOrders)
                 if (order.Kind == kind) return order;
             foreach (HudOrder order in supportOrders)
@@ -87,10 +88,9 @@ namespace Tide
 
         void HudOrderSummary(Rect r, Unit lead, OrderOptions options)
         {
-            Unit factory = options.Factory;
             bool rally = lead.Def.Factory != Branch.None && lead.Def.Building;
             var route = rally ? lead.Rally : lead.Orders;
-            var info = new Rect(r.x, r.y, r.width, r.height - 36);
+            var info = new Rect(r.x, r.y, r.width, r.height - 70);
             HudPanel(info);
             if (Event.current.type == EventType.Repaint)
             {
@@ -99,9 +99,10 @@ namespace Tide
                 bool ready = !shown.HasValue || options.Allows(shown.Value.Kind);
                 Color accent = shown.HasValue && ready ? OrderColor(shown.Value.Kind) : hudTeal;
                 string title = shown?.Label ?? "Ready for orders";
-                string hint = shown.HasValue ? options.Hint(shown.Value) : rally
-                    ? "Right-click a rally point for new units. Shift-click to extend the route."
-                    : "Right-click to move, attack an enemy or help an ally. Hover over an order on the left for details.";
+                string hint = shown.HasValue ? options.Hint(shown.Value) :
+                    rally ? "Right-click a rally point for new units. Shift-click to extend the route." :
+                    lead.Def.Building ? "Hover over an action on the left for details." :
+                    "Right-click to move, attack an enemy or help an ally. Shift-click to queue orders.";
                 string state = hoveredOrder.HasValue ? ready ? "ORDER" : "UNAVAILABLE" : armed.HasValue ? "SELECTED ORDER" :
                     route.Count == 0 ? "STANDING BY" : rally ? "RALLY ROUTE" : "CURRENT ORDER";
                 if (!shown.HasValue && route.Count > 0)
@@ -109,25 +110,18 @@ namespace Tide
                     title = HudName(route[0].Kind.ToString());
                     hint = "Open Queue to inspect or edit planned orders.";
                 }
-                var picture = new Rect(r.x + 17, r.y + 18, 66, 66);
+                var picture = new Rect(r.x + 14, r.y + 11, 60, 60);
                 if (shown.HasValue) OrderPicture(picture, shown.Value, ready ? accent : hudMute);
                 else StrategicIcon(picture, lead.Def, accent);
-                float x = r.x + 101;
-                float width = r.width - 123;
+                float x = r.x + 90;
+                float width = r.width - 104;
                 string key = showKeyLabels && ready && shown.HasValue ? ActionKey(shown.Value.Kind) : "";
-                Ink.Label(new Rect(x, r.y + 8, width, 17), state, 11, ready ? accent : hudMute, TextAnchor.MiddleLeft, true);
-                UnitTitle(new Rect(x, r.y + 24, width - 75, 31), title, 22);
-                if (key != "") KeyBadge(new Rect(info.xMax - 82, r.y + 17, 62, 23), key);
-                Ink.FitParagraph(new Rect(x, r.y + 57, width, 40), hint, 15, hudText);
+                Ink.Label(new Rect(x, r.y + 4, width, 15), state, 11, ready ? accent : hudMute, TextAnchor.MiddleLeft, true);
+                UnitTitle(new Rect(x, r.y + 17, width - 75, 26), title, 20);
+                if (key != "") KeyBadge(new Rect(info.xMax - 82, r.y + 11, 62, 23), key);
+                Ink.FitParagraph(new Rect(x, r.y + 43, width, 35), hint, 15, hudText);
             }
-            Rect foot = new Rect(r.x, r.yMax - 30, r.width, 30);
-            if (factory == null) CombatUtilities(foot, lead);
-            else
-            {
-                UtilityButton(new Rect(foot.x, foot.y, 128, 30), factory, ActionKind.Rally);
-                if (HudPill(new Rect(foot.x + 133, foot.y, 126, 30), "Patrol rally", false, true, "Send reinforcements on patrol")) ArmRally(ActionKind.Patrol);
-                if (HudPill(new Rect(foot.x + 264, foot.y, 156, 30), "Attack-move rally", false, true, "Set an attack-move rally route")) ArmRally(ActionKind.Advance);
-            }
+            UnitActions(r, lead, options.Factory);
         }
     }
 }

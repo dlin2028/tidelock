@@ -10,11 +10,47 @@ namespace Tide
         private static readonly Alloy OldSteel = new Alloy(.33f, .355f, .34f);
         private static readonly Alloy Rust = new Alloy(.49f, .244f, .126f);
 
-        private static void Scenery(Design design, Role role, int seed)
+        private void Scenery(Design design, Role role, int seed)
         {
-            if (role == Role.Tree) Saltwood(design, seed);
+            if (role == Role.Tree && world.Map.Climate == Biome.Tropical && seed % 3 != 0) Palm(design, seed);
+            else if (role == Role.Tree) Saltwood(design, seed);
             else if (role == Role.Rock) Outcrop(design, seed);
             else SalvageHeap(design, seed);
+
+            // The understory shares its parent tree's visibility and disappears with reclamation.
+            if (role == Role.Tree && (world.Map.Climate is Biome.Temperate or Biome.Tropical))
+            {
+                // A few younger stems share the tree mesh, visibility and reclaim
+                // lifetime without adding neutral units, collision or salvage.
+                for (int i = 0; i < 1 + seed % 2; i++)
+                {
+                    Vector3 root = SceneryDirection(seed * 1.8f + i * 3.1f) * (1.08f + .26f * i);
+                    float height = 1.35f + .19f * ((seed + i) % 5);
+                    Vector3 tip = root * 1.17f + Vector3.up * height;
+                    design.Hull.Tube(root - Vector3.up * .45f, tip, .085f, .027f, Bark, 5);
+                    var leaf = new Alloy(.194f + .022f * (seed % 5), .38f, .178f, -1);
+                    for (int j = 0; j < 8; j++)
+                    {
+                        Vector3 axis = SceneryDirection(j * 2.4f + seed) * (.58f - j * .044f);
+                        Vector3 crown = tip - Vector3.up * (.83f - j * .13f) + axis * .46f;
+                        Bough(design.Hull, crown, axis, .24f, leaf.Shade(.7f + .072f * j), seed + j);
+                    }
+                }
+                for (int i = 0; i <= seed % 3; i++)
+                {
+                    float angle = seed * 2.13f + i * 2.4f;
+                    Vector3 root = SceneryDirection(angle) * (.71f + .26f * i);
+                    float height = .46f + .17f * ((seed + i) % 5);
+                    design.Hull.Tube(root - Vector3.up * .29f, root + Vector3.up * height, .058f, .019f, Bark, 4);
+                    for (int j = 0; j < 9; j++)
+                    {
+                        Vector3 axis = SceneryDirection(angle + j * 2.4f) * (.37f - j * .023f);
+                        Vector3 bud = root + Vector3.up * (height * (.41f + j * .079f)) + axis * .64f;
+                        Alloy leaf = new Alloy(.28f, .387f, .148f, -1);
+                        Bough(design.Hull, bud, axis, .17f, leaf.Shade(.72f + .081f * j), seed + j);
+                    }
+                }
+            }
         }
 
         private static Vector3 SceneryDirection(float angle) => V(Mathf.Cos(angle), 0, Mathf.Sin(angle));
@@ -50,6 +86,37 @@ namespace Tide
                 Slab(b, p, size, size * .83f, size * 1.17f, -.25f, i, ore);
             }
             return Register(b, hydro ? "Hydro deposit" : "Mass deposit");
+        }
+
+        private static void Palm(Design design, int seed)
+        {
+            Forge b = design.Hull;
+            float height = 2.4f + seed * .14f;
+            Vector3 bend = SceneryDirection(seed * 2.4f) * (.24f + .045f * seed);
+            Vector3 elbow = bend + Vector3.up * (.48f * height);
+            Vector3 crown = bend * 1.24f + Vector3.up * height;
+            b.Tube(Vector3.down * .2f, elbow, .14f, .082f, Bark, 6);
+            b.Tube(elbow, crown, .084f, .058f, Bark.Shade(1.3f), 6);
+
+            // Older fronds hang below the newer, shorter leaves at the crown.
+            for (int j = 0; j < 12; j++)
+            {
+                float age = j / 11f;
+                Vector3 axis = SceneryDirection(seed + j * 2.4f) * (.72f + .78f * age);
+                Vector3 across = Vector3.Cross(axis, Vector3.up).normalized;
+                Alloy leaf = new Alloy(.34f - .17f * age, .54f - .21f * age, .18f, -1);
+                Vector3 Rib(float t) => crown + axis * t + Vector3.up * (1.6f * t - (1 + age * 1.46f) * t * t);
+                for (int i = 0; i < 7; i++)
+                {
+                    float t = i / 7f;
+                    Vector3 a = Rib(t), end = Rib(t + .14f);
+                    Vector3 tip = Rib(t + .24f) - Vector3.up * (.08f + age * .06f);
+                    Vector3 span = across * (.055f + .22f * Mathf.Sin(t * Mathf.PI));
+                    b.Face(a, end, tip + span, leaf, Vector3.up);
+                    b.Face(a, end, tip - span, leaf.Shade(.84f), Vector3.up);
+                }
+            }
+            design.Width = design.Length = 1.5f;
         }
 
         private static void Saltwood(Design design, int seed)
@@ -109,7 +176,7 @@ namespace Tide
             {
                 float a = i * Mathf.PI * .25f + seed * .71f;
                 float u = Mathf.Cos(a);
-                float reach = (i & 1) == 0 ? .93f + (i + seed) % 3 * .11f : .75f;
+                float reach = (i & 1) == 0 ? .98f + (i + seed) % 3 * .156f : .54f;
                 Vector3 span = (u * axis + Mathf.Sin(a) * across) * reach;
                 float drop = (.81f - reach) * height - u * height * .36f;
                 return center + span + Vector3.up * drop;
@@ -121,6 +188,14 @@ namespace Tide
                 Vector3 c = Edge(i);
                 float tint = .77f + ((seed + i * 3) % 7) * .072f;
                 b.Face(high, a, c, leaf.Shade(tint), Vector3.up);
+                if ((i & 1) == 0)
+                {
+                    // Stagger lighter sprays beyond the solid core of the branch.
+                    Vector3 stem = Vector3.Lerp(high, c, .56f);
+                    Vector3 spray = c + (c - center) * .34f + Vector3.up * (height * (.52f + tint * .31f));
+                    b.Face(stem, c + across * .26f, spray, leaf.Shade(tint * 1.23f), Vector3.up);
+                    b.Face(stem, c - across * .19f, spray, leaf.Shade(tint), Vector3.up);
+                }
                 if ((i & 1) == 1)
                 {
                     b.Face(low, last, c, leaf.Shade(tint * .61f), Vector3.down);

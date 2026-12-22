@@ -7,7 +7,8 @@ mkdir -p "$stage/Tidelock"
 codesign --verify --deep --strict Build/Tidelock.app
 ditto Build/Tidelock.app "$stage/Tidelock/Tidelock.app"
 mkdir -p Build/Services "$stage/Tidelock/Services"
-for file in tidelock_service.py test_service.py; do
+for file in tidelock_service.py test_service.py relay-url.txt; do
+    if [[ "$file" == relay-url.txt && ! -f "Services/$file" ]]; then continue; fi
     cp "Services/$file" Build/Services/
     cp "Build/Services/$file" "$stage/Tidelock/Services/"
 done

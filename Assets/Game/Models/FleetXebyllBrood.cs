@@ -91,14 +91,14 @@ namespace Tide
             float span = .148f + (count - 1) * pitch * .5f;
             var swivel = new Forge();
             bool chin = sign < 0;
-            float rise = chin ? .16f : d.Role == Role.Artillery ? .348f : .274f;
+            float rise = chin ? .16f : .274f;
             Vector3 hinge = P(0, rise, .055f);
             float ring = Mathf.Min(span, .39f) * size;
             design.Hull.Tube(root + P(0, -.135f, 0), root + P(0, -.046f, 0), ring, ring * .92f, Joint, 12, Steel);
             swivel.Tube(P(0, -.047f, 0), P(0, .008f, 0), .88f * ring, .79f * ring, FieldBronze, 12, Dark);
-            if (!chin && d.Role is Role.Tank or Role.Heavy or Role.Artillery or Role.AA)
+            if (!chin && d.Role is Role.Tank or Role.Heavy or Role.AA)
             {
-                float back = d.Role == Role.Artillery ? .526f : d.Role == Role.AA ? .252f : .394f;
+                float back = d.Role == Role.AA ? .252f : .394f;
                 float w = (span + .122f) * size;
                 swivel.Shell(0, f.Plate, BroodBronze, .597f,
                     (-.019f * size, -.076f * size, w * .82f, .224f * size),
@@ -156,8 +156,7 @@ namespace Tide
             float width = (alternate ? pitch * .49f : span) * size;
             var tips = new Vector3[count];
             float radius = size * (count == 1 ? .048f : count == 2 ? .037f : .029f);
-            float extension = ray ? .512f : chin ? .376f : air ? .59f :
-                d.Role == Role.Artillery ? (count == 1 ? 1.72f : 1.324f) : 1.207f;
+            float extension = ray ? .512f : chin ? .376f : air ? .59f : 1.207f;
             for (int i = 0; i < count; i++)
             {
                 float x = pitch * (i - (count - 1) * .5f);
@@ -320,12 +319,13 @@ namespace Tide
                     XebyllMouth(design, d, f, 0, V(0, deck + .085f, .238f), 1.16f);
                     XebyllMouth(design, d, f, 1, V(0, deck + .644f, -.873f), .806f);
                     break;
+                case Role.Artillery:
+                    FieldHowitzer(design, V(0, deck, -.351f), f, kiln: tier == 2);
+                    break;
                 default:
                     if (d.Guns.Length == 0) break;
-                    bool siege = d.Role == Role.Artillery;
-                    float z = siege ? -.351f : .197f;
-                    float size = siege ? 1.15f : d.Role == Role.AA ? .88f : .96f;
-                    XebyllMouth(design, d, f, 0, V(0, deck + .076f, z), size);
+                    float size = d.Role == Role.AA ? .88f : .96f;
+                    XebyllMouth(design, d, f, 0, V(0, deck + .076f, .197f), size);
                     if (d.Guns.Length > 1)
                         XebyllMouth(design, d, f, 1, V(0, deck + .069f, -.602f), .71f);
                     break;

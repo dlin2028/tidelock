@@ -181,7 +181,7 @@ namespace Tide
                 camera.transform.SetPositionAndRotation(new Vector3(48, 50, 60), Quaternion.Euler(90, 0, 0));
                 using var signals = new Signals(world);
                 signals.ProbeTrails(camera);
-                StockTransit(camera, 6, 4, 24);
+                StockTransit(camera, 35 * Catalog.MapScale * World.Dt, 4, 26);
                 view.SetActive(false);
                 var game = view.AddComponent<Game>();
                 MountedFlights(camera, game);
@@ -697,6 +697,7 @@ namespace Tide
             Unit first = w.Add(Platform("experienced-worker-a"), 0, Point(44, 72));
             Unit support = w.Add(Platform("experienced-worker-b"), 0, Point(44, 80));
             Unit idle = w.Add(Platform("experienced-worker-idle"), 0, Point(44, 88));
+            first.Def.Mass = 80;
             Unit prize = Prize(w, 160f);
             w.Hit(prize, 75f, first.Id);
             w.Hit(prize, 100f, support.Id);
@@ -718,21 +719,20 @@ namespace Tide
             w.Hit(veteran, 60f);
             w.Hit(fresh, 60f);
             float injured = veteran.HP;
-            Unit prize = Prize(w, 180f);
-            w.Hit(prize, prize.HP, veteran.Id);
+            EarnTwoRanks(w, veteran);
             float promotedHull = veteran.HP;
             Test.Check("24.04", veteran.Level == 2 && fresh.Level == 0,
                 $"Earning {veteran.Experience:F1} mass experience promoted one unit from rank 0 to rank {veteran.Level} while its peer remained rank {fresh.Level}");
             Test.Check("24.05", Close(untrainedHull, 100f) && Close(veteran.MaxHP, 120f),
                 $"Rank {veteran.Level} raised maximum hull from {untrainedHull:F1} to {veteran.MaxHP:F1}");
-            Test.Check("24.07", Close(injured, 40f) && Close(promotedHull, 74.4f),
+            Test.Check("24.07", Close(injured, 40f) && Close(promotedHull, 60f),
                 $"Damaged rank-zero unit rose instantly from {injured:F1} hull to {promotedHull:F1} on promotion without a simulation tick");
             Steps(w, 50);
-            Test.Check("24.06", Close(veteran.HP, promotedHull) && Close(fresh.HP, 40f),
-                "Promotion preserved the five-second recovery delay after damage");
+            Test.Check("24.06", Close(veteran.HP, promotedHull + 10) && Close(fresh.HP, 40f),
+                "Promotion healed 10 HP in the first five seconds after damage");
             Steps(w, 20);
-            Test.Check("24.06", Close(veteran.HP - promotedHull, 5f) && Close(fresh.HP, 40f),
-                $"In two seconds the veteran repaired {veteran.HP - promotedHull:F1} hull passively while the fresh unit gained {fresh.HP - 40f:F1}");
+            Test.Check("24.06", Close(veteran.HP - promotedHull, 14f) && Close(fresh.HP, 40f),
+                $"In seven seconds the veteran repaired {veteran.HP - promotedHull:F1} hull passively while the fresh unit gained {fresh.HP - 40f:F1}");
         }
 
         static void EliteUnits()
@@ -740,16 +740,16 @@ namespace Tide
             using var w = Fixture();
             Unit commander = w.Add(w.Find(0, Role.Commander), 0, Point(40, 41));
             float commanderBase = commander.MaxHP;
-            Unit prize = Prize(w, 160f);
+            Unit prize = Prize(w, 1000f);
             w.Hit(prize, prize.HP, commander.Id);
-            Test.Check("24.08", commander.Level == 1 && Close(commander.Experience, 160f) &&
+            Test.Check("24.08", commander.Level == 1 && Close(commander.Experience, 1000f) &&
                 Close(commander.MaxHP, commanderBase * 1.1f, .3f),
                 $"Catalog commander reached rank {commander.Level} with {commander.Experience:F1} experience and max hull rose from {commanderBase:F0} to {commander.MaxHP:F0}");
 
             Spec experimental = w.Find(0, Role.Behemoth, 4);
             Unit veteran = w.Add(experimental, 0, Point(42, 80));
             Unit fresh = w.Add(experimental, 0, Point(42, 112));
-            prize = Prize(w, experimental.Mass * .45f);
+            prize = Prize(w, experimental.Mass * .5f);
             w.Hit(prize, prize.HP, veteran.Id);
             Test.Check("24.09", veteran.Def.Tier == 4 && veteran.Level == 1 && veteran.Experience > 0f &&
                 veteran.MaxHP > fresh.MaxHP,
@@ -770,7 +770,7 @@ namespace Tide
             Test.Check("24.11", !withdrawing.Dead && withdrawing.Repaired - withdrawing.Before > 25f && withdrawing.MassSpent > 0f,
                 $"Engineer repair spent {withdrawing.MassSpent:F1} mass and restored the withdrawn veteran from {withdrawing.Before:F1} to {withdrawing.Repaired:F1} hull");
             Test.Check("24.12", holding.Dead && !withdrawing.Dead && withdrawing.Level == 2 &&
-                Close(withdrawing.XP, 180f) && Close(withdrawing.Repaired, 120f) && Close(withdrawing.FreshMax, 100f),
+                Close(withdrawing.XP, 220f) && Close(withdrawing.Repaired, 120f) && Close(withdrawing.FreshMax, 100f),
                 $"Retreat and repair preserved rank {withdrawing.Level}, {withdrawing.XP:F1} experience, and {withdrawing.Repaired:F1} hull compared with a replacement maximum of {withdrawing.FreshMax:F1}");
         }
 
@@ -781,8 +781,7 @@ namespace Tide
             Spec own = Mobile("retreat-veteran", 19f);
             Unit veteran = w.Add(own, 0, Point(73, 70));
             veteran.Facing = 270f;
-            Unit prize = Prize(w, 180f);
-            w.Hit(prize, prize.HP, veteran.Id);
+            EarnTwoRanks(w, veteran);
             Gun battery = Bolt(44f, 21f);
             battery.Range = 18f;
             battery.Reload = .63f;
@@ -796,10 +795,20 @@ namespace Tide
             {
                 Unit engineer = w.Add(w.Find(0, Role.Engineer, 1, Branch.Land), 0, Point(43, 76));
                 w.Step(new[] { new Command { Player = 0, Kind = ActionKind.Repair, Ids = Ids(engineer), Target = veteran.Id } });
-                Steps(w, 43);
+                Steps(w, 90);
             }
             return (veteran.Dead, veteran.Pos.x, oldHull, veteran.HP, mass - w.Players[0].Mass, veteran.Level,
                 veteran.Experience, own.HP);
+        }
+
+        static void EarnTwoRanks(World w, Unit veteran)
+        {
+            var first = Prize(w, 500f);
+            w.Hit(first, first.HP, veteran.Id);
+            Test.Check("24.04", veteran.Level == 1 && Close(veteran.Experience, 110f),
+                $"A single large kill granted rank {veteran.Level} and {veteran.Experience:F1} experience");
+            var second = Prize(w, 110f);
+            w.Hit(second, second.HP, veteran.Id);
         }
 
         static Unit Prize(World w, float mass)
@@ -1098,8 +1107,10 @@ namespace Tide
                 var core = points.Where((p, i) => Mathf.FloorToInt(parameters[i].z) == (int)FlightMesh.Shell.Core).ToArray();
                 bool burning = core.Length > 0 && core.Max(p => p.y) - core.Min(p => p.y) > hit.Radius
                     && Surface(FlightMesh.Shell.Fire);
-                bool themed = Surface(FlightMesh.Shell.Torus) == (faction == 3)
-                    && parameters.Where(v => v.z < 0 && Mathf.FloorToInt(v.z) is not (-5 or -7))
+                // Atlas quads carry tile UVs. Only the volume vertices encode a faction.
+                bool atlas = parameters.Any(v => v.z == (int)FlightMesh.Sprite.Atlas);
+                bool themed = atlas == (unit == "silo3") && Surface(FlightMesh.Shell.Torus) == (faction == 3)
+                    && parameters.Where(v => v.z < 0 && v.z != (int)FlightMesh.Sprite.Atlas && Mathf.FloorToInt(v.z) is not (-5 or -7))
                         .All(v => v.x == faction && v.y > 0 && (FlightMesh.Shell)Mathf.FloorToInt(v.z) is
                             FlightMesh.Shell.Core or FlightMesh.Shell.Fire or FlightMesh.Shell.Smoke or FlightMesh.Shell.Torus);
                 if (unit == "silo3") silhouettes.Add((points.Count - 4 * frame.Flight.Count, frame.Flight.Count));
@@ -1231,7 +1242,7 @@ namespace Tide
                     ray.Impact.Style == ImpactStyle.Aerosol;
             }
             Test.Check("09.01", models && Round("0.tank1", 0).Impact.Style == ImpactStyle.Sparks &&
-                Round("0.aa1", 0).Impact.Style == ImpactStyle.Flak && Round("0.tank2", 0).Impact.Style == ImpactStyle.Dust,
+                Round("0.aa1", 0).Impact.Style == ImpactStyle.Ricochet && Round("0.tank2", 0).Impact.Style == ImpactStyle.Ricochet,
                 $"Current firing profiles match unit roles {models}. Crawler {spine.Form.Shape}, observer {dart.Form.Shape}.");
             bool optics = SharedOptics(camera, frame, points, "2.ark4", "2.flyingcarrier4", RayLook.Shape.Sweep, null) &&
                           SharedOptics(camera, frame, points, "2.commander", "2.frigate1", RayLook.Shape.Focus, null) &&
@@ -1368,6 +1379,10 @@ namespace Tide
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var vertices = (List<Vector3>)typeof(FlightMesh).GetField("positions", flags).GetValue(frame.Flight);
             var colors = (List<Color>)typeof(FlightMesh).GetField("colors", flags).GetValue(frame.Flight);
+            var parameters = (List<Vector4>)typeof(FlightMesh).GetField("parameters", flags).GetValue(frame.Flight);
+            // Detached bubbles can rise ahead of the wake. Follow the ribbon itself.
+            int[] Ribbon() => Enumerable.Range(0, vertices.Count)
+                .Where(i => parameters[i].z == (int)FlightMesh.Sprite.Wake).ToArray();
             var start = new Vector3(43, -.4f, 60);
             var corner = start + Vector3.right * 4;
             var shot = new Shot { Gun = new Gun { Kind = ShotKind.Torpedo }, Origin = start, Prev = start,
@@ -1380,20 +1395,22 @@ namespace Tide
                 DrawWakes(camera, frame, clock, 0, 1);
             }
             Show(World.Dt, corner);
-            int count = vertices.Count;
-            Vector3 First() => (vertices[0] + vertices[1]) * .5f;
-            Vector3 Last() => (vertices[vertices.Count - 1] + vertices[vertices.Count - 2]) * .5f;
+            var ribbon = Ribbon();
+            int count = ribbon.Length;
+            Vector3 First() => (vertices[ribbon[0]] + vertices[ribbon[1]]) * .5f;
+            Vector3 Last() => (vertices[ribbon[^1]] + vertices[ribbon[^2]]) * .5f;
             bool first = count >= 4 && Xz(First()) == Xz(start) && Xz(Last()) == Xz(corner);
-            float opacity = first ? colors[0].a : 0;
+            float opacity = first ? colors[ribbon[0]].a : 0;
             Show(World.Dt, corner);
-            bool single = vertices.Count == count;
+            bool single = Ribbon().Length == count;
             shot.Prev = corner;
             shot.Age = 2 * World.Dt;
             shot.Velocity = Vector3.forward * 40;
             var end = corner + Vector3.forward * 4;
             Show(shot.Age, end);
-            bool turned = first && vertices.Count > count && Xz(First()) == Xz(start) && Xz(Last()) == Xz(end)
-                && Xz((vertices[count - 1] + vertices[count - 2]) * .5f) == Xz(corner);
+            ribbon = Ribbon();
+            bool turned = first && ribbon.Length > count && Xz(First()) == Xz(start) && Xz(Last()) == Xz(end)
+                && Xz((vertices[ribbon[count - 1]] + vertices[ribbon[count - 2]]) * .5f) == Xz(corner);
             shot.Prev = end;
             shot.Age += World.Dt;
             shot.Dead = true;
@@ -1401,8 +1418,9 @@ namespace Tide
             Show(2 * World.Dt + ContactTime, contact, 1);
             frame.Begin(camera, view);
             DrawWakes(camera, frame, .55f, 0, 1);
-            bool lingering = vertices.Count >= 4 && Xz(First()) == Xz(start) && Xz(Last()) == Xz(contact)
-                && colors[0].a > 0 && colors[0].a < opacity;
+            ribbon = Ribbon();
+            bool lingering = ribbon.Length >= 4 && Xz(First()) == Xz(start) && Xz(Last()) == Xz(contact)
+                && colors[ribbon[0]].a > 0 && colors[ribbon[0]].a < opacity;
             frame.Begin(camera, view);
             DrawWakes(camera, frame, 1.5f, 0, 1);
             Test.Check("09.06", single && turned && lingering && vertices.Count == 0 && TrailsFor(frame).Wakes.Count == 0,

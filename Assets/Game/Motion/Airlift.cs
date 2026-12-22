@@ -72,6 +72,9 @@ namespace Tide
         private bool ApproachLift(Unit lift, MotionState state, Vector2 point, Unit pickup = null)
         {
             float approach = Mathf.Max(10, lift.Def.Speed * 1.45f);
+            // Slow heavy carriers early enough to hover over the drop point.
+            if (Simulation67)
+                approach = Mathf.Max(approach, lift.Velocity.sqrMagnitude / (2 * Mathf.Max(1, lift.Def.Accel)) + lift.Def.Radius);
             if ((point - lift.Pos).sqrMagnitude <= approach * approach)
                 state.Landing = HoverHeight(lift, pickup);
             return MotionTravel(lift, state, point, Mathf.Max(.65f, lift.Def.Radius * .45f));

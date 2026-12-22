@@ -56,9 +56,9 @@ namespace Tide
             sower.Guns[0].Range = 46;
             sower.Guns[0].Spread = 1.45f;
             var kilnback = Caste("arty2", "Cyst thrower",
-                "Launches staggered corrosive pods on the move. The clouds spare friendly units.");
+                "Fires a corrosive pod on the move. The cloud spares friendly units.");
             var cyst = kilnback.Guns[0];
-            Gland(cyst, 61, 3.7f, 4.8f, 3, Debuff.Corrode, salvo: 3, gap: .3f, power: .81f);
+            Gland(cyst, 61, 4.3f, 4.8f, 1, Debuff.Corrode, power: .81f);
             cyst.Stationary = cyst.FriendlyFire = false;
             cyst.Spread = 2.8f;
             var wind = Caste("aa1", "Sky snare",

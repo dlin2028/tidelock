@@ -47,6 +47,7 @@ namespace Tide
 
         Enhancement StrategyEnhancement(Unit commander,int faction)
         {
+            if (Simulation67 && CanEnhance(commander,Enhancement.Industry)) return Enhancement.Industry;
             if (!commander.Has(Enhancement.Engineering) && CanEnhance(commander,Enhancement.Engineering))
                 return Enhancement.Engineering;
             if (!commander.Has(Enhancement.Resource) && CanEnhance(commander,Enhancement.Resource))
@@ -58,8 +59,9 @@ namespace Tide
 
         bool StrategyAdvancedConstruction(Unit worker,StrategyBrain brain,Vector2 home,Vector2 front,float tech)
         {
-            if (!worker.Has(Enhancement.Engineering) && worker.Def.Tier<3) return false;
-            if (brain.Count(Role.Omni)==0 && StrategyBuild(worker,brain,Role.Omni,home-front*11,3)) return true;
+            if (ConstructionTier(worker)<3) return false;
+            if (brain.Count(Role.Omni)==0 && (!CurrentBalance || brain.Economy.EnergyRoom>2000) &&
+                StrategyBuild(worker,brain,Role.Omni,home-front*11,3)) return true;
             if (brain.Count(Role.Silo)==0 && StrategyBuild(worker,brain,Role.Silo,home-front*23,3)) return true;
             if (Tick<1400/tech) return false;
             int count=brain.Count(Role.Reactor)+brain.Count(Role.Walker)+brain.Count(Role.Behemoth)+
@@ -85,6 +87,10 @@ namespace Tide
                 float distance=(deposit.Pos-worker.Pos).sqrMagnitude;
                 if (distance>=best || StrategyClaimed(brain,deposit.Pos,3)) continue;
                 if (StrategyUnsafe(brain,deposit.Pos) || !StrategySiteFree(worker.Owner,d,deposit.Pos)) continue;
+                // A deposit behind a factory ramp can be reachable but unusable.
+                // Reject it before it displaces the next available site.
+                if (AdaptiveStrategy && (brain.Economy.Overlaps(this,deposit.Pos,d) ||
+                    !StrategyClearExit(brain,d,deposit.Pos) || ConflictsWithBuild(worker.Owner,d,deposit.Pos))) continue;
                 if (!StrategyReachable(worker,brain,deposit.Pos,d.Radius)) continue;
                 best=distance;
                 site=deposit;
@@ -116,7 +122,7 @@ namespace Tide
             if (brain.Path.Count==0) return false;
             Vector2 end=brain.Path[brain.Path.Count-1];
             return (end-pos).sqrMagnitude<=reach*reach &&
-                (brain.Elite==null || EliteRoadClear(brain.Elite,worker.Pos,brain.Path));
+                (brain.Legacy || EliteRoadClear(brain.Operations,worker.Pos,brain.Path));
         }
 
         bool StrategyAdjacentPower(Unit worker,StrategyBrain brain,int tier)
@@ -189,7 +195,7 @@ namespace Tide
                 }
             }
             if (spec==null || !CanMake(worker,spec)) return false;
-            if (spec.Tier>=2 && spec.Role!=Role.Turret &&
+            if (spec.Tier>=2 && spec.Role!=Role.Turret && !(CurrentBalance && spec.Role==Role.Generator) &&
                 !brain.Economy.Affordable(spec,IndustryBuildPower(worker))) return false;
             if (StrategyOrderBuild(worker,brain,spec,Snap(spec,ideal))) return true;
             for (float r=4;r<=22;r+=4)
@@ -198,12 +204,27 @@ namespace Tide
             return false;
         }
 
+        bool StrategyClearExit(StrategyBrain brain,Spec spec,Vector2 p)
+        {
+            foreach (var factory in brain.Factories)
+            {
+                if (!factory.Def.Building || !factory.Def.HasGroundRamp) continue;
+                Vector2 forward = MotionDirection(factory.Facing);
+                var ramp = new FactoryRamp(factory, forward, Map);
+                float clearance = spec.Radius + 2;
+                if (ramp.DistanceSquared(p) < clearance * clearance ||
+                    (ramp.Foot + forward * 2 - p).sqrMagnitude < clearance * clearance) return false;
+            }
+            return true;
+        }
+
         bool StrategyOrderBuild(Unit worker,StrategyBrain brain,Spec spec,Vector2 p)
         {
             if (!StrategySiteFree(worker.Owner,spec,p) || brain.Economy.Overlaps(this,p,spec)) return false;
             if (spec.Role is not (Role.Extractor or Role.Hydro or Role.Sonar) && spec.Factory!=Branch.Naval &&
                 !StrategyReachable(worker,brain,p,spec.Radius)) return false;
             if (ConflictsWithBuild(worker.Owner,spec,p)) return false;
+            if (CurrentBalance && spec.Building && !StrategyClearExit(brain,spec,p)) return false;
             brain.Economy.Reserve(spec,IndustryBuildPower(worker));
             brain.Economy.Pending(spec,Config.Income);
             brain.Economy.Sites.Add((p,spec));
@@ -214,7 +235,7 @@ namespace Tide
             return true;
         }
 
-        void StrategyFactories(Player player,StrategyBrain brain)
+        void StrategyFactories(Player player,StrategyBrain brain,bool advanced=false)
         {
             if (player.Count>=Config.Cap) return;
             float tech=Mathf.Clamp(brain.Tuning?.Tech ?? 1,.3f,3);
@@ -226,6 +247,7 @@ namespace Tide
                 Branch branch=factory.Def.Factory;
                 if (factory.Paused || factory.Off || !string.IsNullOrEmpty(factory.Upgrade)) continue;
                 int tier=factory.Def.Tier;
+                if (AdaptiveStrategy && (tier>=2)!=advanced) continue;
                 if (factory.Def.Id=="1.cell" && !factory.CellOperational) continue;
                 if (factory.Rally.Count==0)
                 {
@@ -235,7 +257,8 @@ namespace Tide
                         exit=water;
                     StrategySend(factory,ActionKind.Rally,exit);
                 }
-                if (!upgrading && StrategyTechFactory(player,brain,factory,tech))
+                if (!AdaptiveStrategy && (!upgrading || !brain.Legacy && brain.Economy.Mass>=50) &&
+                    StrategyTechFactory(player,brain,factory,tech))
                 {
                     upgrading=true;
                     continue;
@@ -243,30 +266,15 @@ namespace Tide
                 if (factory.Queue.Count>0) continue;
 
                 int sequence=(player.Count+factory.Id+Tick/11)%12;
-                if (brain.Elite!=null)
-                {
-                    var product=EliteProduct(brain,factory,sequence);
-                    if (product!=null && StrategyFundProduction(brain,factory,product))
-                    {
-                        StrategySend(factory,ActionKind.Train,id:product.Id);
-                        brain.CountSpec(product);
-                    }
-                    continue;
-                }
-                Role choice=StrategyReinforcement(brain,factory,sequence);
-                Spec unit=StrategySpecialist(brain,factory,choice,sequence);
-                for (int t=tier;unit==null && t>0;t--)
-                {
-                    var candidate=StrategySpec(factory.Def.Faction,choice,t,branch);
-                    if (CanMake(factory,candidate)) { unit=candidate; break; }
-                }
-                if (unit==null)
-                {
-                    Role fallback=branch==Branch.Land ? Role.Tank : branch==Branch.Air ? Role.Bomber : Role.Frigate;
-                    unit=StrategySpec(factory.Def.Faction,fallback,1,branch);
-                }
-                if (unit==null || !CanMake(factory,unit)) continue;
-                if (!StrategyFundProduction(brain,factory,unit)) continue;
+                Role choice=brain.Legacy ? LegacyReinforcement(brain,factory,sequence) :
+                    StrategyReinforcement(brain,factory,sequence);
+                if (AdaptiveStrategy && tier==1 && factory.Def.Faction==2 && choice==Role.Artillery &&
+                    brain.Total("2.arty1")>=Mathf.Max(1,brain.Count(Role.Tank,Branch.Land)/8)) choice=Role.Tank;
+                Spec unit=brain.Legacy ? LegacyProduct(brain,factory,choice,sequence) :
+                    StrategyProduct(brain,factory,choice,sequence);
+                if (AdaptiveStrategy) unit=StrategyBudgetProduct(brain,factory,choice,unit);
+                else if (unit==null || !CanMake(factory,unit) || !StrategyFundProduction(brain,factory,unit)) continue;
+                if (unit==null) continue;
                 StrategySend(factory,ActionKind.Train,id:unit.Id);
                 brain.CountSpec(unit);
             }

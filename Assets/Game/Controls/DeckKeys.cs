@@ -38,11 +38,10 @@ namespace Tide
             if (OrdersBlocked || Menu || chatOpen || panel >= 0 || rebind != null || DirectKeys && keys.Camera) return;
             if (Hot && FieldHasAuthority)
             {
-                bool spawning = hudTab == HudTab.Equipment && W.Config.Mode == Rule.Sandbox &&
-                    (Lead == null || !Lead.Def.Builder && Lead.Def.Factory == Branch.None);
+                bool spawning = hudTab == HudTab.Equipment && SpawnCatalog(Lead);
                 if (PickPriority(keys) || (!spawning || keys.Control || keys.Alt) && HotInput(keys)) return;
             }
-            if (FieldHasAuthority && hudTab == HudTab.Equipment)
+            if (FieldHasAuthority && GridVisible(Lead))
             {
                 for (int tier = 1; tier < hudTiers.Length; tier++)
                 {
@@ -64,7 +63,6 @@ namespace Tide
             ("Main actions", KeyCode.Z),
             ("Build catalog", KeyCode.B),
             ("Orders panel", KeyCode.O),
-            ("Systems panel", KeyCode.Comma),
             ("Queue panel", KeyCode.Period),
             ("Templates panel", KeyCode.BackQuote)
         };
@@ -116,8 +114,6 @@ namespace Tide
             var lead = Lead;
             if (hudTab == MainDeck(lead) && (hudTab != HudTab.Equipment ||
                 hudPage == 0 && hudTier == highestBuildTier && hudCategory == BuildCategory.All)) return false;
-            if (lead != null && lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None && hudTab == HudTab.Systems)
-                return false;
             OpenDeckTab(HudTab.Basics);
             return true;
         }
@@ -212,7 +208,7 @@ namespace Tide
 
         string DeckTabKey(HudTab tab)
         {
-            if (Hot && tab is HudTab.Systems or HudTab.Basics) return "";
+            if (Hot && tab == HudTab.Basics) return "";
             var binding = deckTabs[(int)tab];
             return BindingLabel(binding.Name, binding.Key);
         }
@@ -235,9 +231,8 @@ namespace Tide
 
         bool GridVisible(Unit lead)
         {
-            bool producer = lead != null && lead.Owner == Local && (lead.Def.Factory != Branch.None || lead.Def.Builder);
-            if (producer) return lead.CanPlan && hudTab == HudTab.Equipment;
-            return hudTab == HudTab.Equipment && W.Config.Mode == Rule.Sandbox;
+            return hudTab == HudTab.Equipment && (SpawnCatalog(lead) ||
+                lead != null && lead.Owner == Local && lead.CanPlan && HasCatalog(lead));
         }
 
         bool OrderNeedsAlt(ActionKind kind, Unit lead) =>
@@ -321,7 +316,7 @@ namespace Tide
         {
             if (!DeckAvailable(tab, lead))
             {
-                if (tab == HudTab.Equipment) Toast("Select a builder or factory to open Build");
+                if (tab == HudTab.Equipment) Toast("No build options for this selection");
                 return;
             }
             bool defaultOrders = !Hot && tab == HudTab.Orders && lead.Ready && !lead.Def.Building &&
@@ -335,8 +330,7 @@ namespace Tide
             switch (tab)
             {
                 case HudTab.Basics: return true;
-                case HudTab.Equipment: return owned && (lead.Def.Builder || lead.Def.Factory != Branch.None)
-                    || !Observing && !Replay && W.Config.Mode == Rule.Sandbox;
+                case HudTab.Equipment: return owned && HasBuildMenu(lead) || SpawnCatalog(lead);
                 case HudTab.Templates: return owned && (lead.Def.Builder || lead.Def.Building);
                 case HudTab.Queue: return lead != null;
                 default: return owned;
@@ -347,7 +341,7 @@ namespace Tide
         {
             if (!DeckAvailable(HudTab.Equipment, lead)) return;
             if (hudTab != HudTab.Equipment) OpenDeckTab(HudTab.Equipment);
-            else
+            else if (GridVisible(lead))
             {
                 int pages = Mathf.Max(1, CollectDeckSpecs(lead));
                 hudPage = (hudPage + direction + pages) % pages;
@@ -375,7 +369,7 @@ namespace Tide
                 if (keys.Pressed("Selection filters", KeyCode.N)) HudToggleDrawer(HudDrawer.Selection);
             }
 
-            if ((!Hot || Lead == null || !Lead.Def.Builder && Lead.Def.Factory == Branch.None && W.Config.Mode == Rule.Sandbox) && (DirectKeys ? !keys.Alt : keys.Alt && !keys.Control))
+            if ((!Hot || SpawnCatalog(Lead)) && (DirectKeys ? !keys.Alt : keys.Alt && !keys.Control))
             {
                 for (int i = 0; i < deckSlots.Length; i++)
                 {

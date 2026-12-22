@@ -411,6 +411,7 @@ namespace Tide
             foreach (World world in new[] { sharing, isolated })
             {
                 Tick(world);
+                world.Players[1].Mass = world.Players[1].Energy = 0;
                 world.Players[0].Mass = world.Players[0].MassCap + 80;
                 world.Players[0].Energy = world.Players[0].EnergyCap + 160;
                 Tick(world);

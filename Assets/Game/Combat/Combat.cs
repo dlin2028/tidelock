@@ -47,6 +47,15 @@ namespace Tide
             Speed = 130f, Splash = 2.4f
         };
 
+        internal static float CommanderBonus(Unit u, Enhancement slot) => slot switch
+        {
+            Enhancement.Industry => u.Def.Faction is 1 or 3 ? 3500 : 3000,
+            Enhancement.Engineering => 2000,
+            Enhancement.Regen => u.Def.Faction == 3 ? 2000 : 1500,
+            Enhancement.Stealth when u.Def.Faction == 1 => 2000,
+            _ => 0
+        };
+
         void RecoverUnits()
         {
             foreach (Unit u in Units)
@@ -54,24 +63,66 @@ namespace Tide
                 if (u.Dead || u.Def.Debris) continue;
                 u.Cooldown = Mathf.Max(0, u.Cooldown - Dt);
                 if (!u.Ready) continue;
+                if (u.Def.Id == "3.specialist2")
+                {
+                    if (!Settled(u) || u.Carrier != 0) u.Cooldown = 3;
+                    u.Cloaked = u.Cooldown <= 0 && Tick - u.Birth >= 30 && Tick - u.LastHit >= 30;
+                }
                 bool special = u.Role == Role.Commander && u.Has(Enhancement.Special);
-                float regen = u.Def.Regen + u.Level * 1.25f + (u.Has(Enhancement.Regen) ? 13 : 0);
+                float regen = u.Def.Regen + u.Level * (CurrentBalance ? VeteranRegen(u.Def) : 1.25f);
+                if (u.Has(Enhancement.Regen))
+                    regen += !u.Def.StagedEngineering ? 13 : u.Def.Faction switch { 1 => 50, 3 => 60, _ => 40 };
+                if (u.Def.StagedEngineering)
+                    regen += u.Has(Enhancement.Industry) ? 20 : u.Has(Enhancement.Engineering) ? 10 : 0;
                 if (u.Powered && special && u.Def.Faction == 1) regen += 24;
                 if (regen > 0)
                 {
-                    if (Tick - u.LastHit < 50 || u.Velocity.sqrMagnitude > .01f) regen = 0;
+                    if (!Simulation67 && (Tick - u.LastHit < 50 || u.Velocity.sqrMagnitude > .01f)) regen = 0;
                     else if (u.HP < u.MaxHP && Tick % 8 == u.Id % 8)
                         Fx("build", CombatCenter(u), u.Def.Radius * .45f, u.Owner);
                 }
                 u.HP = Mathf.Min(u.MaxHP, u.HP + Dt * regen);
                 float cap = CombatShieldCapacity(u);
                 u.Shield = Mathf.Min(cap, u.Shield);
+                if (Simulation67)
+                {
+                    if (cap > 0) RechargeShield(u, cap);
+                    continue;
+                }
                 if (cap > 0 && u.Powered && Tick >= u.SaturatedUntil && Tick - u.LastHit >= (u.Shield > 0 ? 24 : 55))
                 {
                     float rate = u.Def.Recharge + (u.Has(Enhancement.Shield) ? 29 : 0) + (special && u.Def.Faction == 0 ? 24 : 0);
                     u.Shield = Mathf.Min(cap, u.Shield + Dt * Mathf.Max(5, rate));
                 }
             }
+        }
+
+        void RechargeShield(Unit u, float capacity)
+        {
+            bool personal = u.Def.StagedEngineering && u.Has(Enhancement.Shield);
+            if (!u.Powered)
+            {
+                u.ShieldOffline = true;
+                u.ShieldReadyTick = Mathf.Max(u.ShieldReadyTick, Tick + 50);
+                return;
+            }
+            if (u.ShieldOffline)
+            {
+                if (Tick < u.ShieldReadyTick) return;
+                u.ShieldOffline = false;
+            }
+            if (u.Shield <= 0 && u.ShieldBreakTick >= 0)
+            {
+                float restart = personal ? (u.Def.Faction == 2 ? 75 : 140) : u.Def.ShieldRestart;
+                if (Tick - u.ShieldBreakTick >= (restart > 0 ? restart : 23) / Dt)
+                    u.Shield = capacity;
+                return;
+            }
+            float delay = personal ? 1 : u.Def.ShieldDelay > 0 ? u.Def.ShieldDelay : 3;
+            if (Tick - u.LastAbsorbed < delay / Dt) return;
+            float rate = u.Def.Recharge + (personal ? 30 : u.Has(Enhancement.Shield) ? 29 : 0);
+            if (u.Def.Faction == 0 && u.Has(Enhancement.Special)) rate += 24;
+            u.Shield = Mathf.Min(capacity, u.Shield + Dt * Mathf.Max(1, rate));
         }
 
         public void Combat()
@@ -93,7 +144,7 @@ namespace Tide
                 }
                 combatLargestRadius = Mathf.Max(combatLargestRadius, u.Def.Radius);
                 combatLargestStep = Mathf.Max(combatLargestStep, (u.Pos - u.Prev).sqrMagnitude);
-                if (u.Powered && u.Shield > 0 && u.Def.Bubble > 0) combatBubbles.Add(u);
+                if (u.Powered && !u.ShieldOffline && u.Shield > 0 && u.Def.Bubble > 0) combatBubbles.Add(u);
             }
 
             combatLargestStep = Mathf.Sqrt(combatLargestStep);
@@ -184,7 +235,7 @@ namespace Tide
             }
         }
 
-        internal static float CombatRange(Unit u, Gun gun) => !u.Has(Enhancement.Range) ? gun.Range :
+        internal static float CombatRange(Unit u, Gun gun) => !u.CombinedGun && !u.Has(Enhancement.Range) ? gun.Range :
             gun.UpgradedRange > 0 ? gun.UpgradedRange : gun.Range * 1.25f;
 
         private static Vector3 CombatCenter(Unit u) => CombatCenter(u, u.Pos, u.Y);
@@ -199,22 +250,22 @@ namespace Tide
 
         public float ShieldCapacity(Unit u) => CombatShieldCapacity(u);
 
-        private static float CombatShieldCapacity(Unit u)
+        private float CombatShieldCapacity(Unit u)
         {
             float capacity = u.Def.Shield;
-            if (u.Has(Enhancement.Shield)) capacity += 650f;
+            if (u.Has(Enhancement.Shield)) capacity += PersonalShield(u).capacity;
             if (u.Role == Role.Commander && u.Def.Faction == 0 && u.Has(Enhancement.Special)) capacity += 450f;
             return capacity;
         }
 
         private float CombatAbsorb(Unit shield, float damage, float multiplier, Vector3 point)
         {
-            if (!shield.Powered || shield.Shield <= 0f) return damage;
+            if (!shield.Powered || shield.ShieldOffline || shield.Shield <= 0f) return damage;
             float absorbed = Mathf.Min(shield.Shield, damage * multiplier);
             shield.Shield -= absorbed;
             if (absorbed > 0)
             {
-                if (Tick - shield.LastAbsorbed <= 10) shield.SaturatedUntil = Tick + 80;
+                if (!Simulation67 && Tick - shield.LastAbsorbed <= 10) shield.SaturatedUntil = Tick + 80;
                 shield.LastAbsorbed = Tick;
             }
             if (shield.Shield <= 0) shield.ShieldBreakTick = Tick;
@@ -308,8 +359,15 @@ namespace Tide
             {
                 wreckage = Add(wreck, -1, new Vector2(ruin.Land.x, ruin.Land.z));
                 wreckage.Ruin = ruin;
-                wreckage.Salvage = u.Def.Mass * u.Progress * .55f;
-                wreckage.SalvageEnergy = u.Def.Energy * u.Progress * .06f;
+                float recovery = .55f;
+                if (CurrentBalance)
+                {
+                    float tier = u.Def.Tier switch { 2 => .8f, 3 => .7f, 4 => .6f, _ => .9f };
+                    recovery = u.Role == Role.Commander ? 0 : tier * (aircraft ? .45f : .9f);
+                    if (u.Layer is Layer.Naval or Layer.Sub) recovery *= .6f;
+                }
+                wreckage.Salvage = u.Def.Mass * u.Progress * recovery;
+                wreckage.SalvageEnergy = CurrentBalance ? 0 : u.Def.Energy * u.Progress * .06f;
             }
             else Fx("shatter", ruin.Start, ruin.Radius, u.Owner, ruin: ruin);
 
@@ -349,6 +407,57 @@ namespace Tide
             combatExplosions.RemoveRange(waiting, combatExplosions.Count - waiting);
         }
 
+        static int VeteranRegen(Spec d)
+        {
+            if (d.Role == Role.Commander) return 6;
+            if (d.Deputy) return 9;
+            if (d.Tier >= 4) return 25;
+            bool naval = d.Layer is Layer.Naval or Layer.Sub;
+            return (d.Tier + (naval ? 1 : 0)) switch { 1 => 1, 2 => 3, 3 => 6, _ => 9 };
+        }
+
+        static float VeteranThreshold(Spec d, int rank)
+        {
+            if (rank == 0) return 0;
+            if (d.Role == Role.Commander)
+                return rank switch { 1 => 1000, 2 => 2250, 3 => 4000, 4 => 6500, _ => 10000 };
+
+            float multiple = d.Role switch
+            {
+                Role.Silo or Role.Supergun => 1,
+                Role.Artillery when d.Building && d.Tier == 3 => 1,
+                Role.Ark or Role.Carrier when d.Tier == 4 => .75f,
+                _ when d.Tier == 4 => .5f,
+                Role.Bomber when d.Tier == 3 => 2,
+                Role.Gunship when d.Faction == 3 && d.Tier == 2 => 1.375f,
+                _ when d.Deputy => 2,
+                _ => d.Tier switch { 3 => 1.25f, 2 => 1.5f, _ => 2 }
+            };
+            return rank * multiple * Mathf.Max(1, d.Mass);
+        }
+
+        void AwardVeterancy(Unit source, float credit)
+        {
+            if (source.Level >= 5)
+            {
+                source.Experience += credit;
+                return;
+            }
+            // A single kill can contribute at most one rank's worth of mass.
+            float next = VeteranThreshold(source.Def, source.Level + 1);
+            source.Experience += Mathf.Min(credit, next - VeteranThreshold(source.Def, source.Level));
+            if (source.Experience < next) return;
+            source.Level++;
+            if (source.Def.StagedEngineering)
+            {
+                float previousHP = source.HP;
+                Mods.RecalculateHull(this, source);
+                source.HP = previousHP;
+            }
+            else source.MaxHP = Mathf.Floor(source.Def.HP * (1 + .1f * source.Level) + .5f);
+            source.HP = Mathf.Min(source.MaxHP, source.HP + .1f * source.Def.HP);
+        }
+
         private void CombatAwardExperience(Unit defeated)
         {
             if (defeated.Owner < 0 || defeated.DamageBy.Count == 0) return;
@@ -359,7 +468,13 @@ namespace Tide
             {
                 Unit source = Get(entry.Key);
                 if (source == null || source.Owner < 0 || Allies(source.Owner, defeated.Owner)) continue;
-                source.Experience += defeated.Def.Mass * Mathf.Clamp01(defeated.Progress) * (entry.Value / total);
+                float credit = defeated.Def.Mass * Mathf.Clamp01(defeated.Progress) * (entry.Value / total);
+                if (CurrentBalance)
+                {
+                    AwardVeterancy(source, credit);
+                    continue;
+                }
+                source.Experience += credit;
                 float threshold = source.Role == Role.Commander ? 110f
                     : Mathf.Max(25f, source.Def.Mass * (source.Def.Tier >= 4 ? .4f : .85f));
                 int previous = source.Level;

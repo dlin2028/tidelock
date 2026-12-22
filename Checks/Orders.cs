@@ -407,7 +407,7 @@ namespace Tide
             project.HP *= .42f;
             float hurt = project.HP;
             Send(w, crew, ActionKind.Repair, target: project);
-            Step(w, 120, () => crew.First == null);
+            Step(w, 170, () => crew.First == null);
             Test.Check("21.07", project.HP >= project.MaxHP - .02f && crew.First == null,
                 $"Repair raised the allied generator from {hurt:F0} to {project.HP:F0} of {project.MaxHP:F0} HP");
 
@@ -422,7 +422,7 @@ namespace Tide
 
             var objective = Add(w, Role.MassStorage, P(47, 49), 2);
             Send(w, crew, ActionKind.Capture, target: objective);
-            Step(w, 220, () => objective.Owner == 0);
+            Step(w, 450, () => objective.Owner == 0);
             Test.Check("21.09", objective.Owner == 0 && objective.Def.Faction == 1 && !objective.Dead,
                 $"Capture changed the live structure from seat 2 to seat {objective.Owner} and preserved its faction");
 

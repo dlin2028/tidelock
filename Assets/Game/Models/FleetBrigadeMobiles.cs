@@ -113,7 +113,7 @@ namespace Tide
                 (float x, float z, float lift, float size) = d.Role switch
                 {
                     Role.Artillery when tier == 2 => (0, -.16f, .498f, .114f),
-                    Role.Artillery => (0, -.039f, .381f, .106f),
+                    Role.Artillery => (0, -.245f, .25f, .144f),
                     Role.AA when i == 1 => (.497f, .674f, .38f, .059f),
                     Role.AA => (0, -.174f, .376f + tier * .084f, .074f + tier * .007f),
                     Role.Heavy when i == 1 && tier == 3 => (-.281f, -.661f, .698f, .071f),
@@ -133,7 +133,8 @@ namespace Tide
                         b.Tube(V(x + s * radius * .55f, deck, z - radius * 1.52f),
                             V(x + s * radius * .42f, seat, z - radius * .68f), .023f, .014f, Steel, 5);
                 }
-                BrigadeRack(design, d, i, V(x, deck + lift, z), size, f, seat);
+                if (d.HasLongGun && i == 0) FieldHowitzer(design, V(x, seat, z), f);
+                else BrigadeRack(design, d, i, V(x, deck + lift, z), size, f, seat);
             }
         }
 

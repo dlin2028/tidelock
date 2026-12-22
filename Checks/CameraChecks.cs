@@ -307,6 +307,33 @@ namespace Tide
             Test.Check("01.03", strategicModels == 0 && tacticalModels == 3,
                 $"the real Fleet draw pass prepared {tacticalModels} tactical hulls and {strategicModels} at strategic zoom");
 
+            using (var render = new Signals(W, models))
+            {
+                Selected.Clear();
+                Selected.Add(tank.Id);
+                Selected.Add(radar.Id);
+                Rect Box(Unit unit, float zoom)
+                {
+                    Focus(unit.Pos);
+                    chart.DesiredZoom = zoom;
+                    SmoothChart(chart, 1);
+                    float detail = Detail(chart.Camera);
+                    models.Draw(this, chart.Camera, detail);
+                    return render.CheckSelectionBox(this, chart.Camera, unit, detail);
+                }
+
+                Rect closeBox = Box(tank, 12);
+                Rect normalBox = Box(tank, 35);
+                Rect fadingBox = Box(tank, 88);
+                Rect radarBox = Box(radar, 35);
+                float Drift(Rect box) => Mathf.Max(Vector2.Distance(box.min, closeBox.min), Vector2.Distance(box.max, closeBox.max));
+                float drift = Mathf.Max(Drift(normalBox), Drift(fadingBox));
+                Test.Check("01.08", drift < .01f,
+                    $"Tank selection corners moved {drift:F5} world units relative to the hull across zoom 12, 35 and 88");
+                Test.Check("01.08", normalBox.height > normalBox.width && radarBox.width > normalBox.width,
+                    $"Selection follows the long tank {normalBox.size} and wider radar {radarBox.size}");
+            }
+
             FrameChart(chart);
             SmoothChart(chart, 1);
             int identified = 0;
@@ -323,7 +350,7 @@ namespace Tide
                     identified++;
                 W.Remove(sample);
             }
-            Test.Check("01.04 01.05", chart.Camera.orthographicSize > 132 && identified == roster.Count && identified == 389,
+            Test.Check("01.04 01.05", chart.Camera.orthographicSize > 132 && identified == roster.Count && identified == 424,
                 $"Pointed at each isolated visible icon without zooming in. The hover lookup returned the correct name, tier, role and role text for {identified}/{roster.Count} designs at half-span {chart.Camera.orthographicSize:F1}.");
 
             chart.DesiredZoom = 35;
@@ -565,7 +592,7 @@ namespace Tide
             W.Issue(new Command { Kind = ActionKind.Stop, Ids = new[] { left.Id } });
             W.Issue(new Command { Kind = ActionKind.Upgrade, Ids = new[] { yard.Id }, Text = desired });
             int ticks = 0;
-            for (; ticks < 700 && yard.Def.Id != desired; ticks++)
+            for (; ticks < 1250 && yard.Def.Id != desired; ticks++)
             {
                 W.Players[0].Mass = 1200;
                 W.Players[0].Energy = 6000;
@@ -712,6 +739,39 @@ namespace Tide
             Test.Check("23.14", Mathf.Abs(repair - .75f) < .001f, $"Unselected bar stayed visible at {repair:P0} during repair");
         }
 
+        internal Rect CheckSelectionBox(Game game, Camera camera, Unit unit, float detail)
+        {
+            using var frame = new CameraFrame();
+            Rect area = game.ViewRect(camera);
+            frame.Begin(camera, area);
+            Vector3 position = Pose(unit, game.Alpha);
+            Vector2 point = frame.Canvas.Project(position);
+            DrawVisibleUnit(game, detail, IconOpacity(detail), frame, unit, position, point, false);
+            int iconVertices = CheckVertices(frame.Canvas).Count;
+            frame.Begin(camera, area);
+            DrawVisibleUnit(game, detail, IconOpacity(detail), frame, unit, position, point, true);
+
+            var model = fleet.SelectionPose(unit.Id).Value;
+            var ground = new Plane(model.rotation * Vector3.up, model.position);
+            var inverse = Quaternion.Inverse(model.rotation);
+            Vector2 OnHull(Vector3 p)
+            {
+                Ray ray = camera.ViewportPointToRay(new Vector3(p.x / area.width, 1 - p.y / area.height, 0));
+                if (!ground.Raycast(ray, out float distance)) throw new InvalidOperationException("Corner missed footprint plane");
+                Vector3 offset = inverse * (ray.GetPoint(distance) - model.position);
+                return new Vector2(offset.x, offset.z);
+            }
+            var vertices = CheckVertices(frame.Canvas).Skip(iconVertices).Select(OnHull).ToArray();
+            var box = Rect.MinMaxRect(vertices.Min(v => v.x), vertices.Min(v => v.y), vertices.Max(v => v.x), vertices.Max(v => v.y));
+            bool open = vertices.Length == 64 && vertices.All(v =>
+                Mathf.Abs(v.x - box.center.x) > box.width * .1f && Mathf.Abs(v.y - box.center.y) > box.height * .1f);
+            foreach (float x in new[] { box.xMin, box.xMax })
+            foreach (float y in new[] { box.yMin, box.yMax })
+                open &= vertices.Any(v => Mathf.Abs(v.x - x) < .002f && Mathf.Abs(v.y - y) < .002f);
+            Test.Check("01.08", open, $"Selected {unit.Role} has four open corners at zoom {camera.orthographicSize:F1}");
+            return box;
+        }
+
         internal void CheckCameraSignals(Game game, Camera camera, Unit tank, Unit engineer, float closeDetail, float strategicDetail)
         {
             using var frame = new CameraFrame();
@@ -740,6 +800,61 @@ namespace Tide
             Test.Check("01.04", tankGlyph.Length > 30 && engineerGlyph.Length > 30 && !tankGlyph.SequenceEqual(engineerGlyph),
                 $"actual strategic tank and engineer signs contain {tankGlyph.Length} and {engineerGlyph.Length} vertices with different silhouettes");
 
+            Vector3[] Glyph(string id, bool compact)
+            {
+                frame.Begin(camera, area);
+                SignalGlyph.Unit(frame.Canvas, icon, world.Specs[id], 7, Teal, NearBlack, compact: compact);
+                return CheckVertices(frame.Canvas).ToArray();
+            }
+            var experimentals = world.Specs.Values.Where(d => d.Tier == 4).ToArray();
+            var families = new[]
+            {
+                new[] { "0.land1", "0.air1", "0.naval1", "0.tidal2", "0.turret1" },
+                new[] { "0.scout1", "0.tank1", "0.engineer1", "0.commander" },
+                new[] { "0.frigate1", "0.submarine1", "1.destroyer2", "0.mobilesonar2" },
+                new[] { "0.airscout1", "0.fighter1", "0.bomber1", "0.transport1" },
+                experimentals.Select(d => d.Id).ToArray()
+            };
+            var outlines = families.Select(group => Glyph(group[0], true)).ToArray();
+            bool distinct = true;
+            for (int i = 0; i < families.Length; i++)
+            {
+                distinct &= outlines.Take(i).All(other => !outlines[i].SequenceEqual(other));
+                distinct &= families[i].Skip(1).All(id => Glyph(id, true).SequenceEqual(outlines[i]));
+            }
+            Test.Check("01.04", distinct,
+                "Compact markers distinguish buildings, land, sea, air and experimentals.");
+            Test.Check("01.04", families.All(group => !Glyph(group[0], false).SequenceEqual(Glyph(group[1], false))) &&
+                !Glyph("0.scout1", false).SequenceEqual(Glyph("0.airscout1", false)),
+                "Full icons distinguish roles inside each silhouette and separate land and air scouts.");
+
+            var rim = outlines[^1].Select(v => (Vector2)v - icon).Where(v => v.magnitude > 2.5f).Distinct().ToArray();
+            Test.Check("01.04", rim.Length >= 12 && rim.All(v => Mathf.Abs(v.magnitude - 3) < .01f),
+                "Every experimental shares a circular outline, including structures and mobile factories.");
+            foreach (var faction in experimentals.GroupBy(d => d.Faction))
+            {
+                var marks = faction.Select(d => Glyph(d.Id, false).Skip(outlines[^1].Length).ToArray()).ToArray();
+                Test.Check("01.04", marks.All(m => m.Length > 0 && m.All(v => ((Vector2)v - icon).magnitude < 7)) &&
+                    marks.All(m => marks.Count(other => m.SequenceEqual(other)) == 1),
+                    $"Faction {faction.Key} has {marks.Length} distinct experimental marks inside the circle.");
+            }
+
+            // Compare the sensor marks independently of their tier pips.
+            Vector3[] SensorMark(string id) => Glyph(id, false).Skip(Glyph(id, true).Length)
+                .Where(v => v.y <= icon.y + 7).ToArray();
+            float MarkAspect(string id)
+            {
+                var mark = SensorMark(id);
+                return (mark.Max(v => v.x) - mark.Min(v => v.x)) / (mark.Max(v => v.y) - mark.Min(v => v.y));
+            }
+            Test.Check("01.04", Glyph("0.radar1", true).SequenceEqual(Glyph("0.sonar1", true)) &&
+                MarkAspect("0.sonar1") > 1.25f * MarkAspect("0.radar1"),
+                "Radar and sonar share the building outline but the wave is wider than the upright antenna.");
+            var omni = SensorMark("0.omni3");
+            Test.Check("01.04", omni.Length > 0 && !omni.SequenceEqual(SensorMark("0.radar1")) &&
+                !omni.SequenceEqual(SensorMark("0.sonar1")),
+                "Omni has its own mark even without its tier pips.");
+
             Spec tierTwo = world.Find(0, Role.Tank, 2);
             frame.Begin(camera, area);
             SignalGlyph.Unit(frame.Canvas, icon, tierTwo, 11, Teal, NearBlack);
@@ -749,38 +864,31 @@ namespace Tide
 
             game.Selected.Add(tank.Id);
             selectedIds.Add(tank.Id);
-            bool FourCorners(float detail)
+            (Vector3[] vertices, Color fill) StrategicIcon(float detail, bool selected, bool crowded)
             {
+                frame.Begin(camera, area);
                 var position = Pose(tank, game.Alpha);
                 var point = frame.Canvas.Project(position);
-                float transition = Mathf.Clamp01((1 - detail) * 1.45f);
-                frame.Begin(camera, area);
-                DrawVisibleUnit(game, detail, transition, frame, tank, position, point, false);
-                int iconVertices = CheckVertices(frame.Canvas).Count;
-                frame.Begin(camera, area);
-                DrawVisibleUnit(game, detail, transition, frame, tank, position, point, true);
-                var ground = new Plane(Vector3.up, position);
-                var inverse = Quaternion.Euler(0, -Mathf.LerpAngle(tank.PrevFacing, tank.Facing, game.Alpha), 0);
-                float pixel = frame.Canvas.UnitsPerPixel(position);
-                Vector2 OnHull(Vector3 p)
-                {
-                    Ray ray = camera.ViewportPointToRay(new Vector3(p.x / area.width, 1 - p.y / area.height, 0));
-                    if (!ground.Raycast(ray, out float distance)) throw new InvalidOperationException("Corner missed footprint plane");
-                    Vector3 offset = inverse * (ray.GetPoint(distance) - position);
-                    return new Vector2(offset.x, offset.z) / pixel;
-                }
-                var vertices = CheckVertices(frame.Canvas).Skip(iconVertices).Select(OnHull).ToArray();
-                if (vertices.Length != 64) return false;
-                float left = vertices.Min(v => v.x), right = vertices.Max(v => v.x);
-                float top = vertices.Min(v => v.y), bottom = vertices.Max(v => v.y);
-                if (right - left < 16 || Mathf.Abs(right - left - (bottom - top)) > .01f) return false;
-                foreach (float x in new[] { left, right })
-                foreach (float y in new[] { top, bottom })
-                    if (!vertices.Any(v => Mathf.Abs(v.x - x) < .01f && Mathf.Abs(v.y - y) < .01f)) return false;
-                return vertices.All(v => Mathf.Abs(v.x - (left + right) / 2) > 1 && Mathf.Abs(v.y - (top + bottom) / 2) > 1);
+                if (crowded) frame.SpaceFor(point);
+                DrawVisibleUnit(game, detail, IconOpacity(detail), frame, tank, position, point, selected);
+                var mesh = ((SignalMesh)cameraCheckCanvasMesh.GetValue(frame.Canvas)).Upload();
+                return (mesh.vertices, mesh.colors32[0]);
             }
-            Test.Check("01.08", FourCorners(closeDetail) && FourCorners(.6f) && FourCorners(strategicDetail),
-                "Selected tank has four square corners with open sides in tactical, transition and strategic views");
+            foreach (float detail in new[] { .6f, strategicDetail })
+            {
+                var idleIcon = StrategicIcon(detail, false, false);
+                var litIcon = StrategicIcon(detail, true, false);
+                Test.Check("01.08", idleIcon.vertices.SequenceEqual(litIcon.vertices) && litIcon.fill.a == 1
+                    && litIcon.fill.grayscale > idleIcon.fill.grayscale + .4f,
+                    $"Selection lights the icon fill without adding corners at {IconOpacity(detail):P0} base icon opacity");
+            }
+            selectedIds.Add(engineer.Id);
+            var idleDot = StrategicIcon(strategicDetail, false, true);
+            var litDot = StrategicIcon(strategicDetail, true, true);
+            selectedIds.Remove(engineer.Id);
+            Test.Check("01.08", litDot.vertices.Length < tankGlyph.Length && idleDot.vertices.SequenceEqual(litDot.vertices)
+                && litDot.fill.grayscale > idleDot.fill.grayscale + .4f,
+                "Overlapping group members light their compact markers without adding corners");
             frame.Begin(camera, area);
             DrawTactical(game, camera, 0, frame);
             int noOverlay = CheckVertices(frame.Canvas).Count;

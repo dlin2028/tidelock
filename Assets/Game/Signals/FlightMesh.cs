@@ -5,9 +5,16 @@ using UnityEngine.Rendering;
 
 namespace Tide
 {
+    // Tiles in the linear Emitters texture, in the order baked by Tools/Finish/Emitters.h.
+    internal enum Motif
+    {
+        Flash, Flare, Halo, Shock, Arc, Ember, Spark, Dust,
+        Smoke, Mist, Shard, Tracer, Jet, Fork, Filament, Plume
+    }
+
     internal sealed class FlightMesh : IDisposable
     {
-        enum Sprite { Glow, Streak, Puff, Flame, Wake, Vapor }
+        internal enum Sprite { Atlas = -8, Glow = 0, Streak, Puff, Flame, Wake, Vapor }
 
         readonly Mesh mesh;
         readonly List<Vector3> positions;
@@ -144,6 +151,24 @@ namespace Tide
             Quad(center - rise, center + rise, width * .92f, width * 1.08f, color, color, Sprite.Puff, seed, age01);
         }
 
+        public void Particle(Motif motif, Vector3 center, float radius, Color tint, float angle, float aspect)
+        {
+            if (radius <= 0 || tint.a <= .001f || aspect <= 0) return;
+            float x = radius * Mathf.Cos(angle), y = radius * Mathf.Sin(angle);
+            Vector3 width = right * x + up * y;
+            Vector3 height = (up * x - right * y) * aspect;
+            Quad(center - height, center + height, width, width, tint, tint, Sprite.Atlas, (int)motif, 0);
+        }
+
+        public void Strip(Motif motif, Vector3 from, Vector3 to, float startRadius, float endRadius, Color start, Color end)
+        {
+            if (start.a <= .001f && end.a <= .001f || startRadius <= 0 && endRadius <= 0) return;
+            Vector3 side = Vector3.Cross(forward, to - from);
+            if (side.sqrMagnitude < .0000001f) return;
+            side.Normalize();
+            Quad(from, to, side * startRadius, side * endRadius, start, end, Sprite.Atlas, (int)motif, 0);
+        }
+
         public void Streak(Vector3 from, Vector3 to, float startRadius, float endRadius, Color start, Color end)
         {
             if (start.a <= 0 && end.a <= 0) return;
@@ -250,6 +275,6 @@ namespace Tide
             return mesh;
         }
 
-        public void Dispose() => UnityEngine.Object.Destroy(mesh);
+        public void Dispose() => Signals.ReleaseOwned(mesh);
     }
 }

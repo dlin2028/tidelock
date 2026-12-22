@@ -47,9 +47,16 @@ namespace Tide
                 Vector2 start=spawn<Map.Starts.Length ? Map.Starts[spawn] :
                     new Vector2(Size*.5f,Size*.5f)+StrategyPolar(i*137.508f,Size*.28f);
                 strategyStarts[i]=start;
-                strategyBrains[i]=new StrategyBrain();
-                if (ReplayVersion>=59 && StrategyLevel==3 && player.Seat.AI && !tutorialOpponent && !StrategyRaiderSeat(i))
-                    strategyBrains[i].Elite=new ElitePlan();
+                // Earlier recordings recompute the original controller's decisions.
+                bool legacy = ReplayVersion < Tape.UnifiedStrategyVersion &&
+                    (ReplayVersion < 59 || StrategyLevel < 3 || !player.Seat.AI || tutorialOpponent || StrategyRaiderSeat(i));
+                var reserves = ReservePolicy.Fixed;
+                if (ReplayVersion >= Tape.PercentageReserveVersion)
+                    reserves = ReservePolicy.Percentage;
+                else if (ReplayVersion >= Tape.OpportunityVersion && ReplayVersion < Tape.ReserveStrategyVersion &&
+                    !StrategyRaiderSeat(i))
+                    reserves = ReservePolicy.DefenseFirst;
+                strategyBrains[i] = new StrategyBrain(StrategyLevel, legacy, reserves);
             }
             for (int i=0;i<Config.Seats.Length;i++)
             {

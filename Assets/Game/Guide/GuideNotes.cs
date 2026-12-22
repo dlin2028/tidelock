@@ -18,11 +18,10 @@ namespace Tide
             }
 
             Spec previous = GuideUpgradeSource(d);
-            if ((d.HQ || d.Role == Role.Extractor) && d.Tier > 2 && previous != null)
+            if ((d.UpgradeOnly || d.HQ || d.Role == Role.Extractor && d.Tier > 2) && previous != null)
                 return $"Upgrade from {previous.Name}.";
             string builder = d.Tier == 1 ? "Commander or engineer" :
-                d.Tier == 2 && (d.HQ || d.Role == Role.Extractor || d.Support) ? "T2+ engineer" :
-                d.Tier == 2 ? "T2+ engineer or commander with Engineering" : "T3 engineer or commander with Engineering";
+                d.Tier == 2 ? "T2+ engineer or commander with T2 Engineering" : "T3 engineer or commander with T3 Engineering";
             string site = d.Role == Role.Extractor ? "Mass deposit" : d.Role == Role.Hydro ? "Hydro deposit" :
                 d.Layer == Layer.Sub ? "Seabed" : d.Factory == Branch.Naval || d.Layer == Layer.Naval ? "Water" : "";
             string route = $"{builder}  ·  Build  ›  {HudCategory(d)}";
@@ -88,6 +87,7 @@ namespace Tide
             if (d.WaterVision > 0) facts.Add($"{GuideDistance(d.WaterVision)} underwater sight");
             if (d.Builder) facts.Add($"{GuideDistance(d.Reach)} construction reach");
             if (d.Factory != Branch.None && d.Id != "1.cell") facts.Add($"{d.Factory} production");
+            if (d.Role == Role.Factory) facts.Add("If buildings block the exit, units deploy in open space nearby");
             if (d.Drain > 0) facts.Add($"Uses {GuideNumber(d.Drain)} energy/s");
             if (d.MassStore > 0) facts.Add($"Stores {GuideNumber(d.MassStore)} mass");
             if (d.EnergyStore > 0) facts.Add($"Stores {GuideNumber(d.EnergyStore)} energy");

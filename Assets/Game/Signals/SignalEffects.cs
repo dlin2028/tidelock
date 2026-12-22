@@ -186,6 +186,7 @@ namespace Tide
             int extraSearch = 0;
             float clock = Clock(game);
             BeginFlightTrails(viewer, clock);
+            DrawPriming(game, frame, camera, clock, detail);
             foreach (var (source, slot) in world.SweepingBeams)
             {
                 if (!source.Powered) continue;
@@ -215,7 +216,11 @@ namespace Tide
                     if (i < 0) break;
                 }
                 Flash flash = world.Flashes[i];
-                if (flash.Kind == "fire" || flash.Kind == "launch") continue;
+                if (flash.Kind is "fire" or "launch" or "beam")
+                {
+                    DrawMuzzleBurst(frame, camera, flash, Age(game, flash.Tick), detail, viewer);
+                    if (flash.Kind != "beam") continue;
+                }
                 float linger = Spectacle.LargeBlastDuration(flash);
                 bool priority = linger > 0 && (lingeringBlasts < 24 || flash.Kind == "nuke");
                 if (!priority && ordinaryFlashes >= FlashLimit)
@@ -298,15 +303,20 @@ namespace Tide
                     duration = Mathf.Max(duration, lingerTime + .15f * Mathf.Min(3, impact.Size));
                 }
                 if (duration <= 0) duration = rupture ? 2 : FlashDuration(flash.Kind);
-                if (age >= duration) continue;
+                // Sea-level contacts may need a longer window for the returning spray.
+                float after = contact && flash.Gun != null && detail > .03f
+                    ? WeaponTiming.ImpactTime(flash.Gun.Kind, flash.Pos.y <= .25f) : 0;
+                if (age >= Mathf.Max(duration, after)) continue;
                 if (flash.Ruin != null) friendly = Friendly(viewer, flash.Ruin.Owner);
                 bool startVisible = friendly || world.Lit(viewer, Xz(flash.Pos));
+                if (flash.Kind == "deploy" && !friendly && !world.Lit(viewer, Xz(flash.End))) continue;
                 if (startVisible && flash.Source != 0 && fleet != null && fleet.TryOutlet(flash.Source, flash.Slot, flash.Barrel, out var port))
                     flash.Pos = port.Point;
                 Vector3 origin = flash.Ruin?.Impact ?? flash.Pos;
                 if (!startVisible || (!fixedContact && !frame.Canvas.InView(origin, margin))) continue;
+                float ground = rupture || contact ? world.Map.Height(Xz(origin)) : 0;
                 if (rupture || contact)
-                    origin.y = Mathf.Max(origin.y, Mathf.Max(0, world.Map.Height(Xz(origin))) + .14f);
+                    origin.y = Mathf.Max(origin.y, Mathf.Max(0, ground) + .14f);
                 if (rupture)
                 {
                     float quality = largeBursts++ < 32 || flash.Kind == "nuke" ? detail : .12f;
@@ -318,7 +328,7 @@ namespace Tide
                     {
                         bool heavy = (impact.Size > Impact.HeavySize || flash.ArcTargets != null)
                             && flash.Emitter?.Tier >= 3 && detail > .2f && heavyBursts++ < 24;
-                        DrawImpact(frame, camera, origin, flash, impact, age, detail, heavy);
+                        DrawContact(frame, camera, origin, flash, impact, age, detail, heavy, null);
                         if (fireSize > 0 && flash.Emitter.Tier >= 3 && detail > .24f && navalBursts < 16)
                         {
                             float size = Mathf.Max(impact.Size, fireSize / CapitalFireScale);
@@ -330,6 +340,8 @@ namespace Tide
                         }
                         if (heavy && flash.ArcTargets != null) DrawChain(game, frame, camera, flash, origin, age, impact.Tint);
                     }
+                    DrawImpactTail(frame, camera, origin, flash, impact, age, detail, after, ground);
+                    if (age >= duration) continue;
                     if (fireSize > 0 && fireBursts < 16)
                     {
                         DrawNavalFire(frame, origin, flash, fireSize, age, duration);
@@ -355,6 +367,7 @@ namespace Tide
 
             DrawWakes(camera, frame, clock, viewer, detail);
             DrawDepartures(camera, frame, clock, detail, viewer);
+            DrawRayTraces(frame, camera, clock, viewer, detail);
             if (detail <= .03f) return;
             if (camera.orthographicSize < 76) DrawPuffs(frame, clock, viewer, camera.orthographicSize, detail);
             if (fleet != null && camera.orthographicSize < 59)
@@ -451,6 +464,11 @@ namespace Tide
             float? targetRadius = mount?.Sweep?.Miss == true ? null : victim?.Def.Radius ?? 0;
             int shotSeed = unchecked(flash.Source * 97 + flash.Slot * 17 + (mount?.Sweep?.Started ?? flash.Tick) * 59);
             DrawRay(frame, camera, start, end, targetRadius, intensity, energy, startVisible, endVisible, ray, age, duration, shotSeed);
+            WeaponEffect(frame, camera, flash.Emitter, flash.Gun, flash.Slot, FxStage.Flight,
+                start, end - start, shotSeed, age, age / duration, intensity, end);
+            if (startVisible && endVisible)
+                lastRays[(flash.Source, flash.Slot, flash.Barrel)] =
+                    new BeamTrace(start, end, Clock(game), energy, shotSeed, flash.Owner);
             return true;
         }
 
@@ -461,6 +479,7 @@ namespace Tide
                 case "shield": return .42f;
                 case "crash": return 1.6f;
                 case "build": return .73f;
+                case "deploy": return .48f;
                 default: return 1.05f;
             }
         }
@@ -489,6 +508,23 @@ namespace Tide
                         fx.Streak(pos - span, pos, .008f, size * .078f, Opacity(Blue, 0), core);
                         fx.Streak(pos, pos + span, size * .078f, .008f, core, Opacity(Blue, 0));
                     }
+                    break;
+
+                case "deploy":
+                    // Trace the transfer over the rooftops to the completion sparks.
+                    Color tint = Color.Lerp(Fleet.PowerColor(flash.Emitter.Faction), Ivory, .4f);
+                    float lift = Mathf.Max(flash.Emitter.Radius * 1.6f, Vector3.Distance(pos, flash.End) * .34f);
+                    Vector3 Arc(float u) => Vector3.Lerp(pos, flash.End, u) + Vector3.up * (4 * lift * u * (1 - u));
+                    float head = Mathf.Min(1, t * 1.35f);
+                    float width = Mathf.Clamp(1.5f * pixel, .055f, .15f);
+                    float intensity = 1 - t * t;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float a = i / 12f, b = (i + 1) / 12f;
+                        fx.Streak(Arc(a * head), Arc(b * head), width, width,
+                            Opacity(tint, intensity * (.2f + .8f * a)), Opacity(tint, intensity * (.2f + .8f * b)));
+                    }
+                    fx.Glow(Arc(head), Mathf.Max(8 * pixel, .68f), Opacity(tint, intensity));
                     break;
 
                 case "build":

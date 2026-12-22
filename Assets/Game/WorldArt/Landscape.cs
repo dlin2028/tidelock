@@ -26,9 +26,10 @@ namespace Tide
 
         internal static TerrainPalette For(MapKind kind) => kind switch
         {
-            MapKind.Ares    => new TerrainPalette(0x261d38, 0x766085, 0xe9b783, 0xb85939, 0x73382d, 0xf2a965),
+            MapKind.Procedural => new TerrainPalette(0x06263b, 0x37958c, 0xdbc698, 0x687641, 0x796e55, 0xe4e9e8),
+            MapKind.Ares    => new TerrainPalette(0x101c2c, 0x4c8185, 0x604d43, 0x994e31, 0x453531, 0x997660),
             MapKind.Nix     => new TerrainPalette(0x0a2a53, 0x40b0cf, 0xc2eeed, 0xa9c5d9, 0x70869d, 0xf5f9ff),
-            MapKind.Pelagos => new TerrainPalette(0x042951, 0x17bfae, 0xf4d796, 0x6d964a, 0x28644c, 0xd1c4a0),
+            MapKind.Pelagos => new TerrainPalette(0x042952, 0x1dbdac, 0xf4d796, 0x6d964a, 0x28644c, 0xd1c4a0),
             MapKind.Umbra   => new TerrainPalette(0x121327, 0x465579, 0x706984, 0x625f77, 0xb9afc5, 0xe5dbe7),
             MapKind.Viridia => new TerrainPalette(0x0f3442, 0x398f76, 0xceaa6a, 0x39774f, 0x8b9b56, 0xd3d5c0),
             MapKind.Neris   => new TerrainPalette(0x092c52, 0x3192a9, 0xe7cf96, 0x739454, 0x466c45, 0xd3c7ac),
@@ -42,7 +43,7 @@ namespace Tide
 
     public sealed class Landscape : IDisposable
     {
-        const int ChunkCells = 40;
+        const int ChunkCells = 48;
         const int ApronCells = 12;
         const float ApronWidth = 64;
         const float WaterLevel = .016f;
@@ -68,6 +69,7 @@ namespace Tide
         readonly Texture2D fog;
         readonly Texture2D scars;
         readonly Texture2D grain;
+        readonly Texture2D reflection;
         readonly byte[] fogPixels;
         readonly int fogSize;
         readonly float[,] groundHeights;
@@ -113,6 +115,7 @@ namespace Tide
             if (world.Map.Planet || world.Map.Kind == MapKind.Procedural)
             {
                 var colors = TerrainPalette.For(world.Map.PaletteKind);
+                groundMaterial.SetFloat("_Biome", (int)world.Map.Climate);
                 groundMaterial.SetColor("_Strand", colors.Beach);
                 groundMaterial.SetColor("_Lowland", colors.Lowland);
                 groundMaterial.SetColor("_Highland", colors.Highland);
@@ -121,6 +124,33 @@ namespace Tide
                 waterMaterial.SetColor("_Shelf", colors.Shelf);
             }
             groundHeights = MakeMeshes();
+            if (world.Map.Kind == MapKind.Procedural && chunks.Exists(chunk => chunk.Water != null))
+            {
+                reflection = MakeReflection();
+                waterMaterial.SetTexture("_TerrainHeight", reflection);
+                waterMaterial.SetColor("_ShoreColor", TerrainPalette.For(world.Map.PaletteKind).Highland);
+            }
+        }
+
+        // The water can trace the reflected skyline without rendering another camera.
+        // Compress heights near sea level with more precision than remote peaks.
+        Texture2D MakeReflection()
+        {
+            int width = groundHeights.GetLength(0) - ApronCells * 2;
+            var texture = new Texture2D(width, width, TextureFormat.R8, false, true)
+            {
+                name = "Tidelock coastal heights", filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave
+            };
+            var pixels = texture.GetRawTextureData<byte>();
+            for (int z = 0; z < width; z++)
+            for (int x = 0; x < width; x++)
+            {
+                float h = Mathf.Max(0, groundHeights[x + ApronCells, z + ApronCells] - WaterLevel);
+                pixels[z * width + x] = (byte)(255 * h / (h + 12));
+            }
+            texture.Apply(false, true);
+            return texture;
         }
 
         void BindLayer(string layer, string name, string resolution = "1k")
@@ -282,9 +312,20 @@ namespace Tide
                 : groundHeights[i + 1, j + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u);
         }
 
+        // Share the baked forest floor and mineral clearings with instanced foliage.
+        float[,] soil;
+        internal float SoilAt(Vector2 point)
+        {
+            if (soil == null) return 0;
+            float scale = (soil.GetLength(0) - 1) / world.Size;
+            return soil[Mathf.RoundToInt(point.x * scale), Mathf.RoundToInt(point.y * scale)];
+        }
+
         float[,] MakeMeshes()
         {
-            int interior = Mathf.Clamp(Mathf.CeilToInt(world.Size / 1.12f), 32, 600);
+            bool generated = world.Map.Kind == MapKind.Procedural;
+            int interior = generated ? Mathf.Clamp(Mathf.CeilToInt(world.Size / .76f), 32, 832)
+                : Mathf.Clamp(Mathf.CeilToInt(world.Size / 1.12f), 32, 600);
             int cells = interior + ApronCells * 2;
             var coords = new float[cells + 1];
             for (int i = 0; i <= cells; i++)
@@ -306,24 +347,29 @@ namespace Tide
                 heights[x, z] = Mathf.Lerp(world.Map.Height(boundary), -21, depthBlend);
             }
 
+            var light = generated ? TerrainRelief.Bake(heights, ApronCells, world.Size / interior, world.Map.Seed) : null;
+            soil = world.Map.Climate is Biome.Temperate or Biome.Tropical ?
+                TerrainRelief.Soil(world.Map, interior) : null;
             for (int z = 0; z < cells; z += ChunkCells)
             for (int x = 0; x < cells; x += ChunkCells)
                 chunks.Add(BuildChunk(x, z, Mathf.Min(ChunkCells, cells - x),
-                    Mathf.Min(ChunkCells, cells - z), coords, heights));
+                    Mathf.Min(ChunkCells, cells - z), coords, heights, light, soil));
             return heights;
         }
 
         float ApronDistance(float t) => t * ApronWidth + Mathf.Pow(t, 9) * world.Size;
 
-        Chunk BuildChunk(int startX, int startZ, int width, int height, float[] coords, float[,] heights)
+        Chunk BuildChunk(int startX, int startZ, int width, int height, float[] coords, float[,] heights,
+            Vector2[,] light, float[,] soil)
         {
             int row = width + 1;
             int count = row * (height + 1);
             var vertices = new Vector3[count];
             var normals = new Vector3[count];
-            var relief = new Vector2[count];
+            var relief = new Vector4[count];
             var groundIndices = new List<int>(width * height * 6);
             var waterIndices = new List<int>();
+            var ledges = new List<int>();
             int last = coords.Length - 1;
             int reach = Mathf.Clamp(Mathf.RoundToInt(8 / (coords[ApronCells + 1] - coords[ApronCells])), 1, ApronCells);
             for (int z = 0; z <= height; z++)
@@ -349,9 +395,19 @@ namespace Tide
 
                 vertices[id] = new Vector3(coords[sx], h, coords[sz]);
                 normals[id] = new Vector3(-slopeX, 1, -slopeZ).normalized;
-                relief[id] = new Vector2(WaterLevel - h, Mathf.Clamp(hollow, -1.25f, 1.25f));
+                bool inside = sx >= ApronCells && sz >= ApronCells && sx <= last - ApronCells && sz <= last - ApronCells;
+                Vector2 exposure = inside && light != null ? light[sx, sz] : Vector2.one;
+                float wear = inside && soil != null ? soil[sx - ApronCells, sz - ApronCells] : 0;
+                relief[id] = new Vector4(wear, Mathf.Clamp(hollow, -1.25f, 1.25f), exposure.x, exposure.y);
 
                 if (x == width || z == height) continue;
+                if (light != null && inside && h > -.65f)
+                {
+                    float up = normals[id].y;
+                    float chance = h < 1.15f ? .049f : up > .48f && up < .83f ? .054f : 0;
+                    if (chance > 0 && Hash(sx, sz, world.Map.Seed) < chance &&
+                        ledges.Count < (ushort.MaxValue - count) / (Fragments * BlockVertices)) ledges.Add(id);
+                }
                 int a = id, b = id + 1, c = id + row, d = c + 1;
                 AddTriangle(groundIndices, a, c, b);
                 AddTriangle(groundIndices, b, c, d);
@@ -363,10 +419,93 @@ namespace Tide
                     AddTriangle(waterIndices, b, c, d);
             }
 
-            Mesh ground = MakeMesh("Estuary ground", vertices, relief, groundIndices, normals);
-            if (waterIndices.Count == 0) return new Chunk(ground, null);
-            for (int i = 0; i < count; i++) vertices[i].y = WaterLevel;
-            return new Chunk(ground, MakeMesh("Estuary water", vertices, relief, waterIndices));
+            Mesh water = null;
+            if (waterIndices.Count != 0)
+            {
+                var surface = new Vector3[count];
+                var shelf = new Vector4[count];
+                for (int i = 0; i < count; i++)
+                {
+                    surface[i] = new Vector3(vertices[i].x, WaterLevel, vertices[i].z);
+                    // Magnitude of the seabed gradient, interpolated across the shoreline.
+                    float y = normals[i].y;
+                    shelf[i] = relief[i];
+                    shelf[i].x = WaterLevel - vertices[i].y;
+                    shelf[i].y = Mathf.Sqrt(Mathf.Max(0, 1 - y * y)) / Mathf.Max(.12f, y);
+                }
+                water = MakeMesh("Estuary water", surface, shelf, waterIndices);
+            }
+            if (ledges.Count != 0)
+            {
+                int total = count + ledges.Count * BlockVertices * Fragments;
+                Array.Resize(ref vertices, total);
+                Array.Resize(ref normals, total);
+                Array.Resize(ref relief, total);
+                foreach (int anchor in ledges)
+                {
+                    AddLedge(anchor, count, vertices, normals, relief, groundIndices, world.Map.Seed);
+                    count += BlockVertices * Fragments;
+                }
+            }
+            return new Chunk(MakeMesh("Estuary ground", vertices, relief, groundIndices, normals), water);
+        }
+
+        // Each outcrop is embedded in the slope and trails two smaller fragments.
+        // Append them to the ground mesh so they cast shadows and share the cliff material.
+        const int Sides = 6;
+        const int BlockVertices = 2 * Sides + 1;
+        const int Fragments = 3;
+
+        static void AddLedge(int anchor, int start, Vector3[] vertices, Vector3[] normals,
+            Vector4[] relief, List<int> triangles, int seed)
+        {
+            Vector3 p = vertices[anchor], up = normals[anchor];
+            uint state = unchecked((uint)(seed ^ (int)(p.x * 92357) ^ (int)(p.z * 123479)));
+            float Next()
+            {
+                state = unchecked(state * 1664525u + 1013904223u);
+                return (state >> 8) * (1f / 16777216f);
+            }
+
+            float extent = (.41f + Next() * .93f) * Mathf.Lerp(1.92f, .67f, up.y);
+            Vector3 strike = Vector3.Cross(up, Vector3.up).normalized;
+            if (strike.sqrMagnitude < .01f) strike = Vector3.right;
+            Vector3 down = Vector3.Cross(up, strike);
+            for (int j = 0; j < Fragments; j++)
+            {
+                float scale = extent * (j == 0 ? 1 : .22f + .46f * Next());
+                float angle = Next() * 1.44f - .72f;
+                Vector3 axis = strike * Mathf.Cos(angle) + down * Mathf.Sin(angle);
+                Vector3 cross = Vector3.Cross(up, axis);
+                Vector3 center = p + strike * (extent * j * .49f) + down * (Next() * scale * .53f);
+                float height = (.46f + .68f * Next()) * scale;
+                Vector3 tip = center + axis * ((Next() - .5f) * scale) + up * height;
+                int top = start + BlockVertices - 1;
+                vertices[top] = tip;
+                normals[top] = up;
+                // Hollow values below the ground range identify bare stone in the shader.
+                Vector4 sample = relief[anchor];
+                sample.y = -2;
+                relief[top] = sample;
+                for (int k = 0; k < Sides; k++)
+                {
+                    float a = (k + .49f * Next()) * (Mathf.PI * 2 / Sides);
+                    Vector3 ray = axis * Mathf.Cos(a) + cross * (.69f * Mathf.Sin(a));
+                    Vector3 side = ray * (scale * (.78f + .44f * Next()));
+                    int lower = start + k * 2, upper = lower + 1;
+                    int next = k == Sides - 1 ? start : lower + 2;
+                    vertices[lower] = Vector3.Lerp(center, p, .56f) + side - up * scale;
+                    vertices[upper] = center + side * (.54f + Next() * .42f) + up * (height * (.24f + .65f * Next()));
+                    normals[lower] = ray.normalized;
+                    normals[upper] = (ray + up * (.27f + Next() * .77f)).normalized;
+                    relief[upper] = relief[lower] = sample;
+                    relief[lower].w *= .41f;
+                    AddTriangle(triangles, lower, next, upper);
+                    AddTriangle(triangles, next, next + 1, upper);
+                    AddTriangle(triangles, upper, next + 1, top);
+                }
+                start += BlockVertices;
+            }
         }
 
         static void AddTriangle(List<int> indices, int a, int b, int c)
@@ -376,9 +515,10 @@ namespace Tide
             indices.Add(c);
         }
 
-        static Mesh MakeMesh(string name, Vector3[] vertices, Vector2[] relief, List<int> indices, Vector3[] normals = null)
+        static Mesh MakeMesh(string name, Vector3[] vertices, Vector4[] relief, List<int> indices, Vector3[] normals = null)
         {
-            var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave, vertices = vertices, uv = relief };
+            var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave, vertices = vertices };
+            mesh.SetUVs(0, relief);
             if (normals != null) mesh.normals = normals;
             mesh.SetTriangles(indices, 0, true);
             mesh.UploadMeshData(true);
@@ -455,6 +595,7 @@ namespace Tide
             UnityEngine.Object.Destroy(groundMaterial);
             UnityEngine.Object.Destroy(waterMaterial);
             UnityEngine.Object.Destroy(grain);
+            if (reflection != null) UnityEngine.Object.Destroy(reflection);
             UnityEngine.Object.Destroy(fog);
             UnityEngine.Object.Destroy(scars);
         }

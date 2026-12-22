@@ -31,16 +31,29 @@ namespace Tide
             public float Friendly, Hostile, Flak, Assets;
         }
 
-        sealed class ElitePlan
+        enum Duty { Main, Raid, Reserve }
+
+        sealed class OperationsPlan
         {
+            public readonly ReservePolicy Reserves;
+            public bool DefendByDefault => Reserves == ReservePolicy.DefenseFirst;
+            public OperationsPlan(ReservePolicy reserves) => Reserves = reserves;
+
+            // Rebuilt each decision before evaluating what the remaining force can attack.
+            public readonly List<(float Distance, int Index)> ByDistance = new();
+            public readonly HashSet<int> Defenders = new();
+            public bool MainAttack => !DefendByDefault || Main != 0 &&
+                (Main != Raid || !Assignments.ContainsValue(Duty.Raid));
             public readonly Dictionary<int, Report> Reports = new();
             public readonly Dictionary<int, Front> Fronts = new();
             public readonly Dictionary<int, int> Scouted = new();
             public readonly List<int> Expired = new();
+            public readonly Dictionary<int, Duty> Assignments = new();
             public readonly List<Unit> Line = new();
             public readonly List<Unit> Bombers = new();
             public int Main, Raid, Strike, Finish, RetreatUntil, MobileAir, EnemyAA, Forts;
-            public int NextPush, HoldUntil;
+            public int NextPush, HoldUntil, NextRoute;
+            public Vector2 Approach, RouteGoal;
             public Vector2 Defense, Rally;
             public bool Defending;
             public Rule Rule;
@@ -50,6 +63,9 @@ namespace Tide
             {
                 hash.Add(Main); hash.Add(Raid); hash.Add(Strike);
                 hash.Add(RetreatUntil); hash.Add(NextPush); hash.Add(HoldUntil); hash.Add(Rally);
+                hash.Add(Approach); hash.Add(RouteGoal); hash.Add(NextRoute);
+                hash.Add(Assignments.Count);
+                foreach (var pair in Assignments) { hash.Add(pair.Key); hash.Add((int)pair.Value); }
                 hash.Add(Reports.Count);
                 foreach (var item in Reports)
                 {
@@ -85,13 +101,13 @@ namespace Tide
 
         int FrontKey(Vector2 p) => Bin(p.y) / 2 * across + Bin(p.x) / 2;
 
-        Front LocalFront(ElitePlan plan, Vector2 p)
+        Front LocalFront(OperationsPlan plan, Vector2 p)
         {
             plan.Fronts.TryGetValue(FrontKey(p), out var result);
             return result;
         }
 
-        void Influence(ElitePlan plan, Vector2 point, float friendly, float enemy, float flak,
+        void Influence(OperationsPlan plan, Vector2 point, float friendly, float enemy, float flak,
             float assets, float reach)
         {
             // 64-unit sectors. Discount reinforcements beyond immediate weapon range.
@@ -113,9 +129,9 @@ namespace Tide
                 }
         }
 
-        void EliteAssess(Player player, StrategyBrain brain, Vector2 home, Vector2 enemy)
+        void StrategyIntelligence(Player player, StrategyBrain brain, Vector2 home, Vector2 enemy, bool wave)
         {
-            var plan = brain.Elite;
+            var plan = brain.Operations;
             plan.Rule = Config.Mode == Rule.Scenario ? strategyScenario?.Elimination ?? Rule.Assassination : Config.Mode;
             plan.Fronts.Clear();
             plan.Line.Clear();
@@ -130,14 +146,21 @@ namespace Tide
             {
                 var r = item.Value;
                 int age = Tick - r.Tick;
-                int lifetime = r.Spec.Building ? 1800 : r.Spec.Role == Role.Commander ? 450 : 180;
+                int lifetime = brain.Skill.MemoryTicks(r.Spec);
                 if (age >= lifetime || age > 0 && Lit(player.Id, r.Point))
                 {
                     plan.Expired.Add(item.Key);
                     continue;
                 }
                 float confidence = 1 - (float)age / lifetime;
-                if (r.Category == Targets.Air && age < 120) plan.MobileAir++;
+                if (r.Category == Targets.Air && age < 120)
+                {
+                    // Size the response to a spotted air experimental in T3 fighter hulls.
+                    // A wounded contact needs fewer interceptors. Unarmed transports count once.
+                    bool experimental = ReplayVersion >= Tape.FactionBalanceVersion &&
+                        r.Spec.Tier == 4 && r.Spec.Guns.Length != 0;
+                    plan.MobileAir += experimental ? Mathf.Max(1, Mathf.CeilToInt(r.Hull / 2250f)) : 1;
+                }
                 if (r.AirDefense > 0) plan.EnemyAA++;
                 if (r.Spec.Building && r.Surface > 0) plan.Forts++;
                 DamageRate(r.Spec, Targets.All, out float reach);
@@ -145,6 +168,16 @@ namespace Tide
             }
             foreach (int id in plan.Expired) plan.Reports.Remove(id);
 
+            // Team vision is shared by the match. Count nearby allied forces
+            // and defend their industry without issuing orders to their units.
+            if (Players.Length > 2)
+                foreach (var ally in Units)
+                {
+                    if (ally.Owner == player.Id || !Allies(player.Id, ally.Owner) || !ally.Ready || ally.Off) continue;
+                    float assets = ally.Role is Role.Commander or Role.Factory ? 3 : ally.Def.Building ? .5f : 0;
+                    float power = FightingPower(ally.Def, ally.HP + ally.Shield, Targets.Surface);
+                    if (power + assets > 0) Influence(plan, ally.Pos, power, 0, 0, assets, StrategyRange(ally));
+                }
             foreach (var site in brain.Economy.Buildings)
                 Influence(plan, site.Pos, site.Ready ? FightingPower(site.Def, site.HP + site.Shield, Targets.Surface) : 0,
                     0, 0, site.Role == Role.Factory ? 4 : 1, StrategyRange(site));
@@ -168,17 +201,20 @@ namespace Tide
                 float strength = FightingPower(u.Def, u.HP + u.Shield, Targets.Surface);
                 if (strength <= 0) continue;
                 Influence(plan, u.Pos, strength, 0, 0, 0, StrategyRange(u) + Mathf.Min(30, u.Def.Speed * 4));
-                if (StrategySea(u.Layer) || u.Role == Role.Scout) continue;
+                if (StrategySea(u.Layer) || u.Role is Role.Scout or Role.Radar) continue;
                 plan.Line.Add(u);
                 plan.Force += strength;
             }
             foreach (var deposit in Map.Deposits)
                 if (Lit(player.Id, deposit.Pos)) plan.Scouted[FrontKey(deposit.Pos)] = Tick;
             if (Lit(player.Id, enemy)) plan.Scouted[FrontKey(enemy)] = Tick;
-            EliteObjectives(plan, home, enemy);
+            EliteObjectives(brain, home);
+            if (wave) return;
+            EliteGroups(plan, player.Id, brain.Skill);
+            if (!plan.DefendByDefault || plan.Main != 0) EliteApproach(brain, home, enemy);
         }
 
-        bool EliteRoadClear(ElitePlan plan, Vector2 start, List<Vector2> path)
+        bool EliteRoadClear(OperationsPlan plan, Vector2 start, List<Vector2> path)
         {
             foreach (var end in path)
             {
@@ -193,7 +229,7 @@ namespace Tide
             return true;
         }
 
-        Vector2 EliteScout(ElitePlan plan, Unit scout, Vector2 enemy)
+        Vector2 EliteScout(OperationsPlan plan, Unit scout, Vector2 enemy)
         {
             bool air = scout.Layer == Layer.Air;
             Vector2 goal = enemy;

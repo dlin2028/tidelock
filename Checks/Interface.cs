@@ -119,18 +119,26 @@ namespace Tide
             }
             GuideResetFilters();
             GuideFind();
-            float height = LayoutRoster(1154, out float cell, out float width);
-            var listed = new HashSet<Spec>();
-            bool unique = true;
-            foreach (var block in guideLayout)
+            foreach (bool grid in new[] { false, true })
             {
-                foreach (var group in block.Cells)
-                    if (group != null) foreach (var entry in group) unique &= listed.Add(entry.Spec);
-                unique &= block.Bounds.xMin >= 0 && block.Bounds.xMax <= width && block.Bounds.yMax <= height;
+                ShowGuideGrid(grid);
+                const float width = 256;
+                float height = LayoutRoster(width);
+                var listed = new HashSet<Spec>();
+                bool unique = true;
+                Rect previous = default;
+                foreach (var entry in guideResults)
+                {
+                    var tile = entry.Bounds;
+                    unique &= listed.Add(entry.Spec) && tile.width >= 44 && tile.height >= 44 &&
+                        tile.xMin >= 0 && tile.xMax <= width && tile.yMin >= 0 && tile.yMax <= height &&
+                        !previous.Overlaps(tile);
+                    previous = tile;
+                }
+                Test.Check("01.05", unique && listed.SetEquals(W.Specs.Values.Where(d => !d.Debris)),
+                    $"The narrow guide {(grid ? "grid" : "list")} fits every playable blueprint without horizontal scrolling.");
             }
-            Test.Check("01.05", unique && width == 1154 && cell >= 44 &&
-                listed.SetEquals(W.Specs.Values.Where(d => !d.Debris)),
-                "The narrow guide places every playable blueprint in one visible group.");
+            ShowGuideGrid(false);
             guideFaction = 2;
             guideTier = 2;
             guideCategory = 3;
@@ -140,11 +148,24 @@ namespace Tide
                 "Naval, faction and tier filters combine.");
             var vessel = guideResults[0];
             ToggleGuidePin(vessel);
-            InspectEntry(vessel);
-            bool preview = inspecting && guideMode == GuideMode.Movement && guideTarget == null && !demoPaused && demoTime == 0;
+            bool preview = !guideExpanded && guideSelected == vessel && guideMode == GuideMode.Movement &&
+                guideTarget == null && !demoPaused && demoTime == 0;
+            ToggleGuideFullScreen();
+            demoTime = 1.5f;
+            demoPaused = true;
+            viewScale = 1.4f;
+            guideScroll = 30;
             GuideBack();
-            Test.Check("01.05", preview && !inspecting && guidePins.Contains(vessel) && guideFaction == 2 && guideTier == 2,
-                "A portrait opens the demo and returning retains filters and comparisons.");
+            Test.Check("01.05", preview && !guideExpanded && guideSelected == vessel && guideScroll == 30 &&
+                demoPaused && demoTime == 1.5f && viewScale == 1.4f && guidePins.Contains(vessel) && guideFaction == 2 && guideTier == 2,
+                "The split guide selects a match and keeps its view, scroll, filters and pins on leaving full screen.");
+            guideQuery = "missing_synthetic_unit";
+            guideDirty = true;
+            GuideFind();
+            Test.Check("01.05", guideSelected == null && guideResults.Count == 0 && guideTarget == null,
+                "An empty search removes the previous preview.");
+            GuideResetFilters();
+            GuideFind();
             ToggleGuidePin(vessel);
             bool tabs = true, targets = true;
             foreach (var entry in guideEntries)
@@ -169,6 +190,23 @@ namespace Tide
             }
             Test.Check("01.05", tabs, "Each mount has its own preview, airlifts carry an allied tank and movement clears both previews.");
             Test.Check("01.05", targets, "Every weapon preview has an opposing unit.");
+            InspectEntry(guideEntries.Find(e => e.Spec == W.Specs["0.cruiser2"]), true);
+            var cycle = new DemoCycle(guideSelected.Spec, guideSelected.Weapon.Gun);
+            demoPaused = true;
+            effectPhase = WeaponPhase.Flight;
+            PreviewPhase(cycle);
+            Test.Check("01.05", demoTime > cycle.Release && demoTime < cycle.Release + cycle.Flight && demoPaused,
+                "Selecting flight while paused seeks into the shot and keeps playback paused.");
+            effectPhase = WeaponPhase.Impact;
+            BrowseWeapons(guideSelected, 1);
+            var timing = new DemoCycle(guideSelected.Spec, guideSelected.Weapon.Gun);
+            float start = PhaseStart(timing);
+            demoTime = timing.Duration - .001f;
+            AdvancePreview(.016f);
+            Test.Check("01.05", guideSelected.MountIndex == 1 && effectPhase == WeaponPhase.Impact &&
+                start < timing.Impact && Mathf.Abs(Mathf.Repeat(demoTime, timing.Duration) - start) < .02f,
+                "Changing mounts keeps the selected phase and the preview loops just before impact.");
+            effectPhase = WeaponPhase.All;
             GuideBack();
             GuideResetFilters();
             CheckPreviewPlacement();
@@ -344,7 +382,7 @@ namespace Tide
             Unit radar = W.Add(W.Find(0, Role.Radar), 0, home + new Vector2(-7, 11));
             Unit shielded = W.Add(W.Find(0, Role.Shield, 2), 0, home + new Vector2(13, 13));
             Unit launcher = W.Add(W.Find(0, Role.Missile, 2), 0, home + new Vector2(10, 18));
-            Spec target = W.Find(1, Role.Tank);
+            Spec target = W.Find(1, Role.Heavy, 3);
             for (int i = 0; i < 3; i++)
             {
                 Unit combatant = W.Add(target, 1, home + new Vector2(18, i * 3));
@@ -354,7 +392,16 @@ namespace Tide
             W.Hit(commander, 70);
             W.Issue(new Command { Kind = ActionKind.Enhance, Ids = new[] { commander.Id }, Value = (int)Enhancement.Regen });
             W.Issue(new Command { Kind = ActionKind.Move, Ids = new[] { fighter.Id }, Pos = home + Vector2.one * 22 });
-            W.Issue(new Command { Kind = ActionKind.Ammo, Ids = new[] { launcher.Id } });
+            Selected.Clear();
+            Selected.Add(launcher.Id);
+            SyncDeckSelection();
+            var empty = new OrderOptions(hudSelected, Local);
+            Test.Check("22.18 23.19", hudTab == HudTab.Equipment && !GridVisible(launcher) && empty.Launcher &&
+                !empty.Allows(ActionKind.Missile) && empty.Hint(launchMissile).Contains("Build ordnance"),
+                "An empty tactical launcher opens Build with the launch action disabled and instructions for loading it.");
+            HudSend(ActionKind.Ammo);
+            W.Issue(pending.Single());
+            pending.Clear();
             Selected.Clear();
             Selected.Add(commander.Id);
             HudCollectSelection();
@@ -418,7 +465,18 @@ namespace Tide
 
             for (int i = 0; i < 420 && launcher.Ammo == 0; i++) W.Step(Array.Empty<Command>());
             HudReadout loadedReadout = ReadHudUnit(launcher);
-            W.Issue(new Command { Kind = ActionKind.Missile, Ids = new[] { launcher.Id }, Pos = launcher.Pos + Vector2.right * 65 });
+            Selected.Clear();
+            Selected.Add(launcher.Id);
+            SyncDeckSelection();
+            var loaded = new OrderOptions(hudSelected, Local);
+            ActivateOrder(launchMissile.Kind);
+            Test.Check("23.19 23.25", loaded.Allows(ActionKind.Missile) && loaded.Missiles == 1 &&
+                FindOrder(Tool)?.Kind == ActionKind.Missile && hudTab == HudTab.Equipment,
+                "Launch missile arms from the action strip while the launcher stays on Build.");
+            SendFieldOrder(Tool.Value, launcher.Pos + Vector2.right * 65);
+            W.Issue(pending.Single());
+            pending.Clear();
+            CancelTool();
             HudReadout firedReadout = ReadHudUnit(launcher);
             Test.Check("23.19", missileReadout.AmmoMax > 0 && missileReadout.Ammo == 0 && loadedReadout.Ammo == 1 &&
                 firedReadout.Ammo == 0 && W.Shots.Any(shot => shot.Source == launcher.Id && shot.Gun.Kind == ShotKind.Tactical),
@@ -463,15 +521,17 @@ namespace Tide
             pending.Clear();
             var branches = new[] { Branch.Land, Branch.Air, Branch.Naval };
             var home = W.Get(W.Players[Local].Commander).Pos;
-            int orders = 0;
+            int orders = 0, expected = 0;
             for (int faction = 0; faction < W.Factions.Count; faction++)
             {
-                var plans = W.Specs.Values.Where(d => d.Faction == faction && d.Building && d.Tier == 2).ToHashSet();
+                var plans = W.Specs.Values.Where(d => d.Faction == faction && d.Building && d.Tier == 2 && !d.UpgradeOnly).ToHashSet();
+                expected += branches.Length * plans.Count(d => !d.HQ);
                 var workers = branches.Select(branch => W.Add(W.Find(faction, Role.Engineer, 2, branch), Local, home)).ToArray();
                 foreach (bool supports in new[] { false, true })
                 {
                     if (supports)
                         foreach (Spec hq in plans.Where(d => d.HQ)) W.Add(hq, Local, Site(hq));
+                    var available = plans.Where(d => !d.HQ && (!d.Support || supports)).ToHashSet();
                     foreach (Unit worker in workers)
                     {
                         Selected.Clear();
@@ -479,8 +539,8 @@ namespace Tide
                         CancelTool();
                         SyncDeckSelection();
                         int pages = CollectDeckSpecs(worker);
-                        if (hudTier != 2 || !plans.SetEquals(hudSpecs) || hudSpecs.Count != plans.Count)
-                            failures.Add(worker.Def.Id + " catalog " + string.Join(",", plans.Except(hudSpecs).Select(d => d.Id)));
+                        if (hudTier != 2 || !available.SetEquals(hudSpecs) || hudSpecs.Count != available.Count)
+                            failures.Add(worker.Def.Id + " catalog " + string.Join(",", available.Except(hudSpecs).Select(d => d.Id)));
                         for (int page = 0; page < pages; page++)
                         {
                             if (page > 0) BrowseCatalog(worker, 1);
@@ -511,7 +571,7 @@ namespace Tide
                 }
             }
             CancelTool();
-            Test.Check("20.08 22.18", failures.Count == 0 && orders >= 4 * branches.Length * 21,
+            Test.Check("20.08 22.18", failures.Count == 0 && orders == expected && expected > 0,
                 failures.Count > 0 ? string.Join(", ", failures) :
                 $"Engineers from all three factory branches across four factions placed {orders} T2 orders from Build, including supports after HQs.");
         }
@@ -526,6 +586,11 @@ namespace Tide
             fieldPointerCamera = camera;
             fieldPointerPixel = FieldUnitPixel(extractor, camera);
             Cursor = site;
+            Selected.Clear();
+            Selected.Add(extractor.Id);
+            SyncDeckSelection();
+            Test.Check("22.18", hudTab == HudTab.Equipment && !GridVisible(extractor) && UpgradeWidth(extractor) > 0 &&
+                W.CanUpgrade(extractor, extractor.Def.Upgrade), "An extractor opens Build with an in-place upgrade.");
             Selected.Clear();
             Selected.Add(engineer.Id);
 
@@ -563,6 +628,12 @@ namespace Tide
             }
 
             Select(commander);
+            bool commanderBuild = hudTab == HudTab.Equipment && UpgradeWidth(commander) > 0;
+            commander.Enhancements.Add(Enhancement.Missile);
+            var emptyLauncher = new OrderOptions(hudSelected, Local);
+            commander.Enhancements.Remove(Enhancement.Missile);
+            Test.Check("22.18 23.19", commanderBuild && emptyLauncher.Launcher && !emptyLauncher.Allows(ActionKind.Missile) &&
+                !new OrderOptions(hudSelected, Local).Launcher, "Commander upgrades are in Build. The missile upgrade adds the launch action.");
             CollectDeckSpecs(commander);
             Test.Check("22.18", hudSpecs.Select(d => d.Role).SequenceEqual(new[]
             {
@@ -648,6 +719,17 @@ namespace Tide
             Unit land = W.Add(W.Find(0, Role.Factory, 1, Branch.Land), Local, commander.Pos + Vector2.left * 13);
             Unit other = W.Add(land.Def, Local, commander.Pos + Vector2.up * 13);
             Unit tank = W.Add(W.Find(0, Role.Tank), Local, commander.Pos + Vector2.right * 13);
+            Unit defense = W.Add(W.Specs["0.antinuke3"], Local, commander.Pos + Vector2.up * 20);
+            Unit sub = W.Add(W.Specs["0.missilesub3"], Local, commander.Pos + Vector2.up * 30);
+            defense.Ammo = sub.Ammo = 1;
+            Select(defense);
+            bool automatic = hudTab == HudTab.Equipment && !new OrderOptions(hudSelected, Local).Launcher;
+            Selected.Add(sub.Id);
+            SyncDeckSelection();
+            var mixed = new OrderOptions(hudSelected, Local);
+            Test.Check("23.19", automatic && DeckAvailable(HudTab.Equipment, sub) && mixed.Launcher &&
+                mixed.Missiles == 1 && mixed.Allows(ActionKind.Missile),
+                "Strategic defense can build interceptors. Only the missile submarine contributes to manual launches.");
             Select(land);
             SelectCategory(BuildCategory.Intel);
             CollectDeckSpecs(land);
@@ -735,10 +817,12 @@ namespace Tide
             Press(KeyCode.Period);
             bool queue = hudTab == HudTab.Queue;
             Press(KeyCode.Comma);
-            bool systems = hudTab == HudTab.Systems;
+            bool staysInQueue = hudTab == HudTab.Queue;
+            Press(KeyCode.O);
+            bool actions = hudTab == HudTab.Orders;
             Press(KeyCode.Z);
-            Test.Check("22.18 23.02", extractor && batch && utilities && catalog && queue && systems && hudTab == HudTab.Equipment,
-                "Recalled commander and factory in sequence, armed an extractor, queued five tanks, toggled repeat and pause, armed rally, then returned from Queue and Upgrades to Build");
+            Test.Check("22.18 23.02", extractor && batch && utilities && catalog && queue && staysInQueue && actions && hudTab == HudTab.Equipment,
+                "Commander and factory shortcuts work. Comma leaves Queue open and the main key returns from Actions to Build.");
             chatOpen = true;
             Press(KeyCode.Q, alt: true);
             chatOpen = false;

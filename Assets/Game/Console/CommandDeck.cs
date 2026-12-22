@@ -19,15 +19,25 @@ namespace Tide
         {
             bool focused = OrdersFocused(lead);
             bool alt = AltOrders(lead);
+            if (Event.current.type == EventType.Repaint) hoveredOrder = null;
             var heading = new Rect(r.x, r.y, r.width - 78, 25);
-            if (HudPress(heading, focused || alt, true, "Open order details")) SelectDeckTab(HudTab.Orders, lead);
-            Ink.Label(heading, "Orders", 14, focused || alt ? hudTeal : hudText, TextAnchor.MiddleCenter, true);
-            KeyBadge(new Rect(heading.x + 5, heading.y + 4, 26, 17), DeckTabKey(HudTab.Orders), focused);
+            if (options.Launcher)
+            {
+                var launch = new Rect(heading.xMax - 144, r.y, 144, 25);
+                heading.xMax = launch.x - 4;
+                if (HudActionButton(launch, launchMissile.Icon, launchMissile.Label + "  " + options.Missiles,
+                    Tool == ActionKind.Missile, options.Allows(ActionKind.Missile), null))
+                    ActivateOrder(ActionKind.Missile);
+                if (Previewing(launch)) hoveredOrder = launchMissile;
+            }
+            if (HudPress(heading, focused || alt, true, "Open action details and unit controls")) SelectDeckTab(HudTab.Orders, lead);
+            KeyBadge(new Rect(heading.x + 4, heading.y + 4, 19, 17), DeckTabKey(HudTab.Orders), focused);
+            if (showKeyLabels && options.Launcher) heading.xMin += 20;
+            Ink.Label(heading, "Actions", 14, focused || alt ? hudTeal : hudText, TextAnchor.MiddleCenter, true);
             if (HudActionButton(new Rect(r.xMax - 74, r.y, 74, 25), HudIcon.Radar, "Map",
                 hudDrawer == HudDrawer.Map, true, "Open tactical map")) HudToggleDrawer(HudDrawer.Map);
 
             Rect Cell(int column, int row) => OrderCell(r, options, column, row);
-            if (Event.current.type == EventType.Repaint) hoveredOrder = null;
             for (int i = 0; i < primaryOrders.Length; i++)
             {
                 HudOrder order = primaryOrders[i];
@@ -46,21 +56,21 @@ namespace Tide
         void HudDeckTabs(Rect r, Unit lead, bool owned, bool spawn)
         {
             float y = r.y;
-            float step = (r.height + 3) / 4;
+            float step = (r.height + 3) / 3;
             void Tab(HudTab tab, HudIcon icon, string label, string hint)
             {
                 Rect cell = new Rect(r.x, y, r.width, step - 3);
-                bool active = hudTab == tab || tab == HudTab.Systems && hudTab == HudTab.Basics && lead.Def.Building;
+                bool active = hudTab == tab;
                 string key = DeckTabKey(tab);
-                if (HudPress(cell, active, true, hint + "  •  " + key)) SelectDeckTab(tab, lead);
+                if (HudPress(cell, active, true, key == "" ? hint : hint + "  •  " + key)) SelectDeckTab(tab, lead);
                 Color accent = active ? hudGold : hudMute;
                 if (active)
                 {
                     Ink.Box(cell, Ink.Fade(hudGold, .15f));
                     Ink.Border(cell, hudGold);
                 }
-                HudMark(new Rect(cell.center.x - 8, y + 3, 16, 16), icon, accent, 1.8f);
-                Ink.Label(new Rect(cell.x, cell.yMax - 16, cell.width, 16), label, 11, active ? hudGold : hudText, TextAnchor.MiddleCenter, true);
+                HudMark(new Rect(cell.center.x - 9, y + 6, 18, 18), icon, accent, 1.8f);
+                Ink.Label(new Rect(cell.x, cell.yMax - 21, cell.width, 18), label, 12, active ? hudGold : hudText, TextAnchor.MiddleCenter, true);
                 if (showKeyLabels && key.Length == 1) KeyBadge(new Rect(cell.xMax - 17, y + 2, 15, 15), key, active);
                 y += step;
             }
@@ -69,8 +79,7 @@ namespace Tide
             else if (Hot && owned && !lead.Def.Building && !lead.Def.Builder && lead.Def.Factory == Branch.None)
                 Tab(HudTab.Basics, HudIcon.People, "Units", "Show selected unit types");
             if (DeckAvailable(HudTab.Equipment, lead))
-                Tab(HudTab.Equipment, HudIcon.Repair, spawn ? "Spawn" : "Build", spawn ? "Place sandbox units" : "Build and train. Click again to reset filters");
-            if (owned) Tab(HudTab.Systems, HudIcon.Power, "Systems", "Upgrades, abilities and behavior");
+                Tab(HudTab.Equipment, HudIcon.Repair, spawn ? "Spawn" : "Build", spawn ? "Place sandbox units" : "Build, train and upgrade. Click again to reset filters");
             if (lead != null) Tab(HudTab.Queue, HudIcon.Paths, "Queue", "Manage orders, rally routes and production");
             if (DeckAvailable(HudTab.Templates, lead)) Tab(HudTab.Templates, HudIcon.Area, "Templates", "Save and reuse a base layout");
         }
@@ -79,22 +88,18 @@ namespace Tide
 
         void HudWorkbench(Rect r, Unit lead, bool owned, OrderOptions options)
         {
-            bool factory = owned && lead.Def.Factory != Branch.None;
-            bool producer = factory || owned && lead.Def.Builder;
-            bool spawn = !Observing && !Replay && W.Config.Mode == Rule.Sandbox && !producer;
+            bool spawn = SpawnCatalog(lead);
             HudDeckTabs(new Rect(r.x, r.y, 70, r.height), lead, owned, spawn);
             Rect body = DeckBody(r);
-            if (hudTab == HudTab.Equipment && (spawn || producer && lead.CanPlan)) HudEquipment(body, lead, owned);
-            else if (Hot && owned && hudTab == HudTab.Basics && !producer && !lead.Def.Building) ArmyStrip(body,lead);
+            if (hudTab == HudTab.Equipment && (spawn || owned && lead.CanPlan)) HudEquipment(body, lead, spawn);
+            else if (Hot && owned && hudTab == HudTab.Basics && !HasCatalog(lead) && !lead.Def.Building) ArmyStrip(body,lead);
             else if (owned && OrdersFocused(lead)) HudOrderSummary(body, lead, options);
-            else if (hudTab == HudTab.Systems && owned) HudSystems(body, lead);
             else if (hudTab == HudTab.Templates && owned) HudTemplates(body, lead);
             else if (hudTab == HudTab.Queue && lead != null) HudQueues(body, lead, owned);
             else if (lead == null) QuickFind(body);
             else if (!lead.Ready)
                 Ink.Label(body, lead.Carrier != 0 ? "On board a transport. Select the transport to unload." :
                     "Under construction. Select an engineer and right-click here to help finish it.", 17, hudMute, TextAnchor.MiddleCenter);
-            else if (lead.Def.Building && owned) { hudTab = HudTab.Systems; HudSystems(body, lead); }
         }
 
         static Rect DeckCell(Rect r, int index, int count)
@@ -160,7 +165,7 @@ namespace Tide
             if (!FieldHasAuthority || slot < 0 || slot >= DeckSize) return;
             bool training = lead != null && lead.Def.Factory != Branch.None;
             bool builder = lead != null && lead.Def.Builder;
-            bool sandbox = hudTab == HudTab.Equipment && W.Config.Mode == Rule.Sandbox && !training && !builder;
+            bool sandbox = hudTab == HudTab.Equipment && SpawnCatalog(lead);
             if (!sandbox && (!training && !builder || !lead.CanPlan || lead.Owner != Local))
             {
                 Toast("Select a builder or factory");

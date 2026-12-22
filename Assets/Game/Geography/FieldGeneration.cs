@@ -15,6 +15,9 @@ namespace Tide
         sealed partial class Generator
         {
             readonly Field map;
+            readonly bool geological;
+            readonly bool nearbyResources;
+            Vector2 objective;
             readonly GenerationSettings settings;
             readonly StartFormation formation;
             readonly List<int> slots = new();
@@ -40,10 +43,12 @@ namespace Tide
             public bool Seabed => water > 0 && (settings.Seabed == SeabedResources.Enabled ||
                 settings.Seabed == SeabedResources.Automatic && map.OceanMap);
 
-            public Generator(Field map, Setup config, bool allies)
+            public Generator(Field map, Setup config, GenerationSettings settings, bool allies, int replayVersion)
             {
                 this.map = map;
-                settings = config.Generation;
+                geological = replayVersion >= ChartPreset.WatershedVersion;
+                nearbyResources = replayVersion >= Tape.OpeningResourcesVersion;
+                this.settings = settings;
                 size = map.Size;
                 center = Vector2.one * (.5f * size);
                 n = map.samples;
@@ -128,9 +133,19 @@ namespace Tide
                     Array.Clear(sea, 0, sea.Length);
                     Array.Clear(shape, 0, shape.Length);
                     Array.Clear(relief, 0, relief.Length);
+                    objective = center;
+                    if (geological) FormLandscape();
                     PlanStarts();
-                    PlanConnections();
-                    MakeHeightfield();
+                    if (geological && attempt < 3)
+                        FitBattlefield();
+                    else
+                    {
+                        // Preserve the exact v60 layout. On the final retry, reserve the
+                        // compact fixed lanes on top of the new landscape instead.
+                        PlanConnections();
+                        if (geological) GradeFallback();
+                        else MakeHeightfield();
+                    }
                     if (!PlaceOpenings() || !CheckRoutes()) continue;
                     PlaceEconomy();
                     PlaceReclaim();
@@ -179,6 +194,8 @@ namespace Tide
                     if (formation != StartFormation.Custom)
                         map.Starts[slot] = Paired && (i & 1) != 0 ? Twin(map.Starts[slots[i - 1]]) :
                             Slot(i / 2, count, (i & 1) != 0);
+                    if (geological && formation != StartFormation.Custom && attempt < 3 && (!Paired || i % 2 == 0))
+                        map.Starts[slot] = FindStart(map.Starts[slot]);
                     Vector2 p = map.Starts[slot];
                     if (bases.Contains(p)) continue;
                     homes.Add(p);

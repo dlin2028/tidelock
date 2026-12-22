@@ -55,12 +55,15 @@ namespace Tide
         float HullDamage(Unit unit, Gun gun, float damage)
         {
             if (unit.Def.Building || damage <= 0) return damage;
-            if (unit.Layer != Layer.Air && gun.Kind == ShotKind.Bolt && gun.ProfileRange <= 45 && gun.Splash <= 1)
+            bool light = ReplayVersion >= Tape.FactionBalanceVersion
+                ? gun.LightAntiSurface
+                : gun.Kind == ShotKind.Bolt && gun.ProfileRange <= 45 && gun.Splash <= 1;
+            if (unit.Layer != Layer.Air && light)
             {
                 if (unit.Def.Tier == 4) return damage * .25f;
-                if (unit.Role is Role.Heavy or Role.Battleship) return damage * .45f;
+                if (unit.Role is Role.Heavy or Role.Battleship) return damage * (ReplayVersion >= Tape.FactionBalanceVersion ? .7f : .45f);
             }
-            if (unit.Def.Tier != 4 || damage < unit.MaxHP * .018f || damage >= unit.HP) return damage;
+            if (unit.Def.Tier != 4 || damage < unit.MaxHP * (Simulation67 ? .1f : .018f) || damage >= unit.HP) return damage;
             int system = unit.Strikes++ % (unit.Mounts.Length + 1);
             if (system == unit.Mounts.Length) unit.DriveOfflineUntil = Tick + 45;
             else unit.Mounts[system].DisabledUntil = Tick + 65;

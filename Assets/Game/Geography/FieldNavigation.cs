@@ -34,7 +34,7 @@ namespace Tide
             grid.BuildPath(start, goal, radius, output);
         }
 
-        bool SegmentPass(Vector2 a, Vector2 b, Layer layer, float radius, bool endKnown = false)
+        internal bool SegmentPass(Vector2 a, Vector2 b, Layer layer, float radius, bool endKnown = false)
         {
             float length = Vector2.Distance(a, b);
             int steps = Mathf.Max(1, Mathf.CeilToInt(length / Mathf.Clamp(spacing * .41f, .30f, 5)));

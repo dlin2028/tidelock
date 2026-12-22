@@ -10,8 +10,11 @@ namespace Tide
         sealed class GuideEntry
         {
             public Spec Spec;
+            public GuideMount[] Mounts;
+            public GuideMount Weapon => Mounts[MountIndex];
             public string Role, Search, Acquire, Facts;
-            public int Category, MountIndex;
+            public int Category, MountIndex, Group;
+            public Rect Bounds;
         }
 
         static readonly string[] GuideCategories = { "All", "Land", "Air", "Naval", "Base" };
@@ -28,15 +31,16 @@ namespace Tide
         GuideEntry guideSelected;
         string guideQuery = "";
         int guideCategory, guideFaction = -1, guideTier;
-        bool guideDirty, guideComparing, inspecting;
+        bool guideDirty, guideComparing, guideExpanded, guideGrid, revealGuideSelection;
         float guideScroll;
 
         static Color GuideColor(int faction) => (uint)faction < GuideColors.Length ? GuideColors[faction] : Muted;
 
         public void GuideFocus(Spec focus)
         {
-            GuideBack();
             GuideCatalog();
+            GuideBack();
+            GuideFind();
             if (focus == null) return;
             var entry = guideEntries.Find(e => e.Spec.Id == focus.Id);
             if (entry != null) InspectEntry(entry);
@@ -44,16 +48,26 @@ namespace Tide
 
         void GuideBack()
         {
-            inspecting = guideComparing = false;
+            guideExpanded = false;
+            // Comparing weapons can advance the mount on the selected card.
+            if (guideComparing && guideSelected != null && guideMode == GuideMode.Weapon)
+                SelectGuideTab(GuideMode.Weapon, guideSelected.MountIndex);
+            guideComparing = false;
         }
 
-        void InspectEntry(GuideEntry entry)
+        void InspectEntry(GuideEntry entry, bool keepWeapon = false)
         {
+            // A pinned unit or a unit opened from the map can be outside the current search.
+            if (!guideResults.Contains(entry))
+            {
+                GuideResetFilters();
+                GuideFind();
+            }
             guideSelected = entry;
-            inspecting = true;
+            revealGuideSelection = true;
             guideComparing = false;
-            SelectGuideTab(entry.Spec.Building && entry.Spec.Guns.Length > 0 ? GuideMode.Weapon : GuideMode.Movement,
-                entry.MountIndex);
+            bool weapon = entry.Mounts.Length > 0 && (entry.Spec.Building || keepWeapon);
+            SelectGuideTab(weapon ? GuideMode.Weapon : GuideMode.Movement, entry.MountIndex);
         }
 
         void GuideResetFilters()
@@ -68,7 +82,7 @@ namespace Tide
         {
             if (guideWorld == W) return;
             guideWorld = W;
-            GuideBack();
+            guideExpanded = guideComparing = false;
             guideSelected = null;
             GuideResetFilters();
             guidePins.Clear();
@@ -82,24 +96,27 @@ namespace Tide
                 string role = RoleTitle(d);
                 int category = d.Building ? 4 : d.Layer == Layer.Air ? 2
                     : d.MadeAt == Branch.Naval || d.Layer == Layer.Naval || d.Layer == Layer.Sub ? 3 : 1;
-                guideEntries.Add(new GuideEntry
+                var mounts = W.GuideMounts(d);
+                var entry = new GuideEntry
                 {
-                    Spec = d, Role = role, Category = category,
+                    Spec = d, Role = role, Category = category, Mounts = mounts,
                     Search = string.Join(" ", d.Name, d.Id, role, faction, GuideCategories[category],
-                        d.Layer, "tier " + d.Tier, "T" + d.Tier, d.Role, d.ClassName, ClassSearch(d),
+                        d.Layer, "tier " + d.Tier, "T" + d.Tier, d.Role, d.ClassName, ClassSearch(mounts),
                         d.Building ? "building structure" : category == 3 ? "sea" : "", d.Tier == 4 ? "experimental" : "")
-                });
+                };
+                entry.Group = GuideGroup(entry);
+                guideEntries.Add(entry);
             }
-            guideEntries.Sort((a, b) => ComparePlansByTier(a.Spec, b.Spec));
+            guideEntries.Sort((a, b) => a.Group != b.Group ? a.Group.CompareTo(b.Group) : ComparePlansByTier(a.Spec, b.Spec));
         }
 
         void GuideFind()
         {
             if (!guideDirty) return;
             guideDirty = false;
-            guideScrollX = guideScroll = 0;
+            guideLayoutDirty = true;
+            guideScroll = 0;
             guideResults.Clear();
-            foreach (var block in guideBlocks) block.Clear(W.Factions.Count);
             string[] words = guideQuery.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (GuideEntry entry in guideEntries)
             {
@@ -115,13 +132,15 @@ namespace Tide
                     }
                 if (!match) continue;
                 guideResults.Add(entry);
-                guideBlocks[GuideGroup(entry)].Add(entry);
             }
-            guideRows.Clear();
-            for (int i = 0; i < W.Factions.Count; i++)
-                if (guideResults.Exists(e => e.Spec.Faction == i)) guideRows.Add(i);
-            if (!guideResults.Contains(guideSelected))
-                guideSelected = guideResults.Count == 0 ? null : guideResults[0];
+            if (guideResults.Count == 0)
+            {
+                guideSelected = null;
+                guideTarget = guidePassenger = null;
+            }
+            else if (!guideResults.Contains(guideSelected))
+                InspectEntry(guideResults[0], guideMode == GuideMode.Weapon);
+            revealGuideSelection = true;
         }
 
         public void DrawUnitGuide(Rect r)
@@ -132,37 +151,35 @@ namespace Tide
                 Label(r, "Start a match to browse the unit roster.", 20, White, TextAnchor.MiddleCenter);
                 return;
             }
-            if (inspecting) GuideDetail(r, guideSelected);
-            else if (guideComparing) GuideComparison(r);
+            if (guideComparing)
+            {
+                GuideComparison(r);
+                return;
+            }
+            float left = Mathf.Clamp(Mathf.Round(r.width * .24f), 288, 374);
+            GuideFilters(new Rect(r.x, r.y, r.width, 36), left);
+            GuideFind();
+            var roster = new Rect(r.x, r.y + 47, left, r.height - 47);
+            var details = new Rect(roster.xMax + 14, roster.y, r.width - left - 14, roster.height);
+            GuideRoster(roster);
+            if (guideSelected != null) GuideDetail(details, guideSelected);
             else
             {
-                GuideFilters(new Rect(r.x, r.y, r.width, 36));
-                GuideFind();
-                GuideRoster(new Rect(r.x, r.y + 47, r.width, r.height - 76));
-                Label(new Rect(r.x, r.yMax - 25, 170, 26), $"{guideResults.Count} / {guideEntries.Count} units", 14, Muted, bold: true);
-                Label(new Rect(r.x + 175, r.yMax - 25, r.width - 175, 26),
-                    "Click to inspect    ·    Shift-click to compare up to 4 units    ·    Scroll to browse", 14, Muted, TextAnchor.MiddleRight);
+                Box(details, Navy);
+                Border(details, Line);
+                Label(new Rect(details.x, details.center.y - 47, details.width, 32),
+                    "No matching units", 21, White, TextAnchor.MiddleCenter, true);
+                if (Button(new Rect(details.center.x - 91, details.center.y + 2, 182, 34), "Reset search and filters"))
+                {
+                    GUI.FocusControl(null);
+                    GuideResetFilters();
+                }
             }
         }
 
-        void GuideFilters(Rect r)
+        void GuideFilters(Rect r, float left)
         {
-            float x = r.x;
-            Rect Next(float width)
-            {
-                var cell = new Rect(x, r.y, width, r.height);
-                x += width + 4;
-                return cell;
-            }
-            if (Button(Next(112), $"Compare  {guidePins.Count}", guidePins.Count > 0, "Shift-click portraits to select units.", 14))
-            {
-                if (guidePins.Count == 0) Toast("Shift-click portraits to add them to the comparison.");
-                else if (guidePins.Count == 1) InspectEntry(guidePins[0]);
-                else guideComparing = true;
-            }
-            if (Button(Next(32), "×", false, "Clear comparison", 19)) guidePins.Clear();
-            x += 8;
-            var search = Next(r.width - 1000);
+            var search = new Rect(r.x, r.y, left - 68, r.height);
             GUI.SetNextControlName("TideGuideSearch");
             string next = InputBox(search, guideQuery, 64);
             if (next != guideQuery)
@@ -171,12 +188,27 @@ namespace Tide
                 guideDirty = true;
             }
             if (string.IsNullOrEmpty(next) && GUI.GetNameOfFocusedControl() != "TideGuideSearch")
-                Label(new Rect(search.x + 10, search.y, search.width - 15, search.height),
-                    search.width < 205 ? "Search units" : "Search name, role, weapon", 14, Muted);
-            x += 8;
-            for (int i = 0; i < Mathf.Min(4, W.Factions.Count); i++)
+                Label(new Rect(search.x + 10, search.y, search.width - 15, search.height), "Search name, role, weapon", 14, Muted);
+            if (Button(new Rect(search.xMax + 6, r.y, 62, r.height), "Reset", false, "Clear search and filters"))
             {
-                var tab = Next(W.Factions.Count > 4 ? 53 : 69);
+                GUI.FocusControl(null);
+                GuideResetFilters();
+            }
+
+            float x = r.x + left + 14;
+            float available = r.xMax - x - 150 - 36;
+            Rect Next(float width)
+            {
+                var cell = new Rect(x, r.y, width - 4, r.height);
+                x += width;
+                return cell;
+            }
+
+            int factions = Mathf.Min(5, W.Factions.Count);
+            float factionWidth = available * .39f / factions;
+            for (int i = 0; i < Mathf.Min(4, factions); i++)
+            {
+                var tab = Next(factionWidth);
                 bool active = guideFaction == i;
                 Color color = GuideColor(i);
                 if (Button(tab, "", active, W.Factions[i]))
@@ -185,37 +217,41 @@ namespace Tide
                     guideDirty = true;
                 }
                 Box(new Rect(tab.x, tab.yMax - 2, tab.width, 2), color);
-                Label(tab, i == 0 ? "GEU" : W.Factions[i], 14, color, TextAnchor.MiddleCenter, true);
+                int size = tab.width < 63 ? 12 : 14;
+                Label(tab, HudFit(i == 0 ? "GEU" : W.Factions[i], tab.width - 4, size), size, color, TextAnchor.MiddleCenter, true);
             }
             if (W.Factions.Count > 4)
             {
                 bool mod = guideFaction >= 4;
                 string caption = mod ? W.Factions[guideFaction] : "Mods";
-                if (Button(Next(60), HudFit(caption, 52, 13), mod, caption + " · Cycle mod factions", 13))
+                if (Button(Next(factionWidth), HudFit(caption, factionWidth - 10, 13), mod, caption + " · Cycle mod factions", 13))
                 {
                     guideFaction = !mod ? 4 : guideFaction + 1 == W.Factions.Count ? -1 : guideFaction + 1;
                     guideDirty = true;
                 }
             }
-            x += 8;
+            x += 12;
             for (int i = 1; i < GuideCategories.Length; i++)
-                if (Button(Next(62), GuideCategories[i], guideCategory == i))
+                if (Button(Next(available * .0875f), GuideCategories[i], guideCategory == i))
                 {
                     guideCategory = guideCategory == i ? 0 : i;
                     guideDirty = true;
                 }
-            x += 8;
+            x += 12;
             for (int i = 1; i <= GuideTiers.Length; i++)
-                if (Button(Next(42), GuideTiers[i - 1], guideTier == i))
+                if (Button(Next(available * .065f), GuideTiers[i - 1], guideTier == i))
                 {
                     guideTier = guideTier == i ? 0 : i;
                     guideDirty = true;
                 }
-            if (Button(new Rect(r.xMax - 60, r.y, 60, r.height), "Reset", false, "Clear search and filters"))
+            x += 12;
+            if (Button(Next(116), $"Compare  {guidePins.Count}", guidePins.Count > 0, "Shift-click units to add up to four."))
             {
-                GUI.FocusControl(null);
-                GuideResetFilters();
+                if (guidePins.Count == 0) Toast("Shift-click units to add them to the comparison.");
+                else if (guidePins.Count == 1) InspectEntry(guidePins[0]);
+                else guideComparing = true;
             }
+            if (Button(Next(38), "×", false, "Clear comparison", 19)) guidePins.Clear();
         }
 
         void ToggleGuidePin(GuideEntry entry)

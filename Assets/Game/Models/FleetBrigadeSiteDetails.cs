@@ -318,22 +318,16 @@ namespace Tide
         {
             for (int s = -1; s <= 1; s += 2)
             {
-                Vector3 Axle(float x) => V(s * x, .345f, 0);
-                b.Tube(Axle(.565f), Axle(.965f), .266f, .225f, Joint, 16);
-                b.Tube(Axle(.742f), Axle(.811f), .261f, .252f, f.Stripe, 16);
-                b.Tube(Axle(.937f), Axle(1.019f), .243f, .243f, f.Edge, 16);
-                b.Tube(Axle(1.013f), Axle(1.124f), .242f, .187f, f.Plate, 16, f.Carbon);
-                b.Tube(Axle(1.12f), Axle(1.149f), .131f, .12f, Steel, 12, Joint);
-                b.Tube(Axle(1.147f), Axle(1.169f), .073f, .065f, f.Edge, 6, f.Stripe);
-                for (int i = 0; i < 6; i++)
-                {
-                    float a = i * Mathf.PI / 3;
-                    Vector3 bolt = V(0, .155f * Mathf.Cos(a), .155f * Mathf.Sin(a));
-                    b.Tube(Axle(1.12f) + bolt, Axle(1.136f) + bolt, .017f, .016f, Joint, 6, f.Badge);
-                }
+                // The fixed outrigger beams terminate in bolted anchor plates.
+                float x = .877f * s;
+                b.Hull(Chamfer, x, 0, .262f, .261f, -.053f, .13f, Footing, Steel, .084f);
+                b.Hull(Chamfer, x, 0, .213f, .226f, .127f, .415f, Joint, f.Plate, .214f);
+                b.Hull(Chamfer, x, 0, .168f, .179f, .412f, .437f, Steel, f.Edge, .102f);
+                b.Box(x, 0, .038f, .163f, .436f, .444f, f.Stripe);
                 for (int j = -1; j <= 1; j += 2)
                 {
-                    Vector3 root = Axle(.89f) + V(0, .052f, .171f * j), knee = V(.979f * s, .563f, .639f * j);
+                    b.Post(s * 1.001f, .115f * j, .435f, .457f, .024f, Steel);
+                    Vector3 root = V(x, .354f, .171f * j), knee = V(.979f * s, .563f, .639f * j);
                     Vector3 cuff = Vector3.Lerp(root, knee, .61f);
                     b.Tube(root, Vector3.Lerp(root, knee, .55f), .085f, .067f, f.Plate, 8);
                     b.Tube(Vector3.Lerp(root, knee, .51f), cuff, .077f, .071f, f.Edge, 8);

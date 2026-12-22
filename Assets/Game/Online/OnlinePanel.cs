@@ -52,7 +52,17 @@ namespace Tide
             Hub.Url = OnlineInput(x, ref y, w, "SERVER ADDRESS", Hub.Url, 150, idle);
             Hub.Name = OnlineInput(x, ref y, w, "CALLSIGN", Hub.Name, 24, idle);
 
-            if (OnlineButton(new Rect(x, y, w, 30), onlineStartingServer ? "Starting local relay…" : "Start local relay", idle,
+            bool hasPublic = Hub.PublicUrl.Length > 0;
+            float relayWidth = hasPublic ? (w - 6) / 2 : w;
+            if (hasPublic && OnlineButton(new Rect(x, y, relayWidth, 30), "Public relay", idle,
+                "Use the shared Tidelock server", Hub.Url == Hub.PublicUrl))
+            {
+                Hub.Url = Hub.PublicUrl;
+                Hub.SaveSettings();
+                onlineStatus = "Using the public relay.";
+                OnlineRefresh();
+            }
+            if (OnlineButton(new Rect(box.xMax - 13 - relayWidth, y, relayWidth, 30), onlineStartingServer ? "Starting relay…" : "Start local relay", idle,
                 "Launch the included Python service on this computer")) OnlineStartLocalServer();
             y += 39;
 
@@ -129,11 +139,11 @@ namespace Tide
             y += rows * 28 + 10;
             if (room.Setup != null)
             {
-                string setup = $"{room.Setup.Map}   /   {room.Setup.Km} km   /   {room.Setup.Mode}";
+                string setup = $"{ChartPreset.Title(room.Setup.Map)}   /   {room.Setup.Km} km   /   {room.Setup.Mode}";
                 Ink.Label(new Rect(x, y, w, 27), setup, 13, Ink.Muted);
-                if (room.Setup.Map == MapKind.Procedural)
+                if (room.Setup.Map != MapKind.Custom)
                 {
-                    var generation = room.Setup.Generation;
+                    var generation = ChartPreset.SettingsFor(room.Setup);
                     y += 22;
                     Ink.Label(new Rect(x, y, w, 24),
                         $"{generation.Terrain}  /  {generation.Biome}  /  Seed {room.Setup.Seed}", 12, Ink.Muted);
@@ -297,7 +307,7 @@ namespace Tide
             onlineLaunchDeadline = OnlineNow + 8;
             onlineLaunchCheckAt = double.PositiveInfinity;
             onlineStatus = "Checking for the local relay…";
-            Hub.Send(Hub.DefaultUrl, "/v1/health", null, json =>
+            Hub.Send(Hub.LocalUrl, "/v1/health", null, json =>
             {
                 if (!onlineStartingServer) return;
                 if (OnlineHealthy(json)) OnlineLocalReady();
@@ -314,10 +324,7 @@ namespace Tide
 
         void OnlineSpawnLocalServer()
         {
-            string root = Path.GetDirectoryName(Application.dataPath);
-            if (!Application.isEditor && Application.platform == RuntimePlatform.OSXPlayer)
-                root = Path.GetDirectoryName(root);
-            var script = Path.Combine(root, "Services", "tidelock_service.py");
+            var script = Path.Combine(Hub.ServicesDirectory, "tidelock_service.py");
             if (!File.Exists(script))
             {
                 onlineStatus = "The bundled Services folder is missing.";
@@ -330,8 +337,16 @@ namespace Tide
                 Directory.CreateDirectory(data);
                 string python = "/usr/bin/env";
                 string prefix = "python3 ";
-                foreach (var candidate in new[] { "/opt/homebrew/bin/python3", "/usr/local/bin/python3" })
-                    if (File.Exists(candidate)) { python = candidate; prefix = ""; break; }
+                if (Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor)
+                {
+                    python = "py";
+                    prefix = "-3 ";
+                }
+                else
+                {
+                    foreach (var candidate in new[] { "/opt/homebrew/bin/python3", "/usr/local/bin/python3" })
+                        if (File.Exists(candidate)) { python = candidate; prefix = ""; break; }
+                }
 
                 using var server = Process.Start(new ProcessStartInfo
                 {
@@ -352,7 +367,7 @@ namespace Tide
             }
         }
 
-        static string OnlineQuotePath(string path) => "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        static string OnlineQuotePath(string path) => "\"" + path.Replace("\"", "\\\"") + "\"";
 
         void OnlinePumpLocalServer()
         {
@@ -365,7 +380,7 @@ namespace Tide
             }
             if (OnlineNow < onlineLaunchCheckAt) return;
             onlineLaunchCheckAt = double.PositiveInfinity;
-            Hub.Send(Hub.DefaultUrl, "/v1/health", null, json =>
+            Hub.Send(Hub.LocalUrl, "/v1/health", null, json =>
             {
                 if (!onlineStartingServer) return;
                 if (OnlineHealthy(json)) OnlineLocalReady();
@@ -382,7 +397,7 @@ namespace Tide
         void OnlineLocalReady()
         {
             onlineStartingServer = false;
-            Hub.Url = Hub.DefaultUrl;
+            Hub.Url = Hub.LocalUrl;
             Hub.SaveSettings();
             onlineStatus = "Local relay ready. Host here or open another client to join.";
             OnlineRefresh();

@@ -29,10 +29,12 @@ namespace Tide
             {
                 guideSelected.MountIndex = slot;
                 var d = guideSelected.Spec;
-                guideTarget = GuideOpponent(d, d.Guns[slot]);
+                guideTarget = GuideOpponent(d, guideSelected.Weapon.Gun);
             }
             demoTime = 0;
             demoPaused = false;
+            if (mode == GuideMode.Weapon && effectPhase != WeaponPhase.All)
+                PreviewPhase(new DemoCycle(guideSelected.Spec, guideSelected.Weapon.Gun));
             ResetModelView();
         }
 
@@ -58,11 +60,11 @@ namespace Tide
         {
             inspected = InspectedUnit;
             if (inspected == null) return;
-            if (!demoPaused) demoTime += Time.unscaledDeltaTime;
+            if (!demoPaused) AdvancePreview(Time.unscaledDeltaTime * (guideMode == GuideMode.Weapon && slowPreview ? .25f : 1));
             if (spinning) viewYaw += 24 * Time.unscaledDeltaTime;
             inspection = guideMode == GuideMode.CloseUp
                 ? fleet.Inspect(inspected, livery, viewYaw, viewTilt, viewScale, demoTime)
-                : fleet.Demonstrate(inspected, guideSelected.MountIndex, guideTarget, signals,
+                : fleet.Demonstrate(inspected, guideTarget == null ? default : guideSelected.Weapon, guideTarget, signals,
                     GuideColor(inspected.Faction), GuideColor(guideTarget?.Faction ?? -1), viewYaw, viewTilt, viewScale, demoTime,
                     guidePassenger);
         }
@@ -78,7 +80,8 @@ namespace Tide
         float GuideTabs(Rect area, Spec unit)
         {
             bool airlift = unit.Layer == Layer.Air && unit.Capacity > 0;
-            int count = unit.Guns.Length + (airlift ? 3 : 2);
+            var mounts = guideSelected.Mounts;
+            int count = mounts.Length + (airlift ? 3 : 2);
             int rows = Mathf.CeilToInt(count / Mathf.Floor((area.width - 16) / 111));
             int columns = Mathf.CeilToInt((float)count / rows);
             float width = Mathf.Min(184, (area.width - 16) / columns);
@@ -93,11 +96,12 @@ namespace Tide
                     GuideMode.Movement => unit.Building ? "Idle" : "Movement",
                     GuideMode.CloseUp => "Close-up",
                     GuideMode.Lift => "Load & unload",
-                    _ => $"{slot + 1}  ·  {GuideWeaponName(unit.Guns[slot])}"
+                    _ => $"{slot + 1}  ·  {mounts[slot].Name ?? GuideWeaponName(mounts[slot].Gun)}"
                 };
                 var tab = new Rect(area.x + 10 + i % columns * width, area.y + 10 + i / columns * 36, width - 4, 31);
-                int font = tab.width < 131 ? 12 : 14;
-                if (Button(tab, HudFit(label, tab.width - 8, font), active, label, font) && !active)
+                int font = ButtonTextWidth(label, 14) > tab.width - 12 ? 12 : 14;
+                string title = ButtonTextWidth(label, font) > tab.width - 8 ? HudFit(label, tab.width - 12, font) : label;
+                if (Button(tab, title, active, label, font) && !active)
                     SelectGuideTab(mode, slot);
             }
             return area.y + 15 + rows * 36;
@@ -134,14 +138,14 @@ namespace Tide
                 Label(new Rect(stage.x + 14, stage.y + 8, stage.width - 270, 22), d.Name, 14, GuideColor(d.Faction), bold: true);
                 Label(new Rect(stage.xMax - 260, stage.y + 8, 246, 22), "Opponent  ·  " + guideTarget.Name,
                     14, GuideColor(guideTarget.Faction), TextAnchor.MiddleRight, true);
-                Label(new Rect(stage.xMax - 264, stage.yMax - 39, 250, 26), "Illustrative scale and timing", 13, Muted, TextAnchor.MiddleRight);
+                WeaponPlayback(stage, entry);
             }
             if (Button(new Rect(stage.x + 12, stage.yMax - 42, 89, 31), demoPaused ? "Play" : "Pause", demoPaused))
                 demoPaused = !demoPaused;
             if (Button(new Rect(stage.x + 106, stage.yMax - 42, 89, 31), "Restart"))
             {
-                demoTime = 0;
                 demoPaused = false;
+                demoTime = guideTarget == null ? 0 : PhaseStart(new DemoCycle(entry.Spec, entry.Weapon.Gun));
             }
             Label(new Rect(area.x + 14, stage.yMax + 11, area.width - 348, 32), "Drag to rotate  ·  Scroll to zoom", 14, Muted);
             if (Button(new Rect(area.xMax - 338, stage.yMax + 11, 122, 32),

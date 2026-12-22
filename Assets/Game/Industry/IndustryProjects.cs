@@ -130,17 +130,17 @@ namespace Tide
                 industryAssistants.Add(u);
         }
 
-        static float IndustryBuildPower(Unit u)
+        internal float IndustryBuildPower(Unit u)
         {
             float power = u.Def.Power;
             if (u.Has(Enhancement.Engineering))
-                power *= 1.75f;
+                power *= CurrentBalance ? 4.2f : 1.75f;
             if (u.Has(Enhancement.Industry))
-                power *= 2.4f;
+                power *= CurrentBalance && !u.Def.Deputy ? 10 : 2.4f;
             return power;
         }
 
-        static float IndustryRefitPower(Unit u)
+        float IndustryRefitPower(Unit u)
         {
             return Mathf.Max(8 + 2 * u.Def.Tier, IndustryBuildPower(u));
         }
@@ -203,7 +203,8 @@ namespace Tide
                     if (!industryRepairs.TryGetValue(target.Id, out var repair))
                     {
                         repair = IndustryNewJob(IndustryTask.Repair, target, target.Def, target.Owner,
-                            target.Def.ServiceWork * .6f, target.Def.Mass * .6f, target.Def.Energy * .4f);
+                            Simulation67 ? target.Def.Work : target.Def.ServiceWork * .6f,
+                            target.Def.Mass * (Simulation67 ? .75f : .6f), target.Def.Energy * (Simulation67 ? .75f : .4f));
                         industryRepairs.Add(target.Id, repair);
                     }
                     return repair;
@@ -212,6 +213,7 @@ namespace Tide
             if ((order.Kind == ActionKind.Reclaim || order.Kind == ActionKind.AreaReclaim)
                 && target.Role != Role.Commander && target.Carrier == 0 && target.Cargo.Count == 0)
                 return IndustryNewJob(IndustryTask.Reclaim, target, target.Def, u.Owner,
+                    Simulation67 ? ReclaimWork(target) :
                     target.Def.Debris ? Mathf.Max(15, target.Salvage * 1.2f + target.SalvageEnergy * .08f)
                         : Mathf.Max(100, target.Def.ServiceWork * 2), 0, 0);
             if (order.Kind == ActionKind.Capture && !allied && target.Ready
@@ -338,12 +340,15 @@ namespace Tide
             }
         }
 
-        internal Unit AutomaticStationTarget(Unit station)
+        internal Unit AssignedWorkSite(Unit worker)
         {
-            if (station.Role != Role.Station || station.First != null || !station.Powered || station.Paused ||
-                station.Power <= .01f || !industryByActor.TryGetValue(station.Id, out var job)) return null;
-            return job.Site == station || job.Site.Dead ? null : job.Site;
+            if (!industryByActor.TryGetValue(worker.Id, out var job)) return null;
+            return job.Site == worker || job.Site.Dead ? null : job.Site;
         }
+
+        internal Unit AutomaticStationTarget(Unit station) =>
+            station.Role == Role.Station && station.First == null && station.Powered && !station.Paused
+                ? AssignedWorkSite(station) : null;
 
         void IndustryAutoStation(Unit station)
         {
@@ -407,8 +412,20 @@ namespace Tide
             IndustryAssign(train, u, Mathf.Max(1, power));
         }
 
-        static void IndustryAmmoPrice(Unit u, out float work, out float mass, out float energy)
+        internal void IndustryAmmoPrice(Unit u, out float work, out float mass, out float energy)
         {
+            if (CurrentBalance)
+            {
+                (work, mass, energy) = u.Role switch
+                {
+                    Role.Commander => (700, 250, 3600),
+                    Role.Silo => (450000, 12000, 1500000),
+                    Role.MissileSub => (324000, 12000, 1500000),
+                    Role.AntiNuke => (259200, 3600, 360000),
+                    _ => (2400, 250, 3600)
+                };
+                return;
+            }
             work = 420;
             mass = 130;
             energy = 1650;
@@ -523,17 +540,24 @@ namespace Tide
                     break;
                 case IndustryTask.Enhance:
                     var enhancement = u.Enhancing;
+                    if (u.Def.StagedEngineering && enhancement == Enhancement.Industry)
+                    {
+                        u.Enhancements.Remove(Enhancement.Engineering);
+                        Mods.EnhancementApplied(this, u, Enhancement.Engineering, false);
+                    }
                     u.Enhancements.Add(enhancement);
                     Mods.EnhancementApplied(this, u, enhancement, true);
+                    if (CurrentBalance && enhancement == Enhancement.Shield && !u.Def.Deputy)
+                        u.Shield = ShieldCapacity(u);
                     u.Enhancing = Enhancement.None;
                     IndustryResumeProduction(u);
                     Fx("build", new Vector3(u.Pos.x, u.Y, u.Pos.y), u.Def.Radius, u.Owner);
-                    Notify(u.Owner, enhancement + " installed", u.Pos);
+                    Notify(u.Owner, UpgradeName(u.Def, enhancement) + " installed", u.Pos);
                     break;
             }
         }
 
-        static void IndustryReportPower(IndustryJob job, float total)
+        void IndustryReportPower(IndustryJob job, float total)
         {
             if (job.Power <= 0)
                 return;
@@ -572,6 +596,17 @@ namespace Tide
                     IndustryPop(u);
         }
 
+        static float ReclaimWork(Unit target)
+        {
+            if (!target.Def.Debris)
+                return .1f * Mathf.Max(target.Def.Mass, target.Def.Energy);
+            // Salvage falls during reclamation. Base the work on the original amount.
+            if (target.ReclaimWork <= 0)
+                target.ReclaimWork = .1f * Mathf.Max(target.Salvage, target.SalvageEnergy)
+                    * (target.Ruin?.Def.ReclaimTime ?? 1) * target.MaxHP / Mathf.Max(.01f, target.HP);
+            return target.ReclaimWork;
+        }
+
         void IndustryReclaim(IndustryJob job)
         {
             var target = job.Site;
@@ -587,8 +622,10 @@ namespace Tide
             else
             {
                 float construction = Mathf.Min(1, target.Progress);
-                mass = target.Def.Mass * .45f * Mathf.Min(construction, hp / Mathf.Max(1, target.MaxHP));
-                energy = target.Def.Energy * .15f * Mathf.Min(construction, hp / Mathf.Max(1, target.MaxHP));
+                float reclaimed = Mathf.Min(construction, hp / Mathf.Max(1, target.MaxHP));
+                mass = target.Def.Mass * (Simulation67 ? (target.Ready ? 0 : 1) : .45f) * reclaimed;
+                energy = target.Def.Energy * (Simulation67 ? (target.Ready ? 0 : 1) : .15f) * reclaimed;
+                if (Simulation67 && !target.Ready) target.Progress = Mathf.Max(0, target.Progress - reclaimed);
             }
             target.HP -= hp;
             var p = Players[job.Owner];
@@ -597,7 +634,8 @@ namespace Tide
             IndustryReportPower(job, job.Power * Mathf.Clamp01(hp / Mathf.Max(.01f, target.MaxHP * job.Power * Dt / job.Work)));
             if (target.HP > .01f)
                 return;
-            Remove(target);
+            if (Simulation67 && target.Ready && !target.Def.Debris) Kill(target);
+            else Remove(target);
             IndustryCompleteOrders(job, ActionKind.Reclaim);
             foreach (var u in job.Workers)
                 if (u.First != null && u.First.Kind == ActionKind.AreaReclaim && u.First.Target == target.Id)

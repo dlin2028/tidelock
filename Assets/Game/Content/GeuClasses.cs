@@ -31,8 +31,8 @@ namespace Tide
             GeuFire(hearth.Guns[0], 28, 0, 2, 1, .8f);
             hearth.Turn = 155;
             hearth.Accel *= 1.18f;
-            var barrow = Class("arty1", "Mortar half-track", "Drops two bombs in quick succession over cover. Keep a screen inside the minimum range.");
-            GeuFire(barrow.Guns[0], 51, 2.45f, 2, 2, 3.1f, .4f);
+            var barrow = Class("arty1", "Howitzer half-track", "Fires a heavy shell over cover. Keep a screen inside the minimum range.");
+            GeuFire(barrow.Guns[0], 51, 2.45f, 1, 1, 3.5f);
             barrow.Guns[0].Spread = 1.85f;
             var clearspan = Class("aa1", "Flak buggy", "Three alternating barrels cover passing aircraft. Travels with the first patrols.");
             GeuFire(clearspan.Guns[0], 27, .75f, 3, 3, .95f, .1f);
@@ -138,8 +138,8 @@ namespace Tide
             var signal = Class("missilesub3", "Strategic patrol sub", "Stockpiles two strategic missiles for manual launch. Alternating torpedoes defend the patrol route.");
             GeuFire(signal.Guns[1], 35, 3.4f, 2, 1, 1.7f);
 
-            var foundry = Class("bastion4", "Siege assembly line", "Stop to assemble light reinforcements under the shield. Siege guns cover the approach.");
-            GeuFire(foundry.Guns[0], 126, 10, 2, 1, 3.5f, linked: true);
+            var foundry = Class("bastion4", "Siege assembly line", "Stop to assemble light reinforcements under the shield. A siege gun covers the approach.");
+            GeuFire(foundry.Guns[0], 126, 10, 1, 1, 3.5f);
             GeuFire(foundry.Guns[1], 46, 7.4f, 1, 3, .8f, .1f);
             GeuFire(foundry.Guns[2], 43, 4.9f, 2, 2, 1.3f);
             var forge = Class("breakwater4", "Submersible factory", "Crosses underwater. Stop on dry land to assemble light reinforcements.");

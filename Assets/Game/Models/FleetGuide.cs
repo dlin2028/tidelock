@@ -28,8 +28,8 @@ namespace Tide
             // As in BomberRelease, center the whole salvo on the crossing.
             Lead = Flight + (Shots - 1) * Interval * .5f;
             Release = BombingPass ? 1.12f : .76f;
-            Duration = BombingPass ? 2 * (Release + Lead)
-                : Release + Flight + (Shots - 1) * Interval + (gun.Kind == ShotKind.Nuke ? NukePreview : 1.44f);
+            Duration = Release + Flight + (Shots - 1) * Interval + (gun.Kind == ShotKind.Nuke ? NukePreview : 2.08f);
+            if (BombingPass) Duration = Mathf.Max(Duration, 2 * (Release + Lead));
         }
     }
 
@@ -39,7 +39,7 @@ namespace Tide
         readonly MeshFilter[] guideEffects = new MeshFilter[3];
         readonly RangeDemo rangeDemo = new();
 
-        internal Texture Demonstrate(Spec spec, int slot, Spec opponent, Signals signals, Color color, Color opponentColor,
+        internal Texture Demonstrate(Spec spec, GuideMount mount, Spec opponent, Signals signals, Color color, Color opponentColor,
             float yaw, float pitch, float zoom, float time, Spec passenger)
         {
             if (!rangeView)
@@ -57,8 +57,8 @@ namespace Tide
                 signals.SetGuideMaterials(guideEffects);
             }
             var model = GetDesign(spec, 0);
-            rangeDemo.Begin(spec, model, slot, signals, time, opponent,
-                opponent == null ? null : GetDesign(opponent, 0), opponentColor);
+            var opposing = opponent == null ? null : GetDesign(opponent, 0);
+            rangeDemo.Begin(spec, model, mount, signals, time, opponent, opposing, opponentColor);
             if (passenger != null) rangeDemo.Airlift(passenger, GetDesign(passenger, 0));
             RenderModel(spec, model, rangeView, color, Quaternion.Euler(pitch, yaw + rangeDemo.Bearing, 0),
                 zoom, time, demo: rangeDemo);
@@ -89,17 +89,17 @@ namespace Tide
             DemoCycle timing;
             float PassSpeed => 1.32f * size;
 
-            public void Begin(Spec spec, Design model, int index, Signals effects, float seconds,
+            public void Begin(Spec spec, Design model, GuideMount mount, Signals effects, float seconds,
                 Spec opponent, Design opposingModel, Color opponentColor)
             {
                 unit = spec;
                 Passenger = null;
                 Attitude = Quaternion.identity;
-                slot = index;
+                slot = mount.Slot;
                 Opponent = opponent;
                 OpponentDesign = opposingModel;
                 OpponentColor = opponentColor;
-                gun = opponent == null ? null : unit.Guns[index];
+                gun = mount.Gun;
                 Effects = effects;
                 time = seconds;
                 Scale = ScaleOf(unit);
@@ -191,6 +191,9 @@ namespace Tide
 
             public void Aim(Part part, ref Vector3 pivot, ref Quaternion local)
             {
+                if (gun != null && unit.Role == Role.Commander && part.Motion == Motion.Torso &&
+                    part.Tips != null && (uint)(slot - unit.Guns.Length) < (uint)part.Tips.Length)
+                    ports.Add(Root + (pivot + local * part.Tips[slot - unit.Guns.Length]) * Scale);
                 if (gun == null || part.Index != slot || part.Gimbal == null) return;
                 var joint = part.Gimbal;
                 var sight = target + Vector3.up * (4 * arc);
@@ -198,10 +201,7 @@ namespace Tide
                 float aim = Mathf.SmoothStep(0, 1, (clock + .72f) / .61f) *
                     Mathf.SmoothStep(1, 0, (time - (cycle + 1) * timing.Duration + .54f) / .54f);
                 yaw = Mathf.LerpAngle(Bearing + 14, yaw, aim);
-                local = Quaternion.AngleAxis(yaw, Vector3.up);
-                if (part.Motion == Motion.Traverse) return;
-                pivot = joint.Root + local * joint.Hinge;
-                local *= Quaternion.AngleAxis(-Mathf.Clamp(pitch * aim, -65, 78), Vector3.right);
+                AimCarriage(part, yaw, Mathf.Clamp(pitch * aim, -65, 78), ref pivot, out local);
                 if (part.Motion != Motion.Gun) return;
                 if (part.Tips == null || part.Barrel >= 0)
                 {
@@ -222,8 +222,25 @@ namespace Tide
                 Vector3 focus = gun == null ? center : Vector3.Lerp(center, opponentCenter, timing.BombingPass ? .4f : .46f)
                     + Vector3.up * (.23f * arc);
                 camera.orthographicSize = size * (Passenger != null ? .70f : gun == null ? .76f : .93f) / zoom;
+                if (gun?.Kind == ShotKind.Nuke)
+                {
+                    // Follow the rising cloud, then return to the launcher.
+                    float age = clock - timing.Flight;
+                    float pullBack = Mathf.SmoothStep(0, 1, (age + .19f) / .88f) *
+                        Mathf.SmoothStep(0, 1, (DemoCycle.NukePreview - age) / .77f);
+                    focus = Vector3.Lerp(focus, target + Vector3.up * (size * 1.52f), pullBack);
+                    camera.orthographicSize *= 1 + 1.85f * pullBack;
+                }
                 camera.farClipPlane = size * 14 + 2;
                 camera.transform.SetPositionAndRotation(focus - rotation * Vector3.forward * (size * 6 + 1), rotation);
+            }
+
+            void BombRun(int shot, ref Vector3 start, ref Vector3 hit)
+            {
+                start.z += (shot * timing.Interval - timing.Lead) * PassSpeed;
+                // Bombs carry the plane's speed. Torpedoes steer to the hull.
+                if (!timing.Water)
+                    hit = new Vector3(start.x, target.y, start.z + PassSpeed * timing.Flight);
             }
 
             public void Draw(Camera camera, MeshFilter[] surfaces)
@@ -238,20 +255,15 @@ namespace Tide
                     for (int i = 0; i < timing.Shots; i++)
                     {
                         float age = clock - i * timing.Interval;
-                        if (age < 0) break;
+                        if (age < -WeaponTiming.MaxCharge) break;
                         int first = gun.Linked ? 0 : (cycle * timing.Shots + i) % ports.Count;
                         int end = gun.Linked ? ports.Count : first + 1;
                         for (int j = first; j < end; j++)
                         {
                             Vector3 start = ports[j], hit = target;
-                            if (timing.BombingPass)
-                            {
-                                start.z += (i * timing.Interval - timing.Lead) * PassSpeed;
-                                // Bombs carry the plane's speed. Torpedoes steer to the hull.
-                                if (!timing.Water)
-                                    hit = new Vector3(start.x, target.y, start.z + PassSpeed * timing.Flight);
-                            }
-                            Effects.GuideFire(camera, unit, slot, start, hit, age, i, j, timing, arc, OpponentScale);
+                            if (timing.BombingPass) BombRun(i, ref start, ref hit);
+                            Vector3 muzzle = timing.BombingPass ? ports[j] + Vector3.forward * advance : start;
+                            Effects.GuideFire(camera, unit, gun, slot, muzzle, start, hit, age, i, j, timing, arc, OpponentScale);
                         }
                     }
                 }

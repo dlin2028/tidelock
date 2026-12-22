@@ -1,0 +1,47 @@
+name: tidelock
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18741:8741"
+    volumes:
+      - profiles:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8741/v1/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
+  quick:
+    profiles: [quick]
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate --url http://relay:8741
+    depends_on:
+      relay:
+        condition: service_healthy
+  tunnel:
+    profiles: [public]
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    restart: unless-stopped
+    secrets: [tunnel_token]
+    depends_on:
+      relay:
+        condition: service_healthy
+volumes:
+  profiles:
+secrets:
+  tunnel_token:
+    file: ./tunnel-token.txt

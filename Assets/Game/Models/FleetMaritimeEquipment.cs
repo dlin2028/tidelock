@@ -191,9 +191,9 @@ namespace Tide
             const float roof = .169f + .255f * .369f;
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * (geu ? .306f : .276f);
-                float deck = geu ? .271f : roof;
-                float z = geu ? .319f : -.194f;
+                float x = side * (geu ? .283f : .276f);
+                float deck = geu ? .299f : roof;
+                float z = geu ? .193f : -.194f;
                 b.Hull(Chamfer, x, z, .047f, .054f, deck - .004f, deck + .017f, Joint, Steel);
                 b.Box(x, z, .032f, .045f, deck + .016f, deck + .039f, f.Plate);
                 for (int row = 0; row < 2; row++)
@@ -207,13 +207,11 @@ namespace Tide
 
                 if (geu)
                 {
-                    const float mast = -1.185f;
-                    b.Tube(V(0, .912f, mast), V(side * .117f, .81f, mast), .003f, .003f, Joint, 5);
-                    b.Tube(V(side * .106f, .747f, mast - .082f), V(side * .119f, .805f, mast),
-                        .006f, .005f, Steel, 6);
-                    b.Tube(V(side * .146f, .419f, mast - .103f), V(side * .146f, .228f, mast - .237f),
-                        .009f, .009f, Dark, 6);
-                    GeuCatwalk(b, side * .222f, mast - .235f, mast + .235f, .195f, rail);
+                    b.Tube(V(side * .117f, .915f, -.285f), V(side * .057f, .813f, -.322f),
+                        .003f, .003f, Steel, 5);
+                    b.Tube(V(side * .074f, .995f, -.285f), V(side * .117f, .915f, -.285f),
+                        .002f, .002f, Joint, 5);
+                    GeuCatwalk(b, side * .315f, .081f, .139f, deck, rail);
                     continue;
                 }
 

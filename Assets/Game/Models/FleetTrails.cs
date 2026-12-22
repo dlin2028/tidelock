@@ -103,7 +103,7 @@ namespace Tide
         {
             if (u.Cloaked && !world.Allies(trailViewer, u.Owner)) return;
             Color drive = PowerColor(u.Def.Faction);
-            drive.a = u.Powered ? movement : 0;
+            drive.a = u.Enabled ? movement : 0;
             if (stride != null)
             {
                 void Touchdown(ref Leg leg)

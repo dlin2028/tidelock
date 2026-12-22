@@ -26,7 +26,7 @@ namespace Tide
         public Dictionary<string, KeyCode> Keys = new Dictionary<string, KeyCode>();
         public Soundscape Sounds;
         internal Vector2 SoundFocus => chartPrimary?.Center ?? default;
-        internal Spec InspectedUnit => panel == 6 && inspecting ? guideSelected?.Spec : null;
+        internal Spec InspectedUnit => panel == 6 && !guideComparing ? guideSelected?.Spec : null;
         public float UiScale => Mathf.Min(Screen.height / 900f, Screen.width / 1260f);
         public float Width => Screen.width / UiScale;
         public float Height => Screen.height / UiScale;
@@ -111,7 +111,7 @@ namespace Tide
             light.type = LightType.Directional;
             light.color = new Color(1, .912f, .776f);
             light.intensity = 1.235f;
-            light.transform.rotation = Quaternion.Euler(31, -57, 0);
+            light.transform.rotation = TerrainRelief.Morning;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = .96f;
             RenderSettings.sun = light;
@@ -170,7 +170,7 @@ namespace Tide
             Blueprint = null;
             playbackIndex = 0;
             tapeFile = null;
-            tape = playback ?? new Tape { Title = W.Config.Mode + " / " + W.Config.Map, Setup = W.Config };
+            tape = playback ?? new Tape { Title = W.Config.Mode + " / " + W.MapName, Setup = W.Config };
             panel = -1;
             chatOpen = Menu = Paused = endShown = OrdersBlocked = BlockInput = false;
             toast = "";
@@ -255,7 +255,7 @@ namespace Tide
                 if (rebind != null) rebind = null;
                 else if (chatOpen) chatOpen = false;
                 else if (panel == 3 && editingHot != "") editingHot = "";
-                else if (panel == 6 && (inspecting || guideComparing)) GuideBack();
+                else if (panel == 6 && (guideExpanded || guideComparing)) GuideBack();
                 else if (panel >= 0) panel = -1;
                 else if (Menu) { if (!DismissLobbyEditor()) ResumeMatch(); }
                 else if (Hot && ChartShift && FieldHasAuthority && Lead != null && Lead.Def.Factory != Branch.None)

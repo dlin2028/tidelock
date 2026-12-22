@@ -309,7 +309,7 @@ namespace Tide
 
         private Unit MotionTurnTarget(Unit u)
         {
-            if (u.Paused || !u.Powered || u.Owner < 0 || u.Stance == 2 ||
+            if (u.Paused || !CanTrack(u) || u.Owner < 0 || u.Stance == 2 ||
                 !CommandMobile(u) || u.Layer == Layer.Air || u.Def.Turn <= 0) return null;
 
             Unit primary = Get(u.Target);
@@ -441,6 +441,10 @@ namespace Tide
                     || (target == null && gun.Kind == ShotKind.Torpedo && height >= -.35f))
                     continue;
                 if (target == null && !manual && !BombardMount(u, gun, slot, mask)) continue;
+                // Night Estuary can skirmish with rockets on the move. Close to
+                // beam range on an attack order instead of parking at rocket range.
+                if (Simulation67 && slot == 0 && target != null && u.Def.Id == "1.walker4"
+                    && (u.Def.Guns[1].Hits & mask) != 0 && CombatCanUseGun(u, u.Def.Guns[1])) continue;
                 float range = IskurRange(u, gun, target);
                 if (range > far)
                 {

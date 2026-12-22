@@ -4,6 +4,133 @@ namespace Tide
 {
     public sealed partial class Fleet
     {
+        void FieldHowitzer(Design design, Vector3 root, Finish f, bool kiln = false)
+        {
+            // Mounts scale uniformly in plan, while the chassis stretches along its own Z axis.
+            float reach = f.Faction switch { 1 => 2.44f, 3 when !kiln => 2.68f, _ => 2.5f };
+            float length = reach * design.Length * design.Profile.z / design.Profile.x;
+            float r = length * .018f;
+            var mount = new Forge();
+            Vector3 hinge = V(0, .338f, .032f);
+            Vector3 pin = Vector3.right * .216f;
+            mount.Hull(Circle12, 0, 0, .31f, .31f, -.042f, .044f, Joint, Steel, .09f);
+            mount.Hull(Circle12, 0, 0, .288f, .288f, .036f, .079f, f.Plate, f.Edge, .065f);
+            mount.Tube(hinge - pin, hinge + pin, .056f, .056f, Joint, 12);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * .176f;
+                Vector3 axle = hinge + pin * side;
+                mount.Loft(x, f.Plate.Shade(.72f), f.Plate, f.Faction == 3 ? .76f : .32f,
+                    (-.271f, .108f, .037f, .049f), (-.116f, .173f, .063f, .115f),
+                    (.024f, .232f, .057f, .179f), (.123f, .209f, .054f, .132f),
+                    (.253f, .121f, .039f, .047f));
+                mount.Tube(axle - pin * (.36f * side), axle + pin * (.08f * side),
+                    .097f, .084f, f.Plate, 16, Joint);
+                mount.Tube(axle + pin * (.067f * side), axle + pin * (.115f * side),
+                    .058f, .046f, Steel, 12, f.Edge);
+                Vector3 heel = V(.238f * side, .082f, -.125f);
+                if (f.Faction == 3)
+                    XebyllBundle(mount, heel, axle, .026f);
+                else
+                    mount.Tube(heel, axle, .034f, .022f, f.Faction == 1 ? Warning : Steel, 8);
+            }
+            FieldGunCheeks(mount, f, kiln);
+            mount.BeginCloseUp();
+            SightHead(mount, f, V(-.18f, .28f, -.113f), .132f);
+            if (f.Faction < 2) RadioWhip(mount, V(.174f, .154f, -.239f), .437f);
+
+            // The cradle and the two side cylinders elevate together, independently of recoil.
+            var cradle = new Forge();
+            Vector3 At(float z) => Vector3.forward * (length * z);
+            cradle.Tube(At(-.041f), At(.135f), r * 1.48f, r * 1.34f, f.Plate, 16, Joint);
+            cradle.Tube(At(.128f), At(.183f), r * 1.38f, r * 1.22f, Steel, 16);
+            cradle.Tube(At(.178f), At(.194f), r * 1.31f, r * 1.28f, Joint, 16, Steel);
+            cradle.Loft(0, Joint, f.Plate, .38f,
+                (-.167f, -.041f, .087f, .073f), (.102f, -.057f, .113f, .084f),
+                (.134f * length, -.089f, .095f, .064f), (.181f * length, -.071f, .065f, .038f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 rear = V(.153f * side, 0, 0);
+                Vector3 front = At(.16f) + V(side * r * 1.31f, -.044f, 0);
+                cradle.Tube(rear, front, .027f, .021f, Piston, 10);
+                cradle.Tube(Vector3.Lerp(rear, front, .59f), front, .036f, .032f, f.Carbon, 10, Steel);
+                cradle.Tube(front, front - Vector3.right * (.071f * side), .043f, .043f, f.Plate, 10, Joint);
+            }
+
+            var barrel = new Forge();
+            barrel.Tube(At(.105f), At(.279f), r * 1.08f, r, Piston, 16);
+            switch (f.Faction)
+            {
+                case 0:
+                    BarrowTube(barrel, f, length, r);
+                    BarrowDetail(design.Hull, mount, cradle, barrel, f, length, r);
+                    break;
+                case 1:
+                    ShrapnelKiteTube(barrel, f, length, r);
+                    KiteDetail(design.Hull, mount, cradle, barrel, f, length, r);
+                    break;
+                case 3 when kiln:
+                    CloudKilnTube(barrel, f, length, r);
+                    KilnDetail(design.Hull, mount, cradle, barrel, f, length, r);
+                    break;
+                case 3:
+                    SporeSeederTube(barrel, f, length, r);
+                    SeederDetail(design.Hull, mount, cradle, barrel, f, length, r);
+                    break;
+            }
+            Articulate(design, mount, root, Motion.Traverse);
+            Articulate(design, cradle, root + hinge, Motion.Housing, axis: hinge);
+            Articulate(design, barrel, root + hinge, Motion.Gun, axis: hinge, tip: At(1));
+        }
+
+        static void FieldMuzzleBrake(Forge b, Finish f, Vector3 tip, float r)
+        {
+            Vector3 Back(float n) => tip - Vector3.forward * (r * n);
+            b.Tube(Back(5.2f), Back(4.05f), .89f * r, 1.06f * r, Steel, 16, Joint, structural: true);
+            // The muzzle crown forms the third baffle, leaving two open side ports.
+            for (int i = 1; i < 3; i++)
+            {
+                float z = .04f + 1.84f * i;
+                b.Tube(Back(z + .52f), Back(z), 1.17f * r, 1.16f * r, f.Carbon, 12, Steel, structural: true);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float y = side * .88f * r;
+                b.Box(0, Back(2.14f).z, .747f * r, 2.05f * r, y - .23f * r, y + .23f * r, f.Carbon, structural: true);
+            }
+            MuzzleCrown(b, tip, 1.16f * r, .69f * r, .55f * r, f.Carbon, Steel);
+        }
+
+        // A recessed end cap defines the projectile opening. The beveled lip reaches the muzzle socket.
+        static void MuzzleCrown(Forge b, Vector3 tip, float outer, float bore, float depth,
+            Alloy jacket, Alloy rim, int sides = 16)
+        {
+            Vector3 Back(float t) => tip - Vector3.forward * (depth * t);
+            b.Tube(Back(1.08f), Back(.94f), outer, outer, jacket, sides, Joint, structural: true);
+            // At game zoom the outer flange closes the profile. Only draw the inner bevel up close.
+            b.BeginCloseUp();
+            b.Tube(Back(.96f), Back(.87f), bore, bore, Joint, sides, Dark);
+            float bevel = (outer - bore) * .21f;
+            Vector3 u = Vector3.right;
+            for (int i = 1; i <= sides; i++)
+            {
+                float a = 2 * Mathf.PI * i / sides;
+                Vector3 v = V(Mathf.Cos(a), Mathf.Sin(a), 0);
+                Vector3 outward = (u + v).normalized;
+                void Band(float t0, float r0, float t1, float r1, Alloy finish, Vector3 normal)
+                {
+                    b.Quad(Back(t0) + u * r0, Back(t0) + v * r0,
+                        Back(t1) + v * r1, Back(t1) + u * r1, finish, normal);
+                }
+                Band(1, outer, .19f, outer, jacket, outward);
+                Band(.19f, outer, 0, outer - bevel, rim, outward);
+                Band(0, outer - bevel, 0, bore + bevel, rim, Vector3.forward);
+                Band(0, bore + bevel, .16f, bore, Steel, -outward);
+                Band(.16f, bore, .89f, bore, i % 2 == 0 ? Joint : Dark, -outward);
+                u = v;
+            }
+        }
+
         void BatteryLoader(Design design, Forge cradle, Finish f, Vector3 root, Vector3 hinge, int slot,
             int count, float spacing, float length, float r, float y)
         {
@@ -84,7 +211,7 @@ namespace Tide
             Vector3 position, out float yaw, out float pitch)
         {
             int tick = world.Tick - 1;
-            float rest = Mount.RestPitch(unit.Role, part.Index);
+            float rest = Mount.RestPitch(unit.Def, part.Index);
             float step = gun.Traverse > 0 ? gun.Traverse * World.Dt : 360;
             var current = mount.InterceptPose;
             if ((tick - 1 - current.Tick) * step >= 180)
@@ -120,11 +247,12 @@ namespace Tide
         }
 
         void PoseMount(Part part, Spec spec, Unit unit, Quaternion orientation, float time, Vector3 position,
-            ref Vector3 pivot, out Quaternion local, System.Span<Vector2?> sights)
+            ref Vector3 pivot, out Quaternion local, PoseHistory history)
         {
             float yaw = part.Index < spec.Guns.Length ? spec.Guns[part.Index].Bearing : 0;
             float pitch = 0;
             float recoil = 0;
+            var saved = history?.Sight(part.Index);
             if (unit == null)
             {
                 float cycle = Mathf.Repeat(time + part.Index * .81f, 7);
@@ -141,7 +269,7 @@ namespace Tide
                     float seat = Mathf.SmoothStep(0, 1, (cycle - 5.2f) / .64f);
                     recoil = -part.Tip.z * (close - 2 * open + 2 * feed - seat);
                 }
-                float rest = Mount.RestPitch(spec.Role, part.Index);
+                float rest = Mount.RestPitch(spec, part.Index);
                 float lift = spec.Role is Role.AA or Role.Artillery ? 19 : 6;
                 pitch = rest + (part.Gimbal.Hinge.y < 0 ? -lift : lift) * (reach + opposite * .55f);
             }
@@ -152,27 +280,29 @@ namespace Tide
                 bool interceptor = gun.Kind is ShotKind.AntiMissile or ShotKind.AntiTorpedo or ShotKind.AntiNuke;
                 bool tracking = firing || mount.Tracking || BeamWeight(mount) > 0 ||
                     (!interceptor && unit.First?.Kind is (ActionKind.Ground or ActionKind.Coordinate));
-                if (part.Index < sights.Length && sights[part.Index] is Vector2 saved)
+                if (saved.HasValue)
                 {
-                    yaw = saved.x;
-                    pitch = saved.y;
+                    yaw = saved.Value.x;
+                    pitch = saved.Value.y;
                 }
-                else if (interceptor && mount.InterceptPose.Tick >= 0)
+                else if (unit.Enabled && interceptor && mount.InterceptPose.Tick >= 0)
                 {
                     PoseInterceptor(unit, part, mount, gun, orientation, position, out yaw, out pitch);
-                    if (part.Index < sights.Length) sights[part.Index] = new Vector2(yaw, pitch);
                 }
-                else if (tracking)
+                else if (unit.Enabled && tracking)
                 {
                     Gimbal joint = part.Gimbal;
                     AimMount(unit, part.Index, orientation, position, joint.Root, joint.Hinge, joint,
                         out yaw, out pitch);
-                    if (part.Index < sights.Length) sights[part.Index] = new Vector2(yaw, pitch);
                 }
                 else if (spec.Layer != Layer.Air || !world.AircraftGrounded(unit))
-                    pitch = Mount.RestPitch(spec.Role, part.Index);
+                    pitch = Mount.RestPitch(spec, part.Index);
 
-                if (part.Motion == Motion.Rammer) recoil = -part.Tip.z * LoaderStroke(mount, gun);
+                if (part.Motion == Motion.Rammer)
+                {
+                    float stroke = LoaderStroke(mount, gun);
+                    recoil = -part.Tip.z * (history?.Loader(part.Index, stroke) ?? stroke);
+                }
 
                 if (part.Motion == Motion.Gun && mount.Fired >= 0 && gun.Kind is (ShotKind.Shell or ShotKind.Bolt))
                 {
@@ -190,12 +320,29 @@ namespace Tide
                 yaw = deckGun.Bearing + Mathf.Clamp(Mathf.DeltaAngle(deckGun.Bearing, yaw), -limit, limit);
                 pitch = Mathf.Max(pitch, -deckGun.Deck.Depression);
             }
-            local = Quaternion.AngleAxis(yaw, Vector3.up);
-            if (part.Motion == Motion.Traverse) return;
+            if (history != null && !saved.HasValue && part.Index < spec.Guns.Length)
+                history.Aim(part.Index, spec.Guns[part.Index], ref yaw, ref pitch);
+            AimCarriage(part, yaw, pitch, ref pivot, out local);
+            if (recoil != 0) pivot -= local * Vector3.forward * recoil;
+        }
 
+        static void AimCarriage(Part part, float yaw, float pitch, ref Vector3 pivot, out Quaternion local)
+        {
+            local = Quaternion.AngleAxis(yaw, Vector3.up);
+            if (part.Motion == Motion.Traverse)
+            {
+                // The guide can re-aim a posed model. Always start from the fixed bearing.
+                pivot = part.Gimbal.Root + local * part.Axis;
+                return;
+            }
+
+            if (part.Motion is Motion.Equilibrator or Motion.EquilibratorRod)
+            {
+                PoseEquilibrator(part, pitch, ref pivot, ref local);
+                return;
+            }
             pivot = part.Gimbal.Root + local * part.Gimbal.Hinge;
             local *= Quaternion.AngleAxis(-pitch, Vector3.right);
-            pivot -= local * Vector3.forward * recoil;
         }
     }
 }

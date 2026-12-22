@@ -9,7 +9,18 @@ namespace Tide
 {
     [Serializable] public class Tape
     {
-        public const int CurrentVersion = 59;
+        internal const int ReinforcementsVersion = 63;
+        internal const int BalanceVersion = 64;
+        internal const int AdaptiveStrategyVersion = 65;
+        internal const int UnifiedStrategyVersion = 66;
+        internal const int SimulationVersion = 67;
+        internal const int OpportunityVersion = 68;
+        internal const int FactionBalanceVersion = 69;
+        internal const int FactoryDeploymentVersion = 70;
+        internal const int ReserveStrategyVersion = 71;
+        internal const int PercentageReserveVersion = 72;
+        internal const int OpeningResourcesVersion = 73;
+        public const int CurrentVersion = OpeningResourcesVersion;
         public int Version = CurrentVersion;
 
         internal static void RequireSupportedVersion(int version)
@@ -69,7 +80,7 @@ namespace Tide
 
         public static string Save(Tape tape, World w, string path = null)
         {
-            path ??= Path.Combine(Folder, DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss.fff") + " " + w.Config.Map + ".tide");
+            path ??= Path.Combine(Folder, DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss.fff") + " " + w.MapName + ".tide");
             tape.Version = w.ReplayVersion;
             Validate(tape);
             if (tape.Duration != w.Tick || tape.Winner != w.Winner)

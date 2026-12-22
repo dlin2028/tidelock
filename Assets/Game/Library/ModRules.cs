@@ -120,20 +120,22 @@ namespace Tide
         public static void EnhancementApplied(World world,Unit unit,Enhancement slot,bool installed)
         {
             var profile=Enhance(world,unit.Def.Faction,slot);
-            if (profile==null || profile.Hull==0 || profile.Hull==1 || unit.Has(slot)!=installed) return;
+            if (unit.Has(slot)!=installed) return;
+            if (!unit.Def.StagedEngineering && (profile==null || profile.Hull==0 || profile.Hull==1)) return;
             RecalculateHull(world,unit);
         }
 
         public static void RecalculateHull(World world,Unit unit)
         {
-            float multiplier=1;
+            float multiplier=1, bonus=0;
             foreach (var slot in unit.Enhancements)
             {
                 var profile=Enhance(world,unit.Def.Faction,slot);
                 if (profile!=null && profile.Hull>0) multiplier*=profile.Hull;
+                else if (unit.Def.StagedEngineering) bonus+=World.CommanderBonus(unit,slot);
             }
             float fraction=unit.HP/Mathf.Max(1,unit.MaxHP);
-            unit.MaxHP=Mathf.Max(1,unit.Def.HP*(1+unit.Level*.1f)*multiplier);
+            unit.MaxHP=Mathf.Max(1,(unit.Def.HP*(1+unit.Level*.1f)+bonus)*multiplier);
             unit.HP=unit.MaxHP*fraction;
         }
 

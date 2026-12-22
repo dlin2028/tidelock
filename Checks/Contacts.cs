@@ -382,6 +382,8 @@ namespace Tide
             world.Issue(Order(engineer, ActionKind.Stop));
             world.Issue(Order(expansionEngineer, ActionKind.Stop));
             world.Issue(Order(factory, ActionKind.Upgrade, text: factory.Def.Upgrade));
+            Spawn(world, 1, "1.mex3", new Vector2(470, 650));
+            Spawn(world, 0, "0.gen2", new Vector2(80, 55));
             bool refitStarted = factory.Upgrade == "1.land2hq";
             bool refitFinished = Until(world, () => factory.Def.Tier == 2, 1400);
             Visibility upgrading = world.Seen(0, factory);

@@ -8,7 +8,7 @@ namespace Tide
 
         private bool MotionCanSeekShot(Unit u)
         {
-            if (!u.Powered || u.Paused || !CommandMobile(u) ||
+            if (!CanTrack(u) || u.Paused || !CommandMobile(u) ||
                 u.Layer == Layer.Air || u.Owner < 0 || u.First == null) return false;
             return u.First.Kind switch
             {

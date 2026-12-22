@@ -19,7 +19,7 @@ namespace Tide
                 case Role.Scout: ScoutOutfit(d, b, f); break;
                 case Role.Tank: TankOutfit(d, b, f); break;
                 case Role.Heavy: HeavyOutfit(d, b, f); break;
-                case Role.Artillery: ArtilleryOutfit(d, b, f); break;
+                case Role.Artillery when !d.Building: ArtilleryOutfit(d, b, f); break;
                 case Role.AA: AAOutfit(design, d, b, f); break;
                 case Role.Shield: ShieldOutfit(d, b, f); break;
                 case Role.Radar: RadarOutfit(d, b, f); break;
@@ -59,7 +59,6 @@ namespace Tide
                 case Role.Behemoth: BehemothOutfit(b, f); break;
                 case Role.FlyingCarrier: FlyingCarrierOutfit(d, b, f); break;
                 case Role.Ark: ArkOutfit(d, b, f); break;
-                case Role.Supergun: SupergunOutfit(b, f); break;
                 case Role.Reactor: ReactorOutfit(b, f); break;
                 case Role.Missile: MissileOutfit(d, b, f); break;
             }
@@ -146,7 +145,9 @@ namespace Tide
                 case "1.omni3": BrigadeCounterveilDetails(b, f); break;
                 case "1.radar1": BrigadeRasterSpikeDetails(b, f); break;
                 case "1.radar2": BrigadeWideRasterDetails(b, f); break;
+                case "1.shieldII": case "1.shieldIII":
                 case "1.shield2": BrigadeQuietCoverDetails(b, f); break;
+                case "1.shieldIV":
                 case "1.shield3": BrigadeSilenceVaultDetails(b, f); break;
                 case "1.silo3": BrigadeMuteSiloDetails(b, f); break;
                 case "1.sonar1": BrigadeEchoNodeDetails(b, f); break;

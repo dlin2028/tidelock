@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using static Tide.Ink;
 
@@ -6,42 +5,9 @@ namespace Tide
 {
     public partial class Game
     {
-        // Each tier has the width of its longest faction row. Missing units leave space
-        // so equivalent designs line up vertically even when a faction has extra units.
-        sealed class GuideBlock
-        {
-            public readonly string Title;
-            public List<GuideEntry>[,] Cells;
-            public readonly int[] Columns = new int[4];
-            public Rect Bounds;
-            public int Count, Width;
-            public GuideBlock(string title) => Title = title;
-
-            public void Clear(int factions)
-            {
-                if (Cells == null || Cells.GetLength(1) != factions) Cells = new List<GuideEntry>[4, factions];
-                Count = Width = 0;
-                System.Array.Clear(Columns, 0, Columns.Length);
-                foreach (var cell in Cells) cell?.Clear();
-            }
-
-            public void Add(GuideEntry entry)
-            {
-                int tier = entry.Spec.Tier - 1;
-                var cell = Cells[tier, entry.Spec.Faction] ??= new List<GuideEntry>();
-                cell.Add(entry);
-                Count++;
-                if (cell.Count > Columns[tier])
-                {
-                    Columns[tier]++;
-                    Width++;
-                }
-            }
-        }
-
-        readonly GuideBlock[] guideBlocks = {
-            new("Land"), new("Air"), new("Naval"), new("Construction"), new("Experimental"),
-            new("Factories"), new("Weapons"), new("Support"), new("Intelligence"), new("Economy")
+        static readonly string[] GuideGroups = {
+            "Land", "Air", "Naval", "Construction", "Experimental",
+            "Factories", "Weapons", "Support", "Intelligence", "Economy"
         };
 
         static int GuideGroup(GuideEntry entry)
@@ -59,174 +25,172 @@ namespace Tide
             };
         }
 
-        const float GuidePadding = 78;
-        float guideScrollX;
-        readonly List<GuideBlock> guideLayout = new();
-        readonly List<int> guideRows = new();
-        float LayoutRoster(float width, out float cell, out float contentWidth)
-        {
-            guideLayout.Clear();
-            int longest = 1;
-            foreach (var block in guideBlocks)
-            {
-                if (block.Count == 0) continue;
-                guideLayout.Add(block);
-                longest = Mathf.Max(longest, block.Width);
-            }
+        const int GuideGroupHeight = 28;
+        float guideContentHeight, guideContentWidth;
+        bool guideLayoutDirty;
 
-            // The built-in land and support groups span 18 columns together.
-            cell = Mathf.Clamp(Mathf.Floor((width - 2 * GuidePadding - 10) / 18), 52, 66);
-            cell = Mathf.Clamp(Mathf.Floor((width - GuidePadding) / longest), 44, cell);
-            contentWidth = Mathf.Max(width, longest * cell + GuidePadding);
-            float y = 0, height = 43 + cell * guideRows.Count;
-            for (int first = 0; first < guideLayout.Count;)
-            {
-                int end = first;
-                float used = 0;
-                while (end < guideLayout.Count)
-                {
-                    int fit = end;
-                    while (fit < guideLayout.Count && used + guideLayout[fit].Width * cell + GuidePadding > contentWidth) fit++;
-                    if (fit == guideLayout.Count) break;
-                    var block = guideLayout[fit];
-                    guideLayout.RemoveAt(fit);
-                    guideLayout.Insert(end++, block);
-                    used += block.Width * cell + GuidePadding + 10;
-                }
-                float extra = Mathf.Min(80, (contentWidth - used + 10) / (end - first));
-                float x = 0;
-                for (; first < end; first++)
-                {
-                    var block = guideLayout[first];
-                    block.Bounds = new Rect(x, y, block.Width * cell + GuidePadding + extra, height);
-                    x += block.Bounds.width + 10;
-                }
-                y += height + 10;
-            }
-            return Mathf.Max(0, y - 10);
+        void ShowGuideGrid(bool grid)
+        {
+            if (grid == guideGrid) return;
+            guideGrid = grid;
+            guideLayoutDirty = revealGuideSelection = true;
         }
 
-        void GuideRoster(Rect view)
+        float LayoutRoster(float width)
         {
-            if (guideResults.Count == 0)
+            if (!guideLayoutDirty && guideContentWidth == width) return guideContentHeight;
+            guideLayoutDirty = false;
+            guideContentWidth = width;
+            int columns = guideGrid ? 4 : 1;
+            float tile = width / columns;
+            float stride = guideGrid ? Mathf.Min(100, Mathf.Floor(tile) + 22) : 61;
+            int group = -1, column = 0;
+            float top = 0;
+            foreach (var entry in guideResults)
             {
-                Label(view, "No matching units. Try a shorter search or reset the filters.", 18, Muted, TextAnchor.MiddleCenter);
-                return;
+                if (group != entry.Group)
+                {
+                    if (column != 0) top += stride;
+                    group = entry.Group;
+                    top += GuideGroupHeight;
+                    column = 0;
+                }
+                entry.Bounds = new Rect(tile * column, top, tile - (guideGrid ? 4 : 0), stride - 4);
+                if (++column == columns)
+                {
+                    top += stride;
+                    column = 0;
+                }
             }
-            float height = LayoutRoster(view.width - 18, out float cell, out float contentWidth);
-            if (contentWidth > view.width - 18)
+            guideContentHeight = top + (column > 0 ? stride : 0);
+            return guideContentHeight;
+        }
+
+        void GuideRoster(Rect area)
+        {
+            Box(area, Navy);
+            Border(area, Line);
+            Label(new Rect(area.x + 12, area.y, area.width - 132, 42),
+                $"{guideResults.Count} / {guideEntries.Count} units", 14, White, bold: true);
+            if (Button(new Rect(area.xMax - 122, area.y + 7, 54, 28), "List", !guideGrid, "Show names and roles", 13))
+                ShowGuideGrid(false);
+            if (Button(new Rect(area.xMax - 64, area.y + 7, 54, 28), "Grid", guideGrid, "Show more portraits", 13))
+                ShowGuideGrid(true);
+            var view = new Rect(area.x + 8, area.y + 43, area.width - 32, area.height - 78);
+            float height = LayoutRoster(view.width);
+            if (revealGuideSelection && guideSelected != null)
             {
-                view.height -= 18;
-                guideScrollX = GUI.HorizontalScrollbar(new Rect(view.x, view.yMax + 4, view.width - 18, 14),
-                    guideScrollX, view.width - 18, 0, contentWidth);
+                var bounds = guideSelected.Bounds;
+                if (bounds.y < guideScroll || bounds.yMax > guideScroll + view.height)
+                    guideScroll = bounds.y - (view.height - bounds.height) * .5f;
+                revealGuideSelection = false;
             }
-            else guideScrollX = 0;
             var ev = Event.current;
-            if (ev.type == EventType.ScrollWheel && view.Contains(ev.mousePosition))
+            if (ev.type == EventType.ScrollWheel && area.Contains(ev.mousePosition))
             {
-                guideScroll += ev.delta.y * 19;
+                guideScroll += ev.delta.y * 20;
                 ev.Use();
             }
             guideScroll = Mathf.Clamp(guideScroll, 0, Mathf.Max(0, height - view.height));
             if (height > view.height)
-                guideScroll = GUI.VerticalScrollbar(new Rect(view.xMax - 14, view.y, 14, view.height), guideScroll, view.height, 0, height);
+                guideScroll = GUI.VerticalScrollbar(new Rect(area.xMax - 18, view.y, 14, view.height),
+                    guideScroll, view.height, 0, height);
 
-            view.width -= 18;
-            GuideEntry hover = null;
             bool inside = view.Contains(ev.mousePosition);
+            int group = -1;
             GUI.BeginGroup(view);
-            foreach (var block in guideLayout)
+            foreach (var entry in guideResults)
             {
-                Rect r = block.Bounds;
-                r.x -= Mathf.Round(guideScrollX);
-                r.y -= Mathf.Round(guideScroll);
-                if (r.yMax <= 0 || r.y >= view.height) continue;
-                Box(r, Navy);
-                Border(r, Line);
-                Label(new Rect(r.x, r.y + 1, r.width, 25), block.Title, 16, White, TextAnchor.MiddleCenter, true);
-                float start = r.center.x - block.Width * cell * .5f + 29;
-                for (int i = 0; i < guideRows.Count; i++)
+                Rect tile = entry.Bounds;
+                tile.y -= Mathf.Round(guideScroll);
+                if (tile.y - GuideGroupHeight >= view.height) break;
+                if (group != entry.Group)
                 {
-                    int faction = guideRows[i];
-                    string label = faction == 0 ? "GEU" : W.Factions[faction];
-                    Label(new Rect(start - 66, r.y + 39 + i * cell, 58, cell), HudFit(label, 58, 12),
-                        12, GuideColor(faction), TextAnchor.MiddleCenter, true);
-                }
-                float x = start;
-                for (int t = 0; t < 4; t++)
-                {
-                    int columns = block.Columns[t];
-                    if (columns == 0) continue;
-                    Label(new Rect(x, r.y + 22, columns * cell, 16), GuideTiers[t], 11, Muted, TextAnchor.MiddleCenter, true);
-                    if (x > start)
-                        for (float y = r.y + 27; y < r.yMax - 10; y += 7)
-                            Box(new Rect(x - 1, y, 1, 4), Line);
-                    float top = r.y + 39;
-                    foreach (int faction in guideRows)
+                    group = entry.Group;
+                    if (tile.y > 0)
                     {
-                        var entries = block.Cells[t, faction];
-                        if (entries != null && top < view.height && top + cell > 0)
-                            for (int i = 0; i < entries.Count; i++)
-                            {
-                                Rect tile = new Rect(x + i * cell + 3, top + 2, cell - 6, cell - 5);
-                                if (tile.xMax > 0 && tile.x < view.width && GuideTile(tile, entries[i], inside)) hover = entries[i];
-                            }
-                        top += cell;
+                        var header = new Rect(0, tile.y - GuideGroupHeight, view.width, GuideGroupHeight - 3);
+                        Box(header, GuideCard);
+                        Label(new Rect(8, header.y, header.width - 16, header.height), GuideGroups[group], 13, Cyan, bold: true);
                     }
-                    x += columns * cell;
                 }
+                if (tile.yMax > 0 && tile.y < view.height) GuideTile(tile, entry, inside);
             }
             GUI.EndGroup();
-            if (hover != null) GuideTooltip(view, hover);
+            Label(new Rect(area.x + 6, area.yMax - 33, area.width - 12, 30),
+                "Shift-click to compare up to 4 units", 12, Muted, TextAnchor.MiddleCenter);
         }
 
-        bool GuideTile(Rect r, GuideEntry entry, bool inside)
+        void GuideTile(Rect r, GuideEntry entry, bool inside)
         {
             var d = entry.Spec;
-            bool over = inside && r.Contains(Event.current.mousePosition);
-            bool pinned = guidePins.Contains(entry);
+            var ev = Event.current;
+            bool over = inside && r.Contains(ev.mousePosition);
+            int pin = guidePins.IndexOf(entry);
+            bool selected = entry == guideSelected;
             Color color = GuideColor(d.Faction);
-            Box(r, Color.Lerp(Navy, color, over ? .32f : pinned ? .24f : .1f));
-            Border(r, pinned ? Cyan : over ? White : Fade(color, .54f), pinned || over ? 2 : 1);
+            Box(r, selected ? Color.Lerp(Navy, Cyan, .16f) : over ? Color.Lerp(Navy, color, .21f) : GuideCard);
+            if (selected || over) Border(r, selected ? Cyan : color, selected ? 2 : 1);
             if (Event.current.type == EventType.Repaint)
             {
+                float side = guideGrid ? r.height - 30 : r.height - 4;
+                var image = new Rect(guideGrid ? r.center.x - side * .5f : r.x + 5, r.y + 2, side, side);
                 var texture = fleet.Thumbnail(d, color);
-                if (texture) GUI.DrawTexture(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), texture, ScaleMode.ScaleToFit);
-                else StrategicIcon(new Rect(r.center.x - 13, r.center.y - 13, 26, 26), d, color);
-                StrategicIcon(new Rect(r.x + 1, r.y + 1, 15, 15), d, color);
-                if (pinned)
+                if (texture) GUI.DrawTexture(image, texture, ScaleMode.ScaleToFit);
+                else StrategicIcon(new Rect(image.center.x - 13, image.center.y - 13, 26, 26), d, color);
+                if (guideGrid)
                 {
-                    var badge = new Rect(r.xMax - 16, r.yMax - 16, 16, 16);
-                    Box(badge, Cyan);
-                    Label(badge, (guidePins.IndexOf(entry) + 1).ToString(), 12, Navy, TextAnchor.MiddleCenter, true);
+                    GuideGridName(new Rect(r.x + 4, r.yMax - 30, r.width - 8, 28), d.Name, selected ? Cyan : White);
+                    Box(new Rect(r.x + 2, r.y + 2, 21, 14), Fade(Navy, .8f));
+                    Label(new Rect(r.x + 2, r.y + 2, 21, 14), GuideTiers[d.Tier - 1], 10, color, TextAnchor.MiddleCenter, true);
                 }
+                else
+                {
+                    float x = image.xMax + 7;
+                    float width = r.xMax - x - 10;
+                    UnitTitle(new Rect(x, r.y + 5, width - 43, 23), d.Name, 16);
+                    Label(new Rect(r.xMax - 49, r.y + 6, 39, 21), GuideTiers[d.Tier - 1], 12, color, TextAnchor.MiddleRight, true);
+                    string faction = HudFit(ShortFaction(d), 68, 12);
+                    float space = ButtonTextWidth(faction, 12) + 9;
+                    Label(new Rect(x, r.y + 28, space, 22), faction, 12, color, bold: true);
+                    Label(new Rect(x + space, r.y + 28, width - space, 22),
+                        HudFit(entry.Role, width - space, 13), 13, Muted);
+                }
+                if (pin >= 0)
+                {
+                    var badge = new Rect(guideGrid ? r.xMax - 19 : r.x + 3, r.y + 3, 16, 16);
+                    Box(badge, Cyan);
+                    Label(badge, (pin + 1).ToString(), 12, Navy, TextAnchor.MiddleCenter, true);
+                }
+                if (over)
+                    Tip(r, $"{d.Name}   ·   {ShortFaction(d)}   ·   {entry.Role}   ·   {GuideNumber(d.HP)} HP");
             }
-            bool addToComparison = Event.current.shift;
+            bool compare = ev.shift;
             if (GUI.Button(r, GUIContent.none, GUIStyle.none) && over)
             {
                 GUI.FocusControl(null);
                 Click();
-                if (addToComparison) ToggleGuidePin(entry);
-                else InspectEntry(entry);
+                if (compare) ToggleGuidePin(entry);
+                else if (!selected) InspectEntry(entry, guideMode == GuideMode.Weapon);
             }
-            return over;
         }
 
-        void GuideTooltip(Rect view, GuideEntry entry)
+        static void GuideGridName(Rect r, string name, Color color)
         {
-            if (Event.current.type != EventType.Repaint) return;
-            var d = entry.Spec;
-            var p = Event.current.mousePosition;
-            var r = new Rect(p.x + 18, p.y + 16, 306, 98);
-            if (r.xMax > view.xMax) r.x = p.x - 18 - r.width;
-            if (r.yMax > view.yMax) r.y = p.y - 16 - r.height;
-            Box(r, GuideCard);
-            Border(r, GuideColor(d.Faction));
-            UnitTitle(new Rect(r.x + 11, r.y + 6, 284, 23), d.Name, 18);
-            Label(new Rect(r.x + 11, r.y + 30, 284, 20), $"{ShortFaction(d)}   ·   {HudTier(d.Tier)}   ·   {entry.Role}", 14, GuideColor(d.Faction));
-            string cost = d.Role == Role.Commander ? "Starting unit" : $"{GuideNumber(d.Mass)} mass    ·    {GuideNumber(d.Energy)} energy";
-            Label(new Rect(r.x + 11, r.y + 51, 284, 20), $"{GuideNumber(d.HP)} HP    ·    {cost}", 13, White);
-            Label(new Rect(r.x + 11, r.y + 74, 284, 17), "Click to inspect    ·    Shift-click to compare", 13, Muted);
+            int size = r.width < 60 ? 11 : 12;
+            if (ButtonTextWidth(name, size) > r.width)
+            {
+                int split = name.IndexOf(' ');
+                if (split > 0) name = name.Substring(0, split) + "\n" + name.Substring(split + 1);
+                while (size > 10 && ButtonTextWidth(name, size) > r.width) size--;
+                if (ButtonTextWidth(name, size) > r.width)
+                {
+                    int length = name.Length;
+                    while (length > 1 && ButtonTextWidth(name.Substring(0, length) + "…", size) > r.width) length--;
+                    name = name.Substring(0, length).TrimEnd() + "…";
+                }
+            }
+            Label(r, name, size, color, TextAnchor.MiddleCenter, true);
         }
     }
 }

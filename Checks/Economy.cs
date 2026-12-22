@@ -62,16 +62,16 @@ namespace Tide
             var tank = Spec(w, Role.Tank, branch: Branch.Land);
             var a = w.Add(yard, 0, new Vector2(52, 62));
             var b = w.Add(yard, 0, new Vector2(77, 62));
-            p.Mass = .2f; p.Energy = 27;
+            p.Mass = .1f; p.Energy = 27;
             Send(w, a, ActionKind.Train, tank);
             Send(w, b, ActionKind.Train, tank);
             w.Step(null);
             float first = a.Project, initial = p.Efficiency;
             bool equal = Near(a.Project, b.Project);
             float massPaid = p.MassSpend * World.Dt, energyPaid = p.EnergySpend * World.Dt;
-            Test.Check("03.05 03.06", first > 0 && first < 1 && .2f < tank.Mass && 27 < tank.Energy
+            Test.Check("03.05 03.06", first > 0 && first < 1 && .1f < tank.Mass && 27 < tank.Energy
                 && Near(massPaid, tank.Mass * (a.Project + b.Project)) && Near(energyPaid, tank.Energy * (a.Project + b.Project)),
-                $"Two tanks began with 0.20 mass and 27 energy, paying {N(massPaid)} mass and {N(energyPaid)} energy for {N(first * 100)}% work each");
+                $"Two tanks began with 0.10 mass and 27 energy, paying {N(massPaid)} mass and {N(energyPaid)} energy for {N(first * 100)}% work each");
             p.Mass = 30; p.Energy = 0;
             w.Step(null);
             bool energyStopped = Near(a.Project, first) && Near(b.Project, first);
@@ -99,7 +99,7 @@ namespace Tide
             float m = p.Mass, e = p.Energy;
             Advance(w, 10);
             Test.Check("03.02 03.04", Near(p.MassRate, mex.Def.MassIn) && Near(p.EnergyRate, gen.Def.EnergyIn)
-                && Near(p.Mass - m, p.MassRate) && Near(p.Energy - e, p.EnergyRate),
+                && Near(p.Mass - m, p.MassRate) && Near(p.Energy - e, p.EnergyRate - mex.Def.Drain),
                 $"Ten 0.1-second ticks supplied {N(p.Mass - m)} mass and {N(p.Energy - e)} energy, matching income per second");
             var engineer = w.Add(Spec(w, Role.Engineer), 0, new Vector2(64, 62));
             p.Mass = 200; p.Energy = 300;
@@ -110,7 +110,7 @@ namespace Tide
             float paused = site?.Progress ?? 0, pausedSpend = p.EnergySpend;
             if (site != null) Send(w, site, ActionKind.Pause);
             w.Step(null);
-            Test.Check("03.15", site != null && progress > 0 && Near(progress, paused) && pausedSpend == 0 && site.Progress > paused,
+            Test.Check("03.15", site != null && progress > 0 && Near(progress, paused) && Near(pausedSpend, mex.Def.Drain) && site.Progress > paused,
                 $"Pausing the foundation held {N(paused * 100)}% and zero energy spend, then work resumed to {N((site?.Progress ?? 0) * 100)}%");
         }
 
@@ -128,15 +128,15 @@ namespace Tide
             bool noShield = !shield.Powered && shield.Shield == 0;
             bool noFab = !fab.Powered && p.MassRate == 0;
             w.Add(Spec(w, Role.Generator, 3), 0, new Vector2(100, 50));
-            Advance(w, 3);
+            Advance(w, 52);
             float charge = shield.Shield, spend = p.EnergySpend;
             Test.Check("03.17", dark && radar.Powered && w.Seen(0, contact) >= Visibility.Unknown,
                 $"The out-of-vision target was hidden during a blackout and became {w.Seen(0, contact)} with power");
             Test.Check("03.18", noShield && shield.Powered && charge > 0,
-                $"The shield stayed at zero in blackout and recharged {N(charge)} points in three powered ticks");
+                $"The shield stayed at zero in blackout and recharged {N(charge)} points after the five-second restart");
             Test.Check("03.03 03.19 04.08", noFab && fab.Powered && Near(p.MassRate, fab.Def.MassIn)
                 && Near(spend, radar.Def.Drain + shield.Def.Drain + fab.Def.Drain)
-                && Near(p.Energy, (p.EnergyRate - spend) * 3 * World.Dt),
+                && Near(p.Energy, Mathf.Min(p.EnergyCap, (p.EnergyRate - spend) * 52 * World.Dt)),
                 $"Radar, shield and fabrication spent {N(spend)} energy/s, and fabrication converted power into {N(p.MassRate)} mass/s");
             Send(w, fab, ActionKind.Toggle);
             w.Step(null);
@@ -159,7 +159,7 @@ namespace Tide
             w.Step(null);
             float lostM = p.OverflowMass, lostE = p.OverflowEnergy;
             Test.Check("03.07 03.08", Near(p.Mass, capM) && Near(p.Energy, capE)
-                && Near(lostM, p.MassRate * World.Dt) && Near(lostE, p.EnergyRate * World.Dt),
+                && Near(lostM, p.MassRate * World.Dt) && Near(lostE, (p.EnergyRate - p.EnergySpend) * World.Dt),
                 $"At caps of {N(capM)} mass and {N(capE)} energy, a tick discarded {N(lostM)} mass and {N(lostE)} energy");
             Gift(w, ActionKind.ShareMass, 1, 73);
             Gift(w, ActionKind.ShareEnergy, 1, 169);
@@ -180,10 +180,10 @@ namespace Tide
             var energy = Spec(w, Role.EnergyStorage);
             Send(w, a, ActionKind.Build, mass, new Vector2(46, 63));
             Send(w, b, ActionKind.Build, energy, new Vector2(64, 70));
-            Advance(w, 300);
+            Advance(w, 520);
             p.Mass = capM + 100; p.Energy = capE + 200;
             w.Step(null);
-            Test.Check("03.20", Near(p.MassCap, capM + mass.MassStore) && Near(p.EnergyCap, capE + energy.EnergyStore)
+            Test.Check("03.20", Near(p.MassCap, capM + mass.MassStore + 2 * eng.MassStore) && Near(p.EnergyCap, capE + energy.EnergyStore)
                 && p.Mass > capM && p.Energy > capE && p.OverflowMass == 0 && p.OverflowEnergy == 0,
                 $"Constructed depots raised caps to {N(p.MassCap)} mass and {N(p.EnergyCap)} energy and retained reserves above the old limits");
         }
@@ -210,7 +210,7 @@ namespace Tide
             var hydro = Spec(w, Role.Hydro);
             bool ventOnly = !w.CanPlace(hydro, Home) && w.Snap(hydro, Vent + Vector2.up * 4) == Vent;
             Send(w, worker, ActionKind.Build, hydro, Vent + Vector2.up * 4);
-            Advance(w, 620);
+            Advance(w, 1000);
             float hydroYield = p.EnergyRate;
             Test.Check("04.06", ventOnly && At(w, hydro, Vent) != null && Near(hydroYield, hydro.EnergyIn),
                 $"Hydro on its required vent supplied {N(hydroYield)} energy/s");
@@ -222,10 +222,13 @@ namespace Tide
             else
             {
                 int id = a.Id;
-                p.Mass = 450;
+                // Hold the full 225-second payback without losing overflow.
+                for (int i = 0; i < 4; i++)
+                    w.Add(Spec(w, Role.MassStorage), 0, new Vector2(28 + i * 6, 160));
+                p.Mass = 900;
                 Send(w, a, ActionKind.Upgrade);
                 float cost = 0;
-                for (int i = 0; i < 700 && a.Def.Tier == 1; i++)
+                for (int i = 0; i < 950 && a.Def.Tier == 1; i++)
                 {
                     w.Step(null);
                     cost += p.MassSpend * World.Dt;
@@ -233,19 +236,19 @@ namespace Tide
                 w.Step(null);
                 float mid = p.MassRate, reserve = p.Mass, cumulative = 0;
                 int ticks = 0;
-                while (cumulative + .01f < cost && ticks < 600)
+                while (cumulative + .01f < cost && ticks < 2300)
                 {
                     w.Step(null);
                     cumulative += (p.MassRate - doubled) * World.Dt;
                     ticks++;
                 }
                 float realised = p.Mass - reserve - doubled * ticks * World.Dt;
-                Test.Check("04.10", cost > 0 && mid > doubled && ticks > 0 && ticks < 600
+                Test.Check("04.10", Mathf.Abs(cost - 900) < .1f && mid == 8 && Mathf.Abs(ticks - 2250) <= 1
                     && realised + .15f >= cost && realised - cost < (mid - doubled) * World.Dt + .15f,
                     $"The paid Tier II upgrade cost {N(cost)} mass and repaid {N(realised)} extra mass after {N(ticks * World.Dt)} seconds");
                 p.Mass = 1200;
                 Send(w, a, ActionKind.Upgrade);
-                Advance(w, 1500);
+                Advance(w, 4600);
                 Test.Check("04.03 04.04", ReferenceEquals(w.Get(id), a) && a.Pos == Home && a.Def.Tier == 3
                     && mid > doubled && p.MassRate > mid,
                     $"Extractor ID {id} remained on its deposit and raised total income from {N(doubled)} through {N(mid)} to {N(p.MassRate)} mass/s at Tier {a.Def.Tier}");
@@ -268,6 +271,7 @@ namespace Tide
         {
             using var w = Arena(faction: 3);
             var p = w.Players[0];
+            p.Energy = 200;
             var worker = w.Add(Spec(w, Role.Engineer, 3, Branch.Land), 0, new Vector2(151, 110));
             var mex = w.Add(Spec(w, Role.Extractor), 0, Home);
             w.Step(null);
@@ -275,9 +279,11 @@ namespace Tide
             for (int i = 0; i < 5; i++)
                 w.Add(Spec(w, Role.Generator, 3), 0, new Vector2(46 + 10 * i, 149));
             var fab = Spec(w, Role.Fabricator, 3);
-            p.Mass = 1100;
+            for (int i = 0; i < 7; i++)
+                w.Add(Spec(w, Role.MassStorage), 0, new Vector2(30 + i * 6, 185));
+            p.Mass = 4000;
             Send(w, worker, ActionKind.Build, fab, new Vector2(141, 110));
-            Advance(w, 1000);
+            Advance(w, 1600);
             var firstFab = At(w, fab, new Vector2(141, 110));
             float localIndustry = p.MassRate;
             for (int i = 0; i < 3; i++)
@@ -297,7 +303,7 @@ namespace Tide
             p.Mass = 0; p.Energy = 0;
             var foundation = Start(w, worker, hearth, site);
             float initialWork = foundation?.Progress ?? 0;
-            Advance(w, 1400);
+            Advance(w, 41000);
             Test.Check("04.14", foundation != null && foundation.Ready && initialWork > 0 && hearth.Tier == 4
                 && Near(p.MassRate - independent, hearth.MassIn) && p.EnergyRate >= hearth.EnergyIn && p.MassCap > 1200 && p.EnergyCap > 6000,
                 $"The experimental Living Hearth began at empty reserves with {N(initialWork * 100)}% work, completed, and supplied {N(p.MassRate - independent)} additional mass/s");
@@ -310,6 +316,7 @@ namespace Tide
             var spec = Spec(w, Role.Extractor);
             var mex = w.Add(spec, 0, Home);
             w.Add(spec, 0, Frontier);
+            w.Add(Spec(w, Role.Generator), 0, new Vector2(98, 64));
             var enemy = w.Add(w.Find(1, Role.Tank, 1, Branch.Land), 2, Home + new Vector2(18, 0));
             w.Step(null);
             float before = p.MassRate;
@@ -328,7 +335,7 @@ namespace Tide
             p.Mass = 0; p.Energy = 400;
             var engineer = w.Add(Spec(w, Role.Engineer), 0, Home + Vector2.down * 8);
             Send(w, engineer, ActionKind.Build, spec, Home);
-            Advance(w, 170);
+            Advance(w, 260);
             var replacement = At(w, spec, Home);
             Test.Check("04.13", wreck != null && wreck.Dead && replacement != null && replacement.Ready
                 && Near(p.Reclaimed - reclaimed, salvage) && Near(p.MassRate, before),
@@ -416,13 +423,13 @@ namespace Tide
             Send(w, plain, ActionKind.Train, tank);
             w.Step(null);
             float plainMass = p.MassSpend * World.Dt / plain.Project;
-            float plainEnergy = p.EnergySpend * World.Dt / plain.Project;
+            float plainEnergy = (p.EnergySpend - extractor.Def.Drain) * World.Dt / plain.Project;
             bool noEdge = plain.DiscountEnergy == 0 && w.AdjacencyEdge(plain, gap) == 0 && w.AdjacencyEdge(plain, corner) == 0;
             Send(w, plain, ActionKind.Pause);
             Send(w, compact, ActionKind.Train, tank);
             w.Step(null);
             float compactMass = p.MassSpend * World.Dt / compact.Project;
-            float compactEnergy = p.EnergySpend * World.Dt / compact.Project;
+            float compactEnergy = (p.EnergySpend - extractor.Def.Drain) * World.Dt / compact.Project;
             float stacked = compact.DiscountEnergy;
             float upMass = extractor.MassBonus, upEnergy = east.EnergyBonus;
             float wide = w.AdjacencyEdge(east, compact), narrow = w.AdjacencyEdge(compact, east);
@@ -432,7 +439,7 @@ namespace Tide
             w.Step(null);
             float single = compact.DiscountEnergy, oneStore = p.MassRate;
             Test.Check("07.01 07.02 07.08", plainMass > compactMass && plainEnergy > compactEnergy
-                && Near(compactMass, tank.Mass * (1 - compact.DiscountMass)) && stacked >= .15f,
+                && Near(compactMass, tank.Mass * (1 - compact.DiscountMass)) && Near(stacked, .03126f) && Near(compact.DiscountMass, .075f),
                 $"The compact factory paid {N(compactMass)} instead of {N(plainMass)} mass and {N(compactEnergy)} instead of {N(plainEnergy)} energy per tank");
             Test.Check("04.05 07.03 07.04 07.09", upMass > 0 && upEnergy > 0 && twoStores > extractor.Def.MassIn
                 && upMass > extractor.MassBonus && w.AdjacencyEdge(extractor, m1) > 0,
@@ -448,6 +455,7 @@ namespace Tide
         static void Artillery()
         {
             using var w = Arena(size: 500);
+            w.Add(w.Specs["3.reactor4"], 0, new Vector2(340, 340));
             var gun = Spec(w, Role.Artillery, 3, building: true);
             var a = w.Add(gun, 0, new Vector2(65, 64));
             var b = w.Add(gun, 0, new Vector2(120, 64));
@@ -455,10 +463,10 @@ namespace Tide
             w.Add(generator, 0, a.Pos + Vector2.right * w.SiteSpacing(gun, generator));
             Send(w, a, ActionKind.Ground, point: a.Pos + Vector2.up * 330);
             Send(w, b, ActionKind.Ground, point: b.Pos + Vector2.up * 330);
-            for (int i = 0; i < 50 && b.Mounts[0].Fired < 0; i++) w.Step(null);
+            for (int i = 0; i < 300 && b.Mounts[0].Fired < 0; i++) w.Step(null);
             float shortReload = a.Mounts[0].Cooldown, fullReload = b.Mounts[0].Cooldown;
             Test.Check("07.10", shortReload > 0 && fullReload > shortReload && Near(fullReload, gun.Guns[0].Reload)
-                && Near(shortReload, fullReload * (1 - .45f * a.DiscountEnergy)),
+                && Near(shortReload, fullReload * (1 - a.ReloadDiscount)),
                 $"After identical ground fire the powered edge gave a {N(shortReload)}-second reload versus {N(fullReload)} seconds in isolation");
         }
 

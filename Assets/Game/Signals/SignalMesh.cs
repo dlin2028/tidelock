@@ -104,7 +104,7 @@ namespace Tide
 
         public void Dispose()
         {
-            UnityEngine.Object.Destroy(mesh);
+            Signals.ReleaseOwned(mesh);
         }
     }
 
@@ -139,7 +139,7 @@ namespace Tide
             count = 0;
         }
 
-        public void Dispose() => UnityEngine.Object.Destroy(mesh);
+        public void Dispose() => Signals.ReleaseOwned(mesh);
     }
 
     internal sealed class SignalCanvas : IDisposable

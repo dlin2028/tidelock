@@ -386,6 +386,7 @@ class ServiceTests(unittest.TestCase):
                 choose.assert_called_once()
             self.assertTrue(all(setup == setups[0] for setup in setups))
             self.assertEqual((13, 10, True), tuple(setups[0][k] for k in ("Map", "Km", "Ranked")))
+            self.assertEqual((650, 3900, 1), tuple(setups[0][k] for k in ("StartMass", "StartEnergy", "Income")))
             self.assertEqual(-1, setups[0]["Generation"]["WaterPercent"])
 
     def test_ranked_duel_consensus_changes_rating_once_and_survives_restart(self):

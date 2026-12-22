@@ -79,6 +79,11 @@ namespace Tide
                         DrawGeuBlast(frame, pos, radius, age, t, front, seed, water, surface, close, commander, warhead);
                         break;
                 }
+                if (!commander && age < duration)
+                    WeaponEffect(frame, camera, flash.Emitter, flash.Gun, flash.Slot, FxStage.Impact,
+                        pos, Vector3.down, seed, age, age / duration, radius: size, ground: ground,
+                        surface: !surface ? StrikeSurface.Air : water || frame == guideFrame && guideWater
+                            ? StrikeSurface.Water : StrikeSurface.Ground);
                 return;
             }
             float pulse = 1 - Mathf.SmoothStep(0, 1, age / (.17f + .21f * force));

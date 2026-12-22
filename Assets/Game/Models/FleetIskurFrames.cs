@@ -599,7 +599,7 @@ namespace Tide
                     IskurBank(design, d, 2, f, V(.632f, deck + .051f, -.474f), .18f, .339f);
                     break;
                 case Role.Artillery:
-                    IskurBank(design, d, 0, f, V(0, deck, -.314f), .432f, 1.518f);
+                    RuleOfThreeGun(design, V(0, deck, -.314f), f);
                     for (int s = -1; s <= 1; s += 2)
                         IskurCover(b, f, .456f * s, .405f, .134f, .491f, deck - .159f, deck + .058f);
                     break;

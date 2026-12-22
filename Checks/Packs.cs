@@ -121,7 +121,7 @@ namespace Tide
                     "The fired shell retained the authored violet tint in its flight effects.");
             Test.Check("30.05",projectile?.Gun.Kind==ShotKind.Shell && Math.Abs(projectile.Gun.Speed-65)<.01f &&
                 Math.Abs(projectile.Velocity.magnitude-65)<.01f && projectile.Gun.DirectProjectile &&
-                world.Specs["deltaworks.sliprunner"].Guns[0].Speed == 65 && stock.Guns[0].Speed == 60,
+                world.Specs["deltaworks.sliprunner"].Guns[0].Speed == 65 && stock.Guns[0].Speed == 35 * Catalog.MapScale,
                 $"Live projectile kind {projectile?.Gun.Kind} used authored speed {projectile?.Gun.Speed ?? 0:0} and splash {projectile?.Gun.Splash ?? 0:0.0}.");
 
             string map=Resources.Load<TextAsset>("TidelockLibrary/oxhead-reach").text;

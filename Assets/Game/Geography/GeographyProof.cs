@@ -8,14 +8,15 @@ namespace Tide
     {
         public static void Run()
         {
-            VerifyEstuary();
+            VerifyGeneratedCharts();
             VerifyCustomMap();
         }
 
-        static void VerifyEstuary()
+        static void VerifyGeneratedCharts()
         {
             var field = new Field(new Setup { Seed = 144, Km = 5 });
-            Check(field.Size == 500, "Small field spans five kilometers");
+            Check(field.Size == 500 && field.Kind == MapKind.Procedural && field.TerrainType == TerrainStyle.Rivers,
+                "The starting chart is a generated five-kilometer river map");
             var factory = new Spec { Role = Role.Factory, Building = true, Radius = 5, Factory = Branch.Land };
             for (int i = 0; i < 2; i++)
             {
@@ -34,16 +35,20 @@ namespace Tide
 
             var waypoints = new List<Vector2>();
             field.Path(field.Starts[0], field.Starts[1], Layer.Land, 1.3f, waypoints);
-            Check(waypoints.Count > 1 && waypoints[waypoints.Count - 1] == field.Starts[1], "Land route crosses a ford");
+            Check(waypoints.Count > 0 && waypoints[waypoints.Count - 1] == field.Starts[1], "Land route connects the bases");
             VerifyRoute(field, field.Starts[0], Layer.Land, 1.3f, waypoints);
-            Vector2 open = new Vector2(250, 250);
-            Check(field.Pass(open, Layer.Naval, 3) && field.Pass(open, Layer.Sub, 3)
-                && !field.Pass(open, Layer.Land, 1.3f), "Basin has wholly submerged fleet lanes");
-            Vector2 anchorage = new Vector2(280, 273);
-            field.Path(open, anchorage, Layer.Naval, 3, waypoints);
+            var ocean = new Setup { Km = 5 };
+            ChartPreset.Oceans[0].Select(ocean);
+            var islands = new Field(ocean);
+            Check(islands.Harbors.Count == 2, "Both islands have a harbor");
+            Vector2 open = Vector2.one * (islands.Size * .5f);
+            Check(islands.Pass(open, Layer.Naval, 3) && islands.Pass(open, Layer.Sub, 3)
+                && !islands.Pass(open, Layer.Land, 1.3f), "Basin has wholly submerged fleet lanes");
+            Vector2 anchorage = islands.Harbors[0];
+            islands.Path(open, anchorage, Layer.Naval, 3, waypoints);
             Check(waypoints.Count > 0 && waypoints[waypoints.Count - 1] == anchorage,
                 "A ship can reach the anchorage in the central basin");
-            VerifyRoute(field, open, Layer.Naval, 3, waypoints);
+            VerifyRoute(islands, open, Layer.Naval, 3, waypoints);
             field.Path(field.Starts[0], field.Starts[1], Layer.Air, 3, waypoints);
             Check(waypoints.Count == 1 && waypoints[0] == field.Starts[1], "Air route is direct");
 

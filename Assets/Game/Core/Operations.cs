@@ -50,6 +50,12 @@ namespace Tide
 
         void DrawPanel()
         {
+            if (panel == 6 && guideExpanded && guideSelected != null)
+            {
+                Box(new Rect(0, 0, Width, Height), Panel);
+                GuideDetail(new Rect(20, 18, Width - 40, Height - 36), guideSelected);
+                return;
+            }
             Box(new Rect(0, 0, Width, Height), Fade(Navy, .76f));
             float width = panel == 6 ? Mathf.Min(Width - 48, 1600) : 1120;
             float height = panel == 6 ? Mathf.Min(Height - 48, 1050) : 740;
@@ -83,7 +89,7 @@ namespace Tide
         void DrawSystem(Rect r)
         {
             float x = r.x, y = r.y;
-            Label(new Rect(x, y, 650, 50), W.Config.Map + "   /   " + W.Config.Mode, 32, White, TextAnchor.MiddleLeft, true);
+            Label(new Rect(x, y, 650, 50), W.MapName + "   /   " + W.Config.Mode, 32, White, TextAnchor.MiddleLeft, true);
             string status = Connected ? "LIVE ONLINE" : Replay ? "REPLAY" : Observing ? "OBSERVER" : "SKIRMISH";
             Label(new Rect(x, y + 54, 800, 26), $"{status}     {Clock(Elapsed)}     {W.Config.Km} KM     {W.Config.Cap:N0} UNIT CAP     SEED {W.Config.Seed}", 14, Cyan, TextAnchor.MiddleLeft, true);
             if (Button(new Rect(x, y + 112, 356, 52), "Resume battle", true, "Esc", 18)) ResumeMatch();
@@ -343,7 +349,7 @@ namespace Tide
                 Row("Ctrl + key   /   Ctrl + Shift + key", "Remove one or five matching units");
                 Row(Trio(ActionKind.Rally, ActionKind.Repeat, ActionKind.Pause), "Set rally, repeat queue, pause work");
                 CatalogRows();
-                Row(TabKey(HudTab.Basics) + "   /   " + TabKey(HudTab.Orders) + "   /   " + TabKey(HudTab.Queue), "Main grid, orders, queue");
+                Row(TabKey(HudTab.Basics) + "   /   " + TabKey(HudTab.Orders) + "   /   " + TabKey(HudTab.Queue), "Main grid, actions, queue");
                 x = r.x + 546;
                 y = r.y + 59;
                 Heading("FIELD ORDERS");
@@ -356,9 +362,9 @@ namespace Tide
                 Row(Trio(ActionKind.Assist, ActionKind.Repair, ActionKind.AreaReclaim), "Assist, repair, area reclaim");
                 Row(Trio(ActionKind.Load, ActionKind.Unload, ActionKind.Ferry), "Load, unload, ferry");
                 Row("Right-click   /   Shift + click", "Context order, append to route");
-                Row(TabKey(HudTab.Systems) + "   /   " + TabKey(HudTab.Templates), "Upgrades and abilities, templates");
+                Row(TabKey(HudTab.Equipment) + "   /   " + TabKey(HudTab.Templates), "Build and upgrades, templates");
                 Heading("CAMERA AND MATCH");
-                Row("Map beside Orders", "Drag to pan. Right-click to move units.");
+                Row("Map beside Actions", "Drag to pan. Right-click to move units.");
                 Row("Space + " + BindingLabel("Pan north", KeyCode.W) + BindingLabel("Pan west", KeyCode.A) +
                     BindingLabel("Pan south", KeyCode.S) + BindingLabel("Pan east", KeyCode.D), "Pan, or use arrows or middle drag");
                 Row("Space + " + BindingLabel("Orbit left", KeyCode.Q) + " " + BindingLabel("Orbit right", KeyCode.E) + "   /   Wheel", "Rotate, zoom to cursor");
@@ -376,7 +382,7 @@ namespace Tide
             Heading("PANELS");
             CatalogRows();
             Row(TabKey(HudTab.Basics), "Main actions");
-            Row(TabKey(HudTab.Orders) + "  /  " + TabKey(HudTab.Systems), "Orders, upgrades and abilities");
+            Row(TabKey(HudTab.Orders) + "  /  " + TabKey(HudTab.Equipment), "Actions, Build and upgrades");
             Row(TabKey(HudTab.Queue) + "  /  " + TabKey(HudTab.Templates), "Queue, templates");
             Row("Alt+" + BindingLabel("Map layers", KeyCode.M) + "  /  Alt+" + BindingLabel("Selection filters", KeyCode.N), "Map layers, selection filters");
             Row("Slash  /  Esc", "Unit guide, cancel or open menu");
@@ -396,7 +402,7 @@ namespace Tide
             else
                 Row(ActionKey(ActionKind.Dive), "Dive or surface");
             Heading("CAMERA AND MATCH");
-            Row("Map beside Orders", "Drag to pan. Right-click to move units.");
+            Row("Map beside Actions", "Drag to pan. Right-click to move units.");
             Row("Wheel  /  Middle drag", "Zoom to cursor, drag the map");
             Row(BindingLabel("Pan north", KeyCode.W) + BindingLabel("Pan west", KeyCode.A) + BindingLabel("Pan south", KeyCode.S) +
                 BindingLabel("Pan east", KeyCode.D) + "  /  " + BindingLabel("Orbit left", KeyCode.Q) + " " + BindingLabel("Orbit right", KeyCode.E) +
@@ -503,6 +509,7 @@ namespace Tide
             }
             string Title(string name)
             {
+                if (name == "Orders panel") return "Actions panel";
                 for (int i = 0; i < deckSlots.Length; i++)
                     if (name == deckSlots[i].Name) return "Grid slot " + (i + 1).ToString("00");
                 foreach (var build in hotBuildTools)
@@ -656,7 +663,8 @@ namespace Tide
             Box(new Rect(0, 0, Width, 96), Fade(Navy, .92f));
             Box(new Rect(0, 95, Width, 1), Line);
             string status = Replay ? "REPLAY" : Connected ? "LIVE" : "OBSERVER";
-            Label(new Rect(16, 5, 247, 31), status + "   •   " + W.Config.Map + "   " + ObserverClock(), 15, Cyan, TextAnchor.MiddleLeft, true);
+            Label(new Rect(16, 4, 247, 17), W.MapName, 14, Cyan, TextAnchor.MiddleLeft, true);
+            Label(new Rect(16, 21, 247, 15), status + "   •   " + ObserverClock(), 12, Muted);
             if (Button(new Rect(268, 5, 34, 31), "−", false, "Decrease playback speed", 15)) ChangeSpeed(Speed * .5f);
             bool finished = W.Winner != -1 || Replay && W.Tick >= tape.Duration;
             if (Button(new Rect(307, 5, 100, 31), finished ? "Finished" : Paused ? "Resume" : Speed.ToString("0.##") + "×  Pause",

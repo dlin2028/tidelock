@@ -14,6 +14,8 @@ namespace Tide
             WaterMovement();
             IslandLogistics();
             MapPresets();
+            ChartCatalog();
+            ReliefLighting();
             CompetitiveStarts();
             GeneratedMaps();
             MissionMaps();
@@ -38,7 +40,8 @@ namespace Tide
                 && Reaches(route, to) && crossing >= 138 && crossing <= 162,
                 $"Mountain face blocks armor and the {route.Count}-waypoint route crosses the valley at northing {crossing:F1}");
 
-            var strait = new Field(new Setup { Map = MapKind.Strait, Km = 5 });
+            // Historical recordings rely on the precise shape of this ford.
+            var strait = new Field(new Setup { Map = MapKind.Strait, Km = 5 }, 59);
             strait.Path(strait.Starts[0], strait.Starts[1], Layer.Land, 1.3f, route);
             int groundCrossings = 0;
             for (int i = -42; i <= 42; i++)
@@ -147,7 +150,7 @@ namespace Tide
             Test.Check("11.17", tank.Pos.x < 73 && amphibian.Pos.x > 157 && hover.Pos.x > 157 && submarine.Pos.y > 173,
                 $"The deep channel stops land armor at x {tank.Pos.x:F1}; amphibious, hover and submarine orders all reach their assigned side");
 
-            var estuary = new Field(new Setup { Km = 5 });
+            var estuary = new Field(new Setup { Km = 5 }, 59);
             var route = new List<Vector2>();
             estuary.Path(estuary.Starts[0], estuary.Starts[1], Layer.Land, 1.3f, route);
             float ford = MinHeight(estuary, estuary.Starts[0], route);
@@ -169,7 +172,7 @@ namespace Tide
 
         static void MapPresets()
         {
-            var tiny = new Field(new Setup { Map = MapKind.Desert, Km = 1 });
+            var tiny = new Field(new Setup { Map = MapKind.Desert, Km = 1, Seed = -256 });
             var huge = new Field(new Setup { Map = MapKind.Highlands, Km = 81 });
             float duelGap = Vector2.Distance(tiny.Starts[0], tiny.Starts[1]);
             float macroGap = Vector2.Distance(huge.Starts[0], huge.Starts[1]);
@@ -179,25 +182,29 @@ namespace Tide
             Test.Check("26.02", huge.Size == 8100 && macroGap > 4200 && quadrants == 4 && huge.Deposits.Count > 90,
                 $"The 81-kilometer game separates starts by {macroGap:F0} units and spreads {huge.Deposits.Count} deposits across {quadrants} quadrants");
 
-            var strait = new Field(new Setup { Map = MapKind.Strait, Km = 5 });
+            var ocean = new Setup { Km = 5 };
+            ChartPreset.Find(MapKind.Islands).Select(ocean);
+            var islands = new Field(ocean);
             var route = new List<Vector2>();
-            var seaFrom = new Vector2(238, 248);
-            var seaTo = new Vector2(345, 335);
-            strait.Path(seaFrom, seaTo, Layer.Naval, 3, route);
+            var seaFrom = islands.Harbors[0];
+            var seaTo = islands.Harbors[1];
+            islands.Path(seaFrom, seaTo, Layer.Naval, 3, route);
             float seaLength = Length(seaFrom, route);
-            Test.Check("26.03", strait.Pass(seaFrom, Layer.Naval, 3) && Reaches(route, seaTo) && seaLength > 120,
-                $"A naval unit can sail {seaLength:F0} units along Bracken Strait's continuous deep-water channel");
+            Test.Check("26.03", islands.Pass(seaFrom, Layer.Naval, 3) && Reaches(route, seaTo) && seaLength > 120,
+                $"A naval unit can sail {seaLength:F0} units between the harbors of Sunbreak Keys");
 
-            var delta = new Field(new Setup { Map = MapKind.Delta });
-            Vector2 west = delta.Starts[0], east = delta.Starts[1];
-            delta.Path(west, east, Layer.Land, 1.3f, route);
+            var coast = new Setup();
+            ChartPreset.Find(MapKind.Bastion).Select(coast);
+            var saltCrown = new Field(coast);
+            Vector2 west = saltCrown.Starts[0], east = saltCrown.Starts[1];
+            saltCrown.Path(west, east, Layer.Land, 1.3f, route);
             float landLength = Length(west, route);
             bool landConnected = Reaches(route, east);
-            delta.Path(west, east, Layer.Amphibious, 1.3f, route);
+            saltCrown.Path(west, east, Layer.Amphibious, 1.3f, route);
             float amphibLength = Length(west, route);
             Test.Check("26.05", landConnected && Reaches(route, east) && landLength > amphibLength * 1.15f
-                && MinHeight(delta, west, route) < -2,
-                $"In Stormmouth Delta, a route through deep channels takes amphibious armor {amphibLength:F0} units versus {landLength:F0} by land");
+                && MinHeight(saltCrown, west, route) < -2,
+                $"In Salt Crown, a route through deep channels takes amphibious armor {amphibLength:F0} units versus {landLength:F0} by land");
 
             var mountain = new Field(new Setup { Map = MapKind.Highlands });
             var desert = new Field(new Setup { Map = MapKind.Desert });
@@ -212,8 +219,12 @@ namespace Tide
             var bounty = new Field(new Setup { Map = MapKind.Bounty, Km = 5 });
             int scarceMass = MassCount(scarcity);
             int richMass = MassCount(bounty);
-            Test.Check("26.09 26.10", scarceMass >= 8 && scarceMass < 22 && richMass > scarceMass * 2.5f,
-                $"The Empty March contains {scarceMass} mass deposits while Copper Bounty has {richMass}");
+            Test.Check("26.09 26.10", scarcity.Starts.Take(2).All(p => scarcity.Deposits.Count(d =>
+                    d.Kind == DepositKind.Mass && (d.Pos - p).sqrMagnitude < 33 * 33) == 4) &&
+                bounty.Starts.Take(2).All(p => bounty.Deposits.Count(d =>
+                    d.Kind == DepositKind.Mass && (d.Pos - p).sqrMagnitude < 33 * 33) == 6) &&
+                richMass > scarceMass * 2.5f,
+                $"Ashfall contains {scarceMass} mass deposits while Jade Steps has {richMass}");
 
             var asymmetric = new Field(new Setup { Map = MapKind.Asymmetric });
             int asymmetry = 0;
@@ -225,7 +236,7 @@ namespace Tide
                     asymmetry++;
             }
             Test.Check("26.12", asymmetry >= 35,
-                $"Orison Cut's opposing sites differ by more than six elevation units in {asymmetry} of 100 sampled positions");
+                $"Crooked Moon's opposing sites differ by more than six elevation units in {asymmetry} of 100 sampled positions");
 
             var a = new Field(new Setup { Map = MapKind.Procedural, Seed = 733 });
             var b = new Field(new Setup { Map = MapKind.Procedural, Seed = 733 });
@@ -248,7 +259,147 @@ namespace Tide
             float frontierSalvage = debris.Units.Where(u => u.Owner == -1).Sum(u => u.Salvage);
             float reclaimed = ReclaimWreck(debris);
             Test.Check("11.13 26.08", frontierSalvage > baselineSalvage * 1.6f && reclaimed > 0,
-                $"Nacre Frontier has {frontierSalvage:F0} neutral reclaim mass against {baselineSalvage:F0} in the estuary, with {reclaimed:F1} collected from a wreck");
+                $"Ghost Division has {frontierSalvage:F0} neutral reclaim mass against {baselineSalvage:F0} on Kingfisher Run, with {reclaimed:F1} collected from a wreck");
+        }
+
+        static void ChartCatalog()
+        {
+            var charts = ChartPreset.Coasts.Concat(ChartPreset.Inland).Concat(ChartPreset.Oceans).ToArray();
+            Test.Check("26.17", charts.Select(c => c.Id).Distinct().Count() == Enum.GetValues(typeof(MapKind)).Length - 3 &&
+                charts.Select(c => c.Seed).Distinct().Count() == charts.Length,
+                $"{charts.Length} distinct named seeds plus random terrain, generator and custom imports");
+            var route = new List<Vector2>();
+            foreach (var chart in charts)
+            {
+                var setup = new Setup();
+                chart.Select(setup);
+                using var world = new World(setup);
+                var map = world.Map;
+                foreach (var player in world.Players)
+                {
+                    var rig = world.Get(player.Commander);
+                    int WithinReach(DepositKind kind, Role role)
+                    {
+                        var plan = world.Find(rig.Def.Faction, role);
+                        return map.Deposits.Count(d => d.Kind == kind &&
+                            Vector2.Distance(d.Pos, rig.Pos) <= rig.Def.Reach + plan.Radius - .2f &&
+                            world.CanPlace(plan, d.Pos));
+                    }
+                    int mass = WithinReach(DepositKind.Mass, Role.Extractor);
+                    int hydro = WithinReach(DepositKind.Hydro, Role.Hydro);
+                    Test.Check("26.09 26.10", mass >= 4 && hydro == 1 &&
+                        (chart.Settings.Resources != ResourceDensity.Normal || mass == 4),
+                        $"{chart.Name} seat {player.Id} can build {mass} extractors and {hydro} hydro plant from spawn");
+                }
+                bool sea = ChartPreset.Oceans.Contains(chart);
+                var endpoints = sea ? map.Harbors.ToArray() : map.Starts;
+                map.Path(endpoints[0], endpoints[1], sea ? Layer.Naval : Layer.Land, sea ? 3 : 2, route);
+                bool connected = Reaches(route, endpoints[1]);
+                if (!sea)
+                {
+                    var goals = map.Expansions.Where(e => e.Kind == Field.ExpansionKind.Contested).ToArray();
+                    bool accessible = goals.Length > 0;
+                    float shortest = float.MaxValue, longest = 0;
+                    foreach (var start in map.Starts.Take(2))
+                    {
+                        float nearest = float.MaxValue;
+                        foreach (var goal in goals)
+                        {
+                            map.Path(start, goal.Center, Layer.Land, 6.8f, route);
+                            accessible &= Reaches(route, goal.Center);
+                            nearest = Mathf.Min(nearest, Length(start, route));
+                        }
+                        shortest = Mathf.Min(shortest, nearest);
+                        longest = Mathf.Max(longest, nearest);
+                    }
+                    Test.Check("26.13", accessible && longest <= 1.25f * shortest,
+                        $"{chart.Name} heavy routes to nearest contested mines measure {shortest:F0} and {longest:F0}");
+                }
+                if (chart.Id == MapKind.Estuary) RiverAndForest(map);
+                setup.Generation = chart.Settings;
+                setup.Map = MapKind.Procedural;
+                var edited = new Field(setup);
+                bool same = edited.Starts.SequenceEqual(map.Starts) && edited.Trees.SequenceEqual(map.Trees) &&
+                    edited.Rocks.SequenceEqual(map.Rocks) && edited.Ruins.SequenceEqual(map.Ruins) &&
+                    edited.Deposits.Select(d => (d.Pos, d.Kind)).SequenceEqual(map.Deposits.Select(d => (d.Pos, d.Kind)));
+                for (int i = 0; i < 100; i++)
+                {
+                    Vector2 p = new Vector2(i % 10 + .5f, i / 10 + .5f) * (map.Size / 10);
+                    same &= edited.Height(p) == map.Height(p);
+                }
+                var chartPixels = LobbyChart.SampleRelief(map, 96, out int water);
+                var generatedPixels = LobbyChart.SampleRelief(edited, 96, out int generatedWater);
+                same &= water == generatedWater && chartPixels.SequenceEqual(generatedPixels);
+                float coverage = 100f * water / chartPixels.Length;
+                Test.Check("26.17", Mathf.Abs(coverage - chart.Settings.WaterPercent) < 4,
+                    $"{chart.Name} water {coverage:F1}% against {chart.Settings.WaterPercent}% requested");
+                Test.Check("26.17 26.22", map.Kind == MapKind.Procedural && map.OceanMap == sea && same && connected &&
+                    map.TerrainType == chart.Settings.Terrain && map.Climate == chart.Settings.Biome &&
+                    map.Expansions.Count(x => x.Kind == Field.ExpansionKind.Safe) == 2,
+                    $"{chart.Name} seed {chart.Seed}, connected={connected}, matches free generator={same}");
+            }
+        }
+
+        static void RiverAndForest(Field map)
+        {
+            // A traversable ford must leave the two reaches of the river connected.
+            const int width = 201;
+            var wet = new bool[width * width];
+            var pending = new Queue<int>();
+            for (int i = 0; i < wet.Length; i++)
+            {
+                Vector2 p = new Vector2(i % width, i / width) * (map.Size / (width - 1));
+                wet[i] = map.Height(p) < 0;
+                if (i < width && wet[i]) pending.Enqueue(i);
+            }
+            bool outlet = false;
+            while (pending.Count > 0)
+            {
+                int i = pending.Dequeue();
+                if (i >= wet.Length - width) { outlet = true; break; }
+                void Visit(int j)
+                {
+                    if (!wet[j]) return;
+                    wet[j] = false;
+                    pending.Enqueue(j);
+                }
+                if (i >= width) Visit(i - width);
+                Visit(i + width);
+                if (i % width > 0) Visit(i - 1);
+                if (i % width < width - 1) Visit(i + 1);
+            }
+            var route = new List<Vector2>();
+            map.Path(map.Starts[0], map.Starts[1], Layer.Land, 6.8f, route);
+            float ford = MinHeight(map, map.Starts[0], route);
+            Test.Check("26.13", outlet && Reaches(route, map.Starts[1]) && ford < 0 && ford >= -.7f,
+                $"Kingfisher Run remains wet from bank to bank across the heavy ford at {ford:F2}");
+
+            int clustered = 0;
+            foreach (Vector2 p in map.Trees)
+            {
+                int neighbors = 0;
+                foreach (Vector2 q in map.Trees)
+                    if (p != q && (q - p).sqrMagnitude < 36 && ++neighbors == 3) { clustered++; break; }
+            }
+            Test.Check("26.08", map.Trees.Count > 1000 && clustered > map.Trees.Count * .7f &&
+                map.Trees.All(p => map.Deposits.All(d => (p - d.Pos).sqrMagnitude > 36) && map.Starts.Take(2).All(q => (q - p).sqrMagnitude > 40 * 40)),
+                $"{clustered}/{map.Trees.Count} trees have three neighbors within six units, with bases and deposits clear");
+        }
+
+        static void ReliefLighting()
+        {
+            var ridge = new float[41, 41];
+            for (int x = 0; x < 41; x++)
+            for (int z = 0; z < 41; z++)
+                ridge[x, z] = x == 21 ? 15 : 2.4f;
+
+            var light = TerrainRelief.Bake(ridge, 0, 1, 144);
+            bool stable = true;
+            foreach (Vector2 value in light)
+                stable &= value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1;
+            Test.Check("26.17", stable && light[16, 20].x < .05f && light[26, 20].x > .99f &&
+                light[18, 20].y < light[4, 20].y && ridge[16, 20] == 2.4f && ridge[26, 20] == 2.4f,
+                "Ridges shade the sheltered side and leave level deployment ground intact");
         }
 
         static void GeneratedMaps()
@@ -267,7 +418,7 @@ namespace Tide
                 var estuary = new Field(new Setup { Ranked = true, Km = km, Seed = seed });
                 if (Crosses(estuary, estuary.Starts[0], estuary.Starts[1], Layer.Land, 1.3f)) crossings++;
             }
-            Test.Check("26.13", crossings == 6, $"Armor can cross {crossings}/6 ranked Estuary charts at 5 and 10 km");
+            Test.Check("26.13", crossings == 6, $"Armor can cross {crossings}/6 ranked Kingfisher Run charts at 5 and 10 km");
 
             var setup = new Setup { Map = MapKind.Procedural, Seats = QuietSeats(), Ranked = true };
             int connected = 0;
@@ -314,18 +465,21 @@ namespace Tide
 
             var alternate = JsonUtility.FromJson<Setup>(JsonUtility.ToJson(setup));
             alternate.Generation.Biome = Biome.Desert;
+            var desert = new Field(alternate);
             alternate.Generation.Reclaim = ReclaimDensity.None;
             alternate.Generation.Seabed = SeabedResources.Disabled;
             var dry = System.Threading.Tasks.Task.Run(() => new Field(alternate)).GetAwaiter().GetResult();
-            bool unchanged = dry.Starts.SequenceEqual(map.Starts);
+            bool unchanged = dry.Starts.SequenceEqual(desert.Starts);
+            int changed = 0;
             for (int i = 0; i < 256; i++)
             {
                 var p = new Vector2(i % 16, i / 16) * (map.Size / 16);
-                unchanged &= dry.Height(p) == map.Height(p);
+                unchanged &= dry.Height(p) == desert.Height(p);
+                if (Mathf.Abs(map.Height(p) - dry.Height(p)) > .25f) changed++;
             }
-            Test.Check("26.17 26.22", unchanged && map.Alpine && dry.Climate == Biome.Desert &&
+            Test.Check("26.17 26.22", unchanged && changed > 40 && map.Alpine && dry.Climate == Biome.Desert &&
                 dry.Deposits.All(d => dry.Height(d.Pos) > 0) && dry.Trees.Count + dry.Rocks.Count + dry.Ruins.Count == 0,
-                "The preview worker reproduces elevations and starts across changes to biome, reclaim and seabed mass");
+                $"Biome changes relief at {changed}/256 sites. Reclaim and seabed settings leave preview elevations and starts unchanged");
 
             alternate.Ranked = false;
             alternate.Km = 2;
@@ -378,7 +532,7 @@ namespace Tide
             int after = survival.Players[1].Count;
             Test.Check("26.15", before == 0 && after >= 5 && survival.ObjectiveSeconds == 215
                 && survival.Notices.Any(n => n.Text.Contains("Incoming wave 1")),
-                $"Last Anchorage spawns {after} first-wave raiders from {before} at rest with {survival.ObjectiveSeconds} seconds remaining");
+                $"Winterhold spawns {after} first-wave raiders from {before} at rest with {survival.ObjectiveSeconds} seconds remaining");
 
             var scenario = new ScenarioDefinition
             {

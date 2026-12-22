@@ -156,6 +156,7 @@ namespace Tide
                 b.Shell(0, f.Edge, f.Plate, .58f, (-.605f, -.078f, .15f, .162f),
                     (-.458f, -.098f, .201f, .239f), (-.165f, -.13f, .234f, .351f));
                 IskurBank(design, d, 1, f, V(0, -.605f, -.078f), .155f, .305f);
+                IskurBank(design, d, 2, f, V(0, -.171f, -.938f), .14f, .27f);
             }
             else if (decoy)
             {

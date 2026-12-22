@@ -20,10 +20,19 @@ namespace Tide
             public Vector2 Coast;
             public bool Coastal;
             public ModAI Tuning;
-            public ElitePlan Elite;
             public bool Tuned;
             public readonly EconomyPlan Economy=new EconomyPlan();
             public readonly BattlePlan Battle=new BattlePlan();
+            public readonly OperationsPlan Operations;
+            public readonly StrategySkill Skill;
+            public readonly bool Legacy;
+
+            public StrategyBrain(int level, bool legacy, ReservePolicy reserves)
+            {
+                Skill = new StrategySkill(level);
+                Legacy = legacy;
+                Operations = new OperationsPlan(reserves);
+            }
 
             public int Count(Role role,Branch branch=Branch.None)
                 => Planned.TryGetValue((role,branch),out var count) ? count : 0;
@@ -65,6 +74,7 @@ namespace Tide
         }
 
         int StrategyLevel => Mathf.Clamp(Config.Difficulty,0,3);
+        bool AdaptiveStrategy => ReplayVersion >= Tape.AdaptiveStrategyVersion;
 
         public void Think()
         {
@@ -80,7 +90,7 @@ namespace Tide
                     StrategyTutorial(player,brain);
                     continue;
                 }
-                brain.NextThink=Tick+Mathf.Max(7,12-StrategyLevel);
+                brain.NextThink=Tick+(brain.Legacy ? 12-brain.Skill.Level : brain.Skill.DecisionTicks);
                 if (!brain.Tuned)
                 {
                     brain.Tuning=Mods.AI(this,player.Seat.Faction);
@@ -89,25 +99,27 @@ namespace Tide
                 StrategySurvey(player,brain);
                 Vector2 home=strategyStarts[player.Id], enemy=StrategyEnemyHome(player.Id);
                 StrategyAssess(player,brain,home,enemy);
-                if (brain.Elite!=null) EliteAssess(player,brain,home,enemy);
+                bool wave=StrategyRaiderSeat(player.Id);
+                if (!brain.Legacy) StrategyIntelligence(player,brain,home,enemy,wave);
                 bool naval=brain.Count(Role.Factory,Branch.Naval)>0 || brain.Sea>0 ||
                     Config.Map==MapKind.Islands || Config.Map==MapKind.Archipelago || Config.Map==MapKind.Strait ||
                     Config.Map==MapKind.Delta || Config.Map==MapKind.Estuary || Config.Map==MapKind.Custom ||
-                    Config.Map==MapKind.Procedural || Map.NavalChart || Map.Kind is MapKind.Ares or MapKind.Nix or MapKind.Pelagos;
+                    Config.Map==MapKind.Procedural || Map.NavalChart ||
+                    Map.Kind is MapKind.Procedural or MapKind.Ares or MapKind.Nix or MapKind.Pelagos;
                 if (naval && Tick>=brain.NextCoast)
                 {
                     brain.NextCoast=Tick+200;
                     brain.Coastal=StrategyCoastalPoint(brain,home,enemy,out brain.Coast);
                 }
-                if (!StrategyRaiderSeat(player.Id))
+                if (!wave)
                 {
                     StrategyPlanIndustry(player,brain,home,enemy);
                     StrategyFactories(player,brain);
                     StrategyFerry(player,brain,home,enemy);
                     StrategyMissiles(player,brain);
                 }
-                if (brain.Elite!=null) EliteOrders(player,brain,home,enemy);
-                else StrategyTactics(player,brain,home,enemy);
+                if (brain.Legacy) LegacyTactics(player,brain,home,enemy);
+                else StrategyOrders(brain,home,enemy,wave);
             }
         }
 
@@ -159,7 +171,7 @@ namespace Tide
             brain.EnemyAir=brain.EnemySea=brain.EnemyBuildings=0;
             brain.AdvancedEngineers=brain.EliteEngineers=0;
             brain.Threat=null;
-            brain.Economy.Reset(player);
+            brain.Economy.Reset(player,AdaptiveStrategy);
             foreach (var unit in Units)
             {
                 if (unit.Dead || unit.Owner<0 || unit.Carrier!=0) continue;
@@ -219,19 +231,6 @@ namespace Tide
                     if (Map.Pass(pos,unit.Layer,unit.Def.Radius)) return true;
                 }
             return false;
-        }
-
-        Vector2 StrategyScoutPoint(int player,Vector2 home,Vector2 toward,bool air,int id)
-        {
-            float spread=air ? 1 : .58f;
-            Vector2 center=Vector2.Lerp(home,toward,spread);
-            for (int i=0;i<8;i++)
-            {
-                float angle=(i*139+id*23+Tick/60*19)%360;
-                Vector2 probe=Map.Clamp(center+StrategyPolar(angle,Mathf.Min(Size*.25f,10+i*6+Tick*.012f)));
-                if (!Explored(player,probe)) return probe;
-            }
-            return center;
         }
 
         bool StrategyCoastalPoint(StrategyBrain brain,Vector2 home,Vector2 enemy,out Vector2 coast)
@@ -359,11 +358,11 @@ namespace Tide
                     float d=(target.Pos-launcher.Pos).sqrMagnitude;
                     if (d<gun.Min*gun.Min || d>gun.Range*gun.Range) continue;
                     float value=target.Role==Role.Commander ? 1200 : target.Def.Mass;
-                    if (brain.Elite!=null)
+                    if (!brain.Legacy)
                     {
-                        if (gun.Kind==ShotKind.Nuke && EliteIntercepted(brain.Elite,target.Pos)) continue;
-                        value+=EliteObjectiveValue(target.Def,brain.Elite.Rule)*20;
-                        if (target.Id==brain.Elite.Finish) value+=50000;
+                        if (gun.Kind==ShotKind.Nuke && EliteIntercepted(brain.Operations,target.Pos)) continue;
+                        value+=EliteObjectiveValue(target.Def,brain.Operations.Rule)*20;
+                        if (target.Id==brain.Operations.Finish) value+=50000;
                     }
                     if (value<=cost) continue;
                     bool clear=true;

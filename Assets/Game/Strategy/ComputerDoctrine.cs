@@ -4,70 +4,43 @@ namespace Tide
 {
     public partial class World
     {
-        Spec StrategySpecialist(StrategyBrain brain, Unit factory, Role choice, int sequence)
+        Spec ReinforcementVariant(StrategyBrain brain, Unit factory, Role choice, int sequence)
         {
-            int tier = factory.Def.Tier;
-            Spec Offer(string id) => Specs.TryGetValue(id, out Spec d) && CanMake(factory, d) ? d : null;
-            if (factory.Def.Id == "1.cell") return Offer("1.tank1");
-            if (choice is Role.Engineer or Role.AA) return null;
-            if (factory.Def.Factory == Branch.Air && tier >= 2)
+            if (AdaptiveStrategy) return StrategyVariant(brain, factory, choice);
+            if (ReplayVersion < Tape.ReinforcementsVersion || factory.Def.Id == "1.cell") return null;
+            int tier = factory.Def.Tier, faction = factory.Def.Faction;
+            Spec Offer(string suffix) => Specs.TryGetValue(faction + "." + suffix, out var d) && CanMake(factory, d) ? d : null;
+            switch (factory.Def.Factory)
             {
-                if (factory.Def.Faction == 1)
-                {
-                    if (choice == Role.Fighter)
+                case Branch.Land:
+                    if (tier == 1 && choice == Role.Tank && sequence % 3 == 0 &&
+                        brain.Count(Role.Tank, Branch.Land) > 0) return Offer("raider1");
+                    if (tier < 2 || choice is Role.AA or Role.Scout) return null;
+                    if (tier == 3 && brain.EliteEngineers > 0 && brain.Economy.Spare &&
+                        brain.Economy.Mass >= 35 && brain.Total(faction + ".deputy3") == 0 &&
+                        (choice == Role.Engineer || sequence == 7)) return Offer("deputy3");
+                    if (choice == Role.Engineer)
+                        return faction == 0 && brain.AdvancedEngineers > 0 && tier == 2 &&
+                            brain.Total("0.specialist2") == 0 ? Offer("specialist2") : null;
+                    if (!brain.Economy.LandRoute) return null;
+                    if (choice == Role.Artillery && tier == 3) return Offer("arty3");
+                    if (choice is Role.Tank or Role.Heavy)
                     {
-                        if (tier >= 3 && sequence % 3 == 0) return Offer("1.fighter3");
-                        if (brain.Total("1.fighter2") < 1 + brain.EnemyAir / 3) return Offer("1.fighter2");
-                        return Offer("1.fighter1");
+                        if (faction >= 2 && sequence % 4 == 0) return Offer("specialist2");
+                        if (tier == 3 && sequence % 2 == 1) return Offer("assault3");
                     }
-                    if (choice == Role.Gunship) return Offer("1.gunship2");
-                }
-                if (factory.Def.Faction == 2 && choice == Role.Fighter &&
-                    brain.Total("2.fighter2") < 1 + brain.EnemyAir / 4) return Offer("2.fighter2");
-                if (factory.Def.Faction == 3 && choice == Role.Gunship)
-                {
-                    if (brain.Total("3.fighter2") <= brain.Ground / 12) return Offer("3.fighter2");
-                    return Offer("3.gunship2");
-                }
-                if (factory.Def.Faction == 0 && tier >= 3 && brain.Air >= 4 &&
-                    brain.Total("0.airscout3") == 0) return Offer("0.airscout3");
-            }
-            if (factory.Def.Factory == Branch.Naval && tier >= 3 && choice == Role.Battleship)
-            {
-                if (factory.Def.Faction == 1) return Offer("1.battleship3");
-                if (factory.Def.Faction is 2 or 3 && brain.Total(factory.Def.Faction + ".battleship3") > brain.Sea / 6)
-                    return Offer(factory.Def.Faction + ".battlecruiser3");
-            }
-            if (factory.Def.Faction == 0 && factory.Def.Factory == Branch.Land && tier >= 2 && brain.Ground >= 8 && sequence == 7 &&
-                brain.Total("0.mobilejammer2") == 0) return Offer("0.mobilejammer2");
-            if (factory.Def.Factory == Branch.Naval && factory.Def.Faction == 2 && tier >= 2 &&
-                brain.Sea >= 2 && brain.Total("2.mobilesonar2") == 0) return Offer("2.mobilesonar2");
-            if (factory.Def.Factory != Branch.Land) return null;
-            switch (factory.Def.Faction)
-            {
-                case 0:
-                    if (tier >= 3 && brain.Total("0.heavy3") == 0) return Offer("0.heavy3");
-                    if (tier >= 2 && brain.Ground >= 6 && brain.Total("0.mobileshield2") == 0) return Offer("0.mobileshield2");
-                    if (tier >= 2 && sequence < 5 && brain.Economy.LandRoute) return Offer("0.heavy2");
                     break;
-                case 1:
-                    if (brain.Total("1.cell") > 0 && brain.Total("1.scout1") == 0) return Offer("1.scout1");
-                    if (brain.Total("1.tank1") < 3) return Offer("1.tank1");
-                    if (tier >= 2 && brain.Total("1.heavy2") == 0) return Offer("1.heavy2");
-                    if (tier >= 2 && brain.Ground >= 8 && brain.Total("1.mobilejammer2") == 0)
-                        return Offer("1.mobilejammer2");
+                case Branch.Air:
+                    if (tier < 2 || choice is not (Role.Gunship or Role.Bomber)) break;
+                    if (faction == 1 && sequence % 5 == 0) return Offer("specialist2");
+                    if (tier == 2 && (choice == Role.Bomber || sequence % 2 == 0)) return Offer("strike2");
+                    if (tier == 3 && (choice == Role.Gunship || sequence % 3 == 0)) return Offer("gunship3");
                     break;
-                case 2:
-                    if (brain.Total("2.arty1") < Mathf.Max(1, brain.Ground / 8)) return Offer("2.arty1");
-                    if (tier == 1 && choice == Role.Artillery) return Offer("2.tank1");
-                    if (tier >= 2 && brain.Total("2.heavy2") == 0) return Offer("2.heavy2");
-                    break;
-                case 3:
-                    if (tier < 2 || brain.Ground < 4) break;
-                    if (brain.Total("3.tank2") == 0) return Offer("3.tank2");
-                    if (brain.Total("3.heavy2") == 0) return Offer("3.heavy2");
-                    if (brain.Total("3.mobileshield2") == 0) return Offer("3.mobileshield2");
-                    if (brain.Ground >= 8 && brain.Total("3.mobilejammer2") == 0) return Offer("3.mobilejammer2");
+                case Branch.Naval:
+                    if (tier < 3 || choice is not (Role.Battleship or Role.Submarine)) break;
+                    if (faction == 0 && (brain.Sea < 2 || brain.Economy.EnergyRoom < 115 ||
+                        brain.Total("0.escort3") >= 1 + brain.Sea / 6)) break;
+                    if (choice == Role.Submarine && faction >= 2 || sequence % 3 == 0) return Offer("escort3");
                     break;
             }
             return null;

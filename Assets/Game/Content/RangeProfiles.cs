@@ -184,7 +184,7 @@ namespace Tide
 
                 case "bastion4":
                     Intel(32, underwater: 32); Mount(100); Mount(45); Mount(55); Mount(45);
-                    d.Description = "Stop to assemble vehicles. Scout ahead for the twin siege guns. Side autocannons leave the stern exposed.";
+                    d.Description = "Stop to assemble vehicles. Scout ahead for the siege gun. Side autocannons leave the stern exposed.";
                     break;
                 case "breakwater4": Intel(100, 256, 252, underwater: 100); Mount(80); Mount(80); break;
                 case "bomber4": Intel(70); break;

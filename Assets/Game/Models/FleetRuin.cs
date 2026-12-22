@@ -278,14 +278,9 @@ namespace Tide
         {
             Vector3 pivot = part.Pivot;
             Quaternion rotation = Quaternion.identity;
-            if (part.Motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer)
+            if (part.Gimbal != null)
             {
-                rotation = Quaternion.AngleAxis(side * fold * (11 + 24 * seed), Vector3.up);
-                if (part.Motion is Motion.Gun or Motion.Housing or Motion.Rammer)
-                {
-                    pivot += rotation * part.Axis - part.Axis;
-                    rotation *= Quaternion.AngleAxis(5 * fold, Vector3.right);
-                }
+                AimCarriage(part, side * fold * (11 + 24 * seed), -5 * fold, ref pivot, out rotation);
             }
             else if (part.Motion == Motion.Aileron) rotation = Quaternion.AngleAxis(side * 31 * fold, part.Axis);
             else if (part.Motion == Motion.Tool || part.Motion == Motion.Flap) rotation = Quaternion.Euler(18 * fold, 0, 0);
@@ -300,7 +295,7 @@ namespace Tide
             Vector3 pivot = part.Pivot;
             if (part.Motion == Motion.Wheel || part.Motion == Motion.Drive || t <= 0)
                 return Matrix4x4.Translate(pivot);
-            bool mount = part.Motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer;
+            bool mount = part.Gimbal != null;
             bool loose = mount || part.Motion == Motion.Sweep || part.Motion == Motion.Beacon || part.Motion == Motion.Rotor;
             Vector3 hinge = mount ? part.Axis : Vector3.zero;
             pivot -= hinge;

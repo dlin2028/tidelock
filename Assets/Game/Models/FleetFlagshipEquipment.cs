@@ -157,40 +157,6 @@ namespace Tide
             }
         }
 
-        static void SupergunOutfit(Forge b, Finish f)
-        {
-            bool twin = f.Faction == 0;
-            float deck = twin ? .568f : .471f;
-            float mid = twin ? .393f : .256f;
-            float span = twin ? .161f : .074f;
-            float width = twin ? .121f : .083f;
-            float axis = deck + (twin ? .084f : .092f);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * (twin ? .862f : .907f);
-                b.Hull(Chamfer, x, mid, width, span + .052f, deck - .026f, deck + .024f, Joint, Steel);
-                b.Box(x, mid - span - .018f, width * .95f, .023f, deck + .018f, axis + .018f, f.Plate);
-                for (int i = 0; i < (twin ? 2 : 1); i++)
-                {
-                    float line = x + (twin ? .055f * (2 * i - 1) : 0);
-                    float radius = twin ? .048f : .061f;
-                    Vector3 start = V(line, axis, mid - span);
-                    Vector3 end = V(line, axis, mid + span);
-                    b.Tube(start, end, radius, radius, f.Edge, 12);
-                    b.Tube(end, end + Vector3.forward * .032f, radius, .024f, Steel, 12, Joint);
-                    for (int band = -1; band <= 1; band += 2)
-                    {
-                        float z = mid + band * span * .61f;
-                        b.Box(line, z, radius, .014f, deck + .02f, axis, Joint);
-                        b.Tube(V(line, axis, z - .012f), V(line, axis, z + .012f),
-                            radius + .005f, radius + .005f, band < 0 ? f.Stripe : Joint, 12);
-                    }
-                    b.Post(line, start.z - .018f, axis + .016f, axis + .041f, .013f, Steel);
-                    b.Post(line, start.z - .018f, axis + .04f, axis + .051f, .023f, Warning);
-                }
-            }
-        }
-
         static void ReactorOutfit(Forge b, Finish f)
         {
             for (int i = 0; i < 3; i++)

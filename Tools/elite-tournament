@@ -1,17 +1,25 @@
 #!/bin/bash
-# Run paired Elite matches in an isolated Unity project. Never modify the open project.
+# Paired matches in an isolated Unity project. Results go to .audit/elite/<name>.{csv,md}.
+# ELITE_FIRST (zero-based) and ELITE_PAIRS select cases. ELITE_SECONDS sets the cutoff.
+# ELITE_SEED_OFFSET and ELITE_ROTATION vary maps and factions. ELITE_TRACE=1 logs the economy.
+# ELITE_OPPONENT selects Recruit (0), Standard (1), Veteran (2) or the legacy controller
+# (default). Setting 3 reproduces the archived v68 policy comparison. ELITE_KM defaults to 10.
+# ELITE_OPPONENT=fixed compares percentage and v71 capped reserves at the same
+# ELITE_DIFFICULTY (0–3, default 3). The percentage player occupies eliteSeat.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name="${1:-current}"
 [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || exit 2
-project="$PWD/Library/TideElite"
+suffix="${ELITE_PROJECT_SUFFIX:-}"
+[[ "$suffix" =~ ^[A-Za-z0-9]*$ ]] || exit 2
+project="$PWD/Library/TideElite$suffix"
 dest="$PWD/.audit/elite"
 mkdir -p "$dest" "$project/Assets/Editor" "$project/ProjectSettings" "$project/Packages"
 cp ProjectSettings/{ProjectVersion.txt,GraphicsSettings.asset,QualitySettings.asset,ShaderGraphSettings.asset} "$project/ProjectSettings/"
 cp Packages/{manifest.json,packages-lock.json} "$project/Packages/"
 cp Assets/Settings.meta "$project/Assets/"
 rsync -a --delete Assets/Settings/ "$project/Assets/Settings/"
-rsync -a --delete Assets/Game/ "$project/Assets/Game/"
+rsync -a --delete "${GAME_SOURCE:-Assets/Game}/" "$project/Assets/Game/"
 cp Tools/CheckHost/EliteTournament.cs "$project/Assets/"
 export ELITE_RESULTS="$dest/$name.csv"
 log="$dest/$name.log"
@@ -23,3 +31,5 @@ unity="${UNITY:-/Applications/Unity/Unity-6000.7.0f1/Unity.app/Contents/MacOS/Un
 grep '^TIDE ' "$log"
 grep -q '^TIDE OK Elite' "$log"
 echo "$ELITE_RESULTS"
+python3 Tools/CheckHost/EliteSummary.py "$ELITE_RESULTS" > "$dest/$name.md"
+echo "$dest/$name.md"

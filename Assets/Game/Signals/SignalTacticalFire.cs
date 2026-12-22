@@ -88,8 +88,36 @@ namespace Tide
             _ => world.Map.Alpine ? new Color(.73f, .76f, .77f) : new Color(.53f, .43f, .31f)
         };
 
-        void DrawImpact(CameraFrame frame, Camera camera, Vector3 pos, in Flash hit, in Impact impact,
-            float age, float detail, bool heavy, float? floor = null)
+        static StrikeSurface SurfaceAt(in Flash hit, float ground)
+        {
+            var kind = hit.Gun.Kind;
+            bool torpedo = kind is ShotKind.Torpedo or ShotKind.AntiTorpedo;
+            if (torpedo && hit.Pos.y < -.65f) return StrikeSurface.Submerged;
+            if (torpedo || ground < -.05f && hit.Pos.y <= .25f) return StrikeSurface.Water;
+            if (kind is ShotKind.AntiMissile or ShotKind.AntiNuke || hit.Gun.Hits == Targets.Air)
+                return StrikeSurface.Air;
+            // Splash hits retain the damage center even when the visual contact
+            // moves to a hull. Only a center on the terrain should throw soil.
+            if (hit.TerrainImpact is Vector3 point && (point - hit.Pos).sqrMagnitude < .001f &&
+                point.y <= ground + .48f) return StrikeSurface.Ground;
+            return StrikeSurface.Hull;
+        }
+
+        void DrawImpactTail(CameraFrame frame, Camera camera, Vector3 pos, in Flash hit, in Impact impact,
+            float age, float detail, float life, float ground)
+        {
+            if (age >= life || hit.Gun == null) return;
+            var surface = SurfaceAt(hit, ground);
+            Vector3 travel = hit.Flight == null ? Vector3.forward : hit.Flight.Pos - hit.Flight.Prev;
+            if (surface == StrikeSurface.Hull && travel.sqrMagnitude > .0001f)
+                pos -= travel.normalized * (.1f * impact.Size);
+            WeaponEffect(frame, camera, hit.Emitter, hit.Gun, hit.Slot, FxStage.Impact,
+                surface == StrikeSurface.Submerged ? hit.Pos : pos, travel, NavalHitSeed(hit), age, age / life, detail,
+                radius: Mathf.Max(.36f, impact.Size), surface: surface, ground: ground);
+        }
+
+        void DrawContact(CameraFrame frame, Camera camera, Vector3 pos, in Flash hit, in Impact impact,
+            float age, float detail, bool heavy, float? floor)
         {
             var look = impact.Look;
             var cue = look.Cue;

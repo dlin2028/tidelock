@@ -54,7 +54,7 @@ SETUP_DEFAULTS = {
     "Seed": 144, "Km": 5, "Cap": 1000, "MaxTier": 4,
     "Difficulty": 1, "Army": 0,
     "Fog": True, "Share": True, "Ranked": False, "Guided": False,
-    "StartMass": 600, "StartEnergy": 3000, "Income": 1,
+    "StartMass": 650, "StartEnergy": 3900, "Income": 1,
     "Map": 0, "Formation": 0, "Mode": 0, "Inherit": 0, "Custom": "", "Mods": "", "Scenario": "",
 }
 
@@ -791,6 +791,8 @@ class HttpHandler(BaseHTTPRequestHandler):
                      parse_qs(path.query, keep_blank_values=True, max_num_fields=10).items()}
         except ValueError as error:
             raise Problem(400, "Invalid URL.") from error
+        if self.command == "GET" and self.headers.get("Authorization", "").startswith("Bearer "):
+            query["token"] = self.headers["Authorization"][7:]
         body = {}
         if self.command == "POST":
             length = self.headers.get("Content-Length", "")

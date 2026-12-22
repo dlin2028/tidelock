@@ -58,7 +58,7 @@ namespace Tide
             float mass = d.Mass, energy = d.Energy, work = d.Work;
             if (refit) W.UpgradeCost(producer, d, out mass, out energy, out work);
             string time = producer == null ? "" : refit ? HudNumber(work) + " work" :
-                "~" + HudNumber(work / Mathf.Max(1, producer.Def.Power)) + " s";
+                "~" + HudNumber(work / Mathf.Max(1, W.IndustryBuildPower(producer))) + " s";
             UnitCard(d, hint, null, mass, energy, time);
         }
 

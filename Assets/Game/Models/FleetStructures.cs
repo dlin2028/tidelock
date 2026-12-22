@@ -140,13 +140,21 @@ namespace Tide
                 Factory(design, d, faction, tier, f);
                 return;
             }
+            if (d.Role == Role.Supergun)
+            {
+                if (faction == 2) MeridianDriver(design, d, f);
+                else CopperRain(design, d, f);
+                return;
+            }
+            if (d.Role == Role.Artillery && tier == 3)
+            {
+                HowitzerBattery(design, d, f);
+                return;
+            }
 
             bool radial = d.Role == Role.Extractor || d.Role == Role.Generator || d.Role == Role.Reactor ||
                 d.Role == Role.Sonar || d.Role == Role.Shield || d.Role == Role.Omni;
             SiteFooting(b, d, tier, f, shell, radial);
-            if (d.Role == Role.Supergun)
-                for (int side = -1; side <= 1; side += 2)
-                    ServiceDecks(design, d, b, f, side, .753f, -.114f, .114f, .184f, 4);
             int braces = FoundationSides(shell);
             for (int i = 0; i < braces; i++)
             {
@@ -1358,7 +1366,6 @@ namespace Tide
         private void Emplacement(Design design, Role role, int tier, int faction, Vector2[] shell, Finish f)
         {
             Forge b = design.Hull;
-            bool massive = role == Role.Supergun;
             bool shore = role == Role.Torpedo;
             bool high = role == Role.AA;
             bool intercept = role == Role.Interceptor;
@@ -1369,7 +1376,7 @@ namespace Tide
                 (height - .105f, 0, .571f, .57f), (height - .06f, 0, .537f, .527f));
             b.Hull(Circle12, 0, 0, radius + .042f, radius + .042f, height - .131f, height, Joint, f.Stripe, .101f);
             b.Hull(Circle12, 0, 0, radius, radius, height - .024f, height + .118f, Steel, Dark, .094f);
-            int fins = intercept ? 3 : high ? 5 : massive ? 8 : 4;
+            int fins = intercept ? 3 : high ? 5 : 4;
             for (int i = 0; i < fins; i++)
             {
                 float a = (i + .5f) * 360f / fins;
@@ -1417,19 +1424,7 @@ namespace Tide
                         VentFan(design, V(s * .741f, .529f, 0), .134f, f);
                     }
                 }
-            if (massive)
-            {
-                bool precision = shell == Pierced;
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    CoolingStack(b, s * .364f, -.777f, height - .026f, .118f, f);
-                    b.Hull(shell, s * .868f, 0, .161f, .421f, .109f, .471f, f.Plate, f.Edge);
-                    VentFan(design, V(s * .864f, .54f, -.047f), .141f, f);
-                }
-                GroundBattery(design, V(0, height + .136f, -.056f), 0, .691f, precision ? 1.97f : 1.654f,
-                    .136f, f, !precision, faction, false, tier, supergun: true);
-            }
-            else if (shore)
+            if (shore)
             {
                 for (int i = 0; i < tier; i++)
                 {
@@ -1445,7 +1440,7 @@ namespace Tide
                 SkyMount(design, V(0, height + .135f, 0), 0, f, high, tier, faction);
             else
                 GroundBattery(design, V(0, height + .126f, -.075f), 0, .359f + tier * .081f,
-                    role == Role.Artillery ? 1.341f : .854f + .116f * tier, .063f + tier * .014f, f, tier >= 3, faction, role == Role.Artillery, tier);
+                    .854f + .116f * tier, .063f + tier * .014f, f, tier >= 3, faction, false, tier);
         }
         private static void Runway(Forge b, float x, float z, float width, float length, float y, Finish f)
         {

@@ -101,7 +101,7 @@ namespace Tide
             float deck = GroundFrame.For(d.Role, d.Tier, d.Faction).Deck;
             var (span, yoke, back) = f.Faction switch
             {
-                0 => (.891f, .835f, -.685f),
+                0 => (.531f, .587f, -.732f),
                 1 => (.503f, deck + .616f, -.521f),
                 2 when d.Tier == 1 => (.924f, .462f, -.404f),
                 2 => (.49f, deck + .389f, -.105f),

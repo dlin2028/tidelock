@@ -366,13 +366,35 @@ namespace Tide
                         }
                         break;
                     case Role.Artillery:
-                        b.Hull(Chamfer, s * .709f, -.173f, .19f, .602f, .086f, .527f, f.Plate, f.Edge, .168f, -s * 15);
-                        b.Box(s * .709f, -.173f, .139f, .093f, .526f, .534f, f.Stripe, -s * 15);
+                        b.Shell(s * .753f, f.Plate.Shade(.8f), f.Plate, .46f,
+                            (.091f, -.033f, .226f, .5f), (.226f, -.036f, .211f, .464f),
+                            (.458f, -.065f, .142f, .309f), (.517f, -.082f, .106f, .247f));
+                        b.Shell(s * 1.017f, Footing, Steel, .48f,
+                            (-.074f, 0, .141f, .319f), (.061f, 0, .141f, .315f),
+                            (.123f, 0, .094f, .249f));
+                        b.Tube(V(s * .899f, .408f, -.212f), V(s * .899f, .408f, .212f), .054f, .054f, Joint, 10);
+                        for (int j = -1; j <= 1; j += 2)
+                        {
+                            Vector3 shoulder = V(s * .899f, .408f, j * .124f);
+                            Vector3 foot = V(s * 1.053f, .142f, j * .174f);
+                            Vector3 gland = Vector3.Lerp(shoulder, foot, .58f);
+                            b.Tube(shoulder, gland, .052f, .044f, f.Plate, 10, Joint);
+                            b.Tube(Vector3.Lerp(shoulder, foot, .55f), foot, .026f, .026f, Piston, 8);
+                            b.Tube(foot - Vector3.forward * .059f, foot + Vector3.forward * .059f,
+                                .043f, .043f, Joint, 10, Steel);
+                        }
                         break;
                     case Role.Supergun:
-                        b.Hull(Chamfer, s * .812f, -.046f, .207f, .812f, .061f, .549f, Joint, f.Plate);
-                        for (int i = -1; i <= 1; i++)
-                            b.Panel(s * .812f, .436f * i, .136f, .181f, .556f, f);
+                        // Leave the fan well open between the aft buttress and the accumulator bed.
+                        b.Shell(s * .842f, Footing, Steel, .38f,
+                            (.047f, -.039f, .267f, .867f), (.183f, -.039f, .25f, .842f),
+                            (.422f, -.058f, .193f, .678f));
+                        b.Loft(s * .862f, Joint, f.Plate, .38f,
+                            (-.861f, .196f, .109f, .055f), (-.612f, .343f, .178f, .191f),
+                            (-.344f, .358f, .166f, .176f), (-.211f, .322f, .121f, .106f));
+                        b.Loft(s * .862f, Joint, f.Plate, .32f,
+                            (.124f, .371f, .152f, .106f), (.19f, .385f, .169f, .169f),
+                            (.593f, .367f, .172f, .187f), (.801f, .195f, .118f, .061f));
                         break;
                     case Role.Interceptor:
                         b.Tube(V(s * .691f, .211f, -.419f), V(0, .66f, -1.067f), .112f, .064f, f.Plate);

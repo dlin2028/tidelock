@@ -27,9 +27,9 @@ Viridia	3	0	2*heavy3 3*arty2 3*heavy2 1*aa3 1*mobileshield2 1*transport2 2*fight
 Viridia	3	1	1*heavy3 6*tank1 2*heavy2 3*arty2 2*aa2 1*airscout3 2*fighter3 2*bomber3 1*mobilejammer2
 Viridia	3	2	2*heavy3 3*arty2 2*mobileshield2 2*arty1 2*scout1 1*airscout3 3*fighter3 1*aa3 1*engineer3 2*tank2
 Viridia	3	3	2*heavy3 2*heavy2 3*arty2 2*mobileshield2 1*aa3 2*fighter3 2*tank2 1*engineer3
-Viridia	4	0	1*supergun4 2*heavy3 1*aa3 2*arty2 2*fighter3 1*airscout3 1*mobileshield2 1*engineer3
+Viridia	4	0	1*bastion4 2*heavy3 1*aa3 2*arty2 2*fighter3 1*airscout3 1*mobileshield2 1*engineer3
 Viridia	4	1	1*omni4 2*heavy3 9*tank1 3*arty2 1*aa3 3*fighter3 2*bomber3 1*airscout3 2*heavy2
-Viridia	4	2	1*supergun4 2*heavy3 2*mobileshield2 2*airscout3 3*fighter3 1*aa3 2*arty1 1*engineer3
+Viridia	4	2	1*flyingcarrier4 2*heavy3 2*mobileshield2 2*airscout3 3*fighter3 1*aa3 2*arty1 1*engineer3
 Viridia	4	3	1*walker4 1*heavy3 2*heavy2 2*mobileshield2 1*aa3 3*fighter3 2*tank2 1*engineer3
 Ares	1	0	2*scout1 2*engineer1 6*tank1 2*aa1 1*arty1
 Ares	1	1	2*scout1 2*engineer1 6*tank1 2*aa1 1*arty1

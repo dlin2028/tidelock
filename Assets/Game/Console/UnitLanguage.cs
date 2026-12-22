@@ -68,6 +68,22 @@ namespace Tide
 
         string ClassRole(Spec d) => d.Id switch
         {
+            "0.assault3" => "Siege breaker",
+            "1.assault3" => "Fast assault",
+            "2.assault3" => "Sniper",
+            "3.assault3" => "Close assault",
+            "0.specialist2" => "Frontline repair",
+            "1.specialist2" => "One-way strike",
+            "2.specialist2" => "Anti-shield",
+            "3.specialist2" => "Ambush",
+            "0.escort3" => "Fleet protection",
+            "1.escort3" => "Shore bombardment",
+            "2.escort3" => "Submarine hunter",
+            "3.escort3" => "Close-range hunter",
+            _ when d.Deputy => "Support commander",
+            _ when d.Reinforcement && d.Role == Role.Tank => "Light raider",
+            _ when d.Reinforcement && d.Role == Role.Bomber => "Fighter-bomber",
+            _ when d.Reinforcement && d.Role == Role.Gunship => "Heavy gunship",
             "0.tank2" => "Troop carrier",
             "0.mobileshield2" => "Field repair",
             "0.mobilejammer2" => "Anti-missile",
@@ -117,7 +133,7 @@ namespace Tide
             {
                 "0.scout1" => "Move ahead of your tanks to spot targets for artillery. This scout is unarmed, so pull back when enemies approach.",
                 "0.tank1" => "Keep these tanks between the enemy and your artillery. They can fire while moving.",
-                "0.arty1" => "Fire over cover at groups of enemies. Keep tanks in front to stop attackers inside mortar range.",
+                "0.arty1" => "Fire over cover at groups of enemies. Keep tanks in front to stop attackers inside the gun's minimum range.",
                 "0.aa1" => "Escort your tanks to shoot down passing aircraft. Keep behind the front line.",
                 "0.airscout1" => "Fly over cliffs and water to find enemy bases. Patrol the approaches and avoid fighters.",
                 "1.scout1" => "Patrol the crossings near your base. Sonar reveals submerged raiders before they reach your builders.",

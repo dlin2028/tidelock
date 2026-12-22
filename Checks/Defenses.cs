@@ -30,12 +30,14 @@ namespace Tide
             var attack = Beam(w, 0, 80, 68, 100);
             var commander = Place(w, "0.commander", 1, 80, 88);
             commander.Stance = 2;
+            Place(w, "0.gen3", 1, 40, 140);
+            Place(w, "0.mex3", 1, 65, 140);
             w.Issue(new Command { Player = 1, Kind = ActionKind.Enhance, Ids = new[] { commander.Id }, Value = (int)Enhancement.Shield });
-            bool installed = WaitFor(w, () => commander.Has(Enhancement.Shield), 420);
+            bool installed = WaitFor(w, () => commander.Has(Enhancement.Shield), 2200);
             Step(w, 250);
             float shield = commander.Shield, hull = commander.HP;
             Fire(w, attack, commander);
-            Test.Check("16.01", installed && Close(shield, 650) && Close(commander.Shield, 550) && Close(commander.HP, hull),
+            Test.Check("16.01", installed && Close(shield, 19000) && Close(commander.Shield, 18900) && Close(commander.HP, hull),
                 $"Commander absorbed 100 damage in its personal shield, charge {shield:F0} to {commander.Shield:F0}, hull {commander.HP:F0}");
         }
 
@@ -90,11 +92,11 @@ namespace Tide
                 && Close(damage, overflow),
                 $"Overlapping fixed domes spent {total:F0} shield points and the remaining {damage:F0} reached the bunker");
             Place(w, "0.gen3", 1, 140, 150);
-            Step(w, 54);
+            Step(w, 229);
             float delay = nearest.Shield;
             Step(w, 1);
-            bool collapseDelay = Close(delay, 0) && nearest.Shield > 0 && nearest.Shield < nearest.Def.Shield;
-            Test.Check("16.05", collapseDelay, $"Collapsed shield started recharging, reaching {nearest.Shield:F1} charge");
+            bool collapseDelay = Close(delay, 0) && Close(nearest.Shield, nearest.Def.Shield);
+            Test.Check("16.05", collapseDelay, $"Collapsed shield returned with {nearest.Shield:F1} charge");
 
             using var comparison = Arena();
             var screen = Place(comparison, "0.shield2", 1, 100, 100);
@@ -106,11 +108,11 @@ namespace Tide
             Fire(comparison, beamDisruptor, normalTarget);
             float disruption = screen.Def.Shield - screen.Shield - normal;
             float before = screen.Shield;
-            Step(comparison, 79);
+            Step(comparison, 29);
             float waiting = screen.Shield;
             Step(comparison, 1);
             Test.Check("16.06", collapseDelay && Close(waiting, before) && screen.Shield > before,
-                $"Collapsed and weakened shields held for 54 and 79 full ticks after an isolated collapse and a saturating volley before recharge resumed");
+                $"Collapsed and weakened shields held for 229 and 29 full ticks after an isolated collapse and a saturating volley before recharge resumed");
             Test.Check("16.11", Close(normal, 100) && Close(disruption, 280),
                 $"Equal beam shots spent {normal:F0} shield charge with the ordinary beam and {disruption:F0} with the disruptor");
         }
@@ -132,7 +134,7 @@ namespace Tide
             bool turnedOff = !shield.Powered && w.Players[1].EnergyRate == 0;
             float lost = health - bunker.HP;
             Place(w, "0.gen3", 1, 65, 250);
-            Step(w, 1);
+            Step(w, 51);
             var next = Beam(w, 0, 106, 73, 170);
             Fire(w, next, bunker);
             Test.Check("16.07 16.08", powered && plant.Dead && exhausted && turnedOff && Close(shield.Shield, retained - 170)
@@ -217,6 +219,11 @@ namespace Tide
             w.Step(new[] { Order(0, ActionKind.Missile, objective.Pos, silo) });
             Step(w, 50);
             var missile = w.Shots.Single(s => s.Source == silo.Id && s.Gun.Kind == ShotKind.Nuke);
+            Unit Ring(float distance) => w.Add(Dummy("blast marker", 100000), 1,
+                objective.Pos + Vector2.right * (distance * Catalog.MapScale));
+            var inner = Ring(25);
+            var outer = Ring(35);
+            var beyond = Ring(45);
             Step(w, 20);
             bool rising = missile.Pos.y > missile.Origin.y && Close(missile.Pos.z, missile.Origin.z);
             Step(w, 35);
@@ -227,6 +234,9 @@ namespace Tide
             Test.Check("17.04", rising && cruising && diving,
                 $"Strategic missile climbed vertically ({rising}), cruised level ({cruising}) and dived over the target ({diving})");
             Step(w, 20);
+            Test.Check("17.04", Close(inner.MaxHP - inner.HP, 70500) && Close(outer.MaxHP - outer.HP, 500)
+                && beyond.HP == beyond.MaxHP,
+                $"Nuclear damage at radii 25, 35 and 45 was {inner.MaxHP-inner.HP}, {outer.MaxHP-outer.HP} and {beyond.MaxHP-beyond.HP}.");
             Test.Check("16.17 17.04 17.05", warhead && countered && silo.Ammo == 0 && objective.Dead,
                 $"Strategic round used the only defense round; a second launch exhausted the silo and destroyed the {objective.MaxHP:F0}-hull objective");
         }
@@ -252,20 +262,20 @@ namespace Tide
         {
             using var w = Arena(energy: 0, mass: 0);
             var launcher = Place(w, "0.missile2", 0, 110, 112);
-            for (int i = 0; i < 5; i++) w.Issue(Order(0, ActionKind.Ammo, launcher.Pos, launcher));
+            for (int i = 0; i < 8; i++) w.Issue(Order(0, ActionKind.Ammo, launcher.Pos, launcher));
             Step(w, 50);
             int waiting = launcher.Queue.Count;
             float stalled = launcher.Project;
             Place(w, "3.reactor4", 0, 80, 110);
             float spent = 0;
-            for (int i = 0; i < 1120 && launcher.Ammo < 3; i++)
+            for (int i = 0; i < 1850 && launcher.Ammo < 6; i++)
             {
                 w.Step(null);
                 spent += w.Players[0].EnergySpend * World.Dt;
             }
-            Test.Check("17.06 17.07", waiting == 3 && Close(stalled, 0)
-                && launcher.Queue.Count == 0 && launcher.Ammo == 3 && spent > 4500,
-                $"No resources stalled three queued rounds at {stalled:F2}; restored income paid {spent:F0} energy and filled all {launcher.Ammo} slots");
+            Test.Check("17.06 17.07", waiting == 6 && Close(stalled, 0)
+                && launcher.Queue.Count == 0 && launcher.Ammo == 6 && Mathf.Abs(spent - 21600) < 1,
+                $"No resources stalled six queued rounds at {stalled:F2}; restored income paid {spent:F0} energy and filled all {launcher.Ammo} slots");
         }
 
         static void EconomyEscalation()
@@ -293,13 +303,13 @@ namespace Tide
             Place(w, "3.reactor4", 0, 80, 140);
             float mass = 0, energy = 0;
             int builtIn = 0;
-            while (!battery.Ready && builtIn++ < 2600)
+            while (!battery.Ready && builtIn++ < 16000)
             {
                 w.Step(null);
                 mass += w.Players[0].MassSpend * World.Dt;
                 energy += w.Players[0].EnergySpend * World.Dt;
             }
-            Test.Check("17.20", techLocked && initial < .01f && battery.Ready && mass > 6000 && energy > 57000,
+            Test.Check("17.20", techLocked && initial < .01f && battery.Ready && Mathf.Abs(mass / battery.Def.Mass - 1) < .002f && Mathf.Abs(energy / battery.Def.Energy - 1) < .002f,
                 $"Tier-one builder was gated; advanced builders held at {initial:P1} without income, then paid {mass:F0} mass and {energy:F0} energy for the battery over {builtIn} ticks");
         }
 
@@ -336,6 +346,7 @@ namespace Tide
         static void SiegeBatteries()
         {
             using var w = Arena(fog: true);
+            Place(w, "3.reactor4", 0, 40, 40);
             var battery = Place(w, "0.howitzer3", 0, 100, 120);
             var radar = Place(w, "0.radar2", 0, 100, 185);
             var redoubt = w.Add(Dummy("distant redoubt", 4000), 1, new Vector2(100, 450));
@@ -344,13 +355,14 @@ namespace Tide
             bool hidden = w.Seen(0, redoubt) == Visibility.Hidden;
             bool idle = w.Shots.Count == 0;
             w.Step(new[] { Order(0, ActionKind.Toggle, radar.Pos, radar) });
-            bool fired = WaitFor(w, () => w.Shots.Any(s => s.Source == battery.Id), 35);
+            bool fired = WaitFor(w, () => w.Shots.Any(s => s.Source == battery.Id), 250);
             var sight = w.Seen(0, redoubt);
             Step(w, 200);
             Test.Check("16.20 16.21 17.10", hidden && idle && sight >= Visibility.Unknown && fired && redoubt.HP < redoubt.MaxHP,
                 $"A powered radar detected the approach as {sight}; artillery damaged the redoubt 330 units beyond the battery");
 
             using var siege = Arena();
+            Place(siege, "3.reactor4", 0, 40, 40);
             var quick = Place(siege, "0.supergun4", 0, 125, 120);
             var longGun = Place(siege, "2.supergun4", 0, 290, 120);
             var closeFort = siege.Add(Dummy("quick battery target", 10000), 1, new Vector2(125, 450));
@@ -367,11 +379,11 @@ namespace Tide
                 prior = latest;
                 launchTicks.Add(i);
             }
-            int reload = launchTicks.Count >= 3 ? launchTicks[2] - launchTicks[0] : -1;
+            int reload = launchTicks.Count >= 2 ? launchTicks[1] - launchTicks[0] : -1;
             float longDamage = remoteFort.MaxHP - remoteFort.HP;
             Test.Check("17.11 17.12 17.19", quick.Def.Tier == 4 && longGun.Def.Tier == 4
-                && reload > 0 && reload < 40 && closeFort.HP < closeFort.MaxHP && longDamage > 0,
-                $"Rapid siege gun began its next salvo in {reload} ticks; experimental artillery dealt {longDamage:F0} damage across 420 units");
+                && reload == 31 && closeFort.HP < closeFort.MaxHP && longDamage > 0,
+                $"Copper Rain fired single shells {reload} ticks apart. Experimental artillery dealt {longDamage:F0} damage across 420 units");
 
             var observatory = Place(siege, "2.silo4", 0, 370, 120);
             siege.Step(new[] { Order(0, ActionKind.Missile, remoteFort.Pos, observatory) });
@@ -391,7 +403,7 @@ namespace Tide
             var revealed = w.Seen(0, raider);
             w.Step(new[] { Order(0, ActionKind.Toggle, array.Pos, array) });
             Step(w, 2);
-            Test.Check("17.14", reactor.Def.Tier == 4 && mass >= 142 && energy >= 4800 && cap > 18000,
+            Test.Check("17.14", reactor.Def.Tier == 4 && mass == 10000 && energy == 1000000 && cap > 18000,
                 $"Experimental reactor produced {mass:F0} mass and {energy:F0} energy per second, increasing storage to {cap:F0}");
             Test.Check("17.15", array.Def.Tier == 4 && revealed == Visibility.Visible && w.Seen(0, raider) == Visibility.Hidden,
                 $"Experimental Omni identified a stealth walker beyond visual range; contact changed from {revealed} to {w.Seen(0, raider)} when switched off");

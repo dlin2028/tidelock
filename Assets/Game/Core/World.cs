@@ -13,8 +13,11 @@ namespace Tide
         public float Size => Map.Size;
         public readonly Setup Config;
         internal readonly int ReplayVersion;
+        internal bool Simulation67 => ReplayVersion >= Tape.SimulationVersion;
+        internal bool CurrentBalance => ReplayVersion >= Tape.BalanceVersion;
         public readonly Player[] Players;
         public readonly Field Map;
+        internal string MapName { get; }
         public readonly List<Unit> Units = new List<Unit>();
         public readonly List<Shot> Shots = new List<Shot>();
         public readonly List<Flash> Flashes = new List<Flash>();
@@ -38,7 +41,7 @@ namespace Tide
             Coaching = config.Guided;
             ValidateSetup(config);
             randomState = ((uint)config.Seed ^ 0x9e3779b9u) | 1;
-            Catalog.Fill(Specs, Factions);
+            Catalog.Fill(Specs, Factions, replayVersion);
             Catalog.ConfigureGunMotion(combatCommanderTorpedo, Role.Commander);
             Catalog.ConfigureGunMotion(combatCommanderMissile, Role.Commander);
             Catalog.ConfigureGunMotion(combatCommanderPulse, Role.Commander);
@@ -56,7 +59,8 @@ namespace Tide
                 if (!d.Building && !d.Debris) largestRepairRadius = Mathf.Max(largestRepairRadius, MotionRadius(d));
             ConfigureTrajectories();
             if (!string.IsNullOrEmpty(config.Mods)) BuildingGrid.SizeBuildings(Specs.Values);
-            Map = new Field(config, replayVersion == 57);
+            Map = new Field(config, replayVersion);
+            MapName = replayVersion < ChartPreset.FirstReplayVersion ? config.Map.ToString() : ChartPreset.Title(config.Map, Map);
             across = Mathf.CeilToInt(Size / Cell) + 1;
             cells = new List<Unit>[across * across];
             Players = new Player[PlayerCount(config)];
@@ -70,6 +74,11 @@ namespace Tide
                 if (s.Faction < 0 || s.Faction >= Factions.Count) throw new ArgumentException("Unknown faction.");
                 if (Catalog.FactionBanned(config, Factions, s.Faction)) throw new ArgumentException("Faction restricted by match settings.");
                 Players[i] = new Player { Id = i, Seat = s, Mass = config.StartMass, Energy = config.StartEnergy };
+                if (CurrentBalance)
+                {
+                    Players[i].MassCap = StartingCapacity(config.StartMass, Setup.InitialMass);
+                    Players[i].EnergyCap = StartingCapacity(config.StartEnergy, Setup.InitialEnergy);
+                }
             }
             AddScenery(Map.Trees, Role.Tree, 3, 45);
             AddScenery(Map.Rocks, Role.Rock, 24, 0);

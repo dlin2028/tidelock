@@ -4,6 +4,9 @@ namespace Tide
 {
     public partial class World
     {
+        const int PowerRecoveryVersion = 62;
+        const float RestartReserveSeconds = 1f;
+
         public float AdjacencyEdge(Unit recipient, Unit donor)
         {
             if (recipient == null || donor == null || recipient == donor || !recipient.Ready || !donor.Ready
@@ -29,11 +32,12 @@ namespace Tide
             switch (donor.Role)
             {
                 case Role.MassStorage:
-                    return recipient.Role == Role.Extractor;
+                    return recipient.Role == Role.Extractor || CurrentBalance && recipient.Role == Role.Fabricator;
                 case Role.EnergyStorage:
                     return recipient.Role == Role.Generator || recipient.Role == Role.Hydro;
+                case Role.Fabricator when Simulation67:
                 case Role.Extractor:
-                    return recipient.Def.Power > 0 || AmmoCapacity(recipient) > 0;
+                    return (recipient.Def.Power > 0 && recipient.Role != Role.Extractor) || AmmoCapacity(recipient) > 0;
                 case Role.Generator:
                 case Role.Hydro:
                 case Role.Reactor:
@@ -46,6 +50,7 @@ namespace Tide
 
         void IndustryAdjacencyFor(Unit u, float largest)
         {
+            u.MaintenanceDiscount = u.WeaponDiscount = u.ReloadDiscount = 0;
             u.MassBonus = u.EnergyBonus = u.DiscountMass = u.DiscountEnergy = 0;
             if (!u.Ready || !u.Def.Building || u.Owner < 0 || u.Off)
                 return;
@@ -61,32 +66,92 @@ namespace Tide
                 float edge = AdjacencyEdge(u, donor);
                 if (edge <= 0)
                     continue;
+                if (Simulation67)
+                {
+                    ApplyAdjacency(u, donor);
+                    continue;
+                }
                 switch (donor.Role)
                 {
                     case Role.MassStorage:
-                        u.MassBonus += u.Def.MassIn * .22f * edge;
+                        u.MassBonus += u.Def.MassIn * (CurrentBalance ? .125f : .22f) * edge;
                         break;
                     case Role.EnergyStorage:
-                        u.EnergyBonus += u.Def.EnergyIn * .22f * edge;
+                        u.EnergyBonus += u.Def.EnergyIn * (CurrentBalance ? .25f : .22f) * edge;
                         break;
                     case Role.Extractor:
-                        u.DiscountMass += .22f * edge;
+                        u.DiscountMass += (CurrentBalance ? .05f * (donor.Def.Tier + 1) : .22f) * edge;
                         break;
                     default:
-                        u.DiscountEnergy += .24f * edge;
+                        if (!CurrentBalance) u.DiscountEnergy += .24f * edge;
+                        else if (donor.Role == Role.Hydro || donor.Def.Tier >= 2)
+                            u.DiscountEnergy += donor.Def.Tier >= 3 ? .1875f : .125f;
+                        else u.DiscountEnergy += .0625f * edge;
                         break;
                 }
+            }
+            if (Simulation67)
+            {
+                u.DiscountMass = Mathf.Min(.75f, u.DiscountMass);
+                u.DiscountEnergy = Mathf.Min(.75f, u.DiscountEnergy);
+                u.MaintenanceDiscount = Mathf.Min(.75f, u.MaintenanceDiscount);
+                u.WeaponDiscount = Mathf.Min(.75f, u.WeaponDiscount);
+                u.ReloadDiscount = Mathf.Min(.75f, u.ReloadDiscount);
+                return;
             }
             u.DiscountMass = Mathf.Min(.65f, u.DiscountMass);
             u.DiscountEnergy = Mathf.Min(.65f, u.DiscountEnergy);
         }
 
+        // Each touching structure contributes once. The receiver's footprint selects the bonus.
+        static void ApplyAdjacency(Unit u, Unit donor)
+        {
+            int size = u.Def.AdjacencySize;
+            float BySize(float a, float b, float c, float d, float e) =>
+                size <= 4 ? a : size <= 8 ? b : size <= 12 ? c : size <= 16 ? d : e;
+            int tier = donor.Role == Role.Hydro ? 2 : donor.Def.Tier;
+            switch (donor.Role)
+            {
+                case Role.MassStorage:
+                    u.MassBonus += u.Def.MassIn * BySize(.125f, .0625f, .03f, .03125f, .025f);
+                    return;
+                case Role.EnergyStorage:
+                    u.EnergyBonus += u.Def.EnergyIn * BySize(.25f, .125f, .083334f, .0625f, .05f);
+                    return;
+                case Role.Extractor:
+                    u.DiscountMass += tier == 1 ? BySize(.1f,.05f,.0333f,.075f,.075f)
+                        : tier == 2 ? BySize(.15f,.075f,.05f,.1f,.1f) : BySize(.2f,.1f,.0667f,.125f,.125f);
+                    return;
+                case Role.Fabricator:
+                    u.DiscountMass += tier == 3 ? BySize(.2f,.2f,.125f,.2f,.0375f)
+                        : BySize(.025f,.0125f,.008333f,.0125f,.0075f);
+                    return;
+            }
+            if (tier == 1)
+            {
+                u.DiscountEnergy += BySize(.0625f,.03125f,.0208f,.01563f,.0025f);
+                u.MaintenanceDiscount += BySize(.0625f,.03125f,.0208f,.01563f,.0125f);
+                u.WeaponDiscount += BySize(.025f,.0125f,.0083f,.00625f,.005f);
+                u.ReloadDiscount += BySize(.04f,.0125f,.0083f,.00625f,.005f);
+            }
+            else
+            {
+                u.DiscountEnergy += tier == 2 ? .125f : BySize(.1875f,.1875f,.1875f,.1562f,.05f);
+                u.MaintenanceDiscount += tier == 2 ? .125f : .1875f;
+                u.WeaponDiscount += tier == 2 ? .05f : .075f;
+                u.ReloadDiscount += (tier == 2 ? .0625f : .1f) * (size > 16 ? .4f : 1f);
+            }
+        }
+
+        // Extra starting reserves selected in the lobby must fit before storage is built.
+        static float StartingCapacity(float start, float standard) => Mathf.Max(standard, start);
+
         void IndustrySources()
         {
             foreach (var p in Players)
             {
-                p.MassCap = 1200;
-                p.EnergyCap = 6000;
+                p.MassCap = CurrentBalance ? StartingCapacity(Config.StartMass, Setup.InitialMass) : 1200;
+                p.EnergyCap = CurrentBalance ? StartingCapacity(Config.StartEnergy, Setup.InitialEnergy) : 6000;
                 p.MassRate = p.EnergyRate = p.MassSpend = p.EnergySpend = 0;
                 p.MassDemand = p.EnergyDemand = p.OverflowMass = p.OverflowEnergy = 0;
                 p.Efficiency = 1;
@@ -100,13 +165,16 @@ namespace Tide
             {
                 if (u.Def.Factory != Branch.None) u.PrevProject = u.Project;
                 u.Power = 0;
-                u.PowerStarved = false;
-                u.Active = u.Ready && !u.Off;
+                u.Active = u.Enabled;
                 if (!u.Ready || u.Owner < 0 || Players[u.Owner].Out)
                     continue;
                 var p = Players[u.Owner];
-                p.MassCap += u.Def.MassStore;
-                p.EnergyCap += u.Def.EnergyStore;
+                // The starting rig's storage is already included in the seat's initial reserves.
+                if (!CurrentBalance || u.Id != p.Commander)
+                {
+                    p.MassCap += u.Def.MassStore;
+                    p.EnergyCap += u.Def.EnergyStore;
+                }
                 IndustryAdjacencyFor(u, largest);
                 if (!u.Active)
                     continue;
@@ -123,6 +191,8 @@ namespace Tide
             }
             foreach (var u in Units)
             {
+                bool restarting = u.PowerStarved;
+                u.PowerStarved = false;
                 if (!u.Active || u.Owner < 0 || Players[u.Owner].Out)
                     continue;
                 var p = Players[u.Owner];
@@ -133,6 +203,10 @@ namespace Tide
                 p.MassDemand += mass;
                 p.EnergyDemand += energy;
                 bool hasEnergy = p.Energy >= energy * Dt;
+                // If income can't sustain this consumer, buffer a second of upkeep before restarting.
+                // Still pay one tick at a time and restart immediately when generation recovers.
+                if (restarting && ReplayVersion >= PowerRecoveryVersion && p.EnergyRate < p.EnergySpend + energy)
+                    hasEnergy &= p.Energy >= Mathf.Min(p.EnergyCap, energy * RestartReserveSeconds);
                 u.PowerStarved = !hasEnergy;
                 u.Active = hasEnergy && p.Mass >= mass * Dt;
                 if (!u.Active)
@@ -141,32 +215,67 @@ namespace Tide
                 if (u.Role != Role.Commander)
                     IndustryCredit(p, IndustryMassYield(u) * Dt, 0);
             }
+            if (Simulation67) ChargeBatteries();
+        }
+
+        void ChargeBatteries()
+        {
+            foreach (Unit unit in Units)
+            {
+                if (!unit.Powered || !unit.Def.Building || unit.Owner < 0 || unit.Paused) continue;
+                for (int i = 0; i < unit.Def.Guns.Length; i++)
+                {
+                    var gun = unit.Def.Guns[i];
+                    if (gun.ChargeCost <= 0) continue;
+                    var mount = unit.Mounts[i];
+                    if (mount.Charged >= gun.ChargeCost) continue;
+                    float amount = Mathf.Min(gun.ChargeRate * Dt, gun.ChargeCost - mount.Charged);
+                    float factor = 1 - unit.WeaponDiscount;
+                    var player = Players[unit.Owner];
+                    player.EnergyDemand += amount * factor / Dt;
+                    amount = Mathf.Min(amount, player.Energy / factor);
+                    IndustryPay(player, 0, amount * factor);
+                    mount.Charged += amount;
+                }
+            }
+        }
+
+        internal (int mass, int energy) ResourceBonus(Unit u)
+        {
+            if (!CurrentBalance || u.Def.Deputy) return (7, 55);
+            return u.Def.Faction switch { 1 => (12, 2700), 2 => (18, 1700), 3 => (16, 2000), _ => (14, 2500) };
+        }
+
+        internal (int capacity, int drain) PersonalShield(Unit u)
+        {
+            if (!CurrentBalance || u.Def.Deputy) return (650, 14);
+            return u.Def.Faction == 2 ? (8000, 150) : (19000, 250);
         }
 
         float IndustryMassYield(Unit u)
         {
-            return Mathf.Max(0, u.Def.MassIn + u.MassBonus + (u.Has(Enhancement.Resource) ? 7 : 0))
+            return Mathf.Max(0, u.Def.MassIn + u.MassBonus + (u.Has(Enhancement.Resource) ? ResourceBonus(u).mass : 0))
                 * Mathf.Max(0, Config.Income);
         }
 
         float IndustryEnergyYield(Unit u)
         {
-            return Mathf.Max(0, u.Def.EnergyIn + u.EnergyBonus + (u.Has(Enhancement.Resource) ? 55 : 0))
+            return Mathf.Max(0, u.Def.EnergyIn + u.EnergyBonus + (u.Has(Enhancement.Resource) ? ResourceBonus(u).energy : 0))
                 * Mathf.Max(0, Config.Income);
         }
 
-        static float IndustryDrain(Unit u)
+        float IndustryDrain(Unit u)
         {
             float drain = Mathf.Max(0, u.Def.Drain) + Mathf.Max(0, -u.Def.EnergyIn);
             if (u.Has(Enhancement.Shield))
-                drain += 14;
+                drain += PersonalShield(u).drain;
             if (u.Has(Enhancement.Stealth))
-                drain += 7;
-            if (u.Cloaked)
+                drain += Simulation67 && u.Def.Faction == 1 ? 50 : 7;
+            if (u.Cloaked && u.Def.Cloak)
                 drain += 24;
             if (u.Def.Faction <= 1 && u.Has(Enhancement.Special))
                 drain += 10;
-            return drain * (1 - u.DiscountEnergy);
+            return drain * (1 - (Simulation67 ? u.MaintenanceDiscount : u.DiscountEnergy));
         }
 
         static void IndustryCredit(Player p, float mass, float energy)

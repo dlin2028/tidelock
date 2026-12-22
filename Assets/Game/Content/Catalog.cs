@@ -23,7 +23,7 @@ namespace Tide
             return Array.IndexOf(bans, key) >= 0 || key != factions[index] && Array.IndexOf(bans, factions[index]) >= 0;
         }
 
-        public static void Fill(Dictionary<string, Spec> specs, List<string> factions)
+        public static void Fill(Dictionary<string, Spec> specs, List<string> factions, int replayVersion = Tape.CurrentVersion)
         {
             for (int i = 0; i < CoalitionNames.Length; i++)
             {
@@ -57,6 +57,7 @@ namespace Tide
             foreach (Spec spec in specs.Values) ArrangeDeckGuns(spec);
             foreach (Spec spec in specs.Values) ConfigureHeavyWeapons(spec);
             foreach (Spec spec in specs.Values) ApplyCombatProfile(spec);
+            if (replayVersion >= Tape.ReinforcementsVersion) Reinforcements(specs);
             foreach (Spec spec in specs.Values)
                 foreach (Gun gun in spec.Guns)
                     if (gun.Kind is (ShotKind.Bolt or ShotKind.Shell) && !gun.UsesHighArc(spec))
@@ -84,7 +85,17 @@ namespace Tide
                 });
             }
 
-            foreach (Spec spec in specs.Values) ApplyBuildTimes(spec);
+            foreach (Spec spec in specs.Values)
+            {
+                // Construction and field service use separate work budgets.
+                spec.BaseWork = spec.Work;
+                if (replayVersion >= Tape.BalanceVersion) ApplyBalance(spec);
+                else ApplyLegacyBuildTimes(spec);
+                if (replayVersion >= Tape.SimulationVersion) ApplySimulationProfile(spec);
+                if (replayVersion >= Tape.FactionBalanceVersion) ApplyFactionBalance(spec);
+            }
+
+            if (replayVersion >= Tape.SimulationVersion) BrigadeShieldStages(specs);
 
             Debris("rock", "Basalt", "A deposit of reclaimable mass.", Role.Rock, 1.8f, 360, 34, 0);
             Debris("tree", "Saltwood", "A saltwater tree with reclaimable mass and energy.", Role.Tree, .7f, 90, 6, 35);
@@ -101,11 +112,10 @@ namespace Tide
             }
         }
 
-        private static void ApplyBuildTimes(Spec spec)
+        private static void ApplyLegacyBuildTimes(Spec spec)
         {
             // Preserve repair, reclaim and capture rates. The opening targets use
             // 22 commander power and 14 basic factory power before faction bonuses.
-            spec.BaseWork = spec.Work;
             spec.Work = (spec.Tier, spec.Role) switch
             {
                 (_, Role.Commander) => spec.Work,
@@ -113,6 +123,7 @@ namespace Tide
                 (1, Role.Generator) => 12.5f * 22,
                 (1, Role.Extractor) => 6 * 22,
                 (1, Role.Engineer) => 13 * 14,
+                (1, Role.Tank) when spec.Id.EndsWith(".raider1", StringComparison.Ordinal) => 8 * 14,
                 (1, Role.Tank) => 15 * 14,
                 (1, Role.Scout) when spec.MadeAt == Branch.Land => 3 * 14,
                 // Higher tiers already carry extra work from combat scaling.

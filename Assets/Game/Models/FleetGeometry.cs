@@ -222,6 +222,7 @@ namespace Tide
             private readonly List<Vector2> panels = new List<Vector2>();
             private readonly List<int> indices = new List<int>();
 
+            // Small fittings are omitted from distant meshes unless they connect structural parts.
             readonly List<(int Start, int End)> trim = new List<(int, int)>();
 
             int closeUpStart = -1;
@@ -313,7 +314,7 @@ namespace Tide
             }
 
             public void Hull(Vector2[] shape, float x, float z, float sx, float sz, float bottom, float top,
-                Alloy side, Alloy face, float inset = .14f, float rotation = 0)
+                Alloy side, Alloy face, float inset = .14f, float rotation = 0, bool structural = false)
             {
                 float angle = rotation * Mathf.Deg2Rad;
                 float s = Mathf.Sin(angle), c = Mathf.Cos(angle);
@@ -345,11 +346,12 @@ namespace Tide
                     Face(center, m, n, face, Vector3.up);
                     Face(underside, a, b, side.Shade(.58f), Vector3.down);
                 }
-                if (sx * sz < .012f && top - bottom < .25f && face.Mark.y == 0)
+                if (!structural && sx * sz < .012f && top - bottom < .25f && face.Mark.y == 0)
                     trim.Add((start, indices.Count));
             }
 
-            public void Box(float x, float z, float sx, float sz, float bottom, float top, Alloy color, float rotation = 0)
+            public void Box(float x, float z, float sx, float sz, float bottom, float top, Alloy color, float rotation = 0,
+                bool structural = false)
             {
                 float angle = rotation * Mathf.Deg2Rad;
                 float s = Mathf.Sin(angle), c = Mathf.Cos(angle);
@@ -397,7 +399,7 @@ namespace Tide
                     Vector3 a = Corner(i, bottom), b = Corner(j, bottom);
                     Quad(a, b, Corner(j, top), Corner(i, top), color.Shade(.84f), (a + b) * .5f - V(x, bottom, z));
                 }
-                if (sx * sz < .008f && top - bottom < .20f && color.Mark.y == 0)
+                if (!structural && sx * sz < .008f && top - bottom < .20f && color.Mark.y == 0)
                     trim.Add((first, indices.Count));
             }
 
@@ -486,7 +488,8 @@ namespace Tide
                 indices.Add(c);
             }
 
-            public void Tube(Vector3 from, Vector3 to, float start, float end, Alloy side, int count = 8, Alloy? cap = null)
+            public void Tube(Vector3 from, Vector3 to, float start, float end, Alloy side, int count = 8,
+                Alloy? cap = null, bool structural = false)
             {
                 Vector3 span = to - from;
                 float length = span.magnitude;
@@ -528,7 +531,7 @@ namespace Tide
                         Triangle(origin + 1, p + 3, q + 3);
                     }
                 }
-                if (Mathf.Max(start, end) < .097f && length < .435f && side.Mark.y == 0)
+                if (!structural && Mathf.Max(start, end) < .097f && length < .435f && side.Mark.y == 0)
                     trim.Add((first, indices.Count));
             }
 

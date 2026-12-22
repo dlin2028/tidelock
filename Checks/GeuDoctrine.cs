@@ -104,7 +104,7 @@ namespace Tide
             Send(w, lift, ActionKind.Unload, x: 215, append: true);
             Step(w, 360);
             Test.Check("08.23 14.15 14.16", lift.Role == Role.Transport && lift.Def.Guns.Length == 0 &&
-                lift.Def.Capacity == 10 && armor.Ready && armor.Pos.x > 200,
+                lift.Def.Capacity == 24 && armor.Ready && armor.Pos.x > 200,
                 $"Kingspan {lift.Role}, slots {lift.Def.Capacity}, heavy armor landed {armor.Pos}");
         }
 
@@ -127,7 +127,7 @@ namespace Tide
                         design.Parts.Count > 0) models++;
                     int pods = design.Parts.FindAll(p => p.Motion == Motion.Pontoon).Count;
                     floats += pods;
-                    bool builder = spec.Role == Role.Engineer;
+                    bool builder = spec.Pontoons;
                     if (pods != (builder ? 2 : 0)) mismatches += $" {spec.Id} floats={pods}";
                     if (spec.Id == "0.tank2" && (design.Contact.Kind != Plume.Tread ||
                         !design.Parts.Exists(p => p.Motion == Motion.Drive))) mismatches += " Marshline tracks";
@@ -152,7 +152,7 @@ namespace Tide
                         mounts++;
                     }
                 }
-                Test.Check("08.23 10.05", models == 43 && floats == 6 && mismatches.Length == 0,
+                Test.Check("08.23 10.05", models == 51 && floats == 6 && mismatches.Length == 0,
                     $"GEU built {models} articulated models with {floats} folding floats and checked {mounts} mounts." +
                     (mismatches.Length == 0 ? "" : $" Model mismatches{mismatches}"));
             }

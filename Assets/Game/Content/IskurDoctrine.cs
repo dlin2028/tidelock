@@ -65,6 +65,7 @@ namespace Tide
     public partial class World
     {
         internal static bool PrecisionBattery(Spec d) => d.Id is "2.heavy2" or "2.heavy3" or "2.arty2" or
+            "2.assault3" or "2.arty3" or
             "2.frigate1" or "2.destroyer2" or "2.battlecruiser3" or "2.battleship3";
 
         float IskurRange(Unit u, Gun gun, Unit target)

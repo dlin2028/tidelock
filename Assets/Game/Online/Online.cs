@@ -161,7 +161,7 @@ namespace Tide
             }, error =>
             {
                 if (version == onlineVersion) fail(OnlineErrorText(error));
-            });
+            }, outgoing == null ? onlineAccount?.Token : null);
         }
 
         static string OnlineCredentialKey(string endpoint, string name)
@@ -302,8 +302,7 @@ namespace Tide
         void OnlineReadRoom()
         {
             onlineControlBusy = true;
-            string path = OnlineRoomPath + "?token=" + Uri.EscapeDataString(onlineAccount.Token);
-            OnlineCall<OnlineRoomStatus>(path, null, OnlineApplyRoom, OnlineControlFailure);
+            OnlineCall<OnlineRoomStatus>(OnlineRoomPath, null, OnlineApplyRoom, OnlineControlFailure);
         }
 
         void OnlineLaunchRoom()
@@ -431,8 +430,7 @@ namespace Tide
         {
             if (onlineControlBusy || OnlineNow < onlineControlAt) return;
             onlineControlBusy = true;
-            string path = OnlineRoomPath + "?token=" + Uri.EscapeDataString(onlineAccount.Token);
-            OnlineCall<OnlineRoomStatus>(path, null, updated =>
+            OnlineCall<OnlineRoomStatus>(OnlineRoomPath, null, updated =>
             {
                 onlineControlBusy = false;
                 onlineControlAt = OnlineNow + 1;
@@ -453,7 +451,7 @@ namespace Tide
         void OnlineReceiveFrames()
         {
             onlineReceiving = true;
-            string path = OnlineRoomPath + "/frames?from=" + onlineReceiveTick + "&token=" + Uri.EscapeDataString(onlineAccount.Token);
+            string path = OnlineRoomPath + "/frames?from=" + onlineReceiveTick;
             if (onlineRoom.Local < 0) path += "&observe=true";
             OnlineCall<OnlineFrames>(path, null, response =>
             {

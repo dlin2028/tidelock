@@ -5,21 +5,60 @@ namespace Tide
 {
     public partial class Game
     {
+        void ToggleGuideFullScreen()
+        {
+            guideExpanded = !guideExpanded;
+        }
+
         void GuideDetail(Rect area, GuideEntry entry)
         {
             var d = entry.Spec;
-            if (Button(new Rect(area.x, area.y, 128, 34), "‹   Unit list", false, "Esc")) GuideBack();
-            bool pinned = guidePins.Contains(entry);
-            if (Button(new Rect(area.x + 136, area.y, 182, 34), pinned ? "Remove from comparison" : "+   Add to comparison", pinned))
-                ToggleGuidePin(entry);
-            if (guidePins.Count > 1 && Button(new Rect(area.x + 326, area.y, 120, 34), $"Compare  {guidePins.Count}"))
+            float toggle = guideExpanded ? 151 : 121;
+            if (Button(new Rect(area.xMax - toggle, area.y, toggle, 34),
+                guideExpanded ? "‹   Side by side" : "Full screen", guideExpanded,
+                guideExpanded ? "Return to the unit list (Esc)" : "Expand this unit's details and hide the list."))
             {
-                inspecting = false;
-                guideComparing = true;
+                GUI.FocusControl(null);
+                ToggleGuideFullScreen();
+            }
+            bool pinned = guidePins.Contains(entry);
+            const float pinWidth = 166;
+            if (Button(new Rect(area.x, area.y, pinWidth, 34), pinned ? "Unpin unit" : "Pin for comparison", pinned,
+                pinned ? "Remove from comparison" : "Add this unit to the comparison."))
+                ToggleGuidePin(entry);
+            float controls = area.x + pinWidth + 6;
+            if (guideExpanded && guidePins.Count > 1)
+            {
+                if (Button(new Rect(controls, area.y, 120, 34), $"Compare  {guidePins.Count}"))
+                {
+                    guideExpanded = false;
+                    guideComparing = true;
+                }
+                controls += 126;
             }
 
-            var action = new Rect(area.xMax - 298, area.y, 298, 34);
-            if (!W.Allowed(d)) Label(action, "Unavailable under this match's rules", 14, Gold, TextAnchor.MiddleRight);
+            bool weapon = guideMode == GuideMode.Weapon;
+            if (weapon)
+            {
+                if (Button(new Rect(controls, area.y, 132, 34), "‹   Prev weapon"))
+                    BrowseWeapons(entry, -1);
+                if (Button(new Rect(controls + 137, area.y, 132, 34), "Next weapon   ›"))
+                    BrowseWeapons(entry, 1);
+                if (guideSelected != entry) return;
+            }
+            else
+            {
+                var armed = entry.Mounts.Length > 0 ? entry : guideResults.Find(e => e.Mounts.Length > 0);
+                if (armed != null && Button(new Rect(controls, area.y, 157, 34), "Preview weapons", false,
+                    armed == entry ? "Preview this unit's weapons." : $"Preview weapons starting with {armed.Spec.Name}."))
+                {
+                    InspectEntry(armed, true);
+                    return;
+                }
+            }
+            float actionWidth = Mathf.Min(298, area.xMax - toggle - controls - 284);
+            var action = new Rect(area.xMax - toggle - 8 - actionWidth, area.y, actionWidth, 34);
+            if (!W.Allowed(d)) Label(action, "Unavailable in this match", 14, Gold, TextAnchor.MiddleRight);
             else if (Local >= 0 && !Menu && !Replay && W.Winner == -1)
             {
                 var producer = GuideProducer(d, out string label);
@@ -42,10 +81,16 @@ namespace Tide
                 }
             }
 
-            var card = new Rect(area.x, area.y + 46, Mathf.Min(490, area.width * .37f), area.height - 46);
+            float statsWidth = guideExpanded ? Mathf.Min(490, area.width * .37f) : Mathf.Floor(area.width * .33f);
+            var card = new Rect(area.x, area.y + 46, statsWidth, area.height - 46);
             GuideCardStats(card, entry, false);
-            var stage = new Rect(card.xMax + 14, card.y, area.xMax - card.xMax - 14, card.height - 88);
+            var stage = new Rect(card.xMax + 14, card.y, area.xMax - card.xMax - 14, card.height - (weapon ? 60 : 88));
             GuideModel(stage, entry);
+            if (weapon)
+            {
+                WeaponLoopControls(new Rect(stage.x, stage.yMax + 10, stage.width, 50), entry);
+                return;
+            }
             var notes = new Rect(stage.x, stage.yMax + 12, stage.width, 76);
             Box(notes, GuideCard);
             Border(notes, Line);
@@ -96,7 +141,7 @@ namespace Tide
                 Label(new Rect(left, r.y + 105, col, 17), label, 11, Muted, bold: true);
                 Label(new Rect(left, r.y + 121, col, 24), value, 17, ink, bold: true);
             }
-            Spec source = d.Tier > 2 && (d.HQ || d.Role == Role.Extractor) ? GuideUpgradeSource(d) : null;
+            Spec source = (d.UpgradeOnly || d.HQ || d.Tier > 2 && d.Role == Role.Extractor) ? GuideUpgradeSource(d) : null;
             if (d.Role == Role.Commander)
             {
                 Stat(0, "MASS / S", "+" + GuideNumber(d.MassIn), Gold);
@@ -105,9 +150,11 @@ namespace Tide
             }
             else
             {
-                Stat(0, source == null ? "MASS" : "REFIT MASS", GuideNumber(source == null ? d.Mass : Mathf.Max(d.Mass * .25f, d.Mass - source.Mass)), Gold);
-                Stat(1, source == null ? "ENERGY" : "REFIT ENERGY", GuideNumber(source == null ? d.Energy : Mathf.Max(d.Energy * .25f, d.Energy - source.Energy)), Cyan);
-                Stat(2, "WORK", GuideNumber(source == null ? d.Work : d.Work * .8f), White);
+                float mass = d.Mass, energy = d.Energy, work = d.Work;
+                if (source != null) W.RefitCost(source, d, out mass, out energy, out work);
+                Stat(0, source == null ? "MASS" : "REFIT MASS", GuideNumber(mass), Gold);
+                Stat(1, source == null ? "ENERGY" : "REFIT ENERGY", GuideNumber(energy), Cyan);
+                Stat(2, "WORK", GuideNumber(work), White);
             }
             var hp = new Rect(r.x + 12, r.y + 152, r.width - 24, 24);
             Box(hp, new Color32(27, 91, 76, 255));
@@ -125,20 +172,20 @@ namespace Tide
                 void Pair(float left, string name, string value)
                 {
                     int size = half < 165 ? 12 : 14;
-                    Label(new Rect(left, r.y + top, half * .53f, 24), name, size, Muted);
-                    Label(new Rect(left + half * .45f, r.y + top, half * .55f, 24), value, size, White, TextAnchor.MiddleRight, true);
+                    Label(new Rect(left, r.y + top, half, 24), name, size, Muted);
+                    Label(new Rect(left, r.y + top, half, 24), value, size, White, TextAnchor.MiddleRight, true);
                 }
                 Pair(r.x + 12, a, b);
                 Pair(r.xMax - 12 - half, c, e);
             }
-            if (d.Guns.Length > 0)
+            if (entry.Mounts.Length > 0)
             {
-                var gun = d.Guns[entry.MountIndex];
-                string weapon = GuideWeaponName(gun);
+                var gun = entry.Weapon.Gun;
+                string weapon = entry.Weapon.Name ?? GuideWeaponName(gun);
                 Section(188, compare ? weapon : $"{entry.MountIndex + 1}  ·  {weapon}");
-                if (compare && d.Guns.Length > 1 && Button(new Rect(r.xMax - 124, r.y + 190, 118, 26),
-                    $"Mount {entry.MountIndex + 1}/{d.Guns.Length}   ›", false, "Show the next weapon", 13))
-                    entry.MountIndex = (entry.MountIndex + 1) % d.Guns.Length;
+                if (compare && entry.Mounts.Length > 1 && Button(new Rect(r.xMax - 124, r.y + 190, 118, 26),
+                    $"Mount {entry.MountIndex + 1}/{entry.Mounts.Length}   ›", false, "Show the next weapon", 13))
+                    entry.MountIndex = (entry.MountIndex + 1) % entry.Mounts.Length;
                 float Ticks(float seconds) => Mathf.Max(1, Mathf.Ceil((seconds - .001f) / World.Dt)) * World.Dt;
                 float cycle = Ticks(gun.Reload) + (gun.Salvo - 1) * Ticks(gun.SalvoDelay);
                 float dps = gun.ContinuousBeam ? gun.Damage / World.Dt : gun.Damage * gun.Salvo / cycle;
@@ -155,12 +202,20 @@ namespace Tide
                 Row(270, "Capacity", GuideNumber(d.Capacity), "Recharge", $"{GuideNumber(d.Recharge)}/s");
                 Label(new Rect(r.x + 12, r.y + 300, r.width - 24, 28), "Unarmed", 14, Muted);
             }
+            entry.Facts ??= GuideFacts(d);
+            if (!compare && guideMode == GuideMode.Weapon)
+            {
+                if (r.height >= 482 && entry.Facts.Length > 0)
+                    GuideBrief(new Rect(r.x, r.y + 342, r.width, r.height - 416), "CAPABILITIES", entry.Facts, tint);
+                float top = Mathf.Max(342, r.height - 74);
+                GuideBrief(new Rect(r.x, r.y + top, r.width, r.height - top), "PRODUCTION", entry.Acquire ??= GuideAcquire(d), Cyan);
+                return;
+            }
             Section(342, "Movement & intelligence");
             Row(378, "Speed", $"{GuideNumber(d.Speed * 10)} m/s", "Vision", GuideDistance(d.Vision));
             Row(402, "Turn", d.Building ? "—" : $"{GuideNumber(d.Turn)}°/s", "Radar", GuideDistance(d.Radar));
             Row(426, "Regen", $"{GuideNumber(d.Regen)}/s", "Sonar", GuideDistance(d.Sonar));
             Row(450, "Layer", d.Layer.ToString(), "Omni", GuideDistance(d.Omni));
-            entry.Facts ??= GuideFacts(d);
             if (entry.Facts.Length > 0)
                 GuideBrief(new Rect(r.x, r.y + 486, r.width, r.height - 486 - (compare ? 44 : 0)),
                     "CAPABILITIES", entry.Facts, tint);

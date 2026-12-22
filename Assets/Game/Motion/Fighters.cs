@@ -65,6 +65,8 @@ namespace Tide
             float load = Mathf.Abs(flight.Bank);
             float tight = Mathf.Clamp01(1.5f - distance / radius);
             cruise = Mathf.Min(cruise, u.Def.Speed * (1 - load * (.07f + .5f * tight)));
+            if (!landing && u.Fuel > 0 && u.Def.MinAirspeed > 0)
+                cruise = Mathf.Max(cruise, Mathf.Min(u.Def.Speed, u.Def.MinAirspeed));
             if (landing)
             {
                 float halfStep = .5f * accel * Dt;

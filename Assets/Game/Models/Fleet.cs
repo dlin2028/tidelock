@@ -9,7 +9,7 @@ namespace Tide
     public sealed partial class Fleet : IDisposable
     {
         private enum Motion { Gun, Stride, Rotor, Sweep, Tool, Door, Wheel, Fan, Pulse, Flap, Aileron, Drive, Beacon, Indicator, Shin, Foot, Traverse, Torso,
-            Fabricator, Ramp, DockGate, Deflector, BrigadeLeg, Pontoon, Housing, Rammer, Hoist }
+            Fabricator, Ramp, DockGate, Deflector, BrigadeLeg, Pontoon, Housing, Rammer, Hoist, Equilibrator, EquilibratorRod }
 
         private readonly struct Part
         {
@@ -17,11 +17,12 @@ namespace Tide
             public readonly Vector3 Pivot, Axis, Tip;
             public readonly Vector3[] Tips;
             public readonly Motion Motion;
-            public readonly int Index, Barrel;
+            public readonly int Index, Barrel, Joint;
+            public readonly bool Forearm;
             public readonly Gimbal Gimbal;
             public readonly float TravelScale;
 
-            public Part(Batch batch, Vector3 pivot, Motion motion, int index, Vector3 axis, Vector3 tip,
+            public Part(Design design, Batch batch, Vector3 pivot, Motion motion, int index, Vector3 axis, Vector3 tip,
                 Vector3[] tips, int barrel, Gimbal gimbal, float travelScale)
             {
                 Batch = batch;
@@ -34,6 +35,11 @@ namespace Tide
                 Tips = tips;
                 Barrel = barrel;
                 TravelScale = travelScale;
+                Forearm = motion == Motion.Gun && Biped(design.Spec) && (index == 0 || design.Spec.Guns[index].OffHand);
+                // Linked gun parts share a gimbal. Only independent joints need a pose each.
+                Joint = Forearm || motion is Motion.Tool or Motion.Door or Motion.Hoist or Motion.Fabricator or Motion.Ramp
+                    or Motion.DockGate or Motion.Deflector or Motion.Flap or Motion.Aileron or Motion.Pulse
+                    ? design.JointCount++ : -1;
             }
         }
 
@@ -96,8 +102,13 @@ namespace Tide
         {
             public readonly Vector4 Surface;
 
+            public readonly Spec Spec;
+            public bool Strider => Spec.Role is Role.Commander or Role.Walker || Spec.Deputy || Spec.Id == "2.assault3";
+            public int JointCount;
+
             public Design(Spec spec)
             {
+                Spec = spec;
                 if (spec.Debris) return;
                 uint hash = 2166136261u;
                 foreach (char c in spec.Id ?? "") hash = unchecked((hash ^ c) * 16777619u);
@@ -268,12 +279,23 @@ namespace Tide
         internal UnityEngine.Pose? SelectionPose(int id) =>
             selectionPoses.TryGetValue(id, out var pose) ? pose : null;
 
+        internal Bounds? SelectionBounds(Spec spec) =>
+            designs.TryGetValue((spec, 0), out var design) ? ScaledSelectionBounds(design) : null;
+
+        static Bounds ScaledSelectionBounds(Design design)
+        {
+            Bounds bounds = design.SelectionBounds;
+            float scale = ScaleOf(design.Spec);
+            return new Bounds(bounds.center * scale, bounds.size * scale);
+        }
+
         public void Draw(Game game, Camera cam, float detail)
         {
             if (disposed || cam == null) return;
             BeginTrails(cam, game);
             outlets.Clear();
             linkedOutlets.Clear();
+            alternatingOutlets.Clear();
             deckPoses.Clear();
             Responses.Clear();
             ExpirePoses();
@@ -298,9 +320,12 @@ namespace Tide
                     continue;
                 }
                 float scale = ScaleOf(u);
+                if (u.Role == Role.Tree && world.Map.Kind == MapKind.Procedural)
+                    scale *= 1.35f + .68f * FinishSeed((uint)u.Id);
                 var center = V(p.x, u.Y + scale * .42f, p.y);
                 if (d.Debris && scale * cam.pixelHeight < 1.5f * cam.orthographicSize) continue;
-                float extent = scale * 2.9f;
+                // A raised siege barrel can remain visible after its base leaves the frame.
+                float extent = scale * (d.Role == Role.Supergun ? 6f : d.HasLongGun ? 5f : 2.9f);
                 if (u.Cargo.Count > 0 && u.Layer == Layer.Air)
                     extent = Mathf.Max(extent, u.Y - world.Map.Height(p) + scale);
                 if (!InsideView(center, extent)) continue;
@@ -369,6 +394,31 @@ namespace Tide
             var finish = new Finish(faction, mobile: !d.Debris && !d.Building,
                 layer: d.HullLength > 0 && d.Layer != Layer.Sub ? Layer.Naval : d.Layer);
             bool surfaceShip = d.HullLength > 0 && faction != 0 && d.Layer != Layer.Sub && tier <= 3;
+            bool dedicated = !d.Building && !d.Debris && ReinforcementModel(design, d, finish);
+            if (!dedicated)
+            {
+                PopulateDesign(design, d, faction, tier, mounts, seed, finish, surfaceShip);
+            }
+            if (d.Pontoons) EngineerFloats(design, d, finish);
+            ApplyHullProfile(design);
+            MeasureFixedOutlets(design);
+            design.Body = Register(design.Hull, d.Role + " hull", design.Surface);
+            design.Exhausts = design.Hull.Exhausts;
+            design.Hull = null;
+            design.Height = Mathf.Max(design.Height, design.Body.Bounds.max.y);
+            design.SelectionBounds = design.Body.Bounds;
+            foreach (Part part in design.Parts)
+            {
+                Bounds bounds = part.Batch.Bounds;
+                bounds.center += part.Pivot;
+                design.SelectionBounds.Encapsulate(bounds);
+            }
+            designs.Add(key, design);
+            return design;
+        }
+
+        private void PopulateDesign(Design design, Spec d, int faction, int tier, int mounts, int seed, Finish finish, bool surfaceShip)
+        {
             if (d.Debris) Scenery(design, d.Role, seed);
             else if (d.Building) Works(design, d, faction, tier, finish);
             else if (surfaceShip) SurfaceCombatant(design, d, finish);
@@ -407,22 +457,6 @@ namespace Tide
             if (d.Factory != Branch.None) FactoryEquipment(design, d, finish);
             if (!d.Debris && !surfaceShip && d.Role is not (Role.Commander or Role.Walker))
                 ModelDetails(design, d, design.Hull, finish);
-            if (d.Pontoons) EngineerFloats(design, d, finish);
-            ApplyHullProfile(design);
-            MeasureFixedOutlets(design);
-            design.Body = Register(design.Hull, d.Role + " hull", design.Surface);
-            design.Exhausts = design.Hull.Exhausts;
-            design.Hull = null;
-            design.Height = Mathf.Max(design.Height, design.Body.Bounds.max.y);
-            design.SelectionBounds = design.Body.Bounds;
-            foreach (Part part in design.Parts)
-            {
-                Bounds bounds = part.Batch.Bounds;
-                bounds.center += part.Pivot;
-                design.SelectionBounds.Encapsulate(bounds);
-            }
-            designs.Add(key, design);
-            return design;
         }
 
         internal bool HitModel(Unit unit, float alpha, Ray ray, float padding, out float distance, out bool nearModel)
@@ -441,10 +475,7 @@ namespace Tide
 
             Quaternion inverse = Quaternion.Inverse(rotation);
             Ray local = new Ray(inverse * (ray.origin - V(p.x, y, p.y)), inverse * ray.direction);
-            Bounds bounds = design.SelectionBounds;
-            float scale = ScaleOf(unit);
-            bounds.center *= scale;
-            bounds.size *= scale;
+            Bounds bounds = ScaledSelectionBounds(design);
             Bounds padded = bounds;
             padded.Expand(2 * padding);
             nearModel = padded.IntersectRay(local);
@@ -466,10 +497,11 @@ namespace Tide
                 ApplyPartProfile(geometry, motion, profile, ref pivot, ref axis, ref tip, tips, barrel);
             if (motion == Motion.Gun) MeasureOutlet(design, geometry, index, tip, tips, Vector3.forward);
             Batch batch = Register(geometry, motion.ToString(), design.Surface, design.Parts.Count + 1);
-            Gimbal gimbal = motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer ? Gimbal.For(design, index, pivot - axis) : null;
+            Gimbal gimbal = motion is Motion.Traverse or Motion.Housing or Motion.Gun or Motion.Rammer
+                or Motion.Equilibrator or Motion.EquilibratorRod ? Gimbal.For(design, index, pivot - axis) : null;
             if (motion == Motion.Gun) gimbal.Add(axis, tip, tips, barrel);
             float travelScale = motion == Motion.Wheel ? profile.y : motion == Motion.Door ? profile.x : profile.z;
-            design.Parts.Add(new Part(batch, pivot, motion, index, axis, tip, tips, barrel, gimbal, travelScale));
+            design.Parts.Add(new Part(design, batch, pivot, motion, index, axis, tip, tips, barrel, gimbal, travelScale));
             design.Height = Mathf.Max(design.Height, pivot.y + batch.Bounds.max.y + .08f);
         }
 
@@ -503,7 +535,7 @@ namespace Tide
             bool continuous = elapsed >= 0 && elapsed <= .4f && distance <= scale + u.Def.Speed * elapsed * 2;
             if (continuous && CentralRack(u.Def))
                 heading = Mathf.MoveTowardsAngle(wheel.Heading, heading, elapsed * 46);
-            if (Biped(u.Def))
+            if (Biped(u.Def) || u.Def.Id == "2.assault3")
             {
                 stride = wheel.Stride ??= new Stride();
                 if (!continuous)
@@ -554,17 +586,41 @@ namespace Tide
 
         static float GaitPhase(Spec spec, float time, float travel)
         {
-            if (!Biped(spec)) return time * 7.5f;
+            if (!Biped(spec) && spec.Id != "2.assault3") return time * 7.5f;
             Gait gait = StriderGait(spec.Faction);
             return travel * Mathf.PI / (2 * gait.Length * gait.Cadence);
         }
 
-        static bool CentralRack(Spec d) => d.Id == "1.walker4" && !string.IsNullOrEmpty(d.ClassName);
-        internal static bool Biped(Spec d) => d.Role == Role.Commander || d.Role == Role.Walker && !CentralRack(d);
+        static bool CentralRack(Spec d) => d.Id is "1.walker4" or "1.assault3" && !string.IsNullOrEmpty(d.ClassName);
+        internal static bool Biped(Spec d) => d.CanRefit || d.Role == Role.Walker && !CentralRack(d);
 
         private void Pose(Part part, Spec d, Unit u, Quaternion orientation, float time, float phase, float movement,
             float travel, out Vector3 pivot, out Quaternion local, Vector3 position = default, float gear = 0, Stride stride = null,
-            FactoryCycle factoryCycle = default, Span<Vector2?> sights = default, Odometer drive = null)
+            FactoryCycle factoryCycle = default, PoseHistory history = null, Odometer drive = null)
+        {
+            bool upper = (d.CanRefit || d.Role == Role.Walker)
+                && part.Motion != Motion.BrigadeLeg && part.Motion != Motion.Stride && part.Motion != Motion.Shin && part.Motion != Motion.Foot;
+            if (upper && u == null && Biped(d)) time = phase * StriderGait(d.Faction).Cadence;
+            Quaternion torso = Quaternion.identity;
+            if (upper)
+            {
+                torso = history?.Waist ?? WaistRotation(u, orientation, time, phase, movement);
+                if (u != null) position += orientation * ((Vector3.up * Hip - torso * (Vector3.up * Hip)) * ScaleOf(u));
+                orientation *= torso;
+            }
+            PoseLocal(part, d, u, orientation, time, phase, movement, travel, out pivot, out local,
+                position, gear, stride, factoryCycle, history, drive, upper);
+            if (part.Joint >= 0) history?.Move(part, ref pivot, ref local);
+            if (upper)
+            {
+                pivot = Vector3.up * Hip + torso * (pivot - Vector3.up * Hip);
+                local = torso * local;
+            }
+        }
+
+        private void PoseLocal(Part part, Spec d, Unit u, Quaternion orientation, float time, float phase, float movement,
+            float travel, out Vector3 pivot, out Quaternion local, Vector3 position, float gear, Stride stride,
+            FactoryCycle factoryCycle, PoseHistory history, Odometer drive, bool upper)
         {
             pivot = part.Pivot;
             local = Quaternion.identity;
@@ -573,10 +629,10 @@ namespace Tide
                 if (u == null) factoryCycle = FactoryCycle.Preview(time, d.Factory);
                 if (PoseFactory(part, factoryCycle, ref pivot, ref local)) return;
             }
-            if (u != null && d.Building && u.Ready &&
-                part.Motion is Motion.Fan or Motion.Pulse or Motion.Sweep or Motion.Beacon or Motion.Indicator)
+            if (u != null && (part.Motion is Motion.Pulse or Motion.Sweep or Motion.Beacon or Motion.Indicator ||
+                d.Building && part.Motion == Motion.Fan))
                 time = MachineryTime(u, time);
-            else if (u != null && !u.Powered)
+            else if (u != null && !u.Enabled && part.Gimbal == null)
             {
                 if (!u.Ready || d.Building || part.Motion is not (Motion.Wheel or Motion.Drive or Motion.Pontoon
                     or Motion.BrigadeLeg or Motion.Stride or Motion.Shin or Motion.Foot or Motion.Flap
@@ -585,26 +641,18 @@ namespace Tide
             if (gear >= 1 && movement == 0 && part.Motion is Motion.Aileron or Motion.Flap
                 && u != null && world.AircraftGrounded(u)) return;
             float cycle = time * 7.5f;
-            bool upper = (d.Role == Role.Commander || d.Role == Role.Walker)
-                && part.Motion != Motion.BrigadeLeg && part.Motion != Motion.Stride && part.Motion != Motion.Shin && part.Motion != Motion.Foot;
-            if (upper && u == null && Biped(d)) time = phase * StriderGait(d.Faction).Cadence;
-            Quaternion torso = upper ? WaistRotation(u, orientation, time, phase, movement) : Quaternion.identity;
-            if (upper)
-            {
-                if (u != null) position += orientation * ((Vector3.up * Hip - torso * (Vector3.up * Hip)) * ScaleOf(u));
-                orientation *= torso;
-            }
             switch (part.Motion)
             {
                 case Motion.Traverse:
+                case Motion.Equilibrator:
+                case Motion.EquilibratorRod:
                 case Motion.Housing:
                 case Motion.Rammer:
                 case Motion.Gun:
-                    if (upper && part.Motion == Motion.Gun && !CentralRack(d) &&
-                        (part.Index == 0 || d.Guns[part.Index].OffHand))
+                    if (part.Forearm)
                         local = ForearmRotation(u, orientation, time, phase, movement, position, part, ref pivot);
                     else
-                        PoseMount(part, d, u, orientation, time, position, ref pivot, out local, sights);
+                        PoseMount(part, d, u, orientation, time, position, ref pivot, out local, history);
                     break;
                 case Motion.BrigadeLeg:
                     PoseBrigadeLeg(part, u, movement, travel, ref pivot, ref local);
@@ -675,7 +723,7 @@ namespace Tide
                     break;
                 case Motion.Tool:
                     local = ToolRotation(part, u, orientation, time, upper, d);
-                    if (upper && u != null && u.Power <= .01f)
+                    if (upper && u != null && !ToolEngaged(u))
                         local *= Quaternion.AngleAxis(8 * movement * Mathf.Sin(phase * StriderGait(d.Faction).Cadence), Vector3.right);
                     break;
                 case Motion.Door:
@@ -708,11 +756,6 @@ namespace Tide
                     pivot.x += part.Index * aperture * .32f * part.TravelScale;
                     break;
             }
-            if (upper)
-            {
-                pivot = Vector3.up * Hip + torso * (pivot - Vector3.up * Hip);
-                local = torso * local;
-            }
         }
 
         private void DrawUnit(Game game, Camera cam, Unit u, Design design, Vector2 p, float scale, float alpha, float time)
@@ -722,7 +765,7 @@ namespace Tide
             float launch = u.Launch == null ? 1 : Mathf.Clamp01((world.Tick - 1 - u.Birth + PoseAlpha) / u.Launch.Ticks);
             if (u.Launch != null) scale = Mathf.SmoothStep(u.Launch.Scale, scale, launch);
             float facing = neutral ? (u.Id * 137.5078f) % 360 : Mathf.LerpAngle(u.PrevFacing, u.Facing, PoseAlpha);
-            bool strider = u.Role == Role.Commander || u.Role == Role.Walker;
+            bool strider = design.Strider;
             if (strider) facing = StriderFacing(u, facing);
             Vector2 velocity = Vector2.Lerp(u.PrevVelocity, u.Velocity, PoseAlpha);
             float movement = neutral ? 0 : Mathf.Clamp01(velocity.magnitude / Mathf.Max(.1f, u.Def.Speed));
@@ -793,6 +836,7 @@ namespace Tide
                 stride.Solve(game, u, scale, orientation, ref position);
             }
             else if (CentralRack(u.Def)) PoseEstuary(game, u, scale, orientation, ref position, ref movement);
+            if (u.Cloaked && u.Def.Id == "3.specialist2") position.y -= .62f * scale;
             if (selectionPoses.ContainsKey(u.Id)) selectionPoses[u.Id] = new UnityEngine.Pose(position, orientation);
             Vector3 size = Vector3.one * scale;
             Color livery = neutral ? Color.white : game.Team(u.Owner);
@@ -836,13 +880,12 @@ namespace Tide
                 if (cycle.Product != null) DrawFactoryProject(cam, u, deck, cycle, livery, alpha);
             }
             int index = 0;
-            Span<Vector2?> sights = stackalloc Vector2?[6];
-            sights.Clear();
+            var history = BeginPose(u, design, orientation, time, phase, movement);
             float nearestTool = float.PositiveInfinity;
             foreach (Part part in design.Parts)
             {
                 Pose(part, u.Def, u, orientation, time, phase, movement, travel,
-                    out Vector3 pivot, out Quaternion local, position, gear, stride, cycle, sights, drive);
+                    out Vector3 pivot, out Quaternion local, position, gear, stride, cycle, history, drive);
                 if (last != null) last.Parts[index++] = new UnityEngine.Pose(pivot, local);
                 Vector3 localPosition = position + orientation * (pivot * scale);
                 Quaternion rotation = orientation * local;
@@ -872,6 +915,9 @@ namespace Tide
                     Attach(u.Id, -1, localPosition, rotation, scale, part.Tip, Vector3.up);
                 if (part.Motion == Motion.Gun && FiredBarrel(u, part))
                     AttachWeapon(u, part.Index, localPosition, rotation, scale, part.Tip, part.Tips, Vector3.forward, part.Barrel);
+                else if (part.Motion == Motion.Gun && part.Barrel >= 0)
+                    alternatingOutlets[(u.Id, part.Index, part.Barrel)] = new Outlet(part.Index,
+                        localPosition + rotation * (part.Tip * scale), rotation * Vector3.forward);
             }
 
             if (!neutral && trailVisibility > 0 && !u.Def.Building && u.Ready)

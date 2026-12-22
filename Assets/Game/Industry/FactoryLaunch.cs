@@ -105,11 +105,13 @@ namespace Tide
         {
             if (d.Role != Role.Factory) return 0;
             Layer layer = d.Layer;
+            float? passable = null;
             for (int side = 0; side < 4; side++)
             {
                 float heading = side * 90;
                 Vector2 apron = center + MotionDirection(heading) * (d.Radius + 3);
                 if (!Map.Pass(apron, layer, 2)) continue;
+                passable ??= heading;
                 bool clear = true;
                 foreach (var other in Nearby(apron, 18))
                     if ((other.Def.Building || other.Role == Role.Rock) &&
@@ -120,7 +122,8 @@ namespace Tide
                     }
                 if (clear) return heading;
             }
-            return 0;
+            // A boxed factory on the map edge still needs an in-bounds apron.
+            return ReplayVersion >= Tape.FactoryDeploymentVersion ? passable ?? 0 : 0;
         }
 
         Unit IndustryProduce(Unit factory, Spec d)
@@ -131,6 +134,7 @@ namespace Tide
             var bay = new FactoryBay(factory, d, 1);
             FactoryRamp? ramp = null;
             Vector2 gate, end;
+            bool blockedByBuilding;
             if (factory.Def.HasGroundRamp && d.Layer != Layer.Air)
             {
                 if (RampInUse(factory)) return null;
@@ -141,9 +145,11 @@ namespace Tide
                 int steps = Mathf.CeilToInt(Vector2.Distance(gate, end));
                 for (int i = 0; i <= steps; i++)
                     if (!Map.Pass(Vector2.Lerp(gate, end, i / (float)steps), d.Layer, d.Radius)) return null;
-                if (!RampClear(factory, d, bay.Position, end, track)) return null;
+                if (!RampClear(factory, d, bay.Position, end, track, out blockedByBuilding))
+                    return blockedByBuilding ? DeployBesideFactory(factory, d, bay) : null;
             }
-            else if (!FindLaunchRoute(factory, d, bay, out gate, out end)) return null;
+            else if (!FindLaunchRoute(factory, d, bay, out gate, out end, out blockedByBuilding))
+                return blockedByBuilding ? DeployBesideFactory(factory, d, bay) : null;
 
             float distance = Vector2.Distance(bay.Position, gate) + Vector2.Distance(gate, end);
             float seconds = d.Layer == Layer.Air ? Mathf.Sqrt(2 * distance / Mathf.Max(1, d.Accel))
@@ -167,8 +173,52 @@ namespace Tide
         bool RampInUse(Unit factory) => factory.Def.HasGroundRamp &&
             factory.DoorOpenUntil > 0 && factory.DoorOpenUntil >= Tick;
 
-        bool RampClear(Unit mover, Spec product, Vector2 start, Vector2 end, FactoryRamp ramp)
+        Unit DeployBesideFactory(Unit factory, Spec d, FactoryBay bay)
         {
+            if (ReplayVersion < Tape.FactoryDeploymentVersion || d.Layer == Layer.Air) return null;
+
+            // Follow square perimeters so a second unit can deploy alongside the first
+            // on the rally-facing edge, even when several rows of buildings surround the bay.
+            Vector2 rally = factory.Rally.Count > 0 ? factory.Rally[0].Pos - factory.Pos : Vector2.zero;
+            float bearing = rally.sqrMagnitude > 1 ? MotionHeading(rally) : bay.Facing;
+            float radius = MotionRadius(d);
+            float first = MotionRadius(factory) + radius + .1f;
+            for (float distance = first; distance < Size; distance += BuildingGrid.Cell)
+            {
+                bool occupied = false;
+                int count = 4 * Mathf.CeilToInt(2 * distance / BuildingGrid.Cell);
+                for (int i = 0; i < count; i++)
+                {
+                    int offset = (i + 1) / 2 * (i % 2 == 0 ? -1 : 1);
+                    float facing = bearing + offset * (360f / count);
+                    Vector2 direction = MotionDirection(facing);
+                    float side = Mathf.Max(Mathf.Abs(direction.x), Mathf.Abs(direction.y));
+                    Vector2 point = factory.Pos + direction * (distance / side);
+                    if (!Map.Pass(point, d.Layer, d.Radius)) continue;
+                    if (LaunchSiteBlocker(d, point, radius) != null)
+                    {
+                        occupied = true;
+                        continue;
+                    }
+                    if (!Map.SegmentPass(factory.Pos, point, d.Layer, d.Radius, endKnown: true)) continue;
+
+                    // Deploy at the clear site itself. Interpolation must never drag the unit through a wall.
+                    Unit product = Add(d, factory.Owner, point);
+                    product.Y = product.PrevHeight = MotionSurfaceHeight(product, point);
+                    product.Facing = product.PrevFacing = facing;
+                    foreach (var mount in product.Mounts) mount.Yaw = mount.PrevYaw = facing;
+                    Fx("deploy", new Vector3(bay.Position.x, bay.Height, bay.Position.y), d.Radius, factory.Owner,
+                        new Vector3(point.x, Mathf.Max(0, product.Y) + d.Radius * .71f, point.y), emitter: factory.Def);
+                    return product;
+                }
+                if (!occupied) break;
+            }
+            return null;
+        }
+
+        bool RampClear(Unit mover, Spec product, Vector2 start, Vector2 end, FactoryRamp ramp, out bool blockedByBuilding)
+        {
+            blockedByBuilding = false;
             Vector2 forward = ramp.Forward;
             float radius = MotionRadius(product);
             float length = Vector2.Distance(start, end);
@@ -187,6 +237,7 @@ namespace Tide
                     return false;
                 if ((other.Pos - closest).sqrMagnitude >= gap * gap && !IndustryOverlap(product, closest, other) &&
                     (!deploying || ramp.DistanceSquared(other.Pos) >= otherRadius * otherRadius)) continue;
+                blockedByBuilding |= other.Def.Building;
                 clear = false;
                 if (!MotionYieldable(other) || !Allies(mover.Owner, other.Owner) ||
                     motionLoadRequests.ContainsKey(other.Id)) continue;
@@ -206,8 +257,10 @@ namespace Tide
             return clear;
         }
 
-        bool FindLaunchRoute(Unit factory, Spec d, FactoryBay bay, out Vector2 gate, out Vector2 end)
+        bool FindLaunchRoute(Unit factory, Spec d, FactoryBay bay, out Vector2 gate, out Vector2 end,
+            out bool blockedByBuilding)
         {
+            blockedByBuilding = false;
             float radius = MotionRadius(d);
             float reach = MotionRadius(factory) + radius + Mathf.Min(radius + 1, 3);
             bool shortExit = factory.Def.Building && d.Layer != Layer.Air &&
@@ -223,21 +276,35 @@ namespace Tide
                 if (!Map.Pass(end, d.Layer, d.Radius)) continue;
                 gate = side == 0 ? bay.Position + bay.Forward * (factory.Def.Radius * .58f)
                     : Vector2.Lerp(bay.Position, end, .5f);
-                if (LaunchRouteClear(factory, d, bay.Position, gate, end, radius)) return true;
+                if (LaunchRouteClear(factory, d, bay.Position, gate, end, radius, ref blockedByBuilding)) return true;
             }
             gate = end = default;
             return false;
         }
 
-        bool LaunchRouteClear(Unit factory, Spec d, Vector2 start, Vector2 gate, Vector2 end, float radius)
+        Unit LaunchSiteBlocker(Spec d, Vector2 end, float radius, Unit ignore = null)
         {
             foreach (var other in Nearby(end, radius + 18 + Cell))
             {
-                if (other == factory || other.Role is Role.Tree or Role.Wreck ||
+                if (other == ignore || other.Role is Role.Tree or Role.Wreck ||
                     (other.Layer == Layer.Air) != (d.Layer == Layer.Air)) continue;
                 float gap = radius + MotionRadius(other);
-                if ((other.Pos - end).sqrMagnitude < gap * gap || IndustryOverlap(d, end, other) ||
-                    other.Launch != null && (other.Goal - end).sqrMagnitude < gap * gap) return false;
+                Vector2 delta = other.Pos - end;
+                if (other.Def.Building && ReplayVersion >= Tape.FactoryDeploymentVersion &&
+                    IndustryOutsideSquare(Mathf.Abs(delta.x), Mathf.Abs(delta.y), other.Def.Radius, radius)) return other;
+                if (delta.sqrMagnitude < gap * gap || IndustryOverlap(d, end, other) ||
+                    other.Launch != null && (other.Goal - end).sqrMagnitude < gap * gap) return other;
+            }
+            return null;
+        }
+
+        bool LaunchRouteClear(Unit factory, Spec d, Vector2 start, Vector2 gate, Vector2 end, float radius,
+            ref bool blockedByBuilding)
+        {
+            if (LaunchSiteBlocker(d, end, radius, factory) is Unit obstacle)
+            {
+                blockedByBuilding |= obstacle.Def.Building;
+                return false;
             }
             if (d.Layer == Layer.Air) return true;
             int steps = Mathf.CeilToInt(Vector2.Distance(start, gate) + Vector2.Distance(gate, end));
@@ -248,9 +315,38 @@ namespace Tide
                 if (!Map.Pass(point, d.Layer, d.Radius)) return false;
                 foreach (var other in Nearby(point, d.Radius + 18))
                     if (other != factory && MotionSolid(other) && IndustryOverlap(d, point, other))
+                    {
+                        blockedByBuilding |= other.Def.Building;
                         return false;
+                    }
             }
             return true;
+        }
+
+        // Keep the occupied departure path clear only while a unit is using it.
+        bool LaunchCrossesSite(Unit unit, Vector2 center, float halfSide)
+        {
+            var launch = unit.Launch;
+            float reach = halfSide + MotionRadius(unit);
+            if (launch.Ramp is FactoryRamp ramp)
+            {
+                float along = Mathf.Clamp(ramp.Along(center), ramp.Along(unit.Pos), ramp.Along(unit.Goal));
+                Vector2 delta = center - (ramp.Hinge + ramp.Forward * along);
+                return Mathf.Abs(delta.x) < reach && Mathf.Abs(delta.y) < reach;
+            }
+
+            // A ship can turn as it leaves the slipway. Follow the same curve as its launch.
+            float length = Vector2.Distance(launch.Start, launch.Gate) + Vector2.Distance(launch.Gate, unit.Goal);
+            float range = length + reach * 1.42f;
+            if ((center - launch.Start).sqrMagnitude > range * range) return false;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(length));
+            float progress = Mathf.SmoothStep(0, 1, (Tick - unit.Birth) / (float)launch.Ticks);
+            for (int i = Mathf.CeilToInt(progress * steps); i <= steps; i++)
+            {
+                Vector2 delta = center - FactoryLaunch.Position(launch.Start, launch.Gate, unit.Goal, i / (float)steps);
+                if (Mathf.Abs(delta.x) < reach && Mathf.Abs(delta.y) < reach) return true;
+            }
+            return false;
         }
 
         bool AdvanceLaunch(Unit u)
@@ -265,7 +361,7 @@ namespace Tide
                 }
                 float progress = Mathf.SmoothStep(0, 1, (u.LaunchStep + 1f) / launch.Ticks);
                 Vector2 point = Vector2.Lerp(launch.Start, u.Goal, progress);
-                if (!RampClear(u, u.Def, u.Pos, point, ramp))
+                if (!RampClear(u, u.Def, u.Pos, point, ramp, out _))
                 {
                     u.Velocity = Vector2.zero;
                     if (Get(launch.FactoryId) is Unit factory) factory.DoorOpenUntil++;

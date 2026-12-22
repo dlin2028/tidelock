@@ -708,6 +708,10 @@ namespace Tide
                         !CombatDamageEligible(owner, candidate, gun.Hits, gun.FriendlyFire)) continue;
                     float radius = Mathf.Max(.35f, candidate.Def.Radius);
                     Vector3 body = CombatCenter(candidate);
+                    // A frigate's model pivot can sit more than one collision radius
+                    // above a torpedo. Test the submerged hull at the waterline.
+                    if (Simulation67 && gun.Kind == ShotKind.Torpedo && CombatCategory(candidate) == Targets.Sea)
+                        body.y = 0;
                     Vector3 relativeStart = start, relativeEnd = end;
                     if (sweep > 0f)
                     {
@@ -970,7 +974,9 @@ namespace Tide
                 Vector3 body = CombatCenter(victim);
                 float distance = Mathf.Max(0f, (body - point).magnitude - victim.Def.Radius * .7f);
                 if (distance >= radius) continue;
-                float power = damage * (1f - .78f * distance / radius);
+                float power = gun?.ReferenceBallistics == true
+                    ? (gun.InnerRadius > 0 && distance > gun.InnerRadius ? gun.OuterDamage : damage)
+                    : damage * (1f - .78f * distance / radius);
                 if (gun == combatOvercharge) power = OverchargeLimit(victim, power);
                 float previous = -1f;
                 while (power > .001f)

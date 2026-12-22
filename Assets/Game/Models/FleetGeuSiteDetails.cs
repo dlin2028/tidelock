@@ -292,24 +292,19 @@ namespace Tide
         {
             for (int s = -1; s <= 1; s += 2)
             {
-                Vector3 Saddle(float z) => V(s * .874f, .485f, z);
-                Vector3 Shoe(float z) => V(s * 1.079f, .198f, z);
-                b.Hull(Chamfer, s * .783f, .018f, .104f, .214f, .353f, .575f, f.Plate, f.Stripe, .09f);
-                for (int i = -1; i <= 1; ++i)
-                    b.Box(s * .783f, .018f + i * .086f, .063f, .021f, .573f, .584f, f.Badge);
-                b.Hull(Chamfer, s * 1.067f, 0, .096f, .185f, .091f, .193f, Joint, f.Edge, .08f);
-                b.Tube(Saddle(-.226f), Saddle(.226f), .086f, .086f, Joint, 12);
-                b.Tube(Shoe(-.195f), Shoe(.195f), .063f, .063f, Steel, 12);
+                float x = s * .753f;
+                b.Hull(Chamfer, x, -.12f, .079f, .135f, .511f, .524f, Steel, Dark, .054f);
+                for (int i = -3; i <= 3; i++)
+                    b.Box(x, -.12f + i * .034f, .067f, .008f, .523f, .532f, f.Edge);
+                b.Box(x, .084f, .072f, .018f, .516f, .52f, f.Stripe);
                 for (int j = -1; j <= 1; j += 2)
                 {
-                    Vector3 Ram(float t) => Vector3.Lerp(Saddle(j * .111f), Shoe(j * .111f), t);
-                    b.Tube(Ram(.48f), Ram(1), .038f, .038f, Piston, 10);
-                    b.Tube(Ram(0), Ram(.617f), .077f, .067f, f.Stripe, 10);
-                    b.Tube(Ram(.262f), Ram(.332f), .079f, .078f, f.Edge, 10);
-                    b.Tube(Ram(.538f), Ram(.649f), .075f, .074f, Joint, 10, Steel);
-                    b.Tube(Saddle(j * .207f), Saddle(j * .244f), .091f, .078f, Steel, 12, Warning);
-                    b.Tube(Saddle(j * .242f), Saddle(j * .253f), .045f, .04f, Joint, 6, f.Edge);
-                    b.Tube(Shoe(j * .181f), Shoe(j * .211f), .072f, .056f, Joint, 10, Warning);
+                    Vector3 pin = V(s * .899f, .408f, j * .212f);
+                    Vector3 axis = Vector3.forward * j;
+                    b.Tube(pin - axis * .021f, pin + axis * .008f, .058f, .049f, Steel, 10, Joint);
+                    b.Tube(pin + axis * .007f, pin + axis * .017f, .026f, .023f, f.Edge, 6);
+                    b.Post(s * 1.055f, j * .066f, .121f, .131f, .022f, Joint);
+                    b.Post(s * 1.055f, j * .066f, .13f, .144f, .014f, Steel);
                 }
             }
         }

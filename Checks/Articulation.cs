@@ -26,6 +26,12 @@ namespace Tide
             fleet.CheckSight("0.heavy2", 1, 45, 10, moving: true);
             fleet.CheckSight("0.bastion4", 1, -90, 23);
             fleet.CheckSight("0.bastion4", 0, 80, 38);
+            fleet.CheckSight("0.supergun4", 0, 41, 85);
+            fleet.CheckSight("2.supergun4", 0, -113, 85);
+            fleet.CheckSight("0.howitzer3", 0, -137, 64);
+            fleet.CheckSight("1.howitzer3", 0, 31, 64);
+            fleet.CheckSight("2.howitzer3", 0, -47, 64);
+            fleet.CheckSight("2.arty2", 0, 119, 38);
             fleet.CheckSight("2.heavy3", 1, -45, 16);
             fleet.CheckSight("3.heavy2", 1, 75, 15);
             fleet.CheckSight("0.commander", 0, -65, 12);
@@ -49,6 +55,7 @@ namespace Tide
             fleet.CheckSight("3.gunship4", 1, 160, 17, altitude: 4);
             fleet.CheckSight("0.aa1", 0, 0, 0, altitude: 12, tracking: true);
             fleet.CheckCycles();
+            fleet.CheckHowitzerCarriages();
             fleet.CheckProjectileCues();
             fleet.CheckRunningGear();
             fleet.CheckAirFactoryDecks();
@@ -144,6 +151,75 @@ namespace Tide
             }
         }
 
+        internal void CheckHowitzerCarriages()
+        {
+            for (int faction = 0; faction < 4; faction++)
+            {
+                Spec d = world.Specs[$"{faction}.howitzer3"];
+                var model = GetDesign(d, 0);
+                Part Find(Motion motion) => model.Parts.Single(p => p.Motion == motion);
+                Part turntable = Find(Motion.Traverse), cradle = Find(Motion.Housing), gun = Find(Motion.Gun);
+                Part strut = Find(Motion.Equilibrator), rod = Find(Motion.EquilibratorRod);
+                Vector3 axis = (rod.Pivot - strut.Pivot).normalized;
+                float total = strut.Batch.Mesh.vertices.Max(p => Vector3.Dot(p, axis))
+                    - rod.Batch.Mesh.vertices.Min(p => Vector3.Dot(p, axis));
+                Vector3[] saddle = cradle.Batch.Mesh.vertices, barrel = gun.Batch.Mesh.vertices;
+                Vector3 root = turntable.Gimbal.Root;
+                bool aligned = faction switch
+                {
+                    0 => Mathf.Abs(root.x) < .001f && Mathf.Abs(root.z) < .001f && gun.Pivot.z < -.5f,
+                    1 => root.x < -.3f,
+                    2 => root.x > .3f,
+                    _ => Mathf.Abs(root.x) < .001f
+                };
+                float gap = float.PositiveInfinity, overlap = float.PositiveInfinity;
+                int samples = 0;
+                for (int yaw = 0; yaw < 360; yaw += 15)
+                for (int pitch = 0; pitch <= 90; pitch += 5)
+                {
+                    samples++;
+                    (Vector3 position, Quaternion rotation) At(Part part)
+                    {
+                        Vector3 position = part.Pivot;
+                        AimCarriage(part, yaw, pitch, ref position, out var rotation);
+                        return (position, rotation);
+                    }
+                    var deck = At(turntable);
+                    var sleeve = At(cradle);
+                    var lower = At(strut);
+                    var upper = At(rod);
+                    var tube = At(gun);
+                    Vector3 expected = root + Quaternion.AngleAxis(yaw, Vector3.up) * (gun.Pivot - root);
+                    aligned &= Vector3.Distance(tube.position, expected) < .001f &&
+                        Vector3.Distance(sleeve.position, deck.position + deck.rotation * HowitzerHinge) < .001f &&
+                        Vector3.Distance(sleeve.position, tube.position) < .001f;
+                    Vector3 span = upper.position - lower.position;
+                    aligned &= (lower.rotation * axis - span.normalized).magnitude < .001f &&
+                        (upper.rotation * axis - span.normalized).magnitude < .001f &&
+                        Vector3.Distance(lower.position, deck.position + deck.rotation * EquilibratorFoot) < .001f &&
+                        Vector3.Distance(upper.position, sleeve.position + sleeve.rotation * EquilibratorLug) < .001f;
+                    overlap = Mathf.Min(overlap, total - span.magnitude);
+                    // Yaw leaves the height of each vertex unchanged.
+                    if (yaw != 0) continue;
+                    float top = deck.position.y + .079f;
+                    foreach (var vertex in saddle)
+                        gap = Mathf.Min(gap, (sleeve.position + sleeve.rotation * vertex).y - top);
+                    foreach (var vertex in barrel)
+                        gap = Mathf.Min(gap, (tube.position + tube.rotation * (vertex - Vector3.forward * .14f)).y - top);
+                }
+                Test.Check("10.05 17.10", aligned && overlap > 0 && gap > 0,
+                    $"{d.Name} at {samples} angles, carriage and struts aligned {aligned}, minimum engagement {overlap:F3}, clearance at full recoil {gap:F3}.");
+                if (faction == 0)
+                {
+                    // The saddle sweeps the entire deck outside the central bearing.
+                    float apron = model.Body.Mesh.vertices.Where(v => v.x * v.x + v.z * v.z > .51f * .51f).Max(v => v.y);
+                    float underside = turntable.Pivot.y + turntable.Batch.Bounds.min.y;
+                    Test.Check("10.05", underside > apron,
+                        $"{d.Name} carriage underside {underside:F3} clears the fixed deck at {apron:F3} through a full turn.");
+                }
+            }
+        }
+
         internal void CheckCycles()
         {
             int armed = 0, slots = 0, triggers = 0, articulated = 0;
@@ -169,6 +245,19 @@ namespace Tide
                         outlets += parts[0].Tips?.Length ?? parts.Count;
                     }
                     bool ok = outlets >= gun.Barrels;
+                    if (slot == 0 && (d.Role == Role.Supergun || d.Role == Role.Artillery && gun.Kind == ShotKind.Shell ||
+                        d.Id == "0.bastion4"))
+                    {
+                        var turret = model.Parts.Single(p => p.Motion == Motion.Traverse && p.Index == slot);
+                        float width = turret.Batch.Bounds.size.x;
+                        float length = parts.Count == 1 ? parts[0].Tip.z : 0;
+                        Test.Check("10.05 17.10", (d.Id == "0.bastion4" || d.Guns.Length == 1) &&
+                            gun.Salvo == 1 && gun.Barrels == 1 && !gun.Linked && outlets == 1 &&
+                            parts.Count == 1 && Mathf.Abs(parts[0].Tip.x) < .0001f && length > 3 * width &&
+                            (d.Building || d.Role != Role.Artillery || length > model.Body.Bounds.size.z),
+                            $"{d.Name} has {parts.Count} main barrel, {outlets} muzzle and {gun.Salvo} shell per cycle. " +
+                            $"Barrel length {length:F2}, turret width {width:F2}.");
+                    }
                     int count = 2 * Mathf.Max(1, outlets);
                     for (int i = 0; i < count; i++)
                     {
@@ -288,7 +377,7 @@ namespace Tide
                     }
                     FiringPose.Fire(mount, gun, world.Tick - 1, Vector3.forward);
                     var after = Sample(.8f, out _);
-                    if (d.Role is Role.Commander or Role.Walker)
+                    if (d.CanRefit || d.Role == Role.Walker)
                     {
                         var hip = Vector3.up * Hip;
                         after = hip + Quaternion.Inverse(WaistRotation(unit, Quaternion.identity, 0, 0, 0)) * (after - hip);
@@ -410,10 +499,37 @@ namespace Tide
                 $"Forward, reverse, pivot and pause on {checkedModels} chassis, including {wheels} wheels and {belts} belts.{errors}");
         }
 
+        static bool RecessedMuzzle(Vector3 tip, Vector3[] points, Vector3[] normals, out Vector3 center, out Vector3 normal)
+        {
+            // The open muzzle has an annular face and a dark cap farther down the bore.
+            var min = Vector3.positiveInfinity;
+            var max = Vector3.negativeInfinity;
+            normal = Vector3.zero;
+            bool cap = false;
+            int rim = 0;
+            for (int j = 0; j < points.Length; j++)
+            {
+                if (normals[j].z < .99f) continue;
+                var delta = points[j] - tip;
+                if (delta.z < -.001f && delta.z > -.12f && delta.x * delta.x + delta.y * delta.y < .000001f)
+                    cap = true;
+                if (Mathf.Abs(delta.z) > .0001f) continue;
+                min = Vector3.Min(min, points[j]);
+                max = Vector3.Max(max, points[j]);
+                normal += normals[j];
+                rim++;
+            }
+            normal = normal.normalized;
+            center = (min + max) * .5f;
+            return cap && rim >= 8 && max.x - min.x > .01f && max.y - min.y > .01f &&
+                (center - tip).sqrMagnitude < .000001f;
+        }
+
         internal void CheckSight(string id, int slot, float bearing, float range, float altitude = 0, bool moving = false,
             bool tracking = false)
         {
             var origin = new Vector2(92, 92);
+            int firstShot = world.Shots.Count;
             var unit = world.Add(world.Specs[id], 0, origin);
             unit.Facing = unit.PrevFacing = 0;
             bool flying = unit.Layer == Layer.Air;
@@ -503,9 +619,16 @@ namespace Tide
                             face = j;
                             break;
                         }
-                    if (face < 0) continue;
-                    muzzle += pos + body * (pivot + turn * points[face]) * ScaleOf(unit);
-                    direction += body * turn * normals[face];
+                    Vector3 center, normal;
+                    if (face >= 0)
+                    {
+                        center = points[face];
+                        normal = normals[face];
+                    }
+                    else if (!unit.Def.HasLongGun || slot != 0 ||
+                        !RecessedMuzzle(tip, points, normals, out center, out normal)) continue;
+                    muzzle += pos + body * (pivot + turn * center) * ScaleOf(unit);
+                    direction += body * turn * normal;
                     sockets++;
                 }
             }
@@ -515,6 +638,8 @@ namespace Tide
                 $"{unit.Def.Name} {gun.Kind} slot {slot} at {bearing}°, {sockets} firing faces, alignment error {error:F3}°.");
             world.Remove(target);
             world.Remove(unit);
+            // A later countdown steps this world. Keep range-test shells out of that simulation.
+            world.Shots.RemoveRange(firstShot, world.Shots.Count - firstShot);
         }
     }
 }

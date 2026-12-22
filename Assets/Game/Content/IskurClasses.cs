@@ -64,9 +64,9 @@ namespace Tide
                 Pulse(ShotKind.Beam, surface, 57, 344, 1.4f, 2.9f),
                 Pulse(ShotKind.Bolt, surface, 33, 43, .8f, 2.1f, ports: 3, shots: 3, interval: .1f, speed: 127),
                 Pulse(ShotKind.Rocket, air, 28, 165, 1, 2, ports: 2, linked: true, turn: 161));
-            Frame("arty2", "Ripple mortar",
-                "Three high arcs land in sequence. Can fire on radar contacts or ground orders while moving.",
-                Pulse(ShotKind.Shell, surface, 76, 76, 3.2f, BurstRadius(3.2f), ports: 3, shots: 3, interval: .3f,
+            Frame("arty2", "Precision howitzer",
+                "Fires a single high-angle shell at radar contacts or ground targets while moving.",
+                Pulse(ShotKind.Shell, surface, 76, 228, 3.8f, BurstRadius(3.2f),
                     duration: 1.8f, speed: 63, min: 12, spread: .24f, blast: true));
             Frame("aa2", "Beam screen",
                 "An instant flash checks a fast aircraft. A separate interceptor covers the column against incoming missiles.",

@@ -57,7 +57,7 @@ namespace Tide
         static void Install(World w, Unit hero, Enhancement e)
         {
             Give(w, hero, ActionKind.Enhance, value:(int)e);
-            for (int i = 0; hero.Enhancing != Enhancement.None && i < 1600; i++) FundTick(w);
+            for (int i = 0; hero.Enhancing != Enhancement.None && i < 3000; i++) FundTick(w);
             if (!hero.Has(e)) throw new InvalidOperationException($"Could not install {e} on {hero.Def.Name}");
         }
 
@@ -77,7 +77,7 @@ namespace Tide
                 $"The lone commander supplied {p.MassRate} mass/s and {p.EnergyRate} energy/s from empty storage");
             var build = w.Find(0, Role.Generator);
             Give(w, a, ActionKind.Build, build.Id, position:a.Pos + Vector2.up * 9);
-            for (int i = 0; i < 240 && p.Built < 1; i++) w.Step(null);
+            for (int i = 0; i < 780 && p.Built < 1; i++) w.Step(null);
             var plant = w.Units.Find(u => u.Owner == 0 && u.Def == build && u.Ready);
             Test.Check("08.02", plant != null && p.Built == 1,$"Commander completed {p.Built} generators from starting income");
             var tank = w.Add(w.Find(0,Role.Tank),1,a.Pos + Vector2.up * 6);
@@ -97,10 +97,10 @@ namespace Tide
             for (int i = 0; i < 150 && !intruder.Dead; i++) w.Step(null);
             Test.Check("08.05", intruder.Dead && !hero.Dead && (hero.Pos-start).sqrMagnitude < 1,
                 $"Idle home commander destroyed the raider and retained {hero.HP:F0} HP");
-            var baseTarget = w.Add(w.Find(0,Role.Factory,1,Branch.Land),1,start + new Vector2(72,75));
+            var baseTarget = w.Add(w.Find(0,Role.Factory,2,Branch.Land),1,start + new Vector2(72,75));
             float xp = hero.Experience, maxHp = hero.MaxHP;
             Give(w,hero,ActionKind.Attack,target:baseTarget);
-            for (int i = 0; i < 800 && !baseTarget.Dead; i++) w.Step(null);
+            for (int i = 0; i < 1300 && !baseTarget.Dead; i++) w.Step(null);
             Test.Check("08.04 08.06", baseTarget.Dead && Vector2.Distance(start,hero.Pos)>20 && !hero.Dead,
                 $"Commander advanced {Vector2.Distance(start,hero.Pos):F1} and destroyed enemy factory {baseTarget.Dead}");
             Test.Check("08.28", hero.Level>0 && hero.Experience>xp && hero.MaxHP>maxHp,
@@ -111,8 +111,9 @@ namespace Tide
         {
             using var w = Battlefield();
             var a = Hero(w);
-            var generator = w.Find(0,Role.Generator,3);
-            bool before = w.CanMake(a,generator);
+            var generator = w.Find(0,Role.Generator,2);
+            var advanced = w.Find(0,Role.Generator,3);
+            bool before = w.CanMake(a,generator) || w.CanEnhance(a,Enhancement.Industry);
             Give(w,a,ActionKind.Enhance,value:(int)Enhancement.Engineering);
             FundTick(w);
             float invested = a.Project;
@@ -120,19 +121,16 @@ namespace Tide
             bool unlocked = w.CanMake(a,generator);
             Test.Check("08.08 08.11 20.09", invested>0 && invested<1 && !before && unlocked && a.Has(Enhancement.Engineering),
                 $"Commander engineering streamed {invested:P2} in its first tick and unlocked {generator.Name}");
-            bool blocked = !w.CanEnhance(a, Enhancement.Industry);
-            Give(w,a,ActionKind.Enhance,value:(int)Enhancement.Industry);
-            Test.Check("08.24", blocked && a.Enhancing == Enhancement.None && !a.Has(Enhancement.Industry),
-                $"Installed engineering rejected competing industry enhancement; installed count {a.Enhancements.Count}");
-            Remove(w,a,Enhancement.Engineering);
+            Test.Check("08.24", !w.CanMake(a, advanced) && w.CanEnhance(a, Enhancement.Industry),
+                "T2 engineering opens the T3 upgrade and keeps T3 construction locked.");
             var cheap = w.Find(0,Role.Generator,1);
             Give(w,a,ActionKind.Build,cheap.Id,position:a.Pos+Vector2.up*9);
             FundTick(w);
             float powerBefore=a.Power;
             Install(w,a,Enhancement.Industry);
             FundTick(w);
-            Test.Check("08.12 08.25", !a.Has(Enhancement.Engineering) && a.Has(Enhancement.Industry) && a.Power>powerBefore && !w.CanMake(a,generator),
-                $"Replacing engineering with industry raised build power from {powerBefore:F1} to {a.Power:F1} and closed T3 generator construction");
+            Test.Check("08.12 08.25", !a.Has(Enhancement.Engineering) && a.Has(Enhancement.Industry) && a.Power>powerBefore && w.CanMake(a,advanced),
+                $"T3 engineering raised build power from {powerBefore:F1} to {a.Power:F1} and opened T3 generator construction");
             Give(w,a,ActionKind.Stop);
             Remove(w,a,Enhancement.Industry);
             FundTick(w);
@@ -162,7 +160,7 @@ namespace Tide
             Remove(w,a,Enhancement.Damage);
             Install(w,a,Enhancement.Missile);
             Give(w,a,ActionKind.Ammo);
-            for(int i=0;i<500 && a.Ammo==0;i++) FundTick(w);
+            for(int i=0;i<720 && a.Ammo==0;i++) FundTick(w);
             int ammo=a.Ammo;
             Give(w,a,ActionKind.Missile,target:b);
             Test.Check("08.21",ammo==1 && a.Ammo==0 && w.Shots.Exists(s=>s.Gun.Kind==ShotKind.Tactical && s.Source==a.Id),
@@ -174,11 +172,11 @@ namespace Tide
             Give(w,seaHero,ActionKind.Dive);
             float torpedo=w.CommanderProbeShot(seaHero,sub,ShotKind.Torpedo);
             Test.Check("08.22",seaHero.Layer==Layer.Sub && torpedo>0,$"Submerged commander launched a {torpedo:F0}-damage torpedo at a submerged enemy");
-            float stored=w.Players[0].Energy=5000;
+            float stored=w.Players[0].Energy=16000;
             Give(w,a,ActionKind.Overcharge,target:close);
             float spent=stored-w.Players[0].Energy;
             bool manual=w.Shots.Exists(s=>s.Source==a.Id && s.Damage>=600);
-            Test.Check("08.26",manual && spent>0,$"Manual overcharge fired for {spent:F0} energy and set {a.Cooldown:F1}s cooldown");
+            Test.Check("08.26",manual && spent==7500,$"Manual overcharge fired for {spent:F0} energy and set {a.Cooldown:F1}s cooldown");
             Give(w,a,ActionKind.AutoCharge);
             a.Cooldown=0;
             w.Shots.Clear();
@@ -224,7 +222,8 @@ namespace Tide
             hero.HP-=300;
             hp=hero.HP;
             w.Combat();
-            bool held=hero.HP==hp;
+            bool healing=hero.HP>hp;
+            hp=hero.HP;
             w.Tick+=50;
             w.Combat();
             float regular=hero.HP-hp;
@@ -232,7 +231,7 @@ namespace Tide
             hp=hero.HP;
             w.Combat();
             float enhanced=hero.HP-hp;
-            Test.Check("08.16",held && regular>0 && enhanced>regular,$"Regeneration healed {regular:F2} then {enhanced:F2} HP per tick");
+            Test.Check("08.16",healing && regular>0 && enhanced>regular,$"Regeneration healed {regular:F2} then {enhanced:F2} HP per tick");
             Remove(w,hero,Enhancement.Regen);
             var start=hero.Pos;
             Give(w,hero,Test.RetiredTeleportOrder,position:start+new Vector2(65,15));
@@ -263,7 +262,7 @@ namespace Tide
                         float prior=arena.Players[0].Energy;
                         Give(arena,a,ActionKind.Overcharge,target:foe);
                         effects[2]=prior-arena.Players[0].Energy;
-                        special[2]=arena.Shots.Exists(s=>s.Damage>650) && effects[2]>0 && effects[2]<650;
+                        special[2]=arena.Shots.Exists(s=>s.Damage>650) && effects[2]==3750;
                         break;
                     case 3:
                         var target=arena.Add(arena.Find(0,Role.Tank),1,a.Pos+Vector2.up*16);
@@ -286,7 +285,7 @@ namespace Tide
             }
         }
 
-        static void Until(World w,Func<bool> finished,int max=2300)
+        static void Until(World w,Func<bool> finished,int max=3300)
         {
             for(int i=0;i<max && !finished();i++) FundTick(w);
         }
@@ -312,7 +311,7 @@ namespace Tide
             float startMass = p.Mass;
             int ticks = 0;
             Unit factory = null;
-            while (ticks < 12000)
+            while (ticks < 48000)
             {
                 w.Industry();
                 ticks++;
@@ -322,7 +321,7 @@ namespace Tide
                 if (factory.Upgrade.Length == 0) Give(w, factory, ActionKind.Upgrade);
             }
             int military = w.Units.Count(u => u.Owner == 0 && !u.Def.Building && u != a);
-            Test.Check("20.12", factory?.Def.Tier == 3 && military == 0 && ticks < 12000,
+            Test.Check("20.12", factory?.Def.Tier == 3 && military == 0 && ticks < 48000,
                 $"Commander rushed T{factory?.Def.Tier} land HQ from {startMass:F0} starting mass and ordinary income in {ticks*World.Dt:F1}s without producing a military unit");
         }
 
@@ -343,7 +342,7 @@ namespace Tide
                 var elite = w.Add(w.Find(faction, Role.Engineer, 3, source), 0, site + Vector2.up * 20);
                 var next = w.Specs[plan.Upgrade];
                 Give(w, basic, ActionKind.Build, plan.Id, position:site);
-                bool gated = basic.First == null && !w.CanMake(Hero(w), plan) && w.CanMake(elite, plan)
+                bool gated = basic.First == null && !w.CanMake(Hero(w), plan) && w.CanMake(elite, plan) == mine && w.CanMake(worker, plan) == mine
                     && !w.CanMake(worker, next) && !w.CanMake(elite, next)
                     && !w.CanMake(worker, w.Find((faction + 1) % 4, plan.Role, 2, branch));
                 w.Config.MaxTier = 1;
@@ -367,17 +366,24 @@ namespace Tide
                 FundTick(w);
                 var player = w.Players[0];
                 float previous = player.MassRate, mass = 0, energy = 0;
-                Give(w, worker, ActionKind.Build, plan.Id, position:mine ? site + Vector2.right * 2 : site);
                 Unit built = null;
-                for (int i = 0; i < 1700 && built?.Ready != true; i++)
+                float price = plan.Mass, power = plan.Energy;
+                if (mine) Give(w, worker, ActionKind.Build, plan.Id, position:site + Vector2.right * 2);
+                else
+                {
+                    built = w.Add(w.Find(faction, Role.Factory, 1, branch), 0, site);
+                    w.UpgradeCost(built, plan, out price, out power, out _);
+                    Give(w, built, ActionKind.Upgrade, plan.Id);
+                }
+                for (int i = 0; i < 2600 && (built?.Def != plan || !built.Ready); i++)
                 {
                     FundTick(w);
                     mass += player.MassSpend * World.Dt;
                     energy += player.EnergySpend * World.Dt;
                     built ??= w.Units.Find(u => u.Def == plan && u.Owner == 0);
                 }
-                if (built?.Ready != true || built.Pos != site || w.CanPlace(plan, site)) continue;
-                if (Mathf.Abs(mass - plan.Mass) < plan.Mass * .001f && Mathf.Abs(energy - plan.Energy) < plan.Energy * .001f)
+                if (built?.Def != plan || !built.Ready || built.Pos != site || w.CanPlace(plan, site)) continue;
+                if (Mathf.Abs(mass - price) < price * .001f && Mathf.Abs(energy - power) < power * .001f)
                     paid++;
                 if (mine)
                 {
@@ -393,7 +399,7 @@ namespace Tide
                 }
             }
             Test.Check("20.08 20.03", trained == 12 && paid == 16,
-                $"{trained}/12 directly built land, air and naval HQs delivered T2 engineers and retained T3 upgrades. {paid}/16 projects charged their full mass and energy costs");
+                $"{trained}/12 upgraded land, air and naval HQs delivered T2 engineers and retained T3 upgrades. {paid}/16 projects charged their full mass and energy costs");
             Test.Check("04.03 20.08", extracting == 4 && restrictions == 16,
                 $"{extracting}/4 direct T2 extractors snapped to deposits, earned their rated income and retained upgrades. {restrictions}/16 projects enforced terrain, faction, tier and ban restrictions");
         }
@@ -410,11 +416,11 @@ namespace Tide
                     Give(w, worker, ActionKind.Build, generator.Id, position:new Vector2(76, 62));
                     if (worker.First?.Text != generator.Id) return false;
                     Give(w, worker, ActionKind.Build, d.Id, position:w.Map.Deposits.Single().Pos);
-                    if (worker.First?.Text != d.Id) return false;
+                    if (worker.First?.Text != (d.HQ ? generator.Id : d.Id)) return false;
                 }
                 return true;
             }
-            Test.Check("29.21", Accepts(), "Engineers accept direct T2 HQ and extractor orders.");
+            Test.Check("29.21", Accepts(), "Engineers accept direct T2 extractor orders and reject direct HQ construction.");
         }
 
         static void Factories()
@@ -469,7 +475,7 @@ namespace Tide
                 site=advanced.Pos+new Vector2(Mathf.Cos(i*.53f),Mathf.Sin(i*.53f))*16;
             bool oldLocked=!w.CanMake(basic,prototype);
             Give(w,advanced,ActionKind.Build,prototype.Id,position:site);
-            FundAndStep(w,()=>w.Units.Any(u=>u.Def==prototype && u.Ready),4000);
+            FundAndStep(w,()=>w.Units.Any(u=>u.Def==prototype && u.Ready),15500);
             var experimental=w.Units.Find(u=>u.Def==prototype && u.Ready);
             Test.Check("20.02",oldLocked && experimental!=null,$"T3 engineer built {experimental?.Def.Name ?? "no experimental"} and T1 eligibility was {!oldLocked}");
             var scout=w.Find(0,Role.Scout,1,Branch.Land);
